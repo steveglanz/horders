@@ -370,8 +370,8 @@ export function landmarkMesh(place: string, at: LandmarkAt[]): { mesh: THREE.Ins
  * shadow). `smoke` is landmarkMesh's vent points, in order. The Flue has its own dressing (fix 7p, flueStack below).
  * `standing` says which pieces have their SOLID up (the boss room's near piece stays flat). Null where the place has neither.
  */
-export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } | null {
-  if (place === 'flue') return flueStack(at.filter((_, k) => standing(k)), saver);
+export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true, lean?: number): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } | null {
+  if (place === 'flue') return flueStack(at.filter((_, k) => standing(k)), saver, lean);
   const glow: Placed[] = [], shafts: Shaft[] = [];
   if (place === 'ashvents') {
     // Fix 1c: on a piece with its vent stacks standing, the jets leap from their mouths (the second stack is 0.9 as tall).
@@ -454,9 +454,10 @@ function stackCanvas(): HTMLCanvasElement {
   for (let i = 0; i < 10; i++) { const x = r() * 64, w = 2 + r() * 5; const g = k.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(8,6,6,0.7)'); g.addColorStop(1, 'rgba(8,6,6,0)'); k.fillStyle = g; k.fillRect(x, 0, w, 50 + r() * 50); }
   return c;
 }
-function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } {
+/** `lean`: 0 in the boss room, whose chimney stands at the back wall (batch 17 step 11q: leaning, it ran through the wall). */
+function flueStack(at: LandmarkAt[], saver: boolean, lean: number = FLUE_STACK.lean): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } {
   const S = FLUE_STACK, group = new THREE.Group();
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-S.lean, 0, 0, 'YXZ'));
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-lean, 0, 0, 'YXZ'));
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q); // up the stack: up and back from the camera
   // The stacks: round shafts standing on the foot's top, one merged mesh (open at the top, out of the picture).
   const geos = at.map((p) => {
@@ -472,7 +473,7 @@ function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick
   const stackGeo = mergeGeometries(geos)!;
   const stackPos = stackGeo.attributes.position as THREE.BufferAttribute, stackHome = Float32Array.from(stackPos.array as Float32Array);
   const down = at.map(() => false);
-  const stack = new THREE.Mesh(stackGeo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
+  const stack = new THREE.Mesh(stackGeo, seeThrough(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide })));
   for (const g of geos) g.dispose();
   stack.castShadow = false; stack.receiveShadow = !saver; stack.frustumCulled = false; group.add(stack);
   // The soot: flakes falling from high in front of the stack down onto the fan, drifting, fading in and out.

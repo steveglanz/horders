@@ -4,6 +4,7 @@ import { botChoose, botInput } from '../sim/bot';
 import { roomGap } from '../sim/halls';
 import { DUNGEONS } from '../sim/content/dungeon';
 import { EVENT_NAME, runShape } from '../sim/runshape';
+import { metIn, seenKey, seenPool } from '../sim/seen';
 import { harderOff } from './harderoff';
 
 harderOff();
@@ -61,6 +62,9 @@ describe('step 11d: the end screen names only what the run met', () => {
         const met: Record<string, string> = {};
         for (const l of floors.values()) met[FLOOR_WORD[l]] = String(Number(met[FLOOR_WORD[l]] ?? 0) + 1);
         expect(said, at).toEqual(met);
+        // Step 11i: whatever a run can meet is on the Journal's list for the place, so an entry taken off can't come back unlisted.
+        const listed = seenPool(place).map((e) => seenKey(place, e.kind, e.id));
+        expect(metIn(w).filter((k) => !listed.includes(k)), at).toEqual([]);
       }
     }, 120000);
   }
