@@ -989,7 +989,33 @@ export class Hud {
     b.style.bottom = bottom;
     b.style.left = left;
     b.style.right = left ? '8px' : '';
+    // Batch 17 step 11b (Hammerdeep tester, 320 wide in a party: "The Solder Pot  Br" ran off the screen): beside the
+    // party frames the banner has only the room right of them, and its words are fitted again for that room, also when
+    // the foe frame comes or goes while it is up.
+    b.classList.toggle('beside', !!left);
+    b.style.maxWidth = left ? `${window.innerWidth - parseFloat(left) - 8}px` : '';
+    if (left !== this.fittedLeft && !this.fitting && !b.classList.contains('brief')) this.fitBanner();
     this.placeDing();
+  }
+
+  /** The left edge (beside the party frames, '' for the whole width) the banner's words were last fitted for. */
+  private fittedLeft = '';
+  private fitting = false;
+
+  /** Fits the banner's words to the room it has, and again if its new height moves it beside the party frames or away. */
+  private fitBanner(): { one: boolean; full: boolean } {
+    const b = $('banner');
+    this.fitting = true;
+    let fit = { one: false, full: false };
+    for (let i = 0; i < 2; i++) {
+      this.fittedLeft = b.style.left;
+      fit = this.fitWords();
+      this.bannerTop = '';
+      this.placeBanner();
+      if (b.style.left === this.fittedLeft) break;
+    }
+    this.fitting = false;
+    return fit;
   }
 
   /** The foe the target frame shows (enemy index, -1 for none): on phones its name isn't repeated over its head. */
@@ -1790,6 +1816,7 @@ export class Hud {
   banner(title: string, sub: string, full = false, next?: BannerNext, brief: BannerShort = {}): void {
     const { short, shortTitle, unlisted, oneLine, stack, taunt } = brief;
     const mustRead = full;
+    this.bannerMustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
     $('banner').classList.toggle('said', this.warnSaid);
@@ -1808,10 +1835,44 @@ export class Hud {
     b.classList.add('show');
     b.classList.toggle('warn', warn);
     b.classList.toggle('line', line);
-    b.classList.remove('full', 'brief');
+    // The last banner's wrapping goes first: its height would decide where this one is placed.
+    b.classList.remove('full', 'brief', 'warn2', 'line2', 'stack');
     // Placed now, not on the next tick, so it doesn't flash at the stylesheet's spot first.
+    this.fitting = true;
     this.bannerTop = '';
     this.placeBanner();
+    const { one, full: long } = this.fitBanner();
+    // A follow-up shows once this banner times out, unless another banner takes its place first (a boss's waiting
+    // line stays queued: "Combustion is lit!" right after a Fire Rings warning used to lose her "Mind the pots.").
+    this.bannerNext = next ?? (this.bannerNext?.taunt ? this.bannerNext : undefined);
+    this.bannerNextAt = 0;
+    this.bannerTimer = performance.now() + (long ? 5000 : one ? 3000 : 3200);
+    // Full-build panel 13 Dec (320x568): the target frame and a 2-4 line banner stacked about 150 px over the fight and
+    // hid the hero. On a short portrait phone a banner keeps its sub for 2 s (2.5 s when it wraps), then shrinks to its
+    // title, a slim line. Lines the player must read whole (the first delve's coach) and warnings (already one line) stay.
+    // (Since 13 Dec a short phone's banner is already one line, so only a warning-free non-line banner still shrinks.)
+    this.bannerBriefAt = this.shortPhone() && !one && !mustRead && !warn && sub ? performance.now() + (long ? 2500 : 2000) : 0;
+    this.placeDing();
+    this.hushedMs = 0;
+    this.oneMessage();
+  }
+
+  /** Lines the player must read whole (the first delve's coach) are never cut to a few words. */
+  private bannerMustRead = false;
+
+  /** The words of the banner on screen, as one line or wrapped, in the width it has now. */
+  private fitWords(): { one: boolean; full: boolean } {
+    const { title, sub, short, shortTitle, unlisted, oneLine, stack } = this.bannerCur!;
+    const mustRead = this.bannerMustRead;
+    const b = $('banner');
+    const warn = b.classList.contains('warn');
+    const line = !warn;
+    let full = mustRead;
+    const titleEl = $('bannerTitle');
+    const subEl = $('bannerSub');
+    titleEl.textContent = title;
+    subEl.textContent = sub;
+    subEl.style.fontSize = '';
     // One line: shrink the sub until it fits (down to 10 px). A sub that still doesn't fit (a 320 px phone and a long
     // line, like the Long Night's) wraps to a second line rather than losing its end to an ellipsis.
     const two = warn ? 'warn2' : 'line2';
@@ -1875,22 +1936,13 @@ export class Hud {
         for (px = parseFloat(getComputedStyle(subEl).fontSize) || 11; px > 10 && lines() > 1;) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
         if (lines() > 1) subEl.style.fontSize = '';
       }
-      this.bannerTop = '';
-      this.placeBanner();
     }
-    // A follow-up shows once this banner times out, unless another banner takes its place first (a boss's waiting
-    // line stays queued: "Combustion is lit!" right after a Fire Rings warning used to lose her "Mind the pots.").
-    this.bannerNext = next ?? (this.bannerNext?.taunt ? this.bannerNext : undefined);
-    this.bannerNextAt = 0;
-    this.bannerTimer = performance.now() + (full ? 5000 : one ? 3000 : 3200);
-    // Full-build panel 13 Dec (320x568): the target frame and a 2-4 line banner stacked about 150 px over the fight and
-    // hid the hero. On a short portrait phone a banner keeps its sub for 2 s (2.5 s when it wraps), then shrinks to its
-    // title, a slim line. Lines the player must read whole (the first delve's coach) and warnings (already one line) stay.
-    // (Since 13 Dec a short phone's banner is already one line, so only a warning-free non-line banner still shrinks.)
-    this.bannerBriefAt = this.shortPhone() && !one && !mustRead && !warn && sub ? performance.now() + (full ? 2500 : 2000) : 0;
-    this.placeDing();
-    this.hushedMs = 0;
-    this.oneMessage();
+    // A name wider than the room beside the party frames ("Platehand and Pots") wraps, with its words under it.
+    if (b.classList.contains('beside') && !b.classList.contains('stack')) {
+      const room = b.getBoundingClientRect().right - (parseFloat(getComputedStyle(b).paddingRight) || 0);
+      if (Math.max(titleEl.getBoundingClientRect().right, sub ? subEl.getBoundingClientRect().right : 0) > room + 0.5) b.classList.add(two, 'stack');
+    }
+    return { one, full };
   }
 
   /**
