@@ -533,6 +533,16 @@ Checks: `npm run build && node tools/leftovers17s7.cjs <out>` (`KINDS=doors,arro
 | A foe behind the buttons that is neither in the foe frame nor casting (5zzt) | The camera watches only the frame's foe, a Dimhorn's call and a gold circle; edge marks count a foe behind the buttons as on screen | (call) The camera also keeps the nearest other tough foe clear, after all of those; your hero's own room comes first, so on a 320 phone in 2D one 250 or more away can still go behind. Any foe behind the buttons gets the red edge mark at the buttons' edge, pointing in at it (one a side, gold rim for a tough one; client/underbar.ts) |
 | A loot line cut behind a Spark pick at 320 (small phone) | No longer cut: since 5zzd it hides while the pick is up. But its 4.5 s ran on, so a drop that came with the pick was gone unread | The time the pick is up doesn't count: the line shows once you have picked |
 
+## Batch 17 step 11b (23 Dec 2026): a party's banner stays on a small phone's screen
+
+Check: `npm run build && node tools/partybanner17s11b.cjs <out>` (about a minute; `SIZES=`, `TEXT=normal,large`, `DIST=` split it up). It shows 237 banners (every fight's, every boss version's, and every plainly written banner and warning in client/GameScene.ts) in a party at 320, 375, 390 and 430 wide, normal and Large text, with the foe frame up, without it, and with it coming up mid-banner. Main fails about half of them at 320 and 375; branch ALL PASS. Drawing only.
+
+| Finding (tester) | Cause, replayed on main | Change |
+|---|---|---|
+| "The Solder Pot  Br" ran off a 320 screen in a party (Hammerdeep) | On a short phone the banner moves beside the party frames, but kept the whole screen's width there, so its words were fitted to room it didn't have | It is as wide as the room beside the frames and its words are fitted to that: the name, then the line under it, a little closer to the edges. Fitted again when the foe frame comes or goes while it is up |
+
+Seen, not changed: at 320 with Large text a boss's two-line warning reaches up to 25 px into the last party frame, as on main.
+
 ## Batch 17 step 11c (23 Dec 2026): whose turn it is, on Cousin Stamp's plate
 
 Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; the plate at 48 spots a size and view; main fails all 48 in each, branch ALL PASS) and `tests/plateword.test.ts`. Drawing only. Words, and the design calls marked (call), are open to Steve's veto.

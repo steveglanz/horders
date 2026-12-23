@@ -1525,18 +1525,21 @@ export class GameScene extends Phaser.Scene {
     return this.cameras.main.zoom * ((this.game.canvas.getBoundingClientRect().width || 1) / this.game.canvas.width);
   }
 
-  /** What covers the view for the plate's words, in CSS px from the canvas's top left (clearView's read; the banner live). */
+  /** What covers the view for the plate's words, in CSS px from the canvas's top left (clearView's read; the banner and the foe
+   *  frame live, as a chip coming up over the frame moves it down at once). */
   private plateHud(): PlateHud {
     this.clearView();
     const c = this.game.canvas.getBoundingClientRect(), q = this.hudCover;
     const rel = (r: { left: number; right: number; top: number; bottom: number }): Box => ({ l: r.left - c.left, r: r.right - c.left, t: r.top - c.top, b: r.bottom - c.top });
     const el = document.getElementById('banner'), br = el?.classList.contains('show') && !el.classList.contains('hush') ? el.getBoundingClientRect() : undefined;
+    const fe = document.getElementById('target'), fb = fe && !fe.hidden ? fe.getBoundingClientRect() : undefined;
+    const px = fb && fb.height && fb.width > window.innerWidth * 0.5 ? Math.max(q.px, fb.bottom) : q.px;
     const boxes: Box[] = [];
     // (Faded, as he stands behind it, the party list hides no plate.)
     const thin = !!q.party && !!document.getElementById('party')?.classList.contains('under');
     if (q.party && !thin) boxes.push(rel(q.party));
     if (q.bar) boxes.push(rel({ left: q.barL, right: q.barR, top: q.bar, bottom: c.bottom }));
-    return { W: c.width, H: c.height, top: Math.max(q.px, q.row) - c.top, boxes, banner: br?.height ? rel(br) : undefined, thin: q.party && thin ? rel(q.party) : undefined };
+    return { W: c.width, H: c.height, top: Math.max(px, q.row) - c.top, boxes, banner: br?.height ? rel(br) : undefined, thin: q.party && thin ? rel(q.party) : undefined };
   }
 
   /**
