@@ -761,9 +761,57 @@ Cutwick went 0.7 -> 0.6 after both sets):
   Emberwright's Dowager Bellows is 53 s, as on main. Both places' gates pass on the old baseline.
 
 **Still true:** one tier up is still steep for the casual, unchanged here: Foundry t3 14 of 40 (Cutwick 0 of 8), Glarewell
-t4 17 of 40 (Cutwick and Slagbinder 1 of 8). Seeds 1-8, hero-t3 and hero-t4. Roadmap row 1b.
+t4 17 of 40 (Cutwick 1 of 8). Seeds 1-8, hero-t3 and hero-t4. Roadmap row 1b, built below. (This first said the Slagbinder
+also won 1 of 8 there; its hero file was a copy of the Cutwick's, so that row was a second Cutwick.)
 
 Logs and probe: project files horders/classes/batch17-step1/.
+
+## Batch 17 step 1b (22 Dec 2026): one tier past the door
+
+Same tool and settings as step 1 (casual, client Omens and Heat, week 2972), Foundry t3 on hero-t3 and Glarewell t4 on
+hero-t4. "Before" is step 1's branch.
+
+**A wrong test hero.** `tools/heroes/matrix/slagbinder/hero-t4.json` and `hero-t6.json` were copies of the Cutwick's, class
+included. `tools/roomfeel.ts` plays the class in the file, so step 1's "Slagbinder 1 of 8" was a second Cutwick; a real
+Slagbinder wins 9 of 16. Both files now say `slagbinder` (the gear is still the copied gear), and
+tests/matrix-heroes.test.ts checks every file's class. `tools/matrix.ts` names the class itself, so no gate number moves.
+
+**What fells the casual.** Foundry t3: room 2's door guard (Twin Jugs and Glass Warden, 32 of 53 losses), as at t2.
+Glarewell t4: the Glass Heir, 35 of 38. Her hits were 0.35 at t3, **0.67 at t4** and 0.5 at t5: a spike.
+
+**Tries**, casual wins of 80, seeds 1-16:
+
+| Change | Foundry t3 | Glarewell t4 |
+|---|---|---|
+| before | 27 | 42 |
+| `HARDER.early` hit 1.3 -> 1.1, Cutwick x0.55, Bulwark x0.75 | **50** | |
+| the same at hit 1 | 50 | |
+| the same at 1.1, no extra foe health | 52 | |
+| melee share only (Cutwick x0.6, Bulwark x0.8) | | 44 |
+| Glass Heir's `ENTRY_BOSS` hit 0.67 -> 0.5 | | 50 |
+| 0.67 -> 0.45, Cutwick x0.75 in her fight | | **55** |
+
+**Design call (Steve may veto):** the two bold rows. Foe and boss health, foe counts and every other tier are unchanged.
+
+**After**, casual wins of 32 (seeds 1-16 picked the numbers, 17-32 are fresh: 52 and 56 of 80):
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| Foundry t3, before | 6 | 1 | 16 | 13 | 15 | 51 of 160 (32%) |
+| Foundry t3, now | 15 | 24 | 20 | 19 | 24 | **102 (64%)** |
+| Glarewell t4, before | 12 | 9 | 14 | 28 | 14 | 77 of 160 (48%) |
+| Glarewell t4, now | 17 | 17 | 20 | 28 | 29 | **111 (69%)** |
+
+- **Average bot**, seeds 1-16: 78 -> 80 and 76 -> 79 of 80.
+- **Bosses**, matrix sweep on seeds 1-12: eight of ten cells within 5 s of before. The Glarewell Lumen goes 68 -> 60 s and
+  the Bulwark 69 -> 90 s, the two ends of the 60-90 s budget. Outside it, as before: Foundry Emberwright 52 s and Lumen 52 s,
+  Foundry Bulwark 91 s (89), Glarewell Slagbinder 92 s.
+- Both places' gates pass on the old baseline (they play Foundry t4 and Glarewell t7).
+
+**Still true:** the Bulwark at Foundry t3 is the lowest, 15 of 32, and Mirror Ward is its most common last blow. The casual
+is a model, not a person. Tiers past these two were not measured for it.
+
+Logs: project files horders/classes/batch17-step1b/.
 
 ## Batch 17 step 2 (22 Dec 2026): the Pressworks for a player's hands
 
