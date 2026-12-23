@@ -230,7 +230,9 @@
   /* Batch 16 step 5zzq (5zzl: "Wanderer's ..." and "Combustion ..." beside the Map button, 3 testers): between fights a
      chip may take two lines, the Omen chip gives up its word if that is still too narrow, and a chip that can't show
      its words even then is left off until the Map button goes (ui.ts fitBuffs). No chip ends in "...". */
-  body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { white-space: normal; }
+  /* Batch 17 step 11p: no "..." here, or ui.ts cutChips can't see that words are cut ("Wa... 55" beside six Omens). */
+  body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { white-space: normal; text-overflow: clip; }
+  @media (max-width: 359px) { body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { padding-inline: 4px; } }
   #fxRow.tight .omen-word { display: none; }
   #omenChips { display: flex; gap: 4px; flex: none; pointer-events: auto; }
   #omenChips[hidden] { display: none; }
@@ -354,6 +356,9 @@
 
   #ding { position: fixed; left: 0; right: 0; top: 40%; text-align: center; z-index: 12; pointer-events: none; font-family: var(--serif); font-size: clamp(26px, 6vw, 44px); color: var(--gold); text-shadow: 0 0 20px rgba(255,200,97,0.8), 0 2px 6px #000; opacity: 0; }
   #ding.show { animation: ding 1.4s ease-out; }
+  /* Batch 17 step 11p: right of the party frames on a small phone (ui.ts placeDing). */
+  #ding.beside { right: 8px; font-size: 20px; line-height: 1.1; text-wrap: balance; }
+  body.text-large #ding.beside { font-size: 22px; }
   @keyframes ding { 0% { opacity: 0; transform: scale(0.6); } 15% { opacity: 1; transform: scale(1.12); } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
 
   #banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; z-index: 12; pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity 0.35s, transform 0.35s; }
