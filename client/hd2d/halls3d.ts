@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { roomGap, type HallsMap } from '../../sim/halls';
 import { LANDMARK, SOLID, VENT_FADE, ventFade, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
+import { wallSpot } from './landmarkplace';
 import { withEmberCracks } from './kilncracks';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
@@ -470,6 +471,13 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     const at = m.rooms.map((rm, i) => {
       const gap = roomGap(rm, rm.x, rm.y), onIsland = gap < 0;
       const half = onIsland ? -gap * 0.92 : Math.min(lmk.share * rm.r, gap * 0.9);
+      // Batch 18 step 2: a chest or an anvil stands at the wall, clear of the doorways (size 0: no room for it).
+      // On a Ring room's island it stays there, smaller and toward the camera, so it covers less of the floor behind it.
+      if (solid?.wall) {
+        if (onIsland) return { x: rm.x * S, z: (rm.y + half * 0.2) * S, y: FLOOR + HEARTH_H + 0.004, yaw: 0, size: 1.5 * half * S, room: i };
+        const w = wallSpot(m, i, o.corridor, o.doorRoom) ?? { x: rm.x, y: rm.y, half: 0, turn: 0 };
+        return { x: w.x * S, z: w.y * S, y: FLOOR + 0.006, yaw: w.turn, size: 2 * w.half * S, room: i };
+      }
       if (solid && !onIsland) {
         const h = Math.min(half, rm.r * 0.34);
         let t = rm.r; while (t > 0 && roomGap(rm, rm.x, rm.y - t) < h * 1.05) t -= 8;

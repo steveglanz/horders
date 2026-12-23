@@ -51,6 +51,7 @@ import { slaglingSets } from './slagling48';
 // Batch 13 step 6c: the hub's world boss card draws from the 3D look's own boss sets (api.ts Hd2dModule.drawBossPortrait).
 export { drawBossPortrait } from './portrait';
 import { SOLID, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
+import { STAND_BOSS } from './standing';
 import type { Hd2dAdapter, Hd2dView } from './api';
 import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
@@ -1494,11 +1495,13 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const lmAt = id === 'flue' ? [{ x: 0, z: -FLUE_CHIMNEY.soot.z, y: FLOOR + 0.006, yaw: 0, size: FLUE_CHIMNEY.soot.size }]
       : id === 'smeltery' ? [{ x: 0, z: -SMELT_FOOT.z, y: FLOOR + 0.006, yaw: 0, size: SMELT_FOOT.size }]
       : id === 'crucible' ? [{ x: 0, z: -CRUCIBLE_POT.spill.z, y: FLOOR + 0.006, yaw: 0, size: CRUCIBLE_POT.spill.size }]
+      // Batch 18 step 2: the Strongroom's coffers, the Hammerdeep's anvils and the press beds stand at the back wall.
+      : STAND_BOSS[id] ? STAND_BOSS[id].map((p) => ({ x: p.x, z: p.z, y: FLOOR + 0.006, yaw: p.turn, size: p.size }))
       // Batch 9 fix 1c: the Ashvents' near piece is gone (its flat grates read as Kiln fire pits); its stacks stand on the far three.
       : (id === 'ashvents' ? [1, 2, 3] : [0, 1, 2, 3]).map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
     /** What stands up, where it is not on its floor piece (batch 17 steps 11k and 11q). */
     const upAt = id === 'flue' ? [{ ...lmAt[0], z: -FLUE_CHIMNEY.z, size: FLUE_CHIMNEY.size }] : lmAt;
-    const lm = landmarkMesh(id, lmAt);
+    const lm = landmarkMesh(id, lmAt, true);
     if (lm) {
       // No polygon offset here: at the boss room's camera it pulled the flat mouth over the feet rings 2.4 cm above it.
       (lm.mesh.material as THREE.MeshStandardMaterial).polygonOffset = false;
@@ -1517,7 +1520,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // Batch 9 step 1: the Smeltery's Colossus legs, with the molten river run back to the furnace and away east.
     const sm = id === 'crucible' ? solidMesh('crucibleBoss', [{ ...lmAt[0], z: -CRUCIBLE_POT.z, size: CRUCIBLE_POT.size }], !saver)
       : id === 'smeltery' ? solidMesh('smelteryBoss', lmAt, !saver)
-      : id === 'flue' || id === 'ashvents' ? solidMesh(id, upAt, !saver)
+      : id === 'flue' || id === 'ashvents' || STAND_BOSS[id] ? solidMesh(id, upAt, !saver)
       : solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
