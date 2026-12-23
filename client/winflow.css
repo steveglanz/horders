@@ -160,6 +160,8 @@ body.text-large #winflow :is(.wf-also, .wf-hp, .wf-fx) { font-size: 22px; }
   #winflow .wf-up { font-size: 19px; }
   #winflow { background: rgba(18, 12, 14, 0.9); }
   #winflow :is(.wf-line, .wf-moreitems) { display: none; }
+  /* Batch 16 step 5zzzn: a new Treasure under a worn piece that went up is named here too, while nothing else needs the room. */
+  #winflow.new-treasure:not(.full) .wf-moreitems { display: block; }
   #winflow :is(.wf-also, .wf-hp, .wf-fx) { font-size: 17px; }
   #winflow:is(.packed, .found-fx) .wf-ledger { display: none; }
   #winflow.found-fx.packed .wf-also { display: none; }
