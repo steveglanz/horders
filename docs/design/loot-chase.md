@@ -753,7 +753,7 @@ After section 32 the chest judged a Treasure's roll for its hero, while Equip be
 2. **Pieces are picked one at a time**, biggest gain first, each judged beside the ones already picked (`lootUpgrades`). Crit is shared by all six slots: judged apart, two pieces could both be taken for the same missing crit, or both for shedding the same spare crit, and leave the hero under 100%.
 3. **Salvage all keeps more, never less:** also any piece Equip best would put on.
 
-**Key wins** (`pastcaps`, AVG=1 MIX=1, 40 runs, seeds 1, 101, 201, 301, 401 and 501, each save from its own Keys; Emberwright saves, the only Key saves there are):
+**Key wins** (`pastcaps`, AVG=1 MIX=1, 40 runs, seeds 1, 101, 201, 301, 401 and 501, each save from its own Keys; all three saves are Emberwrights, no other class was tried):
 
 | Save | Crit | Before | After |
 |---|---|---|---|
@@ -764,7 +764,7 @@ After section 32 the chest judged a Treasure's roll for its hero, while Equip be
 
 "Before" is main with #1617 and #1618 in. The wins of one 40-run series lean on each other (each run wears what the last one paid), and 5 of the 18 series went the other way, so read it as "no worse, probably better". Keys may climb a little faster; the 20-hour run was not repeated. `tools/keyups.ts` still betters a worn slot in 500 of 500 Key wins on each of three saves.
 
-**The fight baseline did not move:** all 40 cells of the gate (seeds 1-6) came out identical to #1618's, so `tools/matrix-baseline.json` is unchanged. Its bots wear fixed gear files (8-67% crit) and only put on drops below tier 6 (`CHEST.bagEmbersFrom`), where nobody is near 100%.
+**The fight baseline did not move:** all 40 cells of the gate (seeds 1-6) came out identical to #1618's, so `tools/matrix-baseline.json` is unchanged. Its bots wear fixed gear files (5-87% crit) and only put on drops below tier 6 (`CHEST.bagEmbersFrom`), where nobody is near 100%.
 
 **Seen, unchanged:** when a higher-level piece goes on, the Forge levels it passes on can lift another spare a little further, so Equip best sometimes offers one more small swap after a press (0-3% of made-up four-piece chests).
 
