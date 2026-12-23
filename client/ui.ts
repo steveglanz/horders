@@ -2321,7 +2321,7 @@ export class Hud {
     }
     if (st === 'waits' && this.waitSaid !== w.encounter && !$('banner').classList.contains('show')) {
       this.waitSaid = w.encounter;
-      this.warn(LEAD_WORDS.waits.title, LEAD_WORDS.waits.sub);
+      this.warn(LEAD_WORDS.waits.title, this.fresh ? LEAD_WORDS.waits.sub : '');
     }
   }
 
