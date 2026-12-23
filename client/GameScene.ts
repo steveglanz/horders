@@ -2697,7 +2697,8 @@ export class GameScene extends Phaser.Scene {
         case 'relic':
           if (ev.hero !== w.acting) break;
           // 1.0 CP2: a Relic picked up (a short line), or the Spare Wick catching a fatal blow (the old Rising Draught's gold column).
-          if (ev.picked) { this.hud.ding(relicHpLine ? `${RELICS[ev.id].name} · ${relicHpLine.replace(/: .*$/, '')}` : RELICS[ev.id].name); break; }
+          // (Batch 17 step 11f: one with a health cost is named by the max-health line over the hero; both at once printed on each other.)
+          if (ev.picked) { if (!relicHpLine) this.hud.ding(RELICS[ev.id].name); break; }
           // CP4 Kiln Wash: a blow turned aside (a small line, like a Parry; it can come every 8 s).
           if (ev.id === 'kilnWash') {
             this.floatText(ev.x, ev.y - 34, 'Washed off', '#5fe0c8', 16);

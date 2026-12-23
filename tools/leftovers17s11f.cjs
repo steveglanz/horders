@@ -1,7 +1,7 @@
 // Batch 17 step 11f, small leftovers from the five hand-played places, in the real build on a phone:
 //   death  the boss falls with a gold ring up: no "stand in the gold circle!" chip and no route tag with her name over her last words
 //   ebb    a room cleared under "The Ebb!": the warning goes with it and the water lies still
-//   maxhp  a Spark that raises max health, then Spare Wick: "Max health <raised> → <now>: Spare Wick", and the Relic's pick-up line shows
+//   maxhp  a Spark that raises max health, then Spare Wick: "Max health <raised> → <now>: Spare Wick", and said once; a Relic with no health cost shows its pick-up line
 //   names  a hit's name or a boss's call that comes up under the buttons is moved off them, whole and on the screen
 // Usage: npm run build && node tools/leftovers17s11f.cjs [outDir]   (DIST=<dir> VIEWS=2d,3d SIZES=320x568,430x932 KINDS=...)
 const { chromium } = require('playwright');
@@ -114,12 +114,15 @@ async function one(b, view, size) {
           s.pick(0); await T.frames(3); const hp1 = Math.round(p.maxHp);
           w.choices = [{ id: 'relic', nextRank: 1, relic: 'spareWick' }]; await T.frames(3);
           s.pick(0); for (let i = 0; i < 200 && !/^Max/.test(s.maxHpNoteText); i++) await T.frames(1);
-          await T.frames(2); s.hud.ding = d;
-          return { hp0, hp1, hp2: Math.round(p.maxHp), line: s.maxHpNoteText, dings };
+          await T.frames(2); const hp2 = Math.round(p.maxHp), both = dings.length;
+          w.state = 'draft'; p.relicPick = true; w.choices = [{ id: 'relic', nextRank: 1, relic: 'looseLid' }]; p.relic = undefined; await T.frames(3);
+          s.pick(0); for (let i = 0; i < 200 && dings.length === both; i++) await T.frames(1);
+          s.hud.ding = d;
+          return { hp0, hp1, hp2, line: s.maxHpNoteText, both, dings };
         });
         await shot('maxhp');
         ok(r.hp1 === r.hp0 + 30 && r.line === `Max health ${r.hp1} → ${r.hp2}: Spare Wick`, `maxhp: ${JSON.stringify(r)}`);
-        ok(r.dings.some((q) => /^Spare Wick/.test(q)), 'maxhp: the Relic says its pick-up line');
+        ok(r.both === 0 && r.dings.length === 1, `maxhp: a Relic with no health cost says its pick-up line, Spare Wick is said once ${JSON.stringify(r.dings)}`);
       }
       if (kind === 'names') {
         await start({ dungeon: 'hammerdeep', cls: 'bulwark', party: ['lumen', 'duskblade', 'emberwright'].map((cls) => ({ cls, name: `${cls} (bot)` })), fillBots: 3 });
