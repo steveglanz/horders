@@ -35,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, BOT_WALK_STEP, WAY_NONE, WayMemo, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -244,9 +244,11 @@ export const HARDER = {
    * Glarewell t3, and `cls` is one class's own share of the hits on that tier: melee stand in every blow and take
    * HARDER.hit 2.2, so the Cutwick and the Bulwark fell most. Table: docs/design/fight-danger.md "Batch 17 step 1".
    * 22 Dec 2026 (step 1b): Foundry t3 the same way, `hit` 1.3 -> 1.1 with a melee share; the casual won 27 of 80 there.
+   * 23 Dec 2026 (step 11j): Foundry t4 had no row; the casual won 64 of 160. `hit` 0.9 with a melee share close to t3's (106 of 160
+   * with ENTRY_BOSS's t4 hits 0.57 -> 0.45). fight-danger.md "Batch 17 step 11j".
    */
   early: {
-    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } } },
+    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } }, 4: { foes: 1, hit: 0.9, cls: { duskblade: 0.55, bulwark: 0.7 } } },
     glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } } },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
     wrackline: { 5: { foes: 1.1, hit: 1.25 } },
@@ -748,6 +750,8 @@ export interface Enemy {
   lungeW: number;
   lungeD: number;
   lungeA: number;
+  /** Halls: where it was last heading round the walls (hallsWay), so it keeps to it. */
+  way: WayMemo;
   /** BOSS_RUSH: seconds her target has stayed out of her reach. */
   farT?: number;
   /** BOSS_RUSH: the length of the lane she showed (she rushes that far). */
@@ -1260,7 +1264,7 @@ export type SimEvent =
   | { type: 'plate'; x: number; y: number; hero: number }
   | { type: 'brittle'; x: number; y: number }
   | { type: 'slagGrip'; x: number; y: number; stacks: number }
-  | { type: 'interrupt'; x: number; y: number; name: string }
+  | { type: 'interrupt'; x: number; y: number; name: string; hero: number }
   /** The opening: a Quenched caster is staggered for `time` s (FIRST_DELVE.stagger). */
   | { type: 'staggered'; x: number; y: number; time: number }
   /** The opening's fight 1: an action-bar slot lit mid-fight (FIRST_DELVE.midFire: Combustion at half her health). */
@@ -2248,7 +2252,7 @@ export class World {
       alive: false, kind: 'ashling' as EnemyKind, def: ENEMIES.ashling,
       x: 0, y: 0, px: 0, py: 0, hp: 0, maxHp: 0, touchCd: 0, orbitCd: 0,
       burnDps: 0, burnT: 0, woundT: 0, flash: 0, abilityT: 0, spawnedAt: 0,
-      castId: '', castName: '', castT: 0, castDur: 0, interruptible: false, stunT: 0, aux: 0, aux2: 0, ward: 0, warded: false, named: -1, affix: 0, lungeT: 0, lungeW: 0, lungeD: 0, lungeA: 0, swingT: 0, swingA: 0,
+      castId: '', castName: '', castT: 0, castDur: 0, interruptible: false, stunT: 0, aux: 0, aux2: 0, ward: 0, warded: false, named: -1, affix: 0, lungeT: 0, lungeW: 0, lungeD: 0, lungeA: 0, way: { to: WAY_NONE }, swingT: 0, swingA: 0,
     }));
     this.orbs = pool(CAP.orbs, () => ({ alive: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, life: 0, target: -1, dmg: 0, owner: 0, pierce: 0, lastHit: -1 }));
     this.gems = pool(CAP.gems, () => ({ alive: false, x: 0, y: 0, px: 0, py: 0, value: 0, pulled: false }));
@@ -5652,6 +5656,7 @@ export class World {
     e.lungeW = 0;
     e.lungeD = 0;
     e.lungeA = 0;
+    e.way.to = WAY_NONE;
     e.ward = 0;
     e.warded = false;
     e.restCalm = 0;
@@ -6438,7 +6443,7 @@ export class World {
     const t = this.interruptTarget();
     if (t >= 0) {
       const e = this.enemies[t];
-      this.events.push({ type: 'interrupt', x: e.x, y: e.y, name: e.castName });
+      this.events.push({ type: 'interrupt', x: e.x, y: e.y, name: e.castName, hero: this.acting });
       p.interrupts = (p.interrupts ?? 0) + 1;
       this.cancelCast(t);
       e.stunT = 2;
@@ -6463,7 +6468,7 @@ export class World {
           const n = this.interruptTarget();
           if (n < 0) break;
           const o = this.enemies[n];
-          this.events.push({ type: 'interrupt', x: o.x, y: o.y, name: o.castName });
+          this.events.push({ type: 'interrupt', x: o.x, y: o.y, name: o.castName, hero: this.acting });
           p.interrupts = (p.interrupts ?? 0) + 1;
           this.cancelCast(n);
           o.stunT = 2;
@@ -8492,7 +8497,8 @@ export class World {
       // Phase 18 Halls: a foe that can't walk straight at its hero heads round the wall, room to room.
       let roundWall = false;
       if (this.hallsOn) {
-        const wp = hallsWay(this.halls!, e.x, e.y, p.x, p.y);
+        e.way.r = e.def.radius;
+        const wp = hallsWay(this.halls!, e.x, e.y, p.x, p.y, BOT_WALK_STEP, false, e.way);
         if (wp.x !== p.x || wp.y !== p.y) {
           const wx = wp.x - e.x, wy = wp.y - e.y, wd = dhypot(wx, wy) || 1;
           mx = (wx / wd) * speed;
@@ -15541,7 +15547,9 @@ export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
  * Slagbinder ~400-500, the rest ~200-400. So his health is sized for a party without one and an Emberwright brings the rest.
  */
 export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>>; lead?: Partial<Record<ClassId, number>>; leadHit?: Partial<Record<ClassId, number>> }>>> = {
-  foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.1 } } },
+  // Batch 17 step 11j (23 Dec 2026): Foundry t4 hit 0.57 -> 0.45 (t3 has 0.41); 33 of the casual's 96 losses came in her fight.
+  // Lumen health 1.1 -> 1.2: softer hits cut her fight to 56 s on the gate's six seeds (65 s on 24); now 79 and 73 s.
+  foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.45, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.2 } } },
   // Batch 17 step 1b (22 Dec 2026): t4 hit 0.67 -> 0.45. Between t3's 0.35 and t5's 0.5 it was a spike: 35 of the casual's
   // 38 losses in 80 runs came at the Glass Heir. Table: docs/design/fight-danger.md "Batch 17 step 1b".
   glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },

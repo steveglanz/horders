@@ -905,6 +905,45 @@ files (`hero-t8` to `hero-t10`) is lost by everyone, but no such hero can open t
 
 Logs, probes and the matched heroes: project files horders/classes/batch17-step3/.
 
+## Batch 17 step 11j (23 Dec 2026): Foundry tier 4 for a player's hands
+
+Same tool and settings as steps 1 and 1b (casual, client Omens and Heat, week 2972), on hero-t4, with the named foe
+(11g) and the moved ember (batch 16 step 5zzzi) in. Those two did not make it fair: the casual still won 29 of 80 on
+seeds 1-16.
+
+**What fells the casual.** 96 losses in 160 runs: 52 at room 2's door guard (Twin Jugs and Glass Warden), 33 at the Dowager
+Bellows, 11 elsewhere. The Cutwick won 5 of 32 and the Bulwark 9. Tier 4 had no `HARDER.early` row, so melee took their full x2.2.
+
+**Tries**, casual wins of 80, seeds 1-16 (her hits = `ENTRY_BOSS` hit, 0.57 before):
+
+| Change | wins |
+|---|---|
+| before | 29 |
+| Cutwick x0.55, Bulwark x0.75 only | 38 |
+| all hits x0.85, Cutwick x0.6, Bulwark x0.8 | 43 |
+| the same, her hits 0.45 | 52 |
+| **all hits x0.9, Cutwick x0.55, Bulwark x0.7, her hits 0.45** | **51** |
+| the same at x0.85 | 55 (66 on seeds 17-32: over the 80% line) |
+
+**Design call (Steve may veto):** the bold row, plus the Lumen's share of the boss's health 1.1 -> 1.2. Softer hits had
+shortened her fight to 56 s on the gate's six seeds, under the 60 s floor (65 s on 24 seeds). Foe health, foe counts and
+every other tier are unchanged.
+
+**After**, casual wins of 32 (seeds 1-16 picked the numbers; 17-32 are fresh):
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| before | 9 | 5 | 16 | 19 | 15 | 64 of 160 (40%) |
+| now | 21 | 22 | 20 | 19 | 24 | **106 (66%)** |
+
+- **Average bot**, seeds 1-16: 80 of 80 before and after.
+- **Bosses**, matrix sweep: Bulwark 81 -> 72 s, Cutwick 74, Emberwright 71, Slagbinder 79 -> 81 (seeds 1-12); Lumen
+  68 -> 73 (seeds 1-24). All five inside 60-90 s.
+- The Foundry gate passes on the old baseline.
+
+**Still true:** the Lumen gains nothing. Most of its losses are in the rooms, not at the boss. The casual is a model, not a
+person. Not measured for it: Foundry t5 and up, Glarewell t5 and up.
+
 ## Batch 17 step 11m (23 Dec 2026): raid bosses for the hero a player brings
 
 Raid doors open at levels 15-18, and a hero of that level holds tier 15, so that is where a player first meets them.

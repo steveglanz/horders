@@ -5,6 +5,7 @@ import { COURT_TAUNTS } from '../sim/content/court';
 import { KILN_TAUNTS } from '../sim/content/kilnmother';
 import { BOSS_VERSION, ENCOUNTERS, bossTrickTitle } from '../sim/content/dungeon';
 import { BOSS_BRIEFS, SHORT_TIP, SHORT_TITLE } from '../client/shorttips';
+import { GLUT_LINES, ROLE_BRIEF } from '../client/herowords';
 
 const items = [
   // The Kiln Mother's lines are printed but not judged (KILN=1 judges them too): three were cut on main before this step.
@@ -17,6 +18,11 @@ const items = [
     const name = SHORT_TITLE[b.boss] ?? ENCOUNTERS[b.boss].name;
     const titles = b.ver ? [bossTrickTitle(BOSS_VERSION[b.boss].v[b.ver]), ...(b.boss === 'kilnMother' && b.ver === 'cataclysm' ? [name] : [])] : [name];
     return titles.map((title) => ({ title, text: SHORT_TIP[b.tip], brief: true, full: b.tip }));
+  }),
+  // Batch 17 step 11n: and the lines only one role or class gets.
+  ...[...Object.entries(ROLE_BRIEF).flatMap(([id, by]) => Object.values(by).map((text) => ({ id, text }))), ...GLUT_LINES.map((text) => ({ id: 'vorhulm', text }))].map(({ id, text }) => {
+    const boss = id as keyof typeof ENCOUNTERS;
+    return { title: SHORT_TITLE[boss] ?? ENCOUNTERS[boss].name, text, brief: true, full: ENCOUNTERS[boss].tip };
   }),
 ];
 console.log(JSON.stringify(items));

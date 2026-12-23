@@ -5,7 +5,8 @@
  * (docs/design/first-sight.md "Batch 17 step 11e").
  */
 import type { World } from '../sim/world';
-import { roleOf } from '../sim/content/dungeon';
+import { ENCOUNTERS, roleOf, type EncounterId } from '../sim/content/dungeon';
+import { SHORT_TIP } from './shorttips';
 
 /** A fill bot's name without "(bot)" (as client/icons.ts botName; kept here so tests can load this without the DOM). */
 const shown = (name: string): string => name.replace(/ \(bot\)$/, '');
@@ -48,6 +49,43 @@ export function partyHitLine(w: World): string {
 /** One-line boss briefs that a tank or a healer can't follow as written: theirs instead (the rest read SHORT_TIP). */
 export const ROLE_BRIEF: Record<string, Partial<Record<'tank' | 'healer' | 'damage', string>>> = {
   ondrel: { tank: 'Turn him away from your party.' },
-  grandmotherSlag: { tank: 'Hold her, and dodge the red lanes.', damage: 'Hit her, and dodge the red lanes.' },
+  // Batch 17 step 11n: her red lanes come only in phase 2 of one version; her Slaglings come from the start.
+  grandmotherSlag: { tank: 'Hold her and her Slaglings.', damage: 'Slaglings first, then her.' },
   colossus: { tank: 'Keep his plated front on you.' },
 };
+
+/** Uncle Glut's briefs (tools/tauntfit.cjs fits each). */
+const gorgeLine = (skill: string) => `${skill} his Gorge, or he heals.`;
+const GLUT_HEALER = 'Heal your tank: he bites hard.', GLUT_DAMAGE = 'Hit him, and step off red marks.';
+export const GLUT_LINES = [gorgeLine('Shield Toss'), GLUT_HEALER, GLUT_DAMAGE];
+
+/** Uncle Glut's brief: only a hero whose skill stops a boss in a party (World.canStop) is told to stop his Gorge. */
+export function glutBrief(w: World): string {
+  if (w.unlocked(3) && (w.classDef.kick || w.heroes.length === 1)) return gorgeLine(w.abilities[3].name);
+  return myRole(w) === 'healer' ? GLUT_HEALER : GLUT_DAMAGE;
+}
+
+/**
+ * The one line a boss's arrival shows this hero (batch 17 step 11n): their role's own where the shared line isn't for
+ * them. A version with its own opening line (SHORT_TIP) keeps it.
+ */
+export function bossBrief(w: World, id: EncounterId, tip: string): string | undefined {
+  if (id === 'vorhulm') return glutBrief(w);
+  const shared = SHORT_TIP[tip] === SHORT_TIP[ENCOUNTERS[id].tip];
+  return (shared ? ROLE_BRIEF[id]?.[myRole(w)] : undefined) ?? SHORT_TIP[tip];
+}
+
+/** The Colossus winds up his Wheel: he picks whoever hurt him most, never a tank, then turns back to his target. */
+export function wheelLine(w: World): string {
+  if (myRole(w) !== 'tank') return 'He may turn on you: step out of the red';
+  return w.bossTarget === w.acting ? 'He turns on a friend, then back to you' : 'He turns on a friend, not on you';
+}
+/** The banner of the phase that starts his Wheels (a small phone shows only the first sentence). */
+export function wheelPhaseLine(w: World): string {
+  return myRole(w) === 'tank' ? 'He turns on whoever hurts him most, never on you. Hold him: he turns back' : 'If he turns on you, step out of the red. He picks whoever hurts him most';
+}
+
+/** The big word when a cast is stopped: "Quenched!" is yours; a friend's names them (batch 17 step 11n). */
+export function quenchedWord(w: World, by: number): string {
+  return by === w.acting ? 'Quenched!' : `${shown(w.heroes[by].name)} Quenched!`;
+}
