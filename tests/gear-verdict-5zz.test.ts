@@ -62,4 +62,21 @@ describe('one gear verdict (5zz part 2)', () => {
     equip(h, 't');
     expect(chestPick(rewards([], { treasures: [note] }), h).up).toBe('Your gloves go up: iLvl 27 to 33');
   });
+
+  // Batch 16 step 5zzzg: the Dowager's Shawl is a chest piece by definition, but a Mythic ring can become it.
+  it('a Treasure in a foreign slot is named by the slot it sits in, and is spare only when it is not worn', () => {
+    const h = newHero();
+    h.inventory = [];
+    h.equipped = {};
+    h.inventory.push(item('c', 'chest', 54), item('r', 'ring', 60), item('t', 'ring', 54, { treasure: 'dowagersShawl', name: "The Dowager's Shawl" }));
+    equip(h, 'c');
+    equip(h, 't');
+    const up = { treasure: 'dowagersShawl' as const, rank: 2, ilvl: [53, 54] as [number, number] };
+    const worn = chestPick(rewards([], { treasures: [up] }), h);
+    expect(worn).toMatchObject({ kind: 'Treasure ring', icon: 'ring', name: "The Dowager's Shawl", up: 'Your ring goes up: iLvl 53 to 54' });
+    const ranked = chestPick(rewards([], { treasures: [{ treasure: 'dowagersShawl', rank: 2 }] }), h);
+    expect(ranked).toMatchObject({ kind: 'Treasure ring', icon: 'ring' });
+    equip(h, 'r');
+    expect(chestPick(rewards([], { treasures: [up] }), h).up).toBe('Your spare ring goes up: iLvl 53 to 54 (you wear 60)');
+  });
 });

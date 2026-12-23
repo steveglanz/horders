@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { World, SLAG } from '../sim/world';
+import { World, SLAG, TOGETHER } from '../sim/world';
+import { soakFor } from '../sim/bot';
 import { DUNGEONS, partyBlocker, rollRoute } from '../sim/content/dungeon';
 import { applySnapshot, snapshot } from '../sim/netsync';
 
@@ -14,6 +15,9 @@ type Inner = {
   bossIndex: number;
   raidStart: number;
   raidVentT: number;
+  marksT: number;
+  ladleT: number;
+  addTelegraph(shape: string, x: number, y: number, r: number, angle: number, arc: number, dur: number, dmg: number, kind: string, owner: number): void;
 };
 
 /** Four Emberwrights in the Crucible with Grandmother Slag beside them and no other foes. */
@@ -159,5 +163,44 @@ describe('the raid: Grandmother Slag in the Crucible (C3)', () => {
     expect(w.summary().shadowDamage).toBeGreaterThan(0);
     for (let n = 0; n < 30; n++) w.step([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }, { x: 0, y: 0 }]);
     expect(w.summary().shadowTime).toBe(1);
+  });
+
+  it('starts no Cinder Marks and no vents while a gold circle is up (batch 17 step 3)', () => {
+    const { w, inner, b } = raid();
+    const e = w.enemies[b];
+    e.hp = e.maxHp * 0.3;
+    const gold = () => w.telegraphs.filter((t) => t.alive && t.kind === 'soak');
+    inner.addTelegraph('circle', 0, 0, TOGETHER.stack.r, 0, 0, TOGETHER.stack.show, 0, 'soak', TOGETHER.ringOwner);
+    inner.ladleT = 60;
+    inner.marksT = 0;
+    inner.raidVentT = 5;
+    inner.slagClock(0.01);
+    expect(e.castId).toBe('');
+    inner.raidVentT = 0;
+    inner.slagClock(0.01);
+    expect(gold()).toHaveLength(1);
+    // The ring lands: the held Marks come at once.
+    for (const t of gold()) t.alive = false;
+    inner.raidVentT = 5;
+    inner.slagClock(0.01);
+    expect(e.castId).toBe('scatter');
+  });
+
+  it('Fill bots take both vents and leave a person who tanks on her (batch 17 step 3)', () => {
+    const w = new World({ seed: 5, dungeon: 'crucible', omens: [], cls: 'bulwark', party: [{ cls: 'lumen' }, { cls: 'emberwright' }, { cls: 'duskblade' }], fillBots: 3 });
+    const inner = w as unknown as Inner;
+    for (const e of w.enemies) e.alive = false;
+    for (const x of [-220, 220]) inner.addTelegraph('circle', x, 0, SLAG.ventRadius, 0, 0, 4, 70, 'soak', -2);
+    // The Bulwark stands nearest the left vent; the bots are farther off.
+    [[-100, 0], [300, 200], [300, -200], [250, 0]].forEach(([x, y], k) => { w.heroData(k).player.x = x; w.heroData(k).player.y = y; });
+    const taken = () => [1, 2, 3].map((k) => { inner.use(k); const t = soakFor(w)!; inner.use(0); return Math.sign(t.x); });
+    expect(new Set(taken())).toEqual(new Set([-1, 1]));
+    // With one bot left standing, the tank is needed again.
+    w.heroData(2).player.hp = 0;
+    w.heroData(3).player.hp = 0;
+    inner.use(1);
+    expect(soakFor(w)!.x).toBe(220);
+    inner.use(0);
+    expect(soakFor(w)!.x).toBe(-220);
   });
 });

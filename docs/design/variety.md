@@ -1792,7 +1792,7 @@ The band, for every solo place at its entry tier and the two after it: average-s
 | Place | Tier | foes | hit |
 |---|---|---|---|
 | Foundry | 2 | 1.3 | 1.4 (22 Dec: 1.15, Cutwick x0.6, Bulwark x0.8, fight-danger.md "Batch 17 step 1") |
-| Foundry | 3 | 1.2 | 1.3 |
+| Foundry | 3 | 1.2 | 1.3 (22 Dec: 1.1, Cutwick x0.55, Bulwark x0.75, fight-danger.md "Batch 17 step 1b") |
 | Glarewell | 3 | 1.3 | 1.5 (22 Dec: 1.2, Cutwick x0.6) |
 | Coldmarrow | 4 | 1.15 | 1.3 |
 | Wrackline | 5 | 1.1 | 1.25 |
