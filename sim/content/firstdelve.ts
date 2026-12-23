@@ -167,6 +167,8 @@ export const OPENING_LINES = {
   quenchKeys: (name: string, key: string) => `A blue bar is a cast. Press ${key} for ${name}, the blue button, ${QUENCH_DOES(name)}.`,
   /** The first Spark draft (batch 4 step 4): what a Spark is, in place of the level line. */
   draft: 'Sparks are power-ups for this delve. Pick one.',
+  /** Batch 16 step 5zzzs: the same over a "Catch two Sparks" screen, which said "Pick one." under it. */
+  draftTwo: 'Sparks are power-ups for this delve. Pick two.',
   /** Under it, lit, on the first draft only: the kid never held a card, so never read its details. */
   draftHold: 'Hold a card to read more about it.',
   draftHover: 'Point at a card to read more about it.',

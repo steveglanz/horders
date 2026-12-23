@@ -745,3 +745,20 @@ Checks: `npm run build && node tools/smallthings5zzzl.cjs <out>` (`KINDS=quench,
 | "A group set: it does nothing solo" on a solo hero's helm (veteran) | The three group sets' first bonus really needs an ally | It says where it works: "Works in a party only: friends or bots." |
 
 The Key sheet's Omens, icons with no names, came after the pixel icons (#1575): a tap on "8 Omens ›" lists each one's name and what to do ([keys.md](keys.md); check `tools/omennames5zzzl.cjs`).
+
+## Batch 16 step 5zzzs (23 Dec 2026): small things from the 5zzzm panel
+
+Check: `npm run build && node tools/smallthings5zzzs.cjs <out>` (320x568 with Large text and 430x932, about a minute; main fails every kind but `signs`) and `tests/smallthings-5zzzs.test.ts`. The words are open to Steve's veto.
+
+| What the testers saw | Now |
+|---|---|
+| The cast bar said "tap Shield Toss!" with 10 s left on it | "Ground Pound · Shield Toss in 10 s", or "needs 20 Resolve"; "tap" only when a tap fires |
+| A worn piece's Forge sheet had a heading, "Equipped · Gear score 16.8", with nothing under it | One plain line, "Your gear score", 16.8 |
+| An amulet's sheet gave Temper two meanings | An amulet says only what its own Temper does (its skill buff); other pieces keep the line on stats |
+| Settings, How to play: four fights, a talent, a loot bag | Two big fights, then the boss; Sparks; gear is yours to keep, win or lose |
+| A new player's "Catch two Sparks" with "Pick one." under it | "Pick two." there, "Pick one." on a single one |
+| "Took Conflagration" over the open Map at 320 | No banner speaks over the open Map, as the big mid-screen words already didn't |
+| "Max health 1029 → 823" over the Sealed Jar's odds | The words stand clear of the jar's sign, 2D and 3D |
+| "Reviving 3.7" cut at the screen's edge | It slides in until it is whole, 2D and 3D |
+| "none better", then "Gear score +0.4" on the same piece in Bags | The piece is tagged "Higher iLvl, weaker stats" on the end screen, and Bags adds "gear score counts iLvl only" |
+| Town signs 26 px tall at 320 | No change: the board is 26 px, but it answers a tap over 52 px (61 px at 430), more than the 44 a thumb needs. The tester read the board's size |
