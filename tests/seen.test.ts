@@ -141,12 +141,13 @@ describe('Phase 15 Y4: the Seen log', () => {
     expect(metIn(w)).not.toContain('kiln:wave:pincer');
   });
 
-  it('the end screen\'s run shape lists the route\'s wave shapes', () => {
+  it('the end screen\'s run shape lists the wave shapes the run met, never ones it only rolled', () => {
     WAVES.force = 'pincer';
     try {
       const w = new World({ seed: 6, dungeon: 'kiln', tier: 3, omens: [], cls: 'emberwright' });
-      const chip = runShape(w).find((c) => c.kind === 'wave');
-      expect(chip?.label).toMatch(/^Foes came: from both sides( x\d)?$/);
+      expect(runShape(w).some((c) => c.kind === 'wave')).toBe(false);
+      w.wavesMet = WAVE_BIT.pincer;
+      expect(runShape(w).find((c) => c.kind === 'wave')?.label).toBe('Foes came: from both sides');
     } finally {
       WAVES.force = '';
     }

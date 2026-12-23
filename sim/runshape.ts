@@ -1,17 +1,20 @@
 /**
  * Phase 14 X4 (docs/design/roadmap.md, "This run's shape"): what this run rolled, for the run
  * summary (host and guests). It only reads the World (no rng, no state changes), so it is safe
- * to call at any time on the host or a guest. Marks (X2) come from World.namedPlan() and arena
- * events (X3) from World.arenaEventAt().
+ * to call at any time on the host or a guest.
+ *
+ * Batch 17 step 11d: floors, the tough foe, hazards and wave shapes are read from what the run MET (World.floorsMet,
+ * namedMet, arenaEventsMet, wavesMet), never from the route's rolls (layoutAt, namedPlan, arenaEventAt, waveShapeAt):
+ * a Halls map plays its own packs, so those rolls named dangers that never happened.
  */
 import { ENCOUNTERS, type EncounterId } from './content/dungeon';
 import { ENEMIES } from './content/enemies';
 import { HEATS, type HeatId } from './content/heat';
-import { AFFIX_TIP } from './content/named';
+import { AFFIXES, AFFIX_TIP } from './content/named';
 import { RELICS } from './content/relics';
 import { OMENS } from './content/omens';
 import { dareLootLine } from './content/dares';
-import { NEW_FOES, NEW_FOE_BIT, STIR_BIT, STIR_IDS, STIR_INFO, WAVE_SHAPE_INFO, type ArenaEventId, type LayoutId, type WaveShape, type World } from './world';
+import { ARENA_EVENT_INFO, ARENA_EVENT_ORDER, NEW_FOES, NEW_FOE_BIT, STIR_BIT, STIR_IDS, STIR_INFO, WAVE_SHAPE_INFO, floorsIn, wavesIn, type ArenaEventId, type LayoutId, type WaveShape, type World } from './world';
 
 export type ShapeKind = 'route' | 'door' | 'relic' | 'floor' | 'mark' | 'event' | 'wave' | 'stir' | 'foe' | 'boss' | 'echo' | 'heat' | 'dare';
 export interface ShapeChip {
@@ -101,51 +104,36 @@ export function runShape(w: World): ShapeChip[] {
     out.push({ kind: 'dare', label: `Dares: ${w.dares.length} (${dareLootLine(w.dares.length)})`, tip: `You dared ${w.dares.map((o) => OMENS[o].name).join(', ')}, for ${dareLootLine(w.dares.length)}` });
   }
 
-  const floors: string[] = [];
-  const count: Partial<Record<LayoutId, number>> = {};
-  for (const f of fights) {
-    const l = w.layoutAt(f.k, f.id);
-    if (l === 'open') continue;
-    count[l] = (count[l] ?? 0) + 1;
-    floors.push(`${name(f.id)}: ${FLOOR_NAME[l][1].toLowerCase()}`);
-  }
-  const kinds = (Object.keys(count) as Exclude<LayoutId, 'open'>[]);
-  if (kinds.length) {
-    out.push({ kind: 'floor', label: `Floors: ${kinds.map((l) => `${count[l]} ${FLOOR_NAME[l][0]}`).join(', ')}`, tip: floors.join('. ') });
-  }
-
-  const plan = w.namedPlan();
-  if (plan) {
-    const at = w.route[plan.at];
-    out.push({ kind: 'mark', label: `Tough foe: ${plan.affix}, ${AFFIX_SHORT[plan.affix]}`, tip: `${at ? `${name(at)}: ` : ''}${AFFIX_TIP[plan.affix]}` });
+  /** The fight in a map's room (`floorsMet`), else at a route slot. */
+  const fightIn = (at: number) => {
+    const here = w.halls?.packs.filter((p) => p.room === at && !p.skipped && p.state !== 'asleep');
+    const id = here ? (here.find((p) => p.main) ?? here[0])?.enc : w.route[at];
+    return id ? `${name(id)}: ` : '';
+  };
+  const floors = floorsIn(w.floorsMet);
+  if (floors.length) {
+    const kinds = [...new Set(floors.map((f) => f.id))];
+    out.push({
+      kind: 'floor',
+      label: `Floors: ${kinds.map((l) => `${floors.filter((f) => f.id === l).length} ${FLOOR_NAME[l][0]}`).join(', ')}`,
+      tip: floors.map((f) => `${fightIn(f.at)}${FLOOR_NAME[f.id][1].toLowerCase()}`).join('. '),
+    });
   }
 
-  const evs: string[] = [];
-  const n: Partial<Record<ArenaEventId, number>> = {};
-  for (const f of fights) {
-    const e = w.arenaEventAt(f.k, f.id);
-    if (!e) continue;
-    n[e] = (n[e] ?? 0) + 1;
-    evs.push(`${name(f.id)}: ${EVENT_NAME[e].toLowerCase()}`);
-  }
-  const ids = Object.keys(n) as ArenaEventId[];
-  if (ids.length) {
-    out.push({ kind: 'event', label: `Hazards: ${ids.map((e) => `${EVENT_NAME[e]}${n[e]! > 1 ? ` x${n[e]}` : ''}`).join(', ')}`, tip: evs.join('. ') });
+  const affix = AFFIXES[w.namedMet];
+  if (affix) {
+    // The plan's slot is where it spawned (a stir moves it there); on a map that is the main-path pack of that slot.
+    const slot = w.namedPlan()?.at ?? -1;
+    const at = w.halls ? w.halls.packs.find((p) => p.main && p.slot === slot && !p.skipped)?.enc : w.route[slot];
+    out.push({ kind: 'mark', label: `Tough foe: ${affix}, ${AFFIX_SHORT[affix]}`, tip: `${at ? `${name(at)}: ` : ''}${AFFIX_TIP[affix]}` });
   }
 
-  // Phase 15 Y1: wave shapes other than the usual arc, as the route rolls them (like the events above).
-  const ws: string[] = [];
-  const wn: Partial<Record<Exclude<WaveShape, 'arc'>, number>> = {};
-  for (const f of fights) {
-    const v = w.waveShapeAt(f.k, f.id);
-    if (v === 'arc') continue;
-    wn[v] = (wn[v] ?? 0) + 1;
-    ws.push(`${name(f.id)}: ${WAVE_SHAPE_INFO[v].name.toLowerCase()}`);
-  }
-  const wids = Object.keys(wn) as Exclude<WaveShape, 'arc'>[];
-  if (wids.length) {
-    out.push({ kind: 'wave', label: `Foes came: ${wids.map((v) => `${WAVE_PLAIN[v]}${wn[v]! > 1 ? ` x${wn[v]}` : ''}`).join(', ')}`, tip: ws.join('. ') });
-  }
+  const evs = ARENA_EVENT_ORDER.filter((_, k) => w.arenaEventsMet & (1 << k));
+  if (evs.length) out.push({ kind: 'event', label: `Hazards: ${evs.map((e) => EVENT_NAME[e]).join(', ')}`, tip: evs.map((e) => ARENA_EVENT_INFO[e].tip).join(' ') });
+
+  // Phase 15 Y1: wave shapes other than the usual arc.
+  const waves = wavesIn(w.wavesMet);
+  if (waves.length) out.push({ kind: 'wave', label: `Foes came: ${waves.map((v) => WAVE_PLAIN[v]).join(', ')}`, tip: waves.map((v) => WAVE_SHAPE_INFO[v].tip).join(' ') });
 
   // Phase 15 Y10: how the dungeon stirred this run, after clean fights (decided as the run goes, so it reads what happened).
   const stirred = STIR_IDS.filter((v) => w.stirsMet & STIR_BIT[v]);

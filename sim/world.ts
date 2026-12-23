@@ -1837,6 +1837,11 @@ export class World {
   arenaEventsMet = 0;
   /** Phase 15 Y4: the named foe's affix index once it has spawned this delve (-1 before), for the Seen log. */
   namedMet = -1;
+  /**
+   * Batch 17 step 11d: the floors this delve's fights really had, two bits a place (FLOOR_ORDER's index + 1; a map's room,
+   * else the route slot). Stones and lava count when a fight starts on them, vents once one flares; never the boss's floor.
+   */
+  floorsMet = 0;
   /** Maelra's steam vents (empty in other fights). */
   vents: { x: number; y: number; r: number }[] = [];
   /** Maelra's Temper stacks: each cuts her damage taken. */
@@ -4449,6 +4454,8 @@ export class World {
     }
     // C2: the delve's named elite still hides in one of the main-path fights (namedAt is a route slot).
     if (pk.main) this.rollNamed(firstElite);
+    if (this.stones.some((c) => roomGap(m.rooms[pk.room], c.x, c.y) > 0)) this.noteFloor(pk.room, 'pillars');
+    if (this.lava.some((c) => c.room === pk.room)) this.noteFloor(pk.room, 'channel');
     const vents = m.vents.filter((v) => v.room === pk.room);
     if (vents.length && !this.flareVents.length) { this.flareT = LAYOUT.ventFirst; this.flareK = 0; }
     for (const v of vents) if (!this.flareVents.some((f) => f.x === v.x && f.y === v.y)) this.flareVents.push({ x: v.x, y: v.y });
@@ -5097,6 +5104,7 @@ export class World {
     this.layout = this.layoutAt(this.encounter, id);
     const turn = ((h >>> 8) % 360) * (Math.PI / 180);
     this.layBoss(this.layout, turn);
+    if (this.layout === 'pillars' || this.layout === 'channel') this.noteFloor(this.encounter, this.layout);
     this.events.push({ type: 'layout', id: this.layout });
   }
 
@@ -5333,6 +5341,11 @@ export class World {
     }
   }
 
+  /** Batch 17 step 11d: records a floor in `floorsMet`. */
+  private noteFloor(at: number, l: Exclude<LayoutId, 'open'>): void {
+    this.floorsMet |= (FLOOR_ORDER.indexOf(l) + 1) << (at * 2);
+  }
+
   /** V2: lava burns whoever stands in it; Kiln vents flare in turn. */
   private layoutClock(dt: number): void {
     const at = this.acting;
@@ -5355,6 +5368,8 @@ export class World {
         this.flareK++;
         this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, LAYOUT.ventCast, LAYOUT.ventDamage, 'hit', -1, 'a flaring vent'); // scaled by tier as it lands
         this.events.push({ type: 'ventFlare', x: v.x, y: v.y });
+        if (this.hallsOn) this.noteFloor(this.halls!.vents.find((o) => o.x === v.x && o.y === v.y)!.room, 'vents');
+        else if (this.layoutRolls(this.route[this.encounter])) this.noteFloor(this.encounter, 'vents');
         // Vent-Fed: an Emberwright close to the flare, but outside its circle, feeds on it.
         for (let k = 0; k < this.heroes.length; k++) {
           const q = this.heroPlayer(k);
@@ -14959,6 +14974,14 @@ export const GLARE = {
 /** Drowned Foundry tuning. */
 /** V2 (variety): arena layouts. */
 export type LayoutId = 'open' | 'pillars' | 'channel' | 'vents';
+/** World.floorsMet's order. */
+const FLOOR_ORDER = ['pillars', 'channel', 'vents'] as const;
+/** Batch 17 step 11d: the floors a `floorsMet` mask holds, each with its place (a map's room, else the route slot). */
+export const floorsIn = (mask: number): { at: number; id: Exclude<LayoutId, 'open'> }[] => {
+  const out: { at: number; id: Exclude<LayoutId, 'open'> }[] = [];
+  for (let at = 0; at < 16; at++) { const v = (mask >>> (at * 2)) & 3; if (v) out.push({ at, id: FLOOR_ORDER[v - 1] }); }
+  return out;
+};
 /** The layouts each dungeon's fights roll from (open is listed twice in the Kiln, so it stays the most common). */
 export const LAYOUTS: Partial<Record<DungeonId, LayoutId[]>> = {
   kiln: ['open', 'open', 'pillars', 'channel', 'vents'],
