@@ -23,6 +23,7 @@ import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
+import { inside, insideChip, SWALLOW_BANNER } from './inside';
 import { BANNER_WAIT, speaker, type Voice, emberLine, hearthLine } from './onemsg';
 import { display } from './settings';
 import { audio } from './audio';
@@ -503,7 +504,9 @@ export class Hud {
     const banUp = ban.classList.contains('show');
     const popUp = !!pop && !pop.hidden, order = popUp && pop.className !== '' && !pop.classList.contains('cheer');
     const cv = this.coach.voice;
-    const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || !!this.ember?.holding || (!!this.hearth && this.hearth.heat <= 0), banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
+    // Batch 17 step 11l: inside Uncle Glut you can only wait, so nothing else gives an order (the chip once the banner has gone).
+    const held = fight && inside(w);
+    const say: Voice | undefined = held ? (banUp && this.bannerCur?.title === SWALLOW_BANNER.inside.title ? 'warn' : 'order') : fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || !!this.ember?.holding || (!!this.hearth && this.hearth.heat <= 0), banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
     this.speaking = say;
     // Batch 16 step 5zzt (small phone, 5zzr panel: "Two doors: pick one" printed over "Took Conflagration"): between
     // fights too, a banner waits for a big mid-screen order. One that is already fading goes at once.
@@ -792,7 +795,10 @@ export class Hud {
     // what a skill costs from, and Overheat names what doubles (WORD_LINES.heat: "From 80, your fire hits twice as hard").
     const how = w.time >= this.heatHowAt && w.time - this.heatHowAt < HEAT_HOW_TIME;
     setHtml($('heatText'), `<span>${w.classDef.resource}<i>${how ? (this.ember?.holding ? HEAT_BAR_HELD : HEAT_BAR_HOW) : w.overheated ? 'fire hits ×2!' : heatBarLine(w.classDef.resource)}</i></span><b>${Math.floor(p.heat)}</b>`);
-    const kick = w.interruptTarget() >= 0;
+    // Batch 17 step 11l: inside Uncle Glut no button works, so none looks ready.
+    const shut = inside(w);
+    const kick = !shut && w.interruptTarget() >= 0;
+    for (const b of [...this.abButtons, ...(this.rollButton ? [this.rollButton] : [])]) b.classList.toggle('shut', shut);
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
       const cd = i === 1 && p.blinkCharges > 0 ? 0 : p.cds[i];
@@ -1138,10 +1144,11 @@ export class Hud {
     const cast = $('tCast');
     if (e.castId) {
       cast.hidden = false;
-      cast.classList.toggle('kick', w.canStop(e));
+      const stop = w.canStop(e) && !inside(w);
+      cast.classList.toggle('kick', stop);
       $('tCastFill').style.width = `${(100 * e.castT) / e.castDur}%`;
       const touch = matchMedia('(pointer: coarse)').matches;
-      $('tCastName').textContent = w.canStop(e) ? `${e.castName} · ${touch ? `tap ${w.abilities[3].name}!` : `press F to ${w.abilities[3].name}!`}` : e.castName;
+      $('tCastName').textContent = stop ? `${e.castName} · ${touch ? `tap ${w.abilities[3].name}!` : `press F to ${w.abilities[3].name}!`}` : e.castName;
     } else cast.hidden = true;
   }
 
@@ -1191,7 +1198,7 @@ export class Hud {
     const gulp = w.dungeonId === 'hoard' ? w.heroes.findIndex((h) => (h.player.swallowT ?? 0) > 0) : -1;
     if (gulp >= 0) {
       const left = Math.ceil(w.heroes[gulp].player.swallowT ?? 0);
-      order(2, `<span class="buff debuff"${tipAttr(CHIP_TIPS.swallowed)}>${w.heroes[gulp].player === p ? `Swallowed ${left}s: allies break the Craw` : `Break the Craw! ${w.heroes[gulp].name} inside ${left}s`}</span>`);
+      order(2, `<span class="buff debuff"${tipAttr(CHIP_TIPS.swallowed)}>${w.heroes[gulp].player === p ? insideChip(left) : `Break the Craw! ${w.heroes[gulp].name} inside ${left}s`}</span>`);
     }
     // The Flue (raid 4): your Decree's clock, and how to pass it; once passed, how long you're Spent. Allies' seals
     // show on their party frames.
@@ -1212,7 +1219,7 @@ export class Hud {
     if (p.sanctT > 0) out.push(p.canopy ? `<span class="buff" style="--bc:#a8d0ff"${tipAttr(`Canopy: ${abText('Canopy')}`)}>Canopy</span>` : `<span class="buff" style="--bc:#ffd27a"${tipAttr(`Sanctuary: ${abText('Sanctuary')}`)}>Sanctuary</span>`);
     if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0"${tipAttr(CHIP_TIPS.stored + (w.rank('noon') > 0 ? CHIP_TIPS.storedNoon : ''))}>Stored dmg +${Math.floor(p.brilliance)}</span>`);
     if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2"${tipAttr(CHIP_TIPS.ward(Math.ceil(p.ward)))}>Ward ${Math.ceil(p.ward)}</span>`);
-    if (w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d"${tipAttr(CHIP_TIPS.ready(w.abilities[2].name, w.classDef.resource))}>${w.abilities[2].name} ready</span>`);
+    if (!inside(w) && w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d"${tipAttr(CHIP_TIPS.ready(w.abilities[2].name, w.classDef.resource))}>${w.abilities[2].name} ready</span>`);
     // The Pressworks: Pressed means stay out of the next Downstroke.
     if ((p.pressedT ?? 0) > 0 && !press) out.push(`<span class="buff" style="--bc:#ff6a5a"${tipAttr(CHIP_TIPS.pressed)}>Pressed ${Math.ceil(p.pressedT ?? 0)}s</span>`);
     // Mythic and Treasure powers stand all run. Batch 16 step 5l: they come before the timed set chips, so on a narrow
@@ -2197,6 +2204,12 @@ export class Hud {
   endWarning(): void {
     if (!this.lastWarn || !$('banner').classList.contains('show')) return;
     this.clearBanner();
+  }
+
+  /** Batch 17 step 11l: the swallowed hero is out (or digested), so "Wait" and "Break the Craw" go at once. */
+  endSwallow(): void {
+    const t = this.bannerCur?.title;
+    if (t === SWALLOW_BANNER.inside.title || t === SWALLOW_BANNER.outside.title) this.clearBanner();
   }
 
   /** Takes the banner (and any follow-up queued behind it) off the screen now. */
