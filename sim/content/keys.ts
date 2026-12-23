@@ -43,8 +43,8 @@ export const KEYS = {
    * 7, 8, 10), top Key +76 / +88 / +99, 5 / 1 / 0 dry stretches; 0.23 58% / 71% (7 / 2 dry); 0.255 67% / 61% (3 / 18 dry).
    * docs/design/loot-chase.md section 29.
    */
-  hpPerLevel: 0.215,
-  dmgPerLevel: 0.1075,
+  hpPerLevel: 0.205,
+  dmgPerLevel: 0.1025,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
    * two (climbing back), inside par one, slower holds.
@@ -58,7 +58,7 @@ export const KEYS = {
    * Glarewell 133-140, Coldmarrow 139-164, Wrackline 171-198. So about one win in eight is over par (Key stays) and
    * about half of the climb-back wins are fast (+2).
    */
-  parBy: { kiln: 225, foundry: 180, glarewell: 180, coldmarrow: 195, wrackline: 240 } as Partial<Record<DungeonId, number>>,
+  parBy: { kiln: 285, foundry: 240, glarewell: 240, coldmarrow: 255, wrackline: 300 } as Partial<Record<DungeonId, number>>,
   fast: 0.8,
   /** One more Omen every this many key levels, up to all five. */
   levelsPerOmen: 2,
@@ -135,7 +135,7 @@ export const KEYS = {
    * longer fight does not cost the Key, and `bossBy` is a class's own share, fitted on Key saves (tools/keyfights.ts).
    * Design call, open to Steve's veto. Table: docs/design/loot-chase.md section 35. bossFull 0 = off (main before).
    */
-  bossFull: 10,
+  bossFull: 20,
   bossHit: 0.65,
   bossBy: {
     emberwright: { kiln: 1.3, foundry: 1.6, glarewell: 1.42, coldmarrow: 1.28, wrackline: 1.25 },

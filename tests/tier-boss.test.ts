@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ENTRY_BOSS, KILN_BOSS_HP, SOLO_TIER_SHARE, TIER_BOSS, TIER_BOSS_HIT, World, soloTierHit, tierBoss } from '../sim/world';
-import { DUNGEONS, DungeonId } from '../sim/content/dungeon';
+import { DUNGEONS, DungeonId, SOLO_DUNGEON_IDS } from '../sim/content/dungeon';
 import { MAX_TIER } from '../sim/content/scaling';
+import { KEYS } from '../sim/content/keys';
 
 // Batch 13 step 2: every tier a solo door offers has a boss sizing (an ENTRY_BOSS row or the TIER_BOSS curve).
 describe('TIER_BOSS: bosses sized at every solo tier', () => {
@@ -51,13 +52,34 @@ describe('TIER_BOSS band: a class share per gear band', () => {
   });
 });
 
-// 18 Dec 2026: a Delver's Key run keeps its own growth (KEYS per level); the TIER_BOSS curve stays off it.
-describe('TIER_BOSS stays off Key runs', () => {
-  it('a Key run at a curve tier has no tier boss share; the plain run at that tier does', () => {
-    const plain = new World({ seed: 1, dungeon: 'kiln', tier: 15, cls: 'emberwright' });
-    expect(plain.entryBoss!.hp).toBeGreaterThan(1);
-    const key = new World({ seed: 1, dungeon: 'kiln', tier: 15, cls: 'emberwright', keyLevel: 20 });
-    expect(key.entryBoss).toBeUndefined();
+// 18 Dec 2026: a Delver's Key run kept its own growth (KEYS per level), with no TIER_BOSS share. Batch 16 step 5zzzz (23 Dec
+// 2026): past the tier cap it has the share again, brought in over the first KEYS.bossFull levels, with softer hits.
+describe('Key bosses past the tier cap', () => {
+  const at = (keyLevel: number, tier = 15, extra = {}) => new World({ seed: 1, dungeon: 'kiln', tier, cls: 'emberwright', ...(keyLevel ? { keyLevel } : {}), ...extra } as never).entryBoss;
+  it('a Key boss at full share is the plain tier-15 boss times the class share, and hits softer', () => {
+    const plain = at(0)!, key = at(KEYS.bossFull)!;
+    expect(key.hp).toBeCloseTo(plain.hp * KEYS.bossBy.emberwright!.kiln!);
+    expect(key.hit).toBeCloseTo(plain.hit * KEYS.bossHit);
+    // Past bossFull the share stays: only the Key's own growth (keyScale) goes on.
+    expect(at(KEYS.bossFull + 40)).toEqual(key);
+  });
+  it('comes in level by level, so a first Key is close to a boss with no share', () => {
+    const hp = Array.from({ length: KEYS.bossFull }, (_, i) => at(i + 1)!.hp);
+    for (let i = 1; i < hp.length; i++) expect(hp[i]).toBeGreaterThan(hp[i - 1]);
+    expect(hp[0]).toBeLessThan(1.5);
+  });
+  it('leaves Keys below the tier cap, and bossFull 0, as they were', () => {
+    expect(at(20, 14)).toBeUndefined();
+    const was = KEYS.bossFull;
+    KEYS.bossFull = 0;
+    try { expect(at(20)).toBeUndefined(); } finally { KEYS.bossFull = was; }
+  });
+  it('holds for every class in every solo place: bigger, never harder-hitting', () => {
+    for (const d of SOLO_DUNGEON_IDS) for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as const) {
+      const e = new World({ seed: 1, dungeon: d, tier: 15, cls, keyLevel: 20 }).entryBoss!;
+      expect(e.hp, `${d} ${cls}`).toBeGreaterThan(1);
+      expect(e.hit, `${d} ${cls}`).toBeLessThan(1);
+    }
   });
 });
 
