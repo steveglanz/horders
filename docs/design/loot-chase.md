@@ -769,3 +769,51 @@ After section 32 the chest judged a Treasure's roll for its hero, while Equip be
 **Seen, unchanged:** when a higher-level piece goes on, the Forge levels it passes on can lift another spare a little further, so Equip best sometimes offers one more small swap after a press (0-3% of made-up four-piece chests).
 
 Checks: tests/equip-best-crit-5zzzu.test.ts. In the built page at 390x844 with the hour-15 save: "Equip best 4 upgrades", one tap, crit 220% to 158%, button gone.
+
+## 34. Twenty hours again (batch 17 step 12, 23 Dec 2026)
+
+`MINUTES=1200 DELVES=1200 WARP=60 node tools/firsthour.cjs`, average bot (Emberwright), seeds 7, 8 and 10, on main 072a5d9 (#1620 in; #1621 to #1624 landed while it ran and are not). None of section 29's runs could stand in: about 20 changes to the sim have merged since. **Bar not met**: no number was changed here; the rows are 12a-12c.
+
+| | Bar | Seed 7 | Seed 8 | Seed 10 | Section 29 (7 / 8 / 10) |
+|---|---|---|---|---|---|
+| Key wins, hours 14-20 | 55-75% | 59 of 89, 66% | **49 of 90, 54%** | 57 of 76, 75% | 73 / 71 / 74% |
+| Three delves with nothing visibly better | 0 | **4** | **1** | **1** | 5 / 1 / 0 |
+| A first in every hour | hours 1-10 | every hour to 20 | every hour to 20 | every hour to 20 | none in hour 14 on seed 7 |
+| Most new things on one screen | 2 | 2 | 2 | 2 | |
+| Empty loss screens, page errors | 0 | 0 | 0 | 0 | |
+| Top Key won | | +61 | +71 | +68 | +76 / +88 / +99 |
+| Gear score at hour 20 | | 100.5 | 99.5 | 98.7 | |
+| Delves (won) | | 515 (85%) | 509 (81%) | 468 (85%) | 541 (87%) / 541 (88%) / 524 (88%) |
+
+**Keys did not get easier.** #1617 and #1620 read as easier on a few saves (275 to 307 of 360 Key runs). Over a whole save the ladder takes that back: all three seeds together win 165 of 255 (65%, was 195 of 269, 72%), the middle of the band, and climb less high. Seed 8 is one win under the floor and one seed swings about 10 points, so this is no reason to change Key foes for everyone.
+
+**The Foundry is the hard Key.** After hour 10, at a Key below the save's best (the Foundry was never the top Key):
+
+| Key place | Wins now | Section 29 |
+|---|---|---|
+| Foundry | **12 of 40** | **19 of 44** |
+| Kiln | 42 of 60 | 38 of 46 |
+| Wrackline | 27 of 39 | 48 of 69 |
+| Coldmarrow | 41 of 56 | 34 of 36 |
+| Glarewell | 28 of 36 | 28 of 39 |
+
+17 of the 28 Foundry losses name the Glass Warden's Mirror Ward as the last blow (12 of 25 before), so it is older than today's changes. The Ward sends back a share of your own hit (`FOUNDRY.mirrorReflect`), so it probably grows with your gear faster than your health does; that was not measured, nor whether a person stops hitting in time. In hours 14-20 the Foundry won 7 of 27, and seed 8's share of that is 2 of 11.
+
+**The six stretches.** Each has a lost Key in it, and in none did the Forge have enough for a raise. A raise past the caps cost 620 to 1,190 embers there, and a plain win paid about 180 to 245 plus 30. Four of the six are in seed 7's last hour, when it won 8 of 16 Keys.
+
+**Hour 2 is a harder climb.** The three seeds won 16 of 39 delves in hour 2 (31 of 44 in section 29) and 2 of 14 at Wrackline tier 14, and tier 14 fell at hour 2.3 (about 1.5 before). The three runs share dungeon seeds (a delve's seed is the run's plus its number), so they are not three separate tries. Checked apart: the 31 saves those delves started from, 8 new seeds each, 248 runs a build, average bot:
+
+| Build | Wins of 248 |
+|---|---|
+| 7088d1f (section 29's step) | 155 |
+| 0cf26c5 (just before #1602) | 141 |
+| 7ca5d1f (#1602, two Sparks from one screen) | 121 |
+| 072a5d9 (this run's build) | 124 |
+
+The whole drop, 63% to 50%, is more than chance. No single step in the table is: #1602 is the biggest, not proven. The saves come from today's runs and lean to the tier they were stuck on. These are level 7-11 heroes at tiers 11-14, a place where stepping down a tier is a fair answer, so whether hour 2 should be this steep is a design call (12b).
+
+**Not measured:** casual hands, other classes, Cousin Fork as she is since #1621.
+
+**The driver needed a fix first.** Since #1615 a worn piece's sheet prints the bare gear score, and `tools/firsthour.cjs` looked for "Gear score 16.8", so no Forge raise counted as an upgrade. That would have shown as stretches that aren't there. It reads both now.
+
+Files: project files horders/design/batch17-step12/ (logs, reports, the hour-20 heroes, `sum.py`; `replay.ts` for the hour-2 table, copy to tools/pt/).
