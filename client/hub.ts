@@ -1744,7 +1744,7 @@ export class Hub {
       }).join('')
       + '</div>').join('');
     return `<div class="seen">${rows}</div>`
-      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and delve twists change from run to run: keep delving to meet them all.</div>`;
+      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes and delve twists change from run to run: keep delving to meet them all.</div>`;
   }
 
   /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */
