@@ -2,7 +2,7 @@
  * Bags, the Forge and the Journal in the win screen's hand (batch 17 step 6b). Loaded after clay.css and townhand.css;
  * the pixel fonts' @font-face rules are in winflow.css. Owned here: the Bags screen (what you wear on a rack, the Forge's
  * anvil, Delver's Craft, the bag, the Blueprints) and the sheets hub.ts opens with a hand: 'item', 'salvage', 'journal'.
- * Every other sheet keeps its look.
+ * The halls, Settings and the 'reset' sheet's extras are in hallshand.css. Every other sheet keeps its look.
  *
  * Sizes are in --z steps so Large text (Settings) grows them together. Plates have pixel corners (--pixel, four hard ink
  * shadows), as in the town. No smooth gradient, glow or round corner.

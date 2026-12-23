@@ -141,14 +141,14 @@ function pieceIcon(slot: Slot, size: number): string {
 const piecePic = (it: Item): string => `<span class="it-pic" aria-hidden="true">${pieceIcon(it.slot, 48)}</span>`;
 
 /** The shared bottom sheet (docs/design/mobile-ux.md §3.6). Content is game data only. */
-export function openSheet(title: string, html: string, hand?: 'item' | 'salvage' | 'journal'): void {
+export function openSheet(title: string, html: string, hand?: 'item' | 'salvage' | 'journal' | 'reset'): void {
   $('sheetTitle').textContent = title;
   $('sheetBody').innerHTML = html;
   const sheet = $('sheet');
   delete sheet.dataset.prep;
   delete sheet.dataset.leave;
   delete sheet.dataset.seal;
-  // Batch 17 step 6b: 'item', 'salvage' or 'journal' puts a sheet in the win screen's hand (bagshand.css); the rest keep theirs.
+  // Batch 17 steps 6b, 6e: a hand puts a sheet in the win screen's look (bagshand.css, hallshand.css); the rest keep theirs.
   if (hand) sheet.dataset.hand = hand; else delete sheet.dataset.hand;
   sheet.hidden = false;
 }
@@ -940,7 +940,7 @@ export class Hub {
     }).join('')
       // Batch 10 step 3: the classes behind the First Seal stay unlit, and one line says where they went.
       + (CLASS_IDS.some((id) => sealed(h, { cls: id }))
-        ? `<button class="seal-line" data-seal-open data-sfx="open">${CLASS_IDS.filter((id) => sealed(h, { cls: id })).map((id) => CLASSES[id].name).join(', ').replace(/, ([^,]*)$/, ' and $1')} wait behind ${SEAL_NAME.replace(/^The/, 'the')} <span aria-hidden="true">›</span></button>`
+        ? `<button class="seal-line" data-seal-open data-sfx="open">${CLASS_IDS.filter((id) => sealed(h, { cls: id })).map((id) => CLASSES[id].name).join(', ').replace(/, ([^,]*)$/, ' and $1')} wait behind ${SEAL_NAME.replace(/^The/, 'the')}<i class="step-arrow" aria-hidden="true"></i></button>`
         : '')
       // The Slagbinder picks a stance before the run: Anvil tanks, Bellows fills a damage slot.
       // The gunner (SLAG_GUNNER) has no stances: the Bulwark is the only tank.
@@ -2435,7 +2435,7 @@ export class Hub {
         + `<p class="hint">Stays: your online account, your leaderboard times and your display settings. To remove those too, use Delete my account.</p>`;
     openSheet(cls ? `Reset ${name}?` : 'Reset all progress?', body
       + `<div class="sheet-acts"><button class="sbtn" data-rs-no data-sfx="back">Cancel</button><button class="sbtn danger rs-go" data-rs-go data-sfx="click">${cls ? `Reset ${name}` : 'Reset everything'}</button></div>`
-      + '<div class="hint">This can\'t be undone.</div>');
+      + '<div class="hint">This can\'t be undone.</div>', 'reset');
     $('sheetBody').querySelector('[data-rs-no]')!.addEventListener('click', () => { $('sheet').hidden = true; });
     $('sheetBody').querySelector('[data-rs-go]')!.addEventListener('click', () => {
       $('sheet').hidden = true;

@@ -2,7 +2,7 @@
  * The town of Wick and the place chooser in the win screen's hand (batch 17 step 6). Loaded after clay.css, which keeps
  * the layout; this sets the pixel fonts (their @font-face rules are in winflow.css), the shaped plates and the sizes.
  * Owned here: the top bar, the town and its plates, the foot (her line, the delve strip, Delve) and the chooser (the
- * Delve pane). The other panes, Bags, the Forge and the Journal are in bagshand.css; the other panes and sheets keep their old look.
+ * Delve pane). The other panes, Bags, the Forge and the Journal are in bagshand.css; the halls and Settings in hallshand.css; other sheets keep their old look.
  *
  * Plates have pixel corners: four hard ink shadows instead of a border, so nothing is clipped (a clip-path would also cut
  * the plates' wider tap areas and the bubble's pointer). Numbers and names are in Jersey 10, as on the win screen.

@@ -19,6 +19,7 @@ import { DUNGEONS, DUNGEON_IDS } from '../sim/content/dungeon';
 import { MAX_TIER } from '../sim/content/scaling';
 import { FREE_PART } from '../sim/content/freepart';
 import type { SealHolder } from '../sim/content/freepart';
+import { townPix } from './townicons';
 
 /** The Seal's name everywhere it shows (vision.md; Steve may veto). */
 export const SEAL_NAME = "The Court's First Seal";
@@ -126,8 +127,8 @@ export function sealBrokenView(root: HTMLElement): void {
 /** Settings' Seal box (free-part.md 3): the row, Restore purchases, the offline line. */
 export function sealSettingsHtml(h: SealHolder): string {
   const broken = !!h.sealBroken;
-  return `<div class="opt-row seal-row"><span>${SEAL_NAME}</span><b class="${broken ? 'broken' : 'shut'}">${broken ? 'Broken ✓' : 'Sealed'}</b></div>`
-    + (broken ? '' : '<button class="pill seal-see" data-seal-open data-sfx="open">See what\'s behind ›</button>')
+  return `<div class="opt-row seal-row"><span>${SEAL_NAME}</span><b class="${broken ? 'broken' : 'shut'}">${broken ? `Broken${townPix('tick')}` : 'Sealed'}</b></div>`
+    + (broken ? '' : '<button class="pill seal-see" data-seal-open data-sfx="open">See what\'s behind<i class="step-arrow" aria-hidden="true"></i></button>')
     + '<div class="link-row"><button class="pill" data-seal-restore data-sfx="click">Restore purchases</button></div>'
     + '<p class="small muted">Bought it on another phone or store? Link this phone with your code below, or tap Restore. Offline, the Seal stays as it was the last time you were online.</p>'
     + '<p class="small seal-msg" aria-live="polite"></p>';

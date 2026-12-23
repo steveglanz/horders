@@ -1,0 +1,175 @@
+/*
+ * The Trade Hall's classes, the Long Hall and Settings in the win screen's hand (batch 17 step 6e). Loaded after clay.css,
+ * townhand.css and bagshand.css; the pixel fonts' @font-face rules are in winflow.css. Owned here: #classes and its
+ * heading, #worldBoss, #coop, #settings, and the ask before a reset (openSheet's 'reset' hand, whose sheet and buttons
+ * come from bagshand.css). The hero's own card under the classes (#heroCard) keeps its look.
+ *
+ * As in bagshand.css: sizes are in --z steps so Large text grows them together, and plates have pixel corners (--pixel).
+ */
+:is(#title [data-pane="hero"] > .sec-h, #classes, #worldBoss, #coop, #settings) {
+  --z: 1px;
+  --sans: 'Jersey 10', monospace; --serif: 'Jersey 10', monospace;
+  --pixel: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0);
+  --iron: inset 0 3px 0 var(--ash1), inset 0 -3px 0 #1d1619;
+  --gild: inset 0 3px 0 var(--gold4), inset 0 -4px 0 var(--gold2);
+  font-family: 'Jersey 10', monospace; font-weight: 400; font-synthesis: none; letter-spacing: 0; font-size: calc(18 * var(--z)); line-height: 1;
+  font-feature-settings: 'liga' 0, 'clig' 0;
+}
+body.text-large :is(#title [data-pane="hero"] > .sec-h, #classes, #worldBoss, #coop, #settings) { --z: 1.14px; }
+:is(#classes, #worldBoss, #coop, #settings) :is(b, button, input, summary) { font-family: inherit; font-weight: 400; }
+:is(#classes, #worldBoss, #coop, #settings) :is(button, summary, input, [role="button"]):focus-visible { outline: 3px solid var(--ash5); outline-offset: 3px; }
+
+/* A part's name, ruled off below. */
+:is(#title [data-pane="hero"] > .sec-h, body #settings .sec-h) {
+  align-items: baseline; margin: 18px 0 9px; padding-bottom: 5px; font: 400 calc(23 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ash5);
+  background: linear-gradient(var(--ash1), var(--ash1)) 0 100% / 100% 3px no-repeat;
+}
+#title [data-pane="hero"] > .sec-h { margin-top: 6px; }
+#title [data-pane="hero"] > .sec-h .muted { font: 400 calc(17 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; text-align: right; color: var(--ash4); }
+
+/* Iron buttons; red takes something away. */
+:is(#title #coop .sbtn, body #settings :is(.pill, .sbtn)) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 3px; padding: 2px 14px 4px; font: 400 calc(21 * var(--z))/1 var(--sans); letter-spacing: 0;
+  color: var(--ash5); border: 0; border-radius: 0; background: var(--ash0); box-shadow: var(--pixel), var(--iron); text-shadow: 0 2px 0 rgba(12, 9, 11, 0.6);
+}
+:is(#title #coop, body #settings) .sbtn.danger { color: #ffe3d6; background: #5e2420; box-shadow: var(--pixel), inset 0 3px 0 #a3443b, inset 0 -4px 0 #3d1614; }
+:is(#classes, #worldBoss, #coop, #settings) button:active:not(:disabled) { filter: brightness(1.15); }
+:is(#title #coop, body #settings) :is(.sbtn, .pill, .quick):disabled { opacity: 1; color: var(--ash3); text-shadow: none; background: #1d1619; box-shadow: var(--pixel); }
+
+/* A stepped arrow, as in the Journal: opens something. */
+.step-arrow, body #settings .how summary::after { display: inline-block; flex: none; width: 8px; height: 14px; background: currentColor; clip-path: polygon(0 0, 25% 0, 25% 14%, 50% 14%, 50% 28%, 75% 28%, 75% 43%, 100% 43%, 100% 57%, 75% 57%, 75% 72%, 50% 72%, 50% 86%, 25% 86%, 25% 100%, 0 100%); }
+
+/* ---- The Trade Hall: a cloth a trade, hung from its rod; the one you play is edged in gold. ---- */
+#title #classes { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 11px 10px; margin: 3px 3px 12px; }
+#title #classes > .cls { grid-column: span 2; }
+#title #classes > .cls:nth-child(4), #title #classes > .cls:nth-child(5) { grid-column: span 3; }
+#title #classes .cls {
+  display: grid; grid-template-columns: auto auto; justify-content: center; align-content: start; align-items: center; gap: 4px 6px; min-height: 0; padding: 11px 3px 11px; border: 0; border-radius: 0; color: var(--ash5);
+  background:
+    linear-gradient(var(--ink0), var(--ink0)) 50% 100% / 18px 3px no-repeat, linear-gradient(var(--ink0), var(--ink0)) 50% calc(100% - 3px) / 6px 3px no-repeat,
+    linear-gradient(#9c6a3f 0 2px, #6e4326 2px 5px, #2a180e 5px 7px, transparent 7px),
+    color-mix(in srgb, var(--gc) 24%, #1d1619);
+  box-shadow: var(--pixel);
+}
+#title #classes .cls.active { box-shadow: 0 -3px 0 var(--gold3), 0 3px 0 var(--gold3), -3px 0 0 var(--gold3), 3px 0 0 var(--gold3); }
+#title #classes .cls b { order: -1; grid-column: 1 / -1; justify-self: center; max-width: none; overflow: visible; padding: 0; font: 400 calc(18 * var(--z))/1 var(--sans); letter-spacing: 0; text-shadow: 0 2px 0 var(--ink0); }
+#title #classes .cls.active b { color: var(--gold4); }
+#title #classes .cls .gtile { width: 26px !important; height: 26px !important; border-radius: 0; background: none; box-shadow: none; }
+#title #classes .cls .gtile svg { width: 24px; height: 24px; }
+#title #classes .cls .cl { font-size: calc(16 * var(--z)); line-height: 0.95; text-align: left; color: var(--ash5); }
+#title #classes .cls[data-sealed] { opacity: 1; filter: grayscale(0.8) brightness(0.75); }
+/* Each skill's two ways: the one you take is edged in gold. */
+#title #classes .stance { gap: 10px; }
+#title #classes .stance button { min-height: 44px; padding: 3px 6px 4px; font: 400 calc(20 * var(--z))/1 var(--sans); color: var(--ash4); border: 0; border-radius: 0; background: #1b1417; box-shadow: var(--pixel), inset 0 3px 0 var(--ash0); }
+#title #classes .stance button.on { color: var(--gold4); background: var(--ash0); box-shadow: var(--pixel), inset 0 0 0 3px var(--gold3); }
+#title #classes .stance .rectag { font: 400 calc(16 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: #84c2a0; }
+#title #classes .altlock { padding: 0; font-size: calc(18 * var(--z)); color: var(--ash4); }
+#title #classes .altlock b { color: var(--gold4); }
+#title #classes .seal-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin: 0; font: 400 calc(18 * var(--z))/1 var(--sans); border: 0; border-radius: 0; box-shadow: var(--pixel), inset 0 3px 0 var(--ash0); }
+
+/* ---- The Long Hall: the world boss on a dark plate, the party under the hall's cobalt cloth. ---- */
+#title :is(#worldBoss, #coop) {
+  margin: 0 0 12px; padding: 11px 10px 11px; border: 3px solid var(--ink0); border-radius: 0; background: #1b1417; box-shadow: inset 0 3px 0 #a3443b; font-size: calc(18 * var(--z)); line-height: 1; color: var(--ash5);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+}
+#title #coop { box-shadow: none; padding-top: 0; gap: 9px; }
+#title :is(#worldBoss, #coop) .muted, #title #worldBoss :is(p, .kv, .top span:last-child) { font-size: calc(17 * var(--z)); line-height: 1; color: var(--ash4); }
+#title #worldBoss .lbl { font: 400 calc(20 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: #ff9a7c; }
+#title #worldBoss .wb-head { gap: 11px; margin-bottom: 9px; }
+#title #worldBoss .wb-art { filter: none; }
+#title #worldBoss .ttl { margin-top: 4px; font: 400 calc(23 * var(--z))/0.95 var(--sans); color: var(--ash5); }
+#title #worldBoss .meter { height: 12px; }
+#title #worldBoss .kv { margin-top: 6px; }
+#title #worldBoss .omen b { color: var(--gold4); }
+#title #worldBoss .primary {
+  width: calc(100% - 6px); min-height: 48px; margin: 12px 3px 3px; padding: 2px 10px 5px; font: 400 calc(22 * var(--z))/1 var(--sans); letter-spacing: 0; color: var(--ink1); text-shadow: 0 2px 0 var(--gold4);
+  border: 0; border-radius: 0; background: var(--gold3); box-shadow: var(--pixel), var(--gild);
+}
+#title #coop .top { margin: 0 -10px; padding: 9px 10px 8px; background: linear-gradient(#5f86d0 0 3px, transparent 3px calc(100% - 3px), #1c2c50 calc(100% - 3px)), #2c4577; }
+#title #coop .top .ttl { font: 400 calc(25 * var(--z))/1 var(--sans); color: #fffbea; text-shadow: 0 2px 0 #14203c; }
+#title #coop .top .muted { font-size: calc(18 * var(--z)); color: #cfdcf5; }
+#title #coop .cnote { font-size: calc(18 * var(--z)); color: var(--gold4); }
+#title #coop .row2 { flex-wrap: nowrap; gap: 9px; }
+#title #coop .row2 > :is(button, input) { flex: 1 1 0; min-width: 0; margin: 3px; }
+#title #coop .joinrow .sbtn { flex: 0 1 34%; }
+#title #coop .quick {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 2px 10px 4px; font: 400 calc(22 * var(--z))/1 var(--sans); letter-spacing: 0; color: #fffbea; text-shadow: 0 2px 0 #14203c;
+  border: 0; border-radius: 0; background: #34549a; box-shadow: var(--pixel), inset 0 3px 0 #8fb8e0, inset 0 -4px 0 #223a6e;
+}
+#title #coop input:not([type="checkbox"]), body #settings #linkInput {
+  max-width: none; min-height: 44px; padding: 0 12px; font: 400 calc(23 * var(--z))/1 var(--sans); color: var(--ash5); border: 0; border-radius: 0; background: var(--ink0); box-shadow: var(--pixel), inset 0 3px 0 #000, inset 0 -2px 0 var(--ash0);
+}
+:is(#title #coop, body #settings) input::placeholder { color: var(--ash3); opacity: 1; }
+/* The code is written on a slip of paper, to read out or copy. */
+#title #coop .codechip { padding: 6px 12px 8px; border: 0; border-radius: 0; background: var(--ash5); box-shadow: inset 0 -3px 0 #d8c7ab; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px)); }
+#title #coop .codechip .muted { color: #5d4a40; }
+#title #coop .code { font: 400 calc(36 * var(--z))/0.9 var(--sans); letter-spacing: 0.12em; color: #8a3418; }
+#title #coop .seats { gap: 10px; margin: 3px; }
+#title #coop .seat {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; justify-items: start; gap: 1px 8px; min-height: 48px; padding: 6px 7px; border: 0; border-radius: 0;
+  background: linear-gradient(color-mix(in srgb, var(--gc) 70%, #1d1619) 0 3px, transparent 3px), color-mix(in srgb, var(--gc) 20%, #1d1619); box-shadow: var(--pixel); font-size: calc(18 * var(--z)); color: var(--ash5);
+}
+#title #coop .seat .gtile { grid-row: 1 / span 2; width: 28px; height: 28px; border-radius: 0; background: none; box-shadow: none; }
+#title #coop .seat b { overflow: visible; white-space: normal; font-size: calc(18 * var(--z)); line-height: 0.95; }
+#title #coop .seat > b:last-child, #title #coop .seat .bn { grid-row: 1 / span 2; }
+#title #coop .seat :is(.you, .why) { margin: 0; font-size: calc(16 * var(--z)); line-height: 0.95; color: var(--ash4); }
+#title #coop .seat.empty:not(.bot) { grid-template-columns: minmax(0, 1fr); color: var(--ash4); background: #120e10; box-shadow: inset 0 0 0 2px var(--ash0); }
+#title #coop .botline { gap: 8px; font-size: calc(17 * var(--z)); color: var(--ash4); }
+#title #coop label.open { gap: 11px; font-size: calc(20 * var(--z)); }
+#title #coop label.open input { appearance: none; flex: none; width: 24px; height: 24px; min-height: 0; padding: 0; border: 0; border-radius: 0; margin: 3px; background: var(--ink0); box-shadow: 0 0 0 3px var(--ash1); cursor: pointer; }
+#title #coop label.open input:checked { background: linear-gradient(var(--gold4) 0 3px, var(--gold3) 3px 11px, var(--gold2) 11px) 50% / 14px 14px no-repeat, var(--ink0); }
+
+/* ---- Settings: a ledger, each line's choices on a sunk rail with the pick a gold key, as the town's tiers. ---- */
+body #settings .sheet-panel { border: 3px solid var(--ink0); border-bottom: 0; border-radius: 0; background: var(--ink1); box-shadow: inset 0 3px 0 var(--ash1); }
+body #settings .sheet-panel::before { height: 5px; }
+body #settings .sheet-head { background: var(--ink1); }
+body #settings .sheet-head b { font: 400 calc(30 * var(--z))/1 var(--sans); color: var(--gold4); text-shadow: 0 3px 0 var(--clay1); }
+body #settings .sheet-x { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: 3px; border: 0; border-radius: 0; background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
+body #settings .sheet-head + .sec-h { margin-top: 6px; }
+body #settings .opts { gap: 0; margin: 0; }
+body #settings .opt-row { gap: 4px 10px; min-height: 54px; padding: 4px 0 6px; font-size: calc(20 * var(--z)); color: var(--ash5); background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; }
+body #settings .seg { margin: 3px 3px 3px auto; padding: 0; border: 0; border-radius: 0; background: #120e10; box-shadow: var(--pixel), inset 0 3px 0 var(--k0); }
+body #settings .seg button { min-height: 40px; min-width: 44px; padding: 0 10px 2px; font: 400 calc(20 * var(--z))/1 var(--sans); color: var(--ash4); border-radius: 0; }
+body #settings .seg button.on { color: var(--ink1); text-shadow: 0 2px 0 var(--gold4); background: var(--gold3); box-shadow: var(--gild); }
+body #settings .seg button:disabled { opacity: 1; color: var(--ash3); }
+body #settings :is(p, .small, .muted, .hint, .how) { font-size: calc(18 * var(--z)); line-height: 1.05; color: var(--ash4); }
+body #settings #linkCode { font: 400 calc(30 * var(--z))/1 var(--sans); letter-spacing: 0.1em; color: var(--gold4); }
+body #settings #linkInput::placeholder { font-size: calc(20 * var(--z)); }
+body #settings .link-row { gap: 9px; margin: 6px 0; }
+body #settings .how { margin: 0; padding: 0 0 2px; background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; }
+body #settings .how[open] { padding-bottom: 12px; }
+body #settings .aboutbox + .how { margin-top: 12px; }
+body #settings .how summary { justify-content: space-between; min-height: 44px; font-size: calc(22 * var(--z)); color: var(--ash5); }
+body #settings .how summary::after { content: ''; margin-right: 8px; }
+body #settings .how[open] summary::after { transform: rotate(90deg); }
+body #settings .so-row { font-size: calc(21 * var(--z)); color: var(--ash5); }
+body #settings .start-over .so-all { width: calc(100% - 6px); }
+body #settings .foot-note { margin-top: 12px; }
+body #settings :is(.linkbtn, .foot-note a) { font-size: calc(18 * var(--z)); color: var(--ash5); }
+body #settings .seal-row b { display: inline-flex; align-items: center; gap: 7px; font-size: calc(20 * var(--z)); }
+body #settings #sealBoxBody .seal-see { margin: 9px 3px; }
+
+/* The ask before a reset: its words at the sheet's reading size, Cancel and the red button side by side. */
+body #sheet[data-hand="reset"] #sheetBody > p:not(.hint) { font-size: calc(20 * var(--z)); color: var(--ash5); }
+body #sheet[data-hand="reset"] .sheet-acts { flex-wrap: nowrap; }
+body #sheet[data-hand="reset"] .sheet-acts .sbtn { flex: 1 1 0; min-width: 0; }
+body #sheet[data-hand="reset"] .sheet-acts .rs-go { flex-grow: 1.6; }
+
+/* ---- Room for five in a row: phones on their side, tablets, wide screens. ---- */
+@media (min-width: 561px) {
+  #title #classes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #title #classes > .cls:nth-child(n) { grid-column: auto; }
+}
+/* ---- Small phones: three cloths in a row hold "Emberwright" at the normal size only. ---- */
+@media (max-width: 374px) {
+  #title #classes .cls b { font-size: 18px; }
+  #title #classes .cls .cl { font-size: 16px; }
+  #title #coop .seat { gap: 1px 5px; padding: 6px 5px; }
+  #title #coop .seat b { font-size: 18px; }
+  #title #coop .seat .gtile { width: 22px; height: 22px; }
+  #title #coop .seat .gtile svg { width: 16px; height: 16px; }
+}
+/* Two cards side by side: the seats stand one to a row. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 740px) {
+  #title #coop .seats { grid-template-columns: minmax(0, 1fr); }
+}
