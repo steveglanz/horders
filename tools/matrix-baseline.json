@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "7d0c5d4 + uncommitted changes",
+  "commit": "f02b3e2 + uncommitted changes",
   "date": "2026-12-23",
-  "command": "UPDATE=1 PLACES=pressworks npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=coldmarrow npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -13,34 +13,34 @@
    "seeds": 6,
    "wins": 5,
    "median": {
-    "trash": 24,
-    "named": 14,
-    "boss": 75
+    "trash": null,
+    "named": 32,
+    "boss": 78
    },
    "n": {
-    "trash": 12,
+    "trash": 0,
     "named": 9,
     "boss": 5
    },
-   "delve": 180
+   "delve": 159
   },
   {
    "place": "kiln",
    "tier": 1,
    "cls": "duskblade",
    "seeds": 6,
-   "wins": 6,
+   "wins": 5,
    "median": {
-    "trash": 6,
-    "named": 24,
-    "boss": 68
+    "trash": null,
+    "named": 31,
+    "boss": 71
    },
    "n": {
-    "trash": 12,
+    "trash": 0,
     "named": 9,
-    "boss": 6
+    "boss": 5
    },
-   "delve": 157
+   "delve": 138
   },
   {
    "place": "kiln",
@@ -49,16 +49,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 7,
-    "named": 25,
-    "boss": 71
+    "trash": null,
+    "named": 28,
+    "boss": 67
    },
    "n": {
-    "trash": 12,
+    "trash": 0,
     "named": 9,
     "boss": 6
    },
-   "delve": 153
+   "delve": 137
   },
   {
    "place": "kiln",
@@ -67,34 +67,34 @@
    "seeds": 6,
    "wins": 5,
    "median": {
-    "trash": 18,
-    "named": 25,
-    "boss": 70
+    "trash": null,
+    "named": 36,
+    "boss": 83
    },
    "n": {
-    "trash": 12,
+    "trash": 0,
     "named": 8,
     "boss": 5
    },
-   "delve": 180
+   "delve": 164
   },
   {
    "place": "kiln",
    "tier": 1,
    "cls": "slagbinder",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
-    "trash": 9,
-    "named": 12,
-    "boss": 56
+    "trash": null,
+    "named": 22,
+    "boss": 61
    },
    "n": {
-    "trash": 12,
+    "trash": 0,
     "named": 9,
-    "boss": 5
+    "boss": 6
    },
-   "delve": 131
+   "delve": 140
   },
   {
    "place": "foundry",
@@ -104,33 +104,33 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 29,
-    "boss": 65
+    "named": 25,
+    "boss": 44
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 146
+   "delve": 115
   },
   {
    "place": "foundry",
    "tier": 4,
    "cls": "duskblade",
    "seeds": 6,
-   "wins": 6,
+   "wins": 5,
    "median": {
     "trash": null,
-    "named": 26,
-    "boss": 68
+    "named": 22,
+    "boss": 74
    },
    "n": {
     "trash": 0,
-    "named": 6,
-    "boss": 6
+    "named": 5,
+    "boss": 5
    },
-   "delve": 130
+   "delve": 129
   },
   {
    "place": "foundry",
@@ -140,15 +140,15 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 21,
-    "boss": 72
+    "named": 20,
+    "boss": 68
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 129
+   "delve": 120
   },
   {
    "place": "foundry",
@@ -159,14 +159,14 @@
    "median": {
     "trash": null,
     "named": 34,
-    "boss": 85
+    "boss": 82
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 156
+   "delve": 151
   },
   {
    "place": "foundry",
@@ -177,14 +177,14 @@
    "median": {
     "trash": null,
     "named": 20,
-    "boss": 79
+    "boss": 81
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 139
+   "delve": 143
   },
   {
    "place": "hammerdeep",
@@ -285,32 +285,32 @@
    "median": {
     "trash": null,
     "named": 24,
-    "boss": 85
+    "boss": 82
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 154
+   "delve": 155
   },
   {
    "place": "glarewell",
    "tier": 7,
    "cls": "duskblade",
    "seeds": 6,
-   "wins": 5,
+   "wins": 4,
    "median": {
     "trash": null,
-    "named": 24,
-    "boss": 62
+    "named": 21,
+    "boss": 65
    },
    "n": {
     "trash": 0,
-    "named": 5,
-    "boss": 5
+    "named": 4,
+    "boss": 4
    },
-   "delve": 118
+   "delve": 115
   },
   {
    "place": "glarewell",
@@ -320,15 +320,15 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 18,
-    "boss": 69
+    "named": 16,
+    "boss": 62
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 112
+   "delve": 109
   },
   {
    "place": "glarewell",
@@ -339,14 +339,14 @@
    "median": {
     "trash": null,
     "named": 37,
-    "boss": 80
+    "boss": 81
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 153
+   "delve": 152
   },
   {
    "place": "glarewell",
@@ -356,7 +356,7 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 19,
+    "named": 20,
     "boss": 61
    },
    "n": {
@@ -364,7 +364,7 @@
     "named": 6,
     "boss": 6
    },
-   "delve": 121
+   "delve": 126
   },
   {
    "place": "coldmarrow",
@@ -375,14 +375,14 @@
    "median": {
     "trash": null,
     "named": 21,
-    "boss": 59
+    "boss": 56
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 122
+   "delve": 118
   },
   {
    "place": "coldmarrow",
@@ -393,14 +393,14 @@
    "median": {
     "trash": null,
     "named": 18,
-    "boss": 87
+    "boss": 77
    },
    "n": {
     "trash": 0,
     "named": 5,
     "boss": 5
    },
-   "delve": 142
+   "delve": 130
   },
   {
    "place": "coldmarrow",
@@ -425,18 +425,18 @@
    "tier": 10,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 6,
+   "wins": 5,
    "median": {
     "trash": null,
-    "named": 27,
-    "boss": 75
+    "named": 25,
+    "boss": 56
    },
    "n": {
     "trash": 0,
-    "named": 6,
-    "boss": 6
+    "named": 5,
+    "boss": 5
    },
-   "delve": 148
+   "delve": 120
   },
   {
    "place": "coldmarrow",
@@ -446,15 +446,15 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 19,
-    "boss": 77
+    "named": 18,
+    "boss": 74
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 138
+   "delve": 133
   },
   {
    "place": "wrackline",

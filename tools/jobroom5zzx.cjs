@@ -3,6 +3,9 @@
 // 320x568 with Large text.
 //   clock    every frame of the hold has a chip with the seconds left, right to the second, whole and clear of the foe frame
 //   out      with the fire out the clock stands still and the chip says what to do
+//   count    (batch 16 step 5zzzi) every frame of Carry the ember has a chip with the embers left, right, whole and clear of
+//            the foe frame; empty-handed with the pack up it says to fight first, holding one what still works, and
+//            a skill short of Heat doesn't say "hits build it" while there are no hits
 //   where    the hearth (an ember, a seal) is in sight, or the gold arrow with its name points at it, clear of the bars
 //   banner   the room's own banner is still shown
 //   gone     the clock goes with the job
@@ -23,7 +26,7 @@ const watch = () => {
   const inside = (x, y, q) => q.height && x > q.left && x < q.right && y > q.top && y < q.bottom;
   const banner = () => { const e = document.getElementById('banner'); return e.classList.contains('show') && !e.classList.contains('hush') ? e.getBoundingClientRect() : { height: 0 }; };
   const meets = (a, q) => a.height && q.height && a.left < q.right - 1 && q.left < a.right - 1 && a.top < q.bottom - 1 && q.top < a.bottom - 1;
-  let since = 0, was = false, lost = 0, silent = 0, cut = 0, bad = 0;
+  let since = 0, was = false, lost = 0, silent = 0, cut = 0, bad = 0, off = 0;
   // The scene hands hallsview its projection each frame: keep the last one, to look with the game's own eyes.
   const s0 = window.__ember.scene(), hv = s0.halls, real = hv.frame.bind(hv); let F = null;
   hv.frame = (f) => { F = f; real(f); };
@@ -35,6 +38,18 @@ const watch = () => {
     if (j && F && now - since > 500) {
       L.n++;
       const target = box('target'), bar = box('actionbar');
+      if (w.emberJob) {
+        const left = j.embers.filter((e) => !e.set).length;
+        const chip = [...document.querySelectorAll('#buffs > *')].find((e) => /\d+ left/.test(e.textContent) && e.getClientRects().length);
+        // Two looks in a row over 250 ms, as for the hearth.
+        if (!chip) { silent = silent || now; if (now - silent > 250) L.silent++; } else {
+          silent = 0; L.says[tidy(chip).replace(/\d+ left/, 'N left')] = 1;
+          if (+/(\d+) left/.exec(chip.textContent)[1] !== left) { off = off || now; if (now - off > 250) L.wrong++; } else off = 0;
+          const words = document.createRange(); words.selectNodeContents(chip);
+          const c = chip.getBoundingClientRect(), q = words.getBoundingClientRect();
+          if (q.right > c.right + 1 || q.bottom > c.bottom + 1 || c.right > innerWidth || meets(c, target)) { cut = cut || now; if (now - cut > 250) { L.cut++; L.why.cut = tidy(chip); } } else cut = 0;
+        }
+      }
       if (w.hearthJob) {
         const left = 25 - j.held;
         const chip = [...document.querySelectorAll('#buffs > *')].find((e) => /\d+ s/.test(e.textContent) && e.getClientRects().length);
@@ -126,7 +141,28 @@ async function one(b, view, size, job) {
     await page.waitForFunction(() => !window.__ember.scene().world.hearthJob, null, { timeout: 20000 });
     await page.waitForTimeout(1000);
   }
+  if (job === 'ember') {
+    // One in hand, a skill tapped short of Heat, then set down: the count drops.
+    await page.evaluate(() => { const w = window.__ember.scene().world, e = w.emberJob.embers.find((q) => !q.set); w.player.x = e.x; w.player.y = e.y; });
+    const got = await page.waitForFunction(() => window.__ember.scene().world.carrying(0), null, { timeout: 20000 }).then(() => true, () => false);
+    ok(got, 'an ember in hand');
+    await page.waitForTimeout(2500);
+    const bar = await page.evaluate(async () => { const s = window.__ember.scene(); s.world.player.heat = 0; s.hud.heatHowAt = s.world.time; await new Promise((r) => setTimeout(r, 400)); return document.getElementById('heatText').innerText.replace(/\s+/g, ' '); });
+    ok(!/hits build it/i.test(bar), `holding: the Heat bar says ${JSON.stringify(bar)}`);
+    await shot('held');
+    await page.evaluate(() => { const w = window.__ember.scene().world, j = w.emberJob; w.player.x = j.bx + 30; w.player.y = j.by; });
+    await page.waitForFunction(() => window.__ember.scene().world.emberJob?.embers.some((e) => e.set), null, { timeout: 20000 });
+    await page.waitForTimeout(1500); await shot('set');
+  }
   const L = await page.evaluate(() => window.__L);
+  if (job === 'ember') {
+    const says = Object.keys(L.says);
+    ok(L.n > 5 && !L.silent, `count: ${L.silent} of ${L.n} frames with no embers left on screen ${JSON.stringify(says)}`);
+    ok(L.n > 5 && !L.silent && !L.wrong, `count right (${L.wrong} frames wrong)`);
+    ok(!L.cut, `whole and clear of the foe frame (${L.cut} frames not) ${L.why.cut ?? ''}`);
+    ok(says.some((k) => /Fight first/.test(k)), 'empty-handed with the pack up: fight first');
+    ok(says.some((k) => /Skills and Roll only, follow the gold line/.test(k)), 'holding: what works and where to go');
+  }
   if (job === 'hearth') {
     ok(L.n > 5 && !L.silent, `clock: ${L.silent} of ${L.n} frames with no seconds left on screen ${JSON.stringify(Object.keys(L.says))}`);
     ok(L.n > 5 && !L.silent && !L.wrong, `clock right to the second (${L.wrong} frames wrong)`);
