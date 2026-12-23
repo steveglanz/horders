@@ -45,7 +45,9 @@ export const CHIP_TIPS = {
   more: 'More effects on you now:',
   /** Foe frame states. */
   warded: 'Warded: a shield takes your hits before its health does. The shield shows at the end of its health bar.',
-  mirrored: 'Mirrored: part of every hit you land on it comes back at you while this lasts.',
+  mirrored: 'Mirror Ward: part of every hit you land on it comes back and hurts you. Step away until it ends, or Quench the next one.',
+  /** Dowager Bellows' stacks (World.temper, FOUNDRY.temperCut): "Armor ×3" on her frame. */
+  armor: 'Her armor: each stack makes your hits 15% weaker. Lead her over a steam vent to boil it all off, and the steam heals you.',
   /** A draft card's "New" mark (a Blueprint before the word is taught, hero.blueprintMark); "Blueprint" uses BLUEPRINT_WORD. */
   newCard: 'New: a card you found in a delve. It can come up in every delve now.',
   /** The Halls goal line (guardLine). */
