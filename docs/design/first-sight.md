@@ -706,4 +706,4 @@ Checks: `npm run build && node tools/smallthings5zzzl.cjs <out>` (`KINDS=quench,
 | A player whose best Key is +22 is told what a Key is (veteran) | The line shows once a save, whoever you are | Not to a hero who has won a Key |
 | "A group set: it does nothing solo" on a solo hero's helm (veteran) | The three group sets' first bonus really needs an ally | It says where it works: "Works in a party only: friends or bots." |
 
-Left: the Key sheet's Omens are icons with no names. That waits for the pixel icons (#1575).
+The Key sheet's Omens, icons with no names, came after the pixel icons (#1575): a tap on "8 Omens ›" lists each one's name and what to do ([keys.md](keys.md); check `tools/omennames5zzzl.cjs`).

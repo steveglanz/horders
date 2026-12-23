@@ -54,6 +54,7 @@ All the numbers are in `KEYS` in `sim/content/keys.ts`. The hero side is `applyK
 
 **Hub:**
 - In tab mode, a "Key +N" chip for the picked dungeon opens a sheet. It shows the level, tier, Omen count, extra health, par time and best level, plus a "Start Key +N" button.
+- **The Omens have names** (batch 16 step 5zzzl, last item, 23 Dec 2026; open to Steve's veto): the count and icons are one button, "8 Omens ›". A tap lists each Omen's icon, name and what to do about it, the pause menu's words. Eight names don't fit the sheet itself at 320 with Large text, so they wait for the tap. "Tier 15" is dropped from that line when the line under it says it. Check: `npm run build && node tools/omennames5zzzl.cjs <out>` (about 10 s; main fails).
 - In full mode, the same box sits under the bounty.
 - The end screen says "Delver's Key +a → +b" and lists the embers.
 - "Delve again" repeats a key run.
