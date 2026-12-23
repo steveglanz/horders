@@ -1126,6 +1126,8 @@ Phase 11 gave the solo dungeons rolled layouts (pillars, a lava channel, vents) 
 | Lumen (grace) | Reaching Light | Ember Spitters | Radiant Burst also burns Spitters out to 240 + 80 px; Hush on a Spitter gives 2.5 s back |
 | Slagbinder (forge) | Slag Wade | Lava | Lava burns 50% less (lava-proof at rank 2); in lava, hits +10% and make the foe Brittle |
 
+**Not offered today (checked 23 Dec 2026).** Since 1.0 CP2 (27 Nov) the draft shows only each class's 8 Sparks and its Blueprints, and no site card is in either. Batch 17 step 11h made `situationAhead` read the map (main-path rooms not fought yet, both doors of the Kiln's fork, the boss's foes) and made `rollDraft` ask it, so one added to a pool shows only where it can pay off. What follows is how they worked on the old arena route.
+
 **Offered only while the situation is still ahead** (`TalentDef.where`, `World.situationAhead`). The draft checks the fights still to come in this run's route: each fight's layout (`World.layoutAt`, the same hash `rollLayout` uses, with Today's Heat), and the foes in each remaining slot. The boss arena is always open, so a layout card is never offered with only the boss left. A fork that later swaps a fight is an accepted small miss. `SITE_CARDS.off=1` (TUNE, measuring only) turns them off, which matches main exactly (tools/hashcheck.ts identical).
 
 **Solo dungeons only** for now (`style: 'solo'`): since Phase 12 W2 the Hammerdeep has stones and vents too, but group tables are measured without these cards. Since W1 the Wrackline has Spitters and Ashbucks, so Read the Lane and Reaching Light can be offered there.
