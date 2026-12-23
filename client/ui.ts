@@ -166,6 +166,12 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
 const BOIL_SHOW = 30;
 /** Batch 16 step 5r: an ally row turns "low" under `on` of their max health and clears over `off` (no flicker at the line). */
 export const ALLY_LOW = { on: 0.35, off: 0.45 };
+/** Step 5zzzzq (FILL_LEAD): what a bot party says about following you. Words open to Steve's veto. */
+export const LEAD_WORDS = {
+  mark: 'Rallied!',
+  first: { title: 'Your party rallies', sub: 'You did your job: they hit harder for 5 s' },
+  waits: { title: 'Your party holds back', sub: 'Move or use a skill to lead them' },
+};
 /**
  * Batch 16 step 5zs part 2: words for the healer's party-row tap (HEAL_AIM in sim/world.ts). `mark` is the aimed row's
  * tag, `on`/`off` the line a tap shows, `hint` the one-time banner the first time a friend's row says "Heal!". Words open
@@ -2277,6 +2283,8 @@ export class Hud {
   private buildParty(w: World): void {
     const box = $('party');
     this.partyRows = [];
+    this.leadSeen = '';
+    this.waitSaid = -1;
     const rows: string[] = [];
     // Batch 16 step 5zs part 2: the Lumen's rows take a tap (aim her next heal at that friend).
     const aims = w.heroes[w.acting].cls === 'lumen' && w.heroes.length > 1;
@@ -2349,7 +2357,42 @@ export class Hud {
   private revChip: HTMLElement | null = null;
   private revState = '';
 
+  /** FILL_LEAD as the frames last showed it, and whether this fight has said that the bots hold back. */
+  private leadSeen = '';
+  private waitSaid = -1;
+
+  /**
+   * Batch 16 step 5zzzzq (5zzzzm panel, both casuals: "the party fights without you"): the bots' rows glow gold while a job
+   * you did rallies them, and go dull while they hold back because you do nothing, which a line says once a fight.
+   */
+  private tickLead(w: World): void {
+    const st = w.rallied ? 'rally' : w.botsWait ? 'waits' : '';
+    if (st !== this.leadSeen) {
+      this.leadSeen = st;
+      for (const r of this.partyRows) if (isBotAlly(w, r.hero)) for (const c of ['rally', 'waits']) r.el.classList.toggle(c, c === st);
+    }
+    if (st === 'waits' && this.waitSaid !== w.encounter && !$('banner').classList.contains('show')) {
+      this.waitSaid = w.encounter;
+      this.warn(LEAD_WORDS.waits.title, LEAD_WORDS.waits.sub);
+    }
+  }
+
+  /** A job you did rallied the bots: "Rallied!" floats on the first standing bot's row, and the first time ever a line says why. */
+  rallied(w: World): void {
+    const r = this.partyRows.find((q) => isBotAlly(w, q.hero) && !q.down);
+    if (!r) return;
+    r.heal.textContent = LEAD_WORDS.mark;
+    r.el.classList.remove('healed', 'missed');
+    void r.el.offsetWidth;
+    r.el.classList.add('missed');
+    if (this.tipSeen && !this.tipSeen('rally') && !heroDown(w) && !$('banner').classList.contains('show')) {
+      this.markTip?.('rally');
+      this.warn(LEAD_WORDS.first.title, LEAD_WORDS.first.sub);
+    }
+  }
+
   private tickParty(w: World): void {
+    this.tickLead(w);
     if (this.revChip) {
       const left = w.revivesLeft;
       const st = !w.bossUp ? '' : left > 0 ? `${left}` : 'used';
