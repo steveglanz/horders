@@ -24,6 +24,7 @@ import { craftRank } from '../sim/content/craft';
 import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
+import { worldStrikeLine } from '../sim/content/words5e';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { standInGear } from '../sim/content/botfill';
@@ -451,7 +452,7 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
       // Batch 15 step 13e (small phone): a red "−4,000" read as something you lost. It is the boss's health your delve
       // took, so it says so, in gold.
       : card(`You hit ${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
-        + `<div style="margin-top:6px">Your delve struck <b>${worldBossLabel(r.name ?? '')}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
+        + `<div style="margin-top:6px">${worldStrikeLine(worldBossLabel(r.name ?? ''), r.hp, r.shadow)}</div>`
         + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
           : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''), 'hit');
   } else if (r.reason === 'too_soon') {

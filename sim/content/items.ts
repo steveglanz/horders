@@ -936,9 +936,12 @@ export function amuletTemper(it: Pick<Item, 'slot' | 'rarity'>): boolean {
   return it.slot === 'trinket' && !!AMULET.pct[it.rarity];
 }
 
-/** The buff in words: "Rim Smash (Q) is ready 8% sooner." `skill` is the hero's ability in that slot, if known. */
-export function amuletLine(b: AmuletBuff, skill?: string): string {
-  const who = skill ? `${skill} (${AMULET_KEYS[b.slot]})` : `Your ${AMULET_KEYS[b.slot]} skill`;
+/**
+ * The buff in words: "Rim Smash (Q) is ready 8% sooner." `skill` is the hero's ability in that slot, if known. `touch`: a
+ * phone has no keys, so the letter goes (batch 16 step 5zzzzs, 5zzzzm panel: "Charge (E)" on a phone).
+ */
+export function amuletLine(b: AmuletBuff, skill?: string, touch = false): string {
+  const who = skill ? (touch ? skill : `${skill} (${AMULET_KEYS[b.slot]})`) : `Your ${touch ? ['first', 'second', 'third', 'fourth'][b.slot] : AMULET_KEYS[b.slot]} skill`;
   return b.kind === 'cd' ? `${who} is ready ${b.pct}% sooner.` : `${who} costs ${b.pct}% less.`;
 }
 

@@ -404,9 +404,9 @@ export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.V
  * Batch 16 step 5zzk (hero-visibility check, 22 Dec 2026): the Ashvents' party starts beside the entrance vents, and the
  * jets' and fume's light washed all four heroes out in 3D. The fire and fume die down to `low` while your hero is within
  * `near` sides of the pair and come back by `far`; the stacks themselves stay, shaded
- * to `stack`, so the place still reads.
+ * to `stack`, so the place still reads (0.3 until batch 16 step 5zzzzs: "black blobs", impatient casual).
  */
-export const VENT_FADE = { near: 0.9, far: 1.5, low: 0.12, stack: 0.3 };
+export const VENT_FADE = { near: 0.9, far: 1.5, low: 0.12, stack: 0.55 };
 export function ventFade(p: { x: number; z: number; size: number }, hx: number, hz: number, low = VENT_FADE.low): number {
   const u = Math.min(1, Math.max(0, (Math.hypot(hx - p.x, hz - p.z) / p.size - VENT_FADE.near) / (VENT_FADE.far - VENT_FADE.near)));
   return low + (1 - low) * u * u * (3 - 2 * u);
@@ -777,7 +777,7 @@ function ventStacks(): THREE.BufferGeometry {
   ASH_STACKS.at.forEach(([x, z], k) => {
     const h = H * (k ? 0.9 : 1);
     // The cone: a wide clinker foot humped on the floor, narrowing to a throat, a flared lip.
-    P.push({ g: lathe([[RB * 1.25, 0], [RB * 1.1, h * 0.12], [RB * 0.78, h * 0.4], [RB * 0.55, h * 0.75], [RB * 0.46, h * 0.95], [RB * 0.52, h]], 12).translate(x, 0, z), ramp: C, base: 3.0, jit: 1.6 });
+    P.push({ g: lathe([[RB * 1.25, 0], [RB * 1.1, h * 0.12], [RB * 0.78, h * 0.4], [RB * 0.55, h * 0.75], [RB * 0.46, h * 0.95], [RB * 0.52, h]], 12).translate(x, 0, z), ramp: C, base: 5.4, jit: 1.6 }); // (3.0 until batch 16 step 5zzzzs: black on a phone)
     // Sulphur: a thick yellow crust round the lip, lumps on the shoulders, streaks run down the front.
     P.push({ g: new THREE.TorusGeometry(RB * 0.5, RB * 0.13, 5, 12).rotateX(Math.PI / 2).translate(x, h, z), ramp: Y, base: 4.6, jit: 0.8 });
     for (let j = 0; j < 5; j++) { const a = rr() * 6.28, y = h * (0.55 + rr() * 0.35), rad = RB * (0.85 - (y / h) * 0.4); P.push({ g: new THREE.SphereGeometry(RB * (0.12 + rr() * 0.08), 5, 3).translate(x + Math.cos(a) * rad, y, z + Math.sin(a) * rad), ramp: Y, base: 4.2, jit: 0.8 }); }

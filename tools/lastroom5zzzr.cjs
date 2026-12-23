@@ -78,8 +78,10 @@ async function one(b, size) {
   const g = await clear('guard', 1); await up();
   const r2 = await look(page); await shot('door-guard');
   ok(r2.title === 'Pick a power for this delve' && r2.cards.length === 2, `kiln, door guard: the power comes first and alone ("${r2.title}", ${r2.cards.map((x) => x.name)})`);
-  ok(/^Chest: \S/.test(g.ding), `kiln, door guard: its chest says its Spark ("${g.ding}")`);
   await tap(0);
+  // Batch 16 step 5zzzzs: the words the cards covered are said once the cards are gone.
+  const chest = await page.waitForFunction(() => { const d = document.getElementById('ding'); return d.classList.contains('show') && /^Chest: \S/.test(d.textContent) && d.textContent; }, null, { timeout: 8000 }).then((x) => x.jsonValue()).catch(() => g.ding);
+  ok(/^Chest: \S/.test(chest), `kiln, door guard: its chest says its Spark ("${chest}")`);
   await page.waitForTimeout(300);
   const r3 = await look(page);
   ok(!r3.up && r3.state === 'running', 'kiln, door guard: no second screen behind it');

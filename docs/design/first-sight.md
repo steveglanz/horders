@@ -1007,3 +1007,26 @@ Checks: `npm run build && node tools/fightwords5zzzzp.cjs <out>` (`KINDS=quench,
 | "Ready in 4 s" can hardly be read | It was fading: only 63% of its 1.4 s was at full strength, with the tile's own 4 behind it | Full strength for 87% of it, and the tile's count waits under it |
 
 **Left, on purpose.** The "Max health 259 → 220" line and the loot boxes can still show with the jar's banner. Each says something that just happened to your hero, once, and they already keep off the banner and the odds.
+
+## Batch 16 step 5zzzzs (23 Dec 2026): small things from the 5zzzzm panel
+
+Checks: `npm run build && node tools/smallthings5zzzzs.cjs <out>` (`KINDS=keys,three,chest,gold,wall,vents,forge,more`, `SIZES=320,430`, `DIST=`, `DSF=2` for pictures; 430x932, and 320x568 with Large text; about a minute; main fails every kind at both sizes) and `tests/smallthings-5zzzzs.test.ts`. Words and drawing only: no number in a fight changed. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzm panel) | Cause | Change |
+|---|---|---|
+| "Charge (E) is ready 8% sooner" on a phone | The amulet's line always named the key | On a touch screen: "Charge is ready 8% sooner". The end screen's "New ability: Blink (E)" loses its letter there too |
+| Wet Rag: "Your blue F ability" | The same | "Your blue skill, the one that stops casts, comes back twice as fast. Your other skills come back 15% slower." |
+| "Catch three Sparks" with three cards: "no choice" | There is one: a card with ranks left can be taken again. Nothing said so before the first tap | The line under the title says "Take each one, or the same card again for its next rank. Hold a card for details." |
+| A chest's Spark with no card goes unseen | "Chest: ..." was said as the Spark cards came up, and ran out under them | What was said as the cards came up is said after they go, one line at a time, and not over "Two doors: pick one". The end screen's "Sparks you picked" is "Your Sparks", since a chest gave some |
+| Health jumps as a room clears | A won room heals (30%, more in some places) and said only "Cleared!" | "Cleared! +134 health", also said after the cards |
+| "Quench it mid-cast" beside a gold bar | The caster's line never looked at the cast | While it can't be stopped yet: "Casts: Quench once blue". Never: "This cast can't be stopped" |
+| A wall in the Kiln's hard room stands before the hero | Walls were the one kind of scenery with no see-through window | They open round your hero, the boss and the framed foe like the rest, on every map; no extra draw |
+| Vent "smoke" over foes and names | It is the Ashvents' stacks: near-black stone, darkened again when you stand by them, so they read as black smoke | Lighter stone, darkened less. The window of 5zzzzk still opens over the foe in the frame |
+| Forge in town opens on one piece | A ruling of 30 Nov: the plate's "Upgrade" goes to that piece | (call) Only for the first buy. After it a phone opens the bags, where the gold button names the piece. On a wide screen the bags have no such button, so the piece still opens |
+| "Your delve struck Uncle Glut" after another boss | It never said who he is | "**Uncle Glut** is this week's world boss. Every player's delves wear it down: 308,000 health left." |
+| "More" is a wall of small text | Every reward was a bold gold sentence | Each reward's name in gold, what it does in plain words under it, a thin rule between two; the iLvl line is plain |
+
+**Left, on purpose.**
+- *The Phoenix Feather chip shows nothing when tapped.* It could not be made to happen: at 320 with Large text, the same save, place and seed, a tap at the tester's own spot opened its line each time, and so did the "Combustion ready" chip that takes its place after a Spark. Seen once by one tester.
+- *A room with nothing in it before the first Coldmarrow fight.* It is the entrance, which is empty by design. The run starts 400 short of the first fight, about 2.3 s along the arrow. The tester went right and down, away from the arrow, and back.
+- *The gold arrow over a second foe's name* (cas2-015): it keeps off the guard's own name only; in a tight pack there is nowhere free.

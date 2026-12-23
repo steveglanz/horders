@@ -542,6 +542,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       const r = await page.evaluate(() => {
         const e0 = window.__ember.hero().embers;
         document.querySelector('#townPlates [data-b="forge"]')?.click();
+        // Batch 16 step 5zzzzs: after the first buy the plate opens the bags; their gold button opens the piece.
+        if (document.getElementById('sheet').hidden) document.querySelector('#bagList [data-fgo]')?.click();
         // Batch 17 step 12: since batch 16 step 5zzzs (#1615) a worn piece's sheet has the bare number in [data-gs]
         // ("Your gear score" is its own span), so read the number there with or without the words.
         const shown = () => (/^(?:Gear score )?([\d.]+)$/.exec((document.querySelector('#sheet:not([hidden]) #sheetBody [data-gs]') ?? document.querySelector('#bagList .sec-h .gold'))?.textContent.trim() ?? '') ?? [])[1] ?? '';
