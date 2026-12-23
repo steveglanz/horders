@@ -9,6 +9,8 @@ fs.mkdirSync(out, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await page.route('https://*.supabase.co/**', (r) => r.abort());
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
