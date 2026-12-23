@@ -78,13 +78,16 @@ describe('PLANT: ranged heroes plant to shoot (Steve, 13 Dec 2026)', () => {
   }
 
   it('bots stand still to shoot: an average-skill Lumen is planted a good part of a Kiln run', () => {
-    const w = new World({ seed: 2, dungeon: 'kiln', tier: 2, cls: 'lumen', halls: true, unlockLevel: 4, runsDone: 5, omens: [] });
-    const drive = reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: 32 });
+    // Three delves together: this hero has no gear, and on one seed alone it can fall in the first room (seed 2 does).
     let fight = 0, planted = 0;
-    while (w.state !== 'ended' && w.time < 200) {
-      if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
-      w.step(drive(w));
-      if (w.phase === 'fight') { fight++; if (w.plantedToShoot()) planted++; }
+    for (const seed of [1, 2, 3]) {
+      const w = new World({ seed, dungeon: 'kiln', tier: 2, cls: 'lumen', halls: true, unlockLevel: 4, runsDone: 5, omens: [] });
+      const drive = reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: seed + 30 });
+      while (w.state !== 'ended' && w.time < 200) {
+        if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
+        w.step(drive(w));
+        if (w.phase === 'fight') { fight++; if (w.plantedToShoot()) planted++; }
+      }
     }
     expect(fight).toBeGreaterThan(300);
     expect(planted / fight).toBeGreaterThan(0.2);

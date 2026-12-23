@@ -522,6 +522,28 @@ Checks: `npm run build && node tools/smallthings5zzza.cjs <out>` (`KINDS=ward,pa
 | "1 copy of Treasures you hold" (small phone) | One phrase for one and many | "1 copy of a Treasure you already have" / "3 copies of Treasures you already have" |
 | "Needs 30 Heat" doesn't say what builds Heat (small phone) | The coach's line on it waits for the fight's end | For 2.5 s after such a tap the bar's own small words read "hits build it" (every class's basic attack feeds its bar). The coach's line now says so for every class, not only the Emberwright |
 
+## Batch 16 step 5zzzi (23 Dec 2026): how many embers are left, and what to do about the pack
+
+Checks: `npm run build && JOBS=ember node tools/jobroom5zzx.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text; main fails, branch ALL PASS) and `tests/ember-line-5zzzi.test.ts`. Words are open to Steve's veto, and so are the design calls marked (call).
+
+| Finding (5zzzb panel, small phone) | Cause | Change |
+|---|---|---|
+| No count of the embers left | It floated up once as each went in | For as long as the job runs one chip under your health counts them: "Embers: 4 left". It takes the other chips' place, as the hearth's clock does |
+| Seven Rimehounds, basic attack off, 34 of 259 health left | The first ember lay on the way in: every hero held it 0.6 s after the pack woke, and it can't be put down but in the ring | (call) That ember lies half a room's radius to the side (`EMBER_SPOTS.doorSide`), so taking it is a choice. No foe, hit or count changed |
+| "I expected to be told how to fight back" | The chip said only what is off | Holding: "Embers: 4 left. Skills and Roll only, follow the gold line". Empty-handed with 3 or more of the room's foes up: "Embers: 4 left. Fight first, then carry". The room's banner starts with "Fight first" too |
+| "Needs 30 Heat" and "hits build it" with no hits to give | The bar's word didn't know about the ember | With an ember in hand it says "hands full" |
+
+Measured (Coldmarrow t4, tools/heroes/hero-t4.json, casual bot, ember job forced, 40 seeds; health lost in the room, median). The probe is project file horders/design/batch16-5zzzi/emberroom.ts.
+
+| | Before | After |
+|---|---|---|
+| Fights first, then carries | 23%, first ember at 0.6 s with 7 foes up | 12%, first ember at 4.1 s with 2 up |
+| Carries with the pack up, as the tester did | 44%, under 20% health in 10 of 40 rooms | 43%, 9 of 40 |
+
+The tester's own map (seed 4), before: 77% lost, lowest 23%. Hold the hearth in the same room costs 2%. Fighting first at Foundry t4 goes from 29% to 22%, at Glarewell t4 from 50% to 29% (30 seeds each).
+
+The gate's baseline is refreshed for the Coldmarrow: with its 6 seeds the Emberwright's boss median fell under 60 s (62 to 56 s). At 40 seeds it is 65 to 64 s, with wins 40 to 39. The Kiln, Foundry and Glarewell pass on main's baseline.
+
 ## Batch 17 step 11e (23 Dec 2026): words for this hero, now
 
 Checks: `npx vite build && node tools/herowords17s11e.cjs <out>` (`KINDS=call,ebb,mirror,armor`, `CLS=`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS), `node tools/shorttips.cjs`, `node tools/tauntfit.cjs` and `tests/herowords-11e.test.ts`. Words only: no number or rule changed. **Every word here is open to Steve's veto.**
@@ -605,6 +627,17 @@ Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, 
 | "Stand here 3.0" reads the same on your turn and a friend's | One label for every gold circle | "Your turn! 3.0", larger and gold; "Cutwick's turn 3.0", smaller and pale, also while you are Pressed; "Stay out 3.0" when you are Pressed and nobody could be called. Other gold circles still say "Stand here" |
 | Twice the plate lay under the boss's bar or the party list | The arrow for it came only while nobody stood on it, and in 2D it didn't count the party list or the buttons | While the plate's middle is off screen or behind the boss's bar, party list or buttons, an arrow points at it with the words beside it: gold for you, pale for a friend. The words step clear of those and of the banner. (call) An ally's edge arrow that would print on them is left off |
 | "One hero who is not Pressed stands under the plate", and no plate in view | Not reproduced: in 114 simulated Downstrokes (6 seeds) every call had its plate and a name | The banner is left out if there is no plate |
+
+## Batch 16 step 5zzzj (23 Dec 2026): a boss that splits doesn't look healed
+
+Check: `npm run build && node tools/splitbar5zzzj.cjs <out>` (`SIZES=`, `DIST=`; 430x932, and 320x568 with Large text, 2D, under a minute; main fails four of its seven lines, branch ALL PASS), and `tests/ysmeretv2.test.ts`. Drawing only: her health, damage and moves are as they were. The design call (call) is open to Steve's veto.
+
+| Finding (casual, 5zzzb panel) | Cause | Change |
+|---|---|---|
+| Cousin Fork's bar fell to 59%, then read 81% under "Next at 80%" again: "she healed" | When she splits at half health, her two flames share a new pool, and the bar showed that pool from full | (call) The bar carries on: it goes on down from about 50%, and "Next at 40%: Flame Bridge" stays where it was. The frame still says "Two flames · one health". `World.bossShare` |
+| "81% left" after a loss to her flames, and in the closest try | The same new pool | Both use the share her bar showed. A closest try saved before this keeps its old number until it is beaten |
+
+The other way, announcing a second full bar, was not taken: it needs one more message in the busiest second of the fight, and the bar would still jump up for anyone who missed it. The flames hold 1.6 times what she had left (as before), so each hit now moves the bar less after the split than before it.
 
 ## Batch 16 step 5zzzh (23 Dec 2026): one set of words on your hero at a boss
 
