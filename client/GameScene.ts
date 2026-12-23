@@ -2049,6 +2049,7 @@ export class GameScene extends Phaser.Scene {
       const a = Math.PI / 2 + (k - (total - 1) / 2) * 0.45;
       g.fillStyle(hexNum(set > k ? MASTER.fire[3] : MASTER.iron[1]), 1).fillCircle(bx + Math.cos(a) * 46, by + Math.sin(a) * 46, 5);
     }
+    const busy = w.emberBusy(w.acting);
     job.embers.forEach((m, k) => {
       if (m.set) return;
       const pulse = 0.5 + 0.5 * Math.sin(now / 200 + k * 2.1);
@@ -2063,7 +2064,9 @@ export class GameScene extends Phaser.Scene {
         return;
       }
       g.fillStyle(hexNum(MASTER.fire[2]), 0.16 + 0.1 * pulse).fillCircle(m.x, m.y, 26);
-      g.lineStyle(1.5, hexNum(MASTER.fire[3]), 0.5).strokeCircle(m.x, m.y, EMBER_JOB.pickR);
+      // Step 5zzzzo: in a fight the ring draws in to where you must stand, and a gold one round your feet fills while you stay on it.
+      g.lineStyle(1.5, hexNum(MASTER.fire[3]), 0.5).strokeCircle(m.x, m.y, busy ? EMBER_JOB.holdR : EMBER_JOB.pickR);
+      if (m.t) g.lineStyle(5, hexNum(MASTER.signal[1]), 0.95).beginPath().arc(m.x, m.y, EMBER_JOB.pickR, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, m.t / EMBER_JOB.hold)).strokePath();
       this.prop('paEmber', pulse > 0.5 ? 1 : 0, m.x, m.y + 8, { up: true });
     });
   }

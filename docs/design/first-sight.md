@@ -971,6 +971,29 @@ Checks: `npm run build && KINDS=doors node tools/smallthings5zzzza.cjs <out>` (2
 
 **Not checked.** A hand-played run by a tester: ask the next panel (5zzzzm) whether they chose a door and whether the start felt slow.
 
+## Batch 16 step 5zzzzo (23 Dec 2026): no ember in hand by accident
+
+Checks: `npm run build && JOBS=ember node tools/jobroom5zzx.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text), `tests/emberjob.test.ts`, `tests/ember-line-5zzzi.test.ts`. The rule and the words are design calls, open to Steve's veto.
+
+**The rule (call).** With a fight on (2 or more of the room's foes within 320), passing over an ember does nothing. Standing on it, within 28, for a second takes it (`EMBER_JOB.busyR`, `busyN`, `hold`, `holdR`). In a lull it comes as you walk over it, as before. While you stand on one, a gold ring fills round your feet and the chip under your health says "Embers: 4 left. Stay on it to take it". Holding one is unchanged.
+
+**Measured first** (`tools/emberpick.ts`: Kiln t2, Foundry, Glarewell and Coldmarrow t4, five classes, 40 seeds each, so 800 rooms a line; bots with the casual's slow eyes). An accident is an ember taken with a fight on by a player who wasn't going for one.
+
+| Player | Rooms with an accident | Health lost in those rooms, average (other rooms) | Runs lost in the room |
+|---|---|---|---|
+| Casual bot, brings the ember in at once | 23% -> 2% | 43% (26%) before | 19 -> 11 |
+| Steps off foes like the panel's driver, and doesn't notice the ember for 8 s | 6% -> 1% | 83% (39%) before; 19 of 49 such runs lost | 58 -> 48 |
+| Goes for the embers with the pack up, on purpose | - | 49% -> 52%, all rooms | 92 -> 106 |
+
+- It happens often to a player who keeps moving, and is dear only when they don't see why the attack stopped, which is what the tester met. The Lumen has it worst (45% of the casual's rooms).
+- The cost: rushing the embers with the pack up is a little harder, the extra losses mostly the Lumen's (74 -> 90 of 160).
+
+**Tried and dropped** (Emberwright, 60 seeds a place): 0.6 s anywhere within 44 left half or more of the accidents; no pick-up at all in a fight made an ember that won't lift, and a player who keeps trying lost 35 to 44 of 60. Not tried: a weaker attack while carrying (it would change what the job asks).
+
+**Balance.** The gate passes at the Kiln, Foundry and Glarewell on main's baseline. At the Coldmarrow t10 its 6 seeds put the Lumen's boss at 88 s (was 47); on 40 seeds main and this step agree (74 and 78 s against 75 and 73, wins 35 and 34 of 40), so the Coldmarrow rows were re-made.
+
+**Not checked.** A person's hands: the next panel (5zzzzt) should ask whether an ember was ever taken unasked, and whether "stay on it" was understood.
+
 ## Batch 16 step 5zzzzp (23 Dec 2026): one fight order at a time
 
 Checks: `npm run build && node tools/fightwords5zzzzp.cjs <out>` (`KINDS=quench,kiln,jar,note`, `VIEWS=2d,3d`, `SIZES=320,430`, `DIST=` split it up; 430x932, and 320x568 with Large text; about a minute; main fails every kind, the branch passes) and `tests/fightwords-5zzzzp.test.ts`. Words and drawing only: the sim's fight is untouched. The words, and the calls marked (call), are open to Steve's veto.

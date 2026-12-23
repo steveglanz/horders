@@ -14,6 +14,8 @@ describe('batch 16 step 5zzzi: the ember line', () => {
     expect(emberLine(4, false, 7, true)).toBe('Embers: 4 left. Fight first, then carry');
     expect(emberLine(3, false, 2, true)).toBe('Embers: 3 left');
     expect(emberLine(3, false, 7, false)).toBe('Embers: 3 left');
+    // Step 5zzzzo: standing on one in a fight.
+    expect(emberLine(3, false, 7, true, true)).toBe('Embers: 3 left. Stay on it to take it');
   });
 });
 

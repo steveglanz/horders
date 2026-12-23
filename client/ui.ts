@@ -6,7 +6,7 @@ import { RELICS } from '../sim/content/relics';
 import { HEAT_FLOOR_NOTE } from './heatlook';
 import { noRescueWhy, rescuerOf } from '../sim/bot';
 import { downstrokeLine, downTitle, heroDown, lowerFirst, NO_RESCUE, phaseTitle, spreadLine } from './downline';
-import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER, PLANT, OVERHEAT } from '../sim/world';
+import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER, PLANT, OVERHEAT, EMBER_JOB } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
 import { AFFIXES } from '../sim/content/named';
@@ -266,10 +266,10 @@ function tipAttr(t: string): string {
  * knew why): one chip takes the other chips' place. Step 5zzzi: for the whole job, with the count (onemsg.ts emberLine).
  */
 function emberChip(e: EmberState, how: boolean): string {
-  return `<span class="buff ember"${tipAttr(CHIP_TIPS.ember)}>${emberLine(e.left, e.holding, e.up, how)}</span>`;
+  return `<span class="buff ember"${tipAttr(CHIP_TIPS.ember)}>${emberLine(e.left, e.holding, e.up, how, e.taking)}</span>`;
 }
-/** Carry the ember as the HUD tells it: embers still out, whether you hold one, and the room's foes standing. */
-interface EmberState { left: number; holding: boolean; up: number }
+/** Carry the ember as the HUD tells it: embers still out, whether you hold one or stand on one to take it, and the room's foes standing. */
+interface EmberState { left: number; holding: boolean; up: number; taking: boolean }
 
 /** The first sentence of a banner line ("Vents flare in turn. The rings..." -> "Vents flare in turn."). */
 function firstSentence(s: string): string {
@@ -1424,7 +1424,7 @@ export class Hud {
     // Nor once the boss has fallen (batch 17 step 11f: "stand in the gold circle!" stayed up over her last words).
     this.orderHtml = p.hp > 0 && !w.victory ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
     const job = p.hp > 0 ? w.emberJob : null;
-    this.ember = job && { left: job.embers.filter((e) => !e.set).length, holding: w.carrying(w.acting), up: w.enemies.filter((e) => e.alive && e.pack === job.pack).length };
+    this.ember = job && { left: job.embers.filter((e) => !e.set).length, holding: w.carrying(w.acting), up: w.enemies.filter((e) => e.alive && e.pack === job.pack).length, taking: job.embers.some((e) => !!e.t && Math.hypot(e.x - p.x, e.y - p.y) <= EMBER_JOB.holdR) };
     this.hearth = p.hp > 0 ? w.hearthJob : null;
     // Batch 16 step 5zzq (5zzl survivors fan: down, "the screen just said Reviving 53%"): once the down banner has gone
     // (or a warning holds it back), one chip says what felled you until you are up. It takes the other chips' place:
