@@ -276,6 +276,17 @@ export function savedRuns(h: HeroProfile): number {
   return totals(h).runs;
 }
 
+/**
+ * The played class's place in the ease-in (WorldOptions.runsDone, World.easeIn): 0 on a save that has never delved, then
+ * its own delves plus one, so every class's first two Kiln tier 1 delves are eased (Steve 23 Dec 2026). The Emberwright's
+ * opening is its first delve, so its own count already fits. Counting the save's delves left a class first picked at delve
+ * 4 with none: casual bots won 0 of 16 (Bulwark) and 3 of 16 (Cutwick) there.
+ */
+export function easeRuns(h: HeroProfile): number {
+  if (savedRuns(h) === 0) return 0;
+  return (h.cls ?? 'emberwright') === 'emberwright' && h.runs > 0 ? h.runs : h.runs + 1;
+}
+
 /** Delves and levels across every class, for picking the newer of two saves. */
 function totals(h: HeroProfile): { runs: number; levels: number; xp: number } {
   const all = [takeCharacter(h), ...Object.values(h.roster ?? {})] as Character[];
@@ -1952,14 +1963,21 @@ export const TITLE_RENAMES: Record<string, string> = {
   'the Kilnbreaker': 'the Kilnstopper',
   // 30 Nov: deed titles with banned "-breaker" / "-bane" (world.md). Searched clean on both WoW wikis and wowsurvivors.com.
   'Kiln-Breaker': 'Kiln-Opener',
-  Anvilbreaker: 'the Hammerproof',
-  Pressbreaker: 'the Pressproof',
+  Anvilbreaker: 'Slightly Dented',
+  Pressbreaker: 'Unstamped',
   Sealbreaker: 'Flue-Sweep',
   Platebreaker: 'Rivet-Picker',
-  Crawbreaker: 'the Crawproof',
+  Crawbreaker: 'Spat Out',
   Slagbane: 'Slag-Skimmer',
   Namebreaker: 'Name-Taker',
   Lockbreaker: 'the Lock-Turner',
+  // Batch 18 step 6 (23 Dec): six boss deeds were one "-proof" formula. Entries don't chain, so the older names above go straight to these.
+  'the Lightproof': 'Seldom Seen',
+  'the Winterproof': 'Still Warm',
+  'the Ebbproof': 'High and Dry',
+  'the Hammerproof': 'Slightly Dented',
+  'the Pressproof': 'Unstamped',
+  'the Crawproof': 'Spat Out',
 };
 
 /**

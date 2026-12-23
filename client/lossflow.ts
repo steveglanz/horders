@@ -4,12 +4,13 @@
  *
  *  1. The picture is what felled you: the foe (or the boss, or the fire or water) standing over your fallen hero, with
  *     YOU FELL in hand-drawn letters.
- *  2. What felled you in words, and the one tip for next time.
+ *  2. What felled you in words. What to do about it is the player's to work out (docs/design/mystery.md); the last lesson
+ *     line waits behind More.
  *  3. What you kept: the lines client/endbrief.ts chose, then embers, XP and pieces, each with its own pixel icon.
  *  4. One big Delve again, with Back to town, Try tier N (when it is offered) and More about this delve under it.
  *
  * It lies over the end screen like client/winflow.ts does: every button presses the end screen's own, so their rules
- * stay in one place, and More lifts this layer off. It chooses no words of its own beyond "Next time" and the kept
+ * stay in one place, and More lifts this layer off. It chooses no words of its own beyond the kept
  * embers, XP and pieces: Hud.showEnd hands it what the end screen says.
  *
  * The same layer draws the three small end screens (batch 17 step 6c, words in client/endcards.ts): the opening's lost
@@ -38,7 +39,6 @@ export interface LossFlowInput extends LossArt {
   blow?: string;
   /** endbrief.ts's lines, the blow among them, most important first. */
   lines: string[];
-  tip: string;
   embers: number;
   /** "2 pieces, 1 better than yours", or '' with none. */
   pieces: string;
@@ -72,8 +72,8 @@ export interface LossView {
 export interface EndCard extends LossArt {
   title: string;
   view: LossView;
+  /** What the prize does for you, under its kind (a won deep room's best piece). Never fight advice. */
   tip?: string;
-  /** The small word over the tip ("Next time"). */
   tipHead?: string;
   better?: number;
   /** The row that gives way to the Wear button on a phone on its side. */
@@ -215,7 +215,7 @@ class LossFlow {
       <div class="lf-stage"><canvas class="lf-art" width="${ART_W}" height="${FLOOR + UNDER}" aria-hidden="true"></canvas></div>
       <div class="lf-body">
         <p class="lf-head"></p><p class="lf-lead"></p>
-        <p class="lf-tip"><b>Next time</b><span></span></p>
+        <p class="lf-tip"><b></b><span></span></p>
         <div class="lf-kept"></div>
         <p class="lf-voice"></p>
         <button type="button" class="lf-wear" data-sfx="equip" hidden></button>
@@ -305,7 +305,7 @@ class LossFlow {
     this.q('.lf-head').textContent = v.head;
     this.q('.lf-lead').textContent = v.lead;
     this.q('.lf-tip').hidden = !input.tip;
-    this.q('.lf-tip b').textContent = input.tipHead ?? 'Next time';
+    this.q('.lf-tip b').textContent = input.tipHead ?? '';
     this.q('.lf-tip span').textContent = input.tip ?? '';
     this.q('.lf-voice').textContent = v.voice ?? '';
     const kept = this.q('.lf-kept');

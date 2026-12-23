@@ -77,7 +77,7 @@ async function one(b, [kind, [W, H], save, view, display]) {
       });
       await shot();
       const a = await page.evaluate(() => window.__after());
-      ok(r.says === 'Break its shield' && r.title === 'Named' && !!r.tip && r.fits && r.omen.says === r.says && r.omen.in && r.omen.h <= r.h + 1, `(${tag}) shield up: ${JSON.stringify(r)}`);
+      ok(r.says === 'Warded' && r.title === 'Named' && !!r.tip && r.fits && r.omen.says === r.says && r.omen.in && r.omen.h <= r.h + 1, `(${tag}) shield up: ${JSON.stringify(r)}`);
       ok(!/shield/i.test(a.down) && !a.late, `(${tag}) shield gone: frame "${a.down}", coach after the fight "${a.late}"`);
     } else if (kind === 'mark') {
       const r = await page.evaluate(async () => {

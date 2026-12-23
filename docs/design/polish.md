@@ -8,6 +8,8 @@
 
 **How a line is scored:** pass or fail, the evidence (a shot, a log line, a tool's output or a test name), the main commit and the date. "By hand" means a person or panel tester looked at the shot; it is never a guess from the code. A fail becomes a numbered fix step, never a quiet note.
 
+**Steve's word on 23 Dec 2026 comes first** ([mystery.md](mystery.md)): outside the tutorial no fight says what to do, and explainers go after a hero's first few delves. So **a boss's unexplained surprise after the tutorial is not a fault**, and neither is a line an old hero no longer sees. A line below that seems to ask for more words is read with that in mind.
+
 ## 1. Every screen
 
 Screens: the wake screen and title, the town of Wick and each building, the Delve sheet and tier row, Bags and the Forge, Refire, the Journal (Places, Treasures, Deeds), the Notice Board, Quick Delve, the Weekly Cache, Keys (sheet and end screen), the Seal sheet (`?seal=1&store=fake`), Settings with About and Copy bug report, the co-op lobby, and in a run: HUD, Spark draft, Relic pick, pause, boss frame, win and loss screens. In 3D, at 320x568, 390x844 and 568x320.
@@ -26,7 +28,7 @@ Screens: the wake screen and title, the town of Wick and each building, the Delv
 
 | # | Line | Checked by |
 |---|---|---|
-| W1 | Every word a player sees is plain English or explained once where it first shows (Spark, Relic, Omen, Heat, Quench, Key, Seal, Refire, embers) | panel question P2 (no "huh?" word); `tools/kidwordsshots.cjs` passes |
+| W1 | Every word a player sees is plain English or explained once where it first shows, to a hero in their first five delves; a boss move's name needs no explaining (Spark, Relic, Omen, Heat, Quench, Key, Seal, Refire, embers) | panel question P2 (no "huh?" word); `tools/kidwordsshots.cjs` passes |
 | W2 | Every line keeps the voice guide: lengths, no banned words, no exclamation marks in the Court's or Hearthkeeper's voice, sentence-case buttons, exact numbers in tips | world.md voice rules read by hand over new lines; tests/rename-map.test.ts, tests/short-tips.test.ts pass |
 | W3 | No two words mean one thing and no word means two things (one word, one meaning) | world.md word table vs the screens in step 5 |
 | W4 | Every new player-facing name and line since Steve last saw a batch is listed for his veto | each PR body; nothing to score beyond "listed" |
@@ -53,7 +55,7 @@ The 12 places (the CI `fight-budget` jobs): kiln, foundry, glarewell, coldmarrow
 | F1 | Every hit, cast and swing is shown before it lands: a tell in the reserved colour and shape, at least 0.8 s (`MIN_WARNING_SEC`), the danger ring when it will hit you. One exception (batch 15 step 9a design call, Steve may veto): a trash or named foe's melee swing winds up 0.3 s (`FOE_SWING.wind`), shown by its rear-back pose, its red wedge and the danger ring. It reaches only 14 px past the foe's body, so the foe beside you is its tell; at 0.8 s a hero steps out of every one (fights got no harder to win, and Steve's son already found trash "very easy to dodge", 12 Dec). Every trash red mark and cast bar (lunge lane, Snap, Lob, Twin Flare) is 0.8 s or more | tests/style.test.ts (warning floor); tests/trash-tells.test.ts (trash marks and casts, the one swing exception); tests/red-mark-names.test.ts (every red mark owned or named); `tools/fightcheck.ts` (every red mark and cast bar under 0.8 s, all 12 places); `tools/tellshots.cjs` (a 3D shot of each boss tell) |
 | F2 | Nothing hurts by touch: a foe swings or casts (Steve, 28 Nov) | tests/melee-answers.test.ts; `tools/fightcheck.ts` (every hit a hero takes, by the World method that dealt it: a swing, a red mark, a gold ring, a cast, or a room hazard) |
 | F3 | Every hit, cast and swing is heard: no attack falls back to a generic sound, and each lands under the music on a phone speaker | tests/ability-sounds.test.ts, tests/foe-cast-audio.test.ts, tests/audio.test.ts pass; `tools/busycheck.ts` must-hear margins |
-| F4 | Every death is explained: the loss screen names the blow that killed you and shows something kept | tests/hurtrecap.test.ts, tests/best-try.test.ts; `tools/endbriefshots.cjs` loss shot; `tools/firsthour.cjs` never sees an empty loss screen |
+| F4 | Every death is named: the loss screen says which blow killed you and shows something kept. How to beat it is the player's to work out | tests/hurtrecap.test.ts, tests/best-try.test.ts; `tools/endbriefshots.cjs` loss shot; `tools/firsthour.cjs` never sees an empty loss screen |
 | F5 | Your hero is big and clear: 70-80 px tall at 390x844 (client/style.ts `SIZE.heroPx`, the one hero-height number; the camera's room-fit floor `HERO_MIN_PX` is its top) and never under the action bar | `tools/heroheight.cjs` (prints PASS/FAIL at 390x844), `tools/heroband.cjs`, tests/camera.test.ts |
 | F6 | Every boss can be beaten in melee range and every class has an answer to every move | melee-answers.md; `tools/neverlose.cjs` (every launch boss killed in 3D) green in CI |
 | F7 | Hits feel solid: flash and shatter on every foe kind, knockback on every walking normal and elite foe (an elite half a normal's push, `KNOCK_SHARE`, batch 15 step 9c); rares and bosses brighten and hold their ground (client/feel.ts) | `tools/feelcheck.cjs` (flash, push and shatter per foe kind, and a 20 s clip, per place) |
@@ -74,14 +76,16 @@ All 8 personas in project files playtesters/ (new player, kid, impatient casual,
 | # | Panel question |
 |---|---|
 | Q1 | Did anything look unfinished, borrowed, broken or out of place? Where? |
-| Q2 | Was there a word or a symbol you didn't understand? Which, on which screen? |
-| Q3 | Did you ever die or lose a fight without knowing why? |
+| Q2 | Was there a word or a symbol **outside a boss's moves** you didn't understand? Which, on which screen? |
+| Q3 | Did you ever die or lose a fight without knowing **what hit you**? (Not knowing yet how to beat it is fine: say whether you wanted to go back and find out) |
 | Q4 | Did any button do nothing, or something you didn't expect? |
 | Q5 | Which place were you in? (one shot each, as the place-naming panel asks) |
+| Q24 | Which words on a screen would you be tired of by your twentieth delve? Quote them |
+| Q25 | Did the game tell you how to beat something you would rather have worked out yourself? Quote it |
 
 | # | Line | Checked by |
 |---|---|---|
-| N1 | Fun, Clarity and Keep at least 7 for every persona | the panel's SUMMARY.md scores table. Pay is reported, not part of the bar until the Seal is on sale |
+| N1 | Fun, Clarity and Keep at least 7 for every persona. **Clarity is: did the controls and buttons make sense, could I see what hit me, did a screen say only what I needed.** It is not whether a fight was explained: a surprise after the tutorial costs nothing | the panel's SUMMARY.md scores table. Pay is reported, not part of the bar until the Seal is on sale |
 | N2 | No blocker or major finding open | every major becomes a fix step 7a, 7b... and is re-checked after its fix |
 | N3 | Every Q1-Q4 answer that names a real problem has a fix step or a reason it is not one | SUMMARY.md, by hand |
 

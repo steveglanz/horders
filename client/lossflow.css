@@ -21,7 +21,7 @@ body.lf-on #game { filter: blur(3px) saturate(0.45); }
 #lossflow .lf-art { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 #lossflow .lf-body { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; flex: 0.5 0 auto; animation: lfIn 0.35s 0.3s both steps(4, end); }
 
-/* What felled you, then the one tip. */
+/* What felled you, or what you won; then a prize and what it does for you (the deep rooms). */
 #lossflow .lf-head { margin-top: 6px; color: #c9bcb2; }
 #lossflow .lf-head:empty { display: none; }
 #lossflow .lf-lead { font-size: clamp(27px, 8vw, 34px); line-height: 1; color: #ffb59c; text-shadow: 0 3px 0 #4f1a12; text-wrap: balance; overflow-wrap: anywhere; max-width: 100%; margin-top: 3px; }

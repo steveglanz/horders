@@ -7,7 +7,7 @@ import { GRIT } from '../sim/content/scaling';
 import { newBlueprintHead } from '../sim/hero';
 import { FREE_PART } from '../sim/content/freepart';
 import { KEYS } from '../sim/content/keys';
-import { clock, LESSON_CARRY } from '../sim/mastery';
+import { clock } from '../sim/mastery';
 
 /** The Delver's Key result in plain words: "Key up to +3", "Key kept at +1", "Key down to +1". */
 export function keyLine(from: number, to: number, victory: boolean): { short: string; full: string } {
@@ -21,27 +21,27 @@ export function keyLine(from: number, to: number, victory: boolean): { short: st
 
 /**
  * Batch 12 step 6 (batch 10 panel issue 7, 17 Dec 2026): a Key delve's time against par and the Key's move, one line at
- * 320 px. A win: "1:51 · par 8:00 · Key +2 to +7" (or "Key stays +4" for a win slower than par); a loss: "Fell at 5:10 ·
- * Key -1 to +4". `from`/`to` are the Key before and after (applyKey), so the move shown is the one keys.ts made, with
+ * 320 px. A win: "Key up 2 to +7. 1:51, par 8:00" (or "Key stays +4." for a win slower than par); a loss: "Fell at 5:10.
+ * Key down 1 to +4" (batch 18 step 6: sentences, no longer facts strung on dots). `from`/`to` are the Key before and after (applyKey), so the move shown is the one keys.ts made, with
  * the new-ground rule (+1 for a fast win past the best Key) already in it. `full` is the More screen's note: the old
  * keyLine words, then the time and par (or when you fell). Batch 12 fix 9b: `parTime` is the place's par (keyPar).
  */
 export function keyParLine(time: number, from: number, to: number, victory: boolean, parTime: number = KEYS.par, floorBest?: number, own?: number): { short: string; full: string } {
   const d = to - from;
-  const move = d > 0 ? `Key +${d} to +${to}` : d < 0 ? `Key ${d} to +${to}` : `Key stays +${to}`;
+  const move = d > 0 ? `Key up ${d} to +${to}` : d < 0 ? `Key down ${-d} to +${to}` : `Key stays +${to}`;
   const par = clock(parTime);
   // Batch 16 step 5zzd (5zza panel: "Key -1 to +64" while the next Key was still +65): `to` is the Key the next delve
   // here is played at (keyNext when the floor held it), and the full line says why it stayed.
   if (!victory && floorBest !== undefined && d === 0) {
-    return { short: `Fell at ${clock(time)} · ${move}`, full: `Delver's Key stays +${to} (Keys stay within ${KEYS.floorGap} of your best, +${floorBest}) · fell at ${clock(time)}` };
+    return { short: `Fell at ${clock(time)}. ${move}`, full: `Delver's Key stays +${to} (Keys stay within ${KEYS.floorGap} of your best, +${floorBest}). You fell at ${clock(time)}.` };
   }
   // Batch 16 step 5zzp (5zzl min-maxer: a lost +40 pick said "Key -1 to +39", read as the own +46 lost): a lower picked
   // Key's loss says the own Key (`own`) stays; the full line calls the Key that moved the picked one.
   const picked = own !== undefined && own > to;
-  if (!victory && picked) return { short: `Fell at ${clock(time)} · own Key stays +${own}`, full: `${keyLine(from, to, false).full.replace("Delver's Key", 'Picked Key')} · fell at ${clock(time)}` };
-  if (!victory) return { short: `Fell at ${clock(time)} · ${move}`, full: `${keyLine(from, to, false).full} · fell at ${clock(time)}` };
+  if (!victory && picked) return { short: `Fell at ${clock(time)}. Own Key stays +${own}`, full: `${keyLine(from, to, false).full.replace("Delver's Key", 'Picked Key')}. You fell at ${clock(time)}.` };
+  if (!victory) return { short: `Fell at ${clock(time)}. ${move}`, full: `${keyLine(from, to, false).full}. You fell at ${clock(time)}.` };
   const words = keyLine(from, to, true).full.replace('(win faster to climb)', '(win inside par to climb)').replace("Delver's Key", picked ? 'Picked Key' : "Delver's Key");
-  return { short: `${clock(time)} · par ${par} · ${move}`, full: `${words} · ${clock(time)}, par ${par}` };
+  return { short: `${move}. ${clock(time)}, par ${par}`, full: `${words}. Your time ${clock(time)}, par ${par}.` };
 }
 
 /**
@@ -158,17 +158,6 @@ export const SEAL_END_LINE = `Tier ${FREE_PART.lastTier + 1} is sealed.`;
  */
 export function sealEndButton(): string {
   return `<button class="seal-end" data-seal-end data-sfx="open">${SEAL_END_LINE} <span>See what's behind <span aria-hidden="true">›</span></span></button>`;
-}
-
-/**
- * Batch 15 step 12 (batch 14 panel Q3): a loss's lesson ("Stop blue casts with Quench, the blue button, before the bar
- * fills.") sat behind "More about this delve" while the short screen was half empty, so the survivors fan died to a
- * cast and never saw how to stop it. On a loss the short phone screen now shows the lesson under its lines (#endTip),
- * in plain text, wrapped, not cut. A win's lesson ("Try the next tier") and a loss's lesson with no tip in it
- * (LESSON_CARRY: nothing hurt you on record) stay behind More.
- */
-export function frontTip(victory: boolean, lesson: string): string {
-  return !victory && lesson && lesson !== LESSON_CARRY ? lesson : '';
 }
 
 /** How many lines the short phone screen shows under its headline (the headline makes three). */

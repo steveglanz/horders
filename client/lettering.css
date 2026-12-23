@@ -34,6 +34,6 @@ body #bag .bag-foot .primary,
 #sheet[data-hand="journal"] .tr-head b,
 body :is(#bag, #sheet[data-hand]) .sec-h,
 body :is(#bag, #sheet[data-hand]) :is(.sbtn.ebest, .sa-go),
-#winflow :is(.wf-name, .wf-go), #lossflow :is(.lf-lead, .lf-go) { font-family: var(--sign) !important; }
+#classPick :is(h2, b), #winflow :is(.wf-name, .wf-go), #lossflow :is(.lf-lead, .lf-go) { font-family: var(--sign) !important; }
 body :is(#bag, #sheet[data-hand]) .sec-h :is(span, .muted, button, small),
 #title .town-plate .tn small { font-family: 'Wick Text', monospace; }

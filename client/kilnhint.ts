@@ -2,7 +2,7 @@
  * Batch 8 fix 9a (panel 16 Dec, 2 of 3 testers): in the Kiln Mother's kiln stage (stage 2) her bar holds whatever you
  * hit her with, and the only cue was the small gold "In the kiln: break the bellows" in her header. Two client-only
  * cues, sim unchanged:
- *  - a hero's blow that reaches her floats "No effect: break the bellows" over your hero, at most once a second;
+ *  - a hero's blow that reaches her floats "No effect" over your hero, at most once a second;
  *  - each live bellows wears the door guard's gold chevron (#hallsGuard's look, client/hallsview.ts drawGuard) until
  *    it breaks. Off the screen or behind the buttons, the chevron waits at the edge of the clear view and points at it
  *    (batch 16 step 5zzzzi; the camera makes room for it first, GameScene.bossInView).
@@ -12,9 +12,7 @@
 import type { SimEvent, World } from '../sim/world';
 
 export const KILN_HINT = {
-  text: 'No effect: break the bellows',
-  /** While another order speaks ("Stand in the green!"): one order at a time (batch 16 step 5zzzzp, Hud.kilnOrder). */
-  bare: 'No effect',
+  text: 'No effect',
   /** Seconds (sim time) between two floats. */
   every: 1,
   /** World units added to her radius when reading a blow as "on her" (a blow's edge is soft). */

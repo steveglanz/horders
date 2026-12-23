@@ -44,7 +44,7 @@ async function run(browser, tag) {
   await page.waitForTimeout(600);
   // A hero past the opening that has seen none of these words (tipsSeen empty), on tier 1 of 3 so the Tier line shows.
   await page.evaluate(() => {
-    const h = window.__ember.hero(); h.runs = Math.max(h.runs, 5); h.wins = Math.max(h.wins ?? 0, 3); h.maxTier = 3; h.level = Math.max(h.level, 6); h.tipsSeen = [];
+    const h = window.__ember.hero(); h.runs = 2; h.wins = Math.max(h.wins ?? 0, 3); h.maxTier = 3; h.level = Math.max(h.level, 6); h.tipsSeen = [];
     localStorage.setItem('horders.hero.v1', JSON.stringify(h));
   });
   await page.goto(url);
