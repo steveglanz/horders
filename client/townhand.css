@@ -53,6 +53,9 @@ body.tabs .hub.townmode #town { overflow-x: clip; }
   box-shadow: var(--pixel);
 }
 #title .town-plate.hearth { background-image: linear-gradient(var(--gold4), var(--gold4)), linear-gradient(var(--gold4), var(--gold4)), linear-gradient(#cf6a3c 0 3px, #9c3f22 3px calc(100% - 3px), #641f14 calc(100% - 3px)); }
+/* A building still shut (hub.ts data-dark): the same board, unlit, with no nails. */
+#title .town-plate.shut { color: #b3a79f; background: linear-gradient(#4a4044 0 3px, #2f282b 3px calc(100% - 3px), #1d1619 calc(100% - 3px)); }
+#title .town-plate.shut .tn small { color: #9b8f8c; }
 #title .town-plate .tn { line-height: 16px; }
 #title .town-plate .tn small { font: 400 15px/14px var(--sans); color: #f0cfa4; text-shadow: none; }
 #title .town-plate .tn small.ready { color: var(--gold4); }
@@ -169,9 +172,21 @@ body.tabs .hub.townmode[data-tab="town"] #placePill {
 #title .prep-full .box :is(div, span, b, button, li):not(.key-badge, .key-badge *) { font-size: 18px; line-height: 1.05; letter-spacing: 0; text-transform: none; }
 
 /* ---- Text size Large (Settings). The town's foot keeps its height (clay.css): the plates and her line grow a step. ---- */
-body.text-large #title .town-plate { font-size: 21px; }
-body.text-large #title .town-plate .tn small { font-size: 16px; }
-body.text-large #title #townSay:not([hidden]) { font-size: 20px; }
+/* Batch 16 step 5zzzza (small phone: "Large" took a sign from 103 to 107 px wide): a real step up. */
+body.text-large #title .town-plate { font-size: 24px; }
+body.text-large #title .town-plate .tn { line-height: 20px; }
+/* The Long Hall's sign stands clear of the Trade Hall's (at x2 the hub lifts it itself: town.ts TIGHT_LIFT). */
+body.text-large #title .town-plates:not(.tight) .town-plate[data-b="long"] { margin-top: -8px; }
+body.text-large #title .town-plate .tn small { font-size: 19px; line-height: 17px; }
+body.text-large #title .town-plate .tb { font-size: 19px; line-height: 17px; }
+/* At x2 the Forge's and the Notice Board's signs share a row with their longest tags ("Upgrade", "pick 3"). */
+body.text-large #title .town-plates.tight .town-plate { padding: 2px 8px 3px; gap: 4px; font-size: 25px; }
+body.text-large #title .town-plates.tight .town-plate .tb { padding: 1px 3px 2px; font-size: 16px; line-height: 14px; }
+body.text-large #title #placePill .tp-name { font-size: 25px; }
+body.text-large #title #placePill .tp-does { font-size: 19px; line-height: 18px; }
+body.text-large #startBtn .go-do { font-size: 42px; }
+body.text-large #title #startBtn { font-size: 28px; }
+body.text-large #title #townSay:not([hidden]) { font-size: 22px; line-height: 21px; }
 body.text-large #title #townSay .kp-who { font-size: 18px; }
 body.text-large #title .hub-top #heroChip { font-size: 22px; }
 body.text-large #title .dungeons.rows .dg b { font-size: 19px; }
@@ -187,6 +202,11 @@ body.text-large #title .hub .prep-chip { font-size: 22px; }
   #title #placePill .tp-does { line-height: 15px; font-size: 16px; }
   #title #startBtn { min-height: 48px; }
   #startBtn .go-do { font-size: 32px; }
+  /* Large text here: her line may take two rows and the scene still keeps its scale (375x667 needs 402 px for x3). */
+  body.text-large #title #townSay:not([hidden]) { font-size: 20px; line-height: 17px; }
+  body.text-large #title #placePill .tp-name { font-size: 23px; }
+  body.text-large #title #placePill .tp-does { font-size: 17px; line-height: 15px; }
+  body.text-large #startBtn .go-do { font-size: 36px; }
 }
 @media (max-width: 389px) {
   #title .hub-top { gap: 4px; }
@@ -205,7 +225,12 @@ body.text-large #title .hub .prep-chip { font-size: 22px; }
   /* Every one of her lines fits two rows at 320 (tools/keeperfit.cjs). */
   #title .hub #townSay:not([hidden]) { font-size: 18px; }
   #title #townSay .kp-who { margin-right: 4px; font-size: 15px; letter-spacing: 0; }
-  body.text-large #title #townSay:not([hidden]) { font-size: 18px; }
+  body.text-large #title #townSay:not([hidden]) { font-size: 18px; line-height: 17px; }
+  /* The scene needs 268 px here to keep its scale (town.ts SKY_CROP), so the foot grows less. */
+  body.text-large #title #placePill .tp-name { font-size: 22px; }
+  body.text-large #title #placePill .tp-does { font-size: 17px; line-height: 16px; }
+  body.text-large #startBtn .go-do { font-size: 35px; }
   #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { font-size: 20px; }
   #title #startBtn { font-size: 21px; gap: 0 9px; }
+  body.text-large #title #startBtn { font-size: 23px; }
 }

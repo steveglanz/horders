@@ -307,6 +307,8 @@ export interface ChestPick {
   chestHeld?: string;
   /** Batch 16 step 5zzzn: a worn Treasure that went up leads; the Treasure new to your bags in the same chest, by name. */
   newTreasure?: string;
+  /** Batch 16 step 5zzzze: a better roll here lowers two stats or more, and names each, so its line is a long one. */
+  longRoll?: boolean;
   /** Batch 16 step 5zzzn: the piece shown is a Treasure you held that a copy changed, not one of the run's pieces. */
   copy?: true;
   /** Other pieces this run found, waiting in the Bags (not worn, and not named in `also`). */
@@ -332,10 +334,14 @@ export function moreLine(p: ChestPick): string {
   if (fromChest > 0) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
   const copyLine = copies > 0 ? copies === 1 ? '1 copy of a Treasure you already have' : `${copies} copies of Treasures you already have` : '';
-  const held = p.newTreasure && fromChest > 0 ? `New Treasure: ${p.newTreasure}${fromChest > 1 ? `. From the chest: ${fromChest - 1} more` : ''}`
-    : p.chestHeld && fromChest > 0 ? `From the chest: ${p.chestHeld}${fromChest > 1 ? ` and ${fromChest - 1} more` : ''}` : '';
-  // Short, for a 320 px phone with Large text: "From the chest: Coat and 1 more. From foes: 3 more".
-  if (held) return [held, foes > 0 ? `From foes: ${foes} more` : '', copyLine ? `Also: ${copyLine}` : ''].filter(Boolean).join('. ');
+  // Short, for a 320 px phone with Large text: "From the chest: Coat and 1 more. From foes: 3 more". Batch 16 step 5zzzza
+  // (veteran: "New Treasure: ... From the chest: 1 more. Also: 1 copy of ..." reads like a log): what the chest held is one list.
+  const named = p.newTreasure ? `${p.newTreasure} (new Treasure)` : p.chestHeld;
+  if (named && fromChest > 0) {
+    const held = [named, fromChest > 1 ? `${fromChest - 1} more` : '', copies > 0 ? `${copies} Treasure ${copies === 1 ? 'copy' : 'copies'}` : ''].filter(Boolean);
+    const list = held.length > 1 ? `${held.slice(0, -1).join(', ')} and ${held[held.length - 1]}` : held[0];
+    return `${p.newTreasure ? 'Also in the chest' : 'From the chest'}: ${list}${foes > 0 ? `. From foes: ${foes} more` : ''}`;
+  }
   if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
   return `Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
 }
@@ -400,7 +406,9 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `better roll (${rollWords(n, true)})` : `rank ${rankWas(n)} to ${n.rank}`}`;
   /** Fills in everything about the run's other pieces, for the one shown (`shown`: its id, or none for a raised copy). */
   const finish = (p: ChestPick, shown?: string, noted?: TreasureNote): ChestPick => {
-    const alsoUp = wornUp.filter((n) => n.treasure !== noted?.treasure).map(upShort);
+    const beside = wornUp.filter((n) => n.treasure !== noted?.treasure);
+    const alsoUp = beside.map(upShort);
+    const longRoll = [noted, ...beside].some((n) => !!n?.roll && !n.ilvl && (n.moves ?? []).filter((m) => m.by < 0).length > 1);
     const other = forYou.find((i) => i.id !== shown);
     // Others ready to wear are counted by the Wear button and in the Bags; others already on you only here.
     const others = other && isWorn(other) ? forYou.filter((i) => i.id !== shown).length - 1 : 0;
@@ -416,7 +424,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const otherLine = other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : '';
     return {
       ...p, ...(rewards?.keyFx ? { effect: `${keyFxFindLine(rewards.keyFx)}. ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}` } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
-      chestHeld: held?.name,
+      chestHeld: held?.name, longRoll: longRoll || undefined,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: [alsoUp.length ? `Also up: ${alsoUp.join('; ')}` : '', otherLine].filter(Boolean).join('. ') || undefined,
       newTreasure: noted ? bags.find((i) => i.treasure && (!rewards?.chest || inChest.has(i.id)))?.name : undefined,
@@ -607,15 +615,8 @@ class WinFlow {
     setShakeOff(!!input.still);
     this.pick = chestPick(input.rewards, input.hero);
     this.bossArt = input.boss ? cooled(input.boss) : null;
-    const end = document.getElementById('end');
-    end?.classList.add('flowing');
-    document.body.classList.add('wf-on');
-    // Whatever leaves the end screen (Delve again, Back to town, Android's back) takes this layer with it.
-    this.watch?.disconnect();
-    if (end) {
-      this.watch = new MutationObserver(() => { if (end.hidden) this.close(); });
-      this.watch.observe(end, { attributes: true, attributeFilter: ['hidden'] });
-    }
+    this.lifted = false;
+    this.cover(document.getElementById('end'));
     const w = input.world;
     const boss = ENCOUNTERS[w.dungeonDef.boss]?.name.split(',')[0] ?? 'The boss';
     this.q('.wf-voice').textContent = `${boss} is broken.`;
@@ -643,6 +644,7 @@ class WinFlow {
    * end screen closing, or drawn again for another result (Hud.showEnd), just takes the layer away.
    */
   close(expand = false): void {
+    this.lifted = expand && !this.root.hidden;
     if (this.root.hidden) return;
     this.root.hidden = true;
     cancelAnimationFrame(this.raf);
@@ -656,6 +658,46 @@ class WinFlow {
     if (expand && end && !end.hidden && !end.classList.contains('more')) (document.getElementById('endMore') as HTMLButtonElement | null)?.click();
   }
 
+  /** More about this delve lifted this layer: Show less puts it back (reopen). */
+  private lifted = false;
+
+  /**
+   * Batch 16 step 5zzzzf (5zzzzb casual: "Show less" landed on another Victory screen than the one they left): back to the
+   * opened chest as it stood, with nothing played again. False when More didn't open the end screen from here.
+   */
+  reopen(): boolean {
+    const end = document.getElementById('end');
+    if (!this.lifted || !end || end.hidden || !this.pick) return false;
+    this.lifted = false;
+    this.cover(end);
+    this.waysOn();
+    // Put on from the full list meanwhile: nothing is left to wear.
+    if (!this.q('.wf-wear').hidden && !document.querySelector('#rewards .eqUp:not(:disabled)')) this.worn();
+    this.openAt = performance.now() - this.tease - SETTLE_MS;
+    this.root.hidden = false;
+    this.fit();
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+    this.q('.wf-more').focus({ preventScroll: true });
+    return true;
+  }
+
+  /** Lays this layer over the end screen; whatever leaves that (Delve again, Back to town, Android's back) takes it along. */
+  private cover(end: HTMLElement | null): void {
+    end?.classList.add('flowing');
+    document.body.classList.add('wf-on');
+    this.watch?.disconnect();
+    if (!end) return;
+    this.watch = new MutationObserver(() => { if (end.hidden) this.close(); });
+    this.watch.observe(end, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  /** The words on the ways on, as the end screen's own buttons have them. */
+  private waysOn(): void {
+    this.q('.wf-go').textContent = document.getElementById('againBtn')?.textContent?.trim() || 'Delve again';
+    // The Deeper Door's card waits on the end screen; its button there is the way in.
+    this.q('.wf-more').textContent = document.getElementById('endDeeper')?.hidden === false ? 'Go deeper, or see more' : 'More about this delve';
+  }
+
   private q<T extends HTMLElement = HTMLElement>(sel: string): T { return this.root.querySelector<T>(sel)!; }
 
   private press(sel: string): void {
@@ -667,6 +709,10 @@ class WinFlow {
   private wear(): void {
     const eq = document.querySelector<HTMLButtonElement>('#rewards .eqUp');
     eq?.click();
+    this.worn();
+  }
+
+  private worn(): void {
     const b = this.q<HTMLButtonElement>('.wf-wear');
     b.disabled = true;
     b.textContent = 'Wearing it now';
@@ -734,6 +780,8 @@ class WinFlow {
     this.root.classList.toggle('full', !!(p.hp || p.also || p.effect || p.chestHeld));
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.
     this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect || p.chestHeld) && !!p.wear);
+    // With Large text a roll that names two losses or more needs the numbers' room on a short or landscape phone too.
+    this.root.classList.toggle('long-roll', !!p.longRoll);
     // Batch 16 step 5zzp: a Key's effect is the news; the run's numbers wait under More on any short or landscape phone.
     this.root.classList.toggle('found-fx', !!p.effect);
     this.root.classList.toggle('new-treasure', !!p.newTreasure);
@@ -753,10 +801,7 @@ class WinFlow {
     if (r?.heroXp) bits.push(`+${r.heroXp.toLocaleString()} XP`);
     if (r?.levelsGained && this.input.hero) bits.push(`Hero level ${this.input.hero.level}!`);
     this.q('.wf-embers').textContent = bits.join('   ');
-    const again = document.getElementById('againBtn');
-    this.q('.wf-go').textContent = again?.textContent?.trim() || 'Delve again';
-    // The Deeper Door's card waits on the end screen; its button there is the way in.
-    this.q('.wf-more').textContent = document.getElementById('endDeeper')?.hidden === false ? 'Go deeper, or see more' : 'More about this delve';
+    this.waysOn();
     // The rising piece's icon, on its own little canvas (drawn squeezed while it turns).
     const ic = ICONS[p.icon] ?? ICONS.ring;
     const art = document.createElement('canvas');
@@ -1011,6 +1056,11 @@ export function showWinFlow(input: WinFlowInput): void {
 /** Takes the win screen away (a new run, or the end screen left by any way). */
 export function hideWinFlow(): void {
   flow?.close();
+}
+
+/** Show less on the end screen: back to the chest More was tapped on (false: it wasn't opened from there). */
+export function reopenWinFlow(): boolean {
+  return flow?.reopen() ?? false;
 }
 
 export function winFlowShowing(): boolean {

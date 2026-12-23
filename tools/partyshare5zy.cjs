@@ -1,8 +1,8 @@
 // Batch 16 step 5zy (Steve's pick "All three", 22 Dec 2026; docs/design/party-share.md): your share in a bot party
 // shows. As a Lumen in a bot-filled Ashvents t9 run on a phone, checks: (1) in the first fight your damage numbers draw
 // in PARTY_NUM.mine (gold, larger) and the bots' draw none (Steve, 22 Dec); (2) the aimed heal floats big
-// (AIM_HEAL_NUM, 30 px) on the friend; (3) the end screen's short lines say "Your share: N% of the damage, M% of the
-// healing" and More shows the party's damage bar with yours outlined. Shots at 390x844 and 320x568. Fails on a page
+// (AIM_HEAL_NUM, 30 px) on the friend; (3) More on the end screen shows the party's damage bar with yours
+// outlined and says your share of the healing, and Show less is back on the win screen. Shots at 390x844 and 320x568. Fails on a page
 // error or a check. Usage: npx vite build && node tools/partyshare5zy.cjs <outDir>   (DIST=dist; HERO as healaim5zs)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -114,19 +114,12 @@ const MINE = '#ffd27a', OTHER = '#b9aea4', AIM = '#b8ffc8';
       return { bar: !!r && r.width > 100 && r.height > 10 && !!at && bar.contains(at), parts: bar ? bar.children.length : 0, me: !!me && me.getBoundingClientRect().width > 0, head: document.querySelector('#endParty .ep-h')?.textContent ?? '', pcts: [...document.querySelectorAll('#endParty .ep s')].map((s) => s.textContent), label: bar?.getAttribute('aria-label') };
     });
     await page.screenshot({ path: path.join(out, `end-more-${vp.width}.png`) });
-    ok(m.bar && m.parts === 4 && m.me && /^You \d+% · Party$/.test(m.head) && m.pcts.length === 3 && m.pcts.every((p) => /^\d+%$/.test(p)), `${tag}: More shows the party's damage bar, yours outlined, a share on each friend ${JSON.stringify(m)}`);
-    // Show less: the short phone screen, where the share line is one of the first lines.
-    await page.evaluate(() => document.getElementById('endMore').click());
+    ok(m.bar && m.parts === 4 && m.me && /^You \d+%(, \d+% (healing|soaked))? · Party$/.test(m.head) && m.pcts.length === 3 && m.pcts.every((p) => /^\d+%$/.test(p)), `${tag}: More shows the party's damage bar, yours outlined, a share on each friend ${JSON.stringify(m)}`);
+    // Show less goes back to the win screen it came from (step 5zzzzf), so More's own line carries the healing.
+    await page.locator('#endMore').click();
     await page.waitForTimeout(500);
-    const e = await page.evaluate(() => {
-      // Shown = on top at its middle (not under the win flow's layer) and not cut.
-      const top = (d) => { d.scrollIntoView({ block: 'center' }); const r = d.getBoundingClientRect(); if (!r.height) return false; const at = document.elementFromPoint(r.x + Math.min(20, r.width / 2), r.y + r.height / 2); return !!at && d.contains(at); };
-      const lines = [...document.querySelectorAll('#endBrief > div')].map((d) => ({ t: d.textContent, shown: top(d), cut: d.scrollWidth > d.clientWidth + 1 }));
-      return { lines, share: window.__ember.scene().world.partyShare() };
-    });
-    await page.screenshot({ path: path.join(out, `end-short-${vp.width}.png`) });
-    const sl = e.lines.find((l) => /^Your share: \d+% (of the damage|damage, \d+% healing)$/.test(l.t));
-    ok(!!sl && sl.shown && !sl.cut, `${tag}: the short end screen says your share in one line ${JSON.stringify(e.lines)}`);
+    ok(await page.evaluate(() => !document.getElementById('winflow').hidden), `${tag}: Show less is back on the win screen`);
+    await page.screenshot({ path: path.join(out, `end-less-${vp.width}.png`) });
     ok(!errs.length, `${tag}: no page errors ${errs.slice(0, 2).join(' | ')}`);
     await ctx.close();
   }

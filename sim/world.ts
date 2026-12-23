@@ -37,10 +37,12 @@ import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
 import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, BOT_WALK_STEP, WAY_NONE, WayMemo, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
-import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, TANK_HITS, bigHitLine, burstLine } from './mastery';
+import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, LUNGE_BLOW, TANK_HITS, bigHitLine, burstLine } from './mastery';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
 export { KILNTRASH };
+/** Every foe's name, to tell a foe's mark from a hazard's or an Omen's (hurtPlayer). */
+const FOE_NAMES = new Set<string>(Object.values(ENEMIES).map((e) => e.name));
 export const TICK = 1 / 30;
 export const MINI_BOSS_AT = 240; // seconds
 export const BOSS_AT = 480; // seconds
@@ -203,6 +205,12 @@ export const GRIT_CUT = { perStack: 0.07, fromTier: 4 };
  * character levels get it, so it only reaches the first delve and the first tiers a new character plays.
  */
 /**
+ * Batch 17 step 12b (23 Dec 2026): HARDER.early's row for Wrackline tiers 11-14, the climb of hour two. The four other classes
+ * lost there in the rooms, not to Aunt Ebb (68 of 71 losses in 192 runs), so each takes a softer share of the hits. The
+ * Emberwright's rooms already held. docs/design/loot-chase.md section 36.
+ */
+const WRACK_CLIMB = { foes: 1, hit: 1, cls: { duskblade: 0.85, bulwark: 0.8, lumen: 0.75, slagbinder: 0.8 } as Partial<Record<ClassId, number>> };
+/**
  * HARDER (Steve's playtest, 12 Dec 2026: his son "just circled around things, didn't take enough damage, was too fast").
  * Measured on main 9f93eae (average skill, Kiln tiers 1-3, no gear, 8 seeds x 5 classes): 120/120 wins, and the hero never
  * fell under 48-92% health (median lowest point by class); melee cleared a trash room in ~4 s and bosses died in 40-60 s.
@@ -258,7 +266,7 @@ export const HARDER = {
     foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } }, 4: { foes: 1, hit: 0.9, cls: { duskblade: 0.55, bulwark: 0.7 } } },
     glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } } },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
-    wrackline: { 5: { foes: 1.1, hit: 1.25 } },
+    wrackline: { 5: { foes: 1.1, hit: 1.25 }, 11: WRACK_CLIMB, 12: WRACK_CLIMB, 13: WRACK_CLIMB, 14: WRACK_CLIMB },
   } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>>,
   /**
    * One class in one solo place: every hit on that hero there is multiplied by this too (after `hit`, `place`, `early`).
@@ -958,6 +966,8 @@ export interface Player {
   healsGiven?: number;
   /** Batch 16 step 5zy: effective healing this hero gave other heroes this run (healAllies), for the end screen's share. */
   healDone?: number;
+  /** Batch 16 step 5zzzzf: party runs: the damage aimed at this hero over the run, before armour, shields and blocks (partyShare). */
+  faced?: number;
   /**
    * 1.0 CP2 mastery card (sim/mastery.ts): red blows aimed at this hero (it stood in the tell when it appeared, or when it
    * landed) and the ones it walked or rolled out of; casts it could have Kicked (a kick class with F open) that went off.
@@ -2468,12 +2478,13 @@ export class World {
   /** Co-op snapshot: hero `i`'s changing state. */
   /**
    * Batch 16 step 5zy (Steve's pick, 22 Dec 2026): each hero's damage this run and effective healing given to other
-   * heroes, by hero index, for the end screen's "Your share" line and party bars (docs/design/party-share.md).
+   * heroes (and the damage aimed at each, what a tank soaks), by hero index, for the end screen's "Your share" line and party bars (docs/design/party-share.md).
    */
-  partyShare(): { dmg: number[]; heal: number[] } {
+  partyShare(): { dmg: number[]; heal: number[]; soak: number[] } {
     const dmg = this.heroes.map((_, k) => (k === this.acting ? this.damageDealt : this.heroes[k].damageDealt));
     const heal = this.heroes.map((_, k) => this.heroPlayer(k).healDone ?? 0);
-    return { dmg, heal };
+    const soak = this.heroes.map((_, k) => this.heroPlayer(k).faced ?? 0);
+    return { dmg, heal, soak };
   }
 
   heroData(i: number): HeroSlotData {
@@ -6025,6 +6036,7 @@ export class World {
     // Swallowed: nothing outside can reach this hero (coalClock digests them).
     if ((this.player.swallowT ?? 0) > 0) return;
     const p = this.player;
+    if (this.heroes.length > 1 && amount > 0) p.faced = (p.faced ?? 0) + amount;
     // Parry (Bulwark, shield raised on E): a red tell timed just after the raise is turned aside; any other blow lands lighter.
     if (!unblockable && amount > 0 && this.shieldRaised) {
       const from = src >= 0 ? src : this.tellFrom;
@@ -6059,6 +6071,7 @@ export class World {
       if (k >= 0 && k !== this.acting && k < this.heroes.length && this.heroPlayer(k).hp > 0) {
         const moved = amount * SLAG_KIT.interposeShare;
         amount -= moved;
+        p.faced = Math.max(0, (p.faced ?? 0) - moved / (this.bossFightMult * this.harderHit)); // the Slagbinder's now
         const back = this.acting;
         this.use(k);
         // (Boil-over and the raid share are already in `moved`: the inner call would add them again.)
@@ -6216,7 +6229,8 @@ export class World {
     if (p.hp <= 0) this.fightDown = true;
     // Batch 16 step 5k: a big hit names its attack by the hero as it lands (client/GameScene.ts playerHurt). Step 5p:
     // so does damage that adds up (burstName).
-    const line = bigHitLine(hurtCause, hurtBlow, this.swinging);
+    // Step 5zzzzf: a mark drawn with no cast behind it (telegraphs pass their blow, '' for none) says it was a red mark.
+    const line = bigHitLine(hurtCause, hurtBlow, this.swinging, blow === '' && FOE_NAMES.has(hurtCause));
     // Step 5v: the blow that downs the hero names itself as it lands, whatever its size (the end screen and the down
     // banner already name it; the 20 Dec panel's veteran fell to an unnamed 3% Ground Pound).
     const single = amount >= p.maxHp * BIG_HIT_SHARE || p.hp <= 0 ? line : '';
@@ -8551,7 +8565,7 @@ export class World {
       if (e.named >= 0 && AFFIXES[e.affix] === 'Smoldering') {
         const age = this.time - e.spawnedAt;
         if (Math.floor(age / NAMED.smolderEvery) > Math.floor((age - dt) / NAMED.smolderEvery) && age > dt) {
-          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg, 'hit', -1, e.def.name);
+          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg, 'hit', -1, e.def.name, 'Smoldering fire');
         }
       }
       let speed = e.castId ? 0 : this.foeWalk(e) * this.foePace(e) * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
@@ -8871,7 +8885,7 @@ export class World {
     e.lungeT = FOE_AI.lungeEvery * (this.hasRule('restlessPacks') ? TIER_RULE_TUNING.lungeEvery : 1) * (0.75 + 0.5 * foeHash(i, 4 + Math.floor(this.time)));
     e.lungeW = FOE_AI.lungeWind;
     e.lungeA = datan2(p.y - e.y, p.x - e.x);
-    this.addTelegraph('cone', e.x, e.y, this.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i);
+    this.addTelegraph('cone', e.x, e.y, this.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i, undefined, LUNGE_BLOW);
     return { x: 0, y: 0 };
   }
 
@@ -8916,7 +8930,7 @@ export class World {
     e.lungeA = datan2(ay - e.y, ax - e.x);
     e.rushLen = len;
     const dmg = open ? FIRST_DELVE.boss.swipeDamage : e.def.damage * R.hit;
-    this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i);
+    this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i, undefined, BOSS_RUSH.names[e.kind]);
     this.events.push({ type: 'bossRush', index: i, name: BOSS_RUSH.names[e.kind] ?? 'Rush' });
     return { x: 0, y: 0 };
   }
@@ -11019,7 +11033,7 @@ export class World {
     if (e.named >= 0) {
       // A named elite (a rare spawn): its own loot from the rare table, and a Vengeful one bursts where it fell.
       this.dropLoot(e.x, e.y, 'rare');
-      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg, 'hit', -1, e.def.name);
+      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg, 'hit', -1, e.def.name, 'Vengeful burst');
       // Phase 14 X2 Brood: its pack comes out of it.
       if (AFFIXES[e.affix] === 'Brood') {
         const kind = BROOD_KIND[this.dungeonId] ?? 'cinderhound';
@@ -11108,7 +11122,7 @@ export class World {
 
   private addTelegraph(
     shape: 'circle' | 'cone', x: number, y: number, r: number, angle: number, arc: number, dur: number, dmg: number,
-    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1, cause?: string,
+    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1, cause?: string, blow?: string,
   ): Telegraph | undefined {
     const t = this.telegraphs.find((q) => !q.alive);
     if (!t) return undefined;
@@ -11119,7 +11133,7 @@ export class World {
     // (Dowager Bellows' Gust, the Glass Heir's beam, Aunt Ebb's Tide Lane all landed on it, tools/_p late-ring probe).
     // Half-room moves (arc of half a turn or more, Aunt Ebb's Flood) are placed anyway: they and the ring wait for each other.
     if (kind === 'hit' && arc < Math.PI && this.tgRingCovered(shape, x, y, r, angle, arc)) return undefined;
-    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, blow: kind === 'hit' ? this.blowFor(owner, cause) : '', echo: false, art: '', turn: -1 });
+    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, blow: kind === 'hit' ? blow || this.blowFor(owner, cause) : kind === 'bloom' ? 'Bloom' : '', echo: false, art: '', turn: -1 });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
       let m = 0;
@@ -13068,7 +13082,7 @@ export class World {
           this.flowTickT += OVERFLOW.tick;
           const back = this.acting;
           this.eachHero(() => {
-            if (dist2(this.player.x, this.player.y, e.x, e.y) > sq(OVERFLOW.safeR)) this.hurtPlayer(this.player.maxHp * OVERFLOW.burn, i, true);
+            if (dist2(this.player.x, this.player.y, e.x, e.y) > sq(OVERFLOW.safeR)) this.hurtPlayer(this.player.maxHp * OVERFLOW.burn, i, true, undefined, 'Rising slag');
           });
           this.use(back);
         }
@@ -13107,7 +13121,7 @@ export class World {
         const brim = move === 'brim';
         this.eachHero(() => {
           const share = brim ? (this.onIsland(this.player.x, this.player.y) ? 0 : BRIM.heat) : move === 'flow' ? OVERFLOW.heat : SLAG.heat;
-          if (share > 0) this.hurtPlayer(this.player.maxHp * share, i, true);
+          if (share > 0) this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Rising slag');
         });
         this.use(at);
       }
@@ -13210,7 +13224,7 @@ export class World {
         this.officeT += REGENT.officeEvery;
         this.officePulses++;
         const share = REGENT.officeDamage * (1 + REGENT.officeGrow * (this.officePulses - 1));
-        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true));
+        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Abdication'));
         this.events.push({ type: 'officePulse', n: this.officePulses });
       }
     }
@@ -13315,7 +13329,7 @@ export class World {
         // It bursts: on a fallen holder, or when time runs out.
         this.regentDecree.splice(n, 1);
         const share = REGENT.decreeBurst;
-        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, boss, true));
+        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, boss, true, undefined, 'Decree'));
         this.events.push({ type: 'decreeBurst', hero: d.hero });
         continue;
       }
@@ -13328,7 +13342,7 @@ export class World {
         const near = k !== d.hero && dist2(q.x, q.y, h.x, h.y) <= REGENT.scorchRadius * REGENT.scorchRadius;
         if (k !== d.hero && !near) continue;
         this.use(k);
-        this.hurtPlayer(this.player.maxHp * (k === d.hero ? REGENT.decreeTick : REGENT.scorchTick) * burn * dt, boss, true);
+        this.hurtPlayer(this.player.maxHp * (k === d.hero ? REGENT.decreeTick : REGENT.scorchTick) * burn * dt, boss, true, undefined, 'Decree');
       }
       if (d.held < REGENT.settle) continue;
       // Pass it on: touch an ally who can take it.
@@ -13383,7 +13397,7 @@ export class World {
         this.meltPulses++;
         const share = COLO.meltDamage * (1 + COLO.meltGrow * (this.meltPulses - 1));
         const at = this.acting;
-        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true));
+        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Meltdown'));
         this.use(at);
         this.events.push({ type: 'meltPulse', n: this.meltPulses });
       }
@@ -13403,7 +13417,7 @@ export class World {
           if (d > e.def.radius + MILL.range + PLAYER_RADIUS) continue;
           if (Math.abs(angleDiff(datan2(q.y - e.y, q.x - e.x), this.colFacing)) > MILL.arc) continue;
           this.use(k);
-          this.hurtPlayer(q.maxHp * MILL.damage, i, true);
+          this.hurtPlayer(q.maxHp * MILL.damage, i, true, undefined, 'Millstone');
         }
         this.use(at);
       }
@@ -13648,7 +13662,7 @@ export class World {
           }
           if (bite && d <= mouth + PLAYER_RADIUS) {
             this.use(k);
-            this.hurtPlayer(q.maxHp * INHALE.damage, i, true);
+            this.hurtPlayer(q.maxHp * INHALE.damage, i, true, undefined, 'Inhale');
             this.events.push({ type: 'slam', x: q.x, y: q.y, r: 40 });
           }
         }
@@ -13795,7 +13809,7 @@ export class World {
           for (let k = 0; k < this.heroes.length; k++) {
             this.use(k);
             const p = this.player;
-            if (p.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= sq(ONDRELV2.r + PLAYER_RADIUS * 0.5)) this.hurtPlayer(p.maxHp * ONDRELV2.burn, i, true);
+            if (p.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= sq(ONDRELV2.r + PLAYER_RADIUS * 0.5)) this.hurtPlayer(p.maxHp * ONDRELV2.burn, i, true, undefined, 'Burning slag');
           }
         }
       } else if ((a.glow -= dt) <= 0) a.glow = -1;
@@ -13962,7 +13976,7 @@ export class World {
         // It lands ringing: every hero loses a share of health, like a lighter Choir.
         const at = this.acting;
         const ring = HOMEWARD.ring + ONDREL.choirGrow * (this.choirN - 1);
-        if (ring > 0) this.eachHero(() => this.hurtPlayer(this.player.maxHp * ring, i, true));
+        if (ring > 0) this.eachHero(() => this.hurtPlayer(this.player.maxHp * ring, i, true, undefined, 'Homeward Hammer'));
         this.use(at);
         const d = Math.max(1, dhypot(e.x - this.homeX, e.y - this.homeY));
         const ang = datan2(e.y - this.homeY, e.x - this.homeX);
@@ -13990,7 +14004,7 @@ export class World {
         }
         const share = (IRONLOAD.share + IRONLOAD.grow * this.choirN) / Math.max(1, near.length);
         this.choirN++;
-        for (const k of near) { this.use(k); this.hurtPlayer(this.player.maxHp * share, i, true); }
+        for (const k of near) { this.use(k); this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Ironload'); }
         this.use(at);
         this.events.push({ type: 'slam', x: m.x, y: m.y, r: IRONLOAD.radius });
         this.loadHero = -1;
@@ -14373,7 +14387,7 @@ export class World {
     const owner = this.enemies[t.owner];
     if (!owner?.alive) return;
     const before = this.telegraphs.find((q) => !q.alive);
-    this.addTelegraph('circle', t.x, t.y, t.r, 0, 0, OMEN_TUNING.twiceDelay, t.dmg * OMEN_TUNING.twiceDamage, 'hit', t.owner, owner.def.name);
+    this.addTelegraph('circle', t.x, t.y, t.r, 0, 0, OMEN_TUNING.twiceDelay, t.dmg * OMEN_TUNING.twiceDamage, 'hit', t.owner, owner.def.name, t.blow);
     if (before?.alive) before.echo = true;
   }
 
@@ -14501,8 +14515,8 @@ export class World {
           const boss = this.bossIndex;
           if (took.length >= TITHE.need) {
             const share = TITHE.cost / took.length;
-            for (const k of took) { this.use(k); this.hurtPlayer(this.player.maxHp * share, boss, true); }
-          } else this.eachHero(() => this.hurtPlayer(this.player.maxHp * TITHE.miss, boss, true));
+            for (const k of took) { this.use(k); this.hurtPlayer(this.player.maxHp * share, boss, true, undefined, 'Tithe'); }
+          } else this.eachHero(() => this.hurtPlayer(this.player.maxHp * TITHE.miss, boss, true, undefined, 'Tithe'));
           this.use(0);
           this.events.push({ type: 'tithe', ok: took.length >= TITHE.need, n: took.length });
           continue;
@@ -15689,7 +15703,9 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
   // Batch F4 (21 Dec 2026): on the two-fight Wrackline map Lumen's t13 Hessa fight ran 108 s on the fast gate at 0.8 (main 73). 0.74: gate 87 s, gwrun probe seeds 1-12 65 s (main 92).
-  wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 1.5, bulwark: 1.29, duskblade: 0.88, lumen: 0.74 }, clsHit: { emberwright: 0.65 } } },
+  // Batch 17 step 12b (23 Dec 2026): t13's class shares (1.5 / 1.29 / 0.88 / 0.74 / 1 before) re-fitted to a hero a player has
+  // there (level 9-11; hero-t13 is level 13-19), see SOLO_TIER_SHARE. A party's health and every hit are unchanged.
+  wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 0.68, bulwark: 0.54, duskblade: 0.7, lumen: 0.64, slagbinder: 0.68 }, clsHit: { emberwright: 0.65 } } },
   // Batch 13 step 3 (18 Dec 2026): t5-6 the same way as t4. The Slagbinder's Fill party (Bulwark, Lumen, Duskblade) ran
   // 106 s at t5 and 95-121 s at t6 (its long fights lost before; seeds 1-6); now 86 / 79 s, 6/6 wins each. The other four
   // leads all get the same party (Bulwark, Lumen, Duskblade, Emberwright): 75 / 69 s pooled (24 runs), wins 20 / 19 of 24.
@@ -15829,13 +15845,16 @@ export const TIER_BOSS_HIT = 0.9;
  * Table: docs/design/balance.md "Solo bosses after two fights before the boss".
  * Batch 17 step 11g (23 Dec 2026): Foundry Emberwright t4 1 -> 1.1. Named Hunt now keeps its promise, so the hero comes to her
  * with one more rare drop and she fell in 54 s on seeds 1-24 (62 before).
+ * Batch 17 step 12b (23 Dec 2026): Wrackline t11-14 re-fitted to a hero a player has there (tools/heroes/matrix climb-t11 to
+ * climb-t14, level 7-10). They were fitted on hero-t10/t13 (the Emberwright's t13 file is level 19), so in hour two Aunt Ebb ran
+ * 100-190 s and Spring Tide, a share of health every 21 s, felled the hero. Table: docs/design/loot-chase.md section 36.
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
   kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.78, 12: 0.6, 13: 0.74, 14: 0.7, 15: 0.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 12: 0.72 }, lumen: { 2: 1.4, 3: 1.19, 10: 1.15, 12: 0.62, 13: 0.99 }, slagbinder: { 2: 1.18, 3: 1.6, 12: 0.6, 15: 0.72 } },
   foundry: { emberwright: { 2: 0.97, 3: 0.92, 4: 1.1, 6: 0.81, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.6, 13: 0.86, 14: 0.8, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.83, 14: 1.17, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 12: 0.84, 13: 0.79, 14: 0.74, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 0.85, 14: 0.8, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.73, 12: 0.72, 15: 0.84 } },
   glarewell: { emberwright: { 3: 0.74, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2.3, 9: 2.15, 10: 1.43, 11: 1.2, 13: 1.1, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 9: 1.17, 10: 1.17, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.41, 9: 1.29, 10: 1.36, 11: 1.21 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 13: 1.16 }, slagbinder: { 3: 0.75, 8: 1.15, 12: 0.8, 13: 1.26, 14: 1.24 } },
   coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78 }, duskblade: { 8: 1.23, 9: 1.4, 13: 1.07 }, bulwark: { 8: 1.09, 12: 0.85, 13: 1.2, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 0.74, 12: 0.9, 13: 1.22 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.81, 15: 0.93 } },
-  wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 12: 1.2, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 13: 1.17, 14: 1.47, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.79, 13: 0.6, 14: 0.79, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 11: 0.86 }, slagbinder: { 6: 1.17, 7: 1.18, 8: 1.24, 14: 1.27, 15: 1.21 } },
+  wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.75, 14: 0.5, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 14: 0.8 }, slagbinder: { 6: 1.17, 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
 };
 /** A longer solo fight's hits (share over 1) soften by the square root; a shorter one keeps its hits. */
 export const soloTierHit = (share: number): number => (share > 1 ? 1 / Math.sqrt(share) : 1);

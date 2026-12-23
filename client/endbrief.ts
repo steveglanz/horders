@@ -127,12 +127,16 @@ export interface EndBriefInput {
  * run's end line with your share of the party's damage, and of its healing when you gave any. `me` is your hero's index
  * in World.partyShare's lists. '' solo or when nobody dealt damage. "Your share: 57% of the damage" / "Your share: 28%
  * damage, 100% healing" (one line at 320 px: longer words ran past it).
+ * Batch 16 step 5zzzzf (5zzzzb casual, a Bulwark: "nothing about damage soaked, which felt like my job"): a `tank`'s second
+ * number is its share of the damage aimed at the party: "Your share: 20% damage, 61% soaked".
  */
-export function shareLine(share: { dmg: number[]; heal: number[] }, me: number): string {
+export function shareLine(share: { dmg: number[]; heal: number[]; soak?: number[] }, me: number, tank = false): string {
   if (share.dmg.length < 2) return '';
   const pc = (a: number[]) => { const t = a.reduce((s, x) => s + x, 0); return t > 0 ? Math.round((a[me] / t) * 100) : -1; };
   const d = pc(share.dmg), h = (share.heal[me] ?? 0) > 0 ? pc(share.heal) : -1;
   if (d < 0) return '';
+  const s = tank && share.soak ? pc(share.soak) : -1;
+  if (s >= 0) return `Your share: ${d}% damage, ${s}% soaked`;
   return h >= 0 ? `Your share: ${d}% damage, ${h}% healing` : `Your share: ${d}% of the damage`;
 }
 

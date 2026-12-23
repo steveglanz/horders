@@ -542,8 +542,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       const r = await page.evaluate(() => {
         const e0 = window.__ember.hero().embers;
         document.querySelector('#townPlates [data-b="forge"]')?.click();
-        // The sheet's row says "Your gear score 16.8", the number alone in data-gs (#1615); the Bags heading keeps its words.
-        const shown = () => (/(?:^|Gear score )([\d.]+)/.exec((document.querySelector('#sheet:not([hidden]) #sheetBody [data-gs]') ?? document.querySelector('#bagList .sec-h .gold'))?.textContent ?? '') ?? [])[1] ?? '';
+        // Batch 17 step 12: since batch 16 step 5zzzs (#1615) a worn piece's sheet has the bare number in [data-gs]
+        // ("Your gear score" is its own span), so read the number there with or without the words.
+        const shown = () => (/^(?:Gear score )?([\d.]+)$/.exec((document.querySelector('#sheet:not([hidden]) #sheetBody [data-gs]') ?? document.querySelector('#bagList .sec-h .gold'))?.textContent.trim() ?? '') ?? [])[1] ?? '';
         const s0 = shown();
         let n = 0;
         for (let k = 0; k < 5; k++) {

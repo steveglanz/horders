@@ -743,6 +743,32 @@ Checks: tests/gear-story-5zzzn.test.ts (main fails); `npx vite build && node too
 
 Checks: tests/better-roll-5zzzo.test.ts; `npx vite build && ROLL=1 node tools/gearstory5zzzn.cjs <out> <hero.json>` (the chest line on three phone sizes and with Large text).
 
+### Step 5zzzze (23 Dec 2026): it names every stat it lowers
+
+The 5zzzzb veteran's chest said "better roll (+11.0% move speed, -6.1% attack speed)" and left -48.9% pickup range to "More about this delve".
+
+**Measured first** (`tools/weaponworth.ts`, average bot, the veteran's Key save, 40 seeds a row, the same seeds for both). Only the weapon's stats differ; both are the rank 3 Tongs at iLvl 54.
+
+| Tier 15, Key | Wins, old roll / new | Damage a second | Health lost a minute | Median win |
+|---|---|---|---|---|
+| Kiln +20 | 37 / 39 | +2% | 47% / 40% | 78 / 80 s |
+| Kiln +30 | 33 / 33 | +8% | 48% / 52% | 93 / 92 s |
+| Coldmarrow +25 | 36 / 38 | +13% | 56% / 45% | 61 / 59 s |
+| Wrackline +25 | 29 / 31 | 0% | 71% / 80% | 76 / 81 s |
+| All 160 | **135 / 141** | | | |
+
+So the new roll is no worse, and probably a little better: the rule was right for this weapon and the words were at fault. One save, one class, one pair of rolls.
+
+**Built (design call, open to Steve's veto):** the chest names the biggest rise and **every** fall: "better roll (+11.0% move speed, -6.1% attack speed, -48.9% pickup range)". "More" still lists all, the other rises too. Of 6,180 better rolls made up for two Key saves, 92% lower at least one stat and 49% two or more; none lowered over four. On short and landscape phones a line with two falls or more takes the room of the run's numbers (with Large text or a Wear button) and of the chest's other pieces (with a Wear button, or a Key's effect and Large text); both wait under "More".
+
+**Turned down:** a higher bar for a swap that lowers a stat (nearly all do, and this one did no harm), and a refuse button (one more choice after every such win, against a swap that fights as well or better).
+
+**Left as it was:** crit past 100% is still not named (the veteran's +8 did nothing for them). With both a Key's effect and a Wear button, short and landscape phones leave the whole "Also up" line to "More", as before.
+
+**Found, not changed:** a copy that raises the item level can bring its own roll too (`takeCopy`), and its line says only "iLvl 53 to 54". A stat that falls there is named nowhere.
+
+Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `ROLL=1` or `ALSO=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>`, each also with `WEAR=1` and `FX=1` (three phone sizes, two with Large text).
+
 ## 33. Step 5zzzu (23 Dec 2026): Equip best leaves out wasted crit too
 
 After section 32 the chest judged a Treasure's roll for its hero, while Equip best still counted crit past 100%, so the button could put on a piece the chest had called weaker.
@@ -816,41 +842,83 @@ In the hour-15 and veteran rows every run came out identical, so no weapon pick 
 
 Checks: tests/equip-best-effect-5zzzw.test.ts; `npx vite build && node tools/equipbest5zzzw.cjs <out> <hero-key-3fx.json>` (430, and 320 with Large text; main fails).
 
-## 35. Step 5zzzz (23 Dec 2026): a Key's boss lasts longer than its rooms
+## 35. Twenty hours again (batch 17 step 12, 23 Dec 2026)
 
-The 5zzzt veteran took 77 s over Crock's room at Kiln Key +19 and 36 s over the Kiln Mother. The aim is 15-45 s for a room and 60-90 s for a boss.
+`MINUTES=1200 DELVES=1200 WARP=60 node tools/firsthour.cjs`, average bot (Emberwright), seeds 7, 8 and 10, on main 072a5d9 (#1620 in; #1621 to #1626 landed while it ran and are not). None of section 29's runs could stand in: about 20 changes to the sim have merged since. **Bar not met**: no number was changed here; the rows are 12a-12c.
 
-**Measured first** (`tools/keyfights.ts`, average player, 8 seeds a cell; four Emberwright saves, their own Keys +19 to +77, and Keys +10 to +25). The rooms are fine: 7 to 26 s in the median. The tester's 77 s was that tester's orders. The bosses were the fault, and worse than the panel saw. Outside the Kiln they died in 3 to 26 s; the Kiln Mother in 19 to 32 s, held up only by her kiln stage. At a hero's own Key 2 of 160 runs were lost to a boss.
+| | Bar | Seed 7 | Seed 8 | Seed 10 | Section 29 (7 / 8 / 10) |
+|---|---|---|---|---|---|
+| Key wins, hours 14-20 | 55-75% | 59 of 89, 66% | **49 of 90, 54%** | 57 of 76, 75% | 73 / 71 / 74% |
+| Three delves with nothing visibly better | 0 | **4** | **1** | **1** | 5 / 1 / 0 |
+| A first in every hour | hours 1-10 | every hour to 20 | every hour to 20 | every hour to 20 | none in hour 14 on seed 7 |
+| Most new things on one screen | 2 | 2 | 2 | 2 | |
+| Empty loss screens, page errors | 0 | 0 | 0 | 0 | |
+| Top Key won | | +61 | +71 | +68 | +76 / +88 / +99 |
+| Gear score at hour 20 | | 100.5 | 99.5 | 98.7 | |
+| Delves (won) | | 515 (85%) | 509 (81%) | 468 (85%) | 541 (87%) / 541 (88%) / 524 (88%) |
 
-**Why.** On 18 Dec (#1374) Keys were taken off the tier's boss health curve, because with it the ladder stalled at +2 to +3. That left a Key boss smaller than the plain tier-15 boss of the same place, while Key gear kept growing.
+**Keys did not get easier.** #1617 and #1620 read as easier on a few saves (275 to 307 of 360 Key runs). Over a whole save the ladder takes that back: all three seeds together win 165 of 255 (65%, was 195 of 269, 72%), the middle of the band, and climb less high. Seed 8 is one win under the floor and one seed swings about 10 points, so this is no reason to change Key foes for everyone.
 
-**Built (design calls, open to Steve's veto):**
+**The Foundry is the hard Key.** After hour 10, at a Key below the save's best (the Foundry was never the top Key):
 
-1. **A Key boss past the tier cap has the plain tier-15 boss's health share again**, and grows from there. It comes in over the first 20 Key levels (`KEYS.bossFull`), so a first Key is no wall. Keys below tier 15 are unchanged: heroes there wear tier gear and those bosses already ran 21 to 66 s.
-2. **Her hits are softer** (`KEYS.bossHit` 0.65, on top of the curve's own), so a longer fight costs about the same runs.
-3. **A share by class** (`KEYS.bossBy`) for the Emberwright, the Lumen and the Slagbinder.
-4. **Par is 60 s longer everywhere**, the time the fight takes. Without it wins ran over par and Keys stood still.
-5. **Foes grow 20.5% health and 10.25% damage a Key level** (were 21.5% and 10.75%), as the boss now carries part of the climb.
+| Key place | Wins now | Section 29 |
+|---|---|---|
+| Foundry | **12 of 40** | **19 of 44** |
+| Kiln | 42 of 60 | 38 of 46 |
+| Wrackline | 27 of 39 | 48 of 69 |
+| Coldmarrow | 41 of 56 | 34 of 36 |
+| Glarewell | 28 of 36 | 28 of 39 |
 
-**Boss seconds at a hero's own Key, before and after** (median of won runs; average player, seeds 1-8):
+17 of the 28 Foundry losses name the Glass Warden's Mirror Ward as the last blow (12 of 25 before), so it is older than today's changes. The Ward sends back a share of your own hit (`FOUNDRY.mirrorReflect`), so it probably grows with your gear faster than your health does; that was not measured, nor whether a person stops hitting in time. In hours 14-20 the Foundry won 7 of 27, and seed 8's share of that is 2 of 11.
 
-| Hero | Keys | Kiln | Foundry | Glarewell | Coldmarrow | Wrackline | Wins of 40 |
-|---|---|---|---|---|---|---|---|
-| Emberwright, 178 delves | +19 to +23 | 22 → 61 | 12 → 55 | 10 → 49 | 10 → 64 | 15 → 78 | 37 → 35 |
-| Emberwright, hour 10 | +25 to +29 | 26 → 53 | 11 → 57 | 11 → 55 | 10 → 80 | 21 → 82 | 34 → 29 |
-| Emberwright, hour 15 | +46 to +49 | 23 → 55 | 13 → 59 | 9 → 72 | 11 → 79 | 17 → 81 | 30 → 30 |
-| Emberwright, hour 20 | +73 to +77 | 30 → 67 | 12 → 48 | 13 → 65 | 10 → 47 | 17 → 46 | 34 → 29 |
-| Bulwark | +21 to +24 | 44 → 75 | 37 → 51 | 39 → 53 | 24 → 63 | 38 → 60 | 39 → 39 |
-| Cutwick | +29 to +33 | 35 → 72 | 26 → 67 | 30 → 77 | 35 → 54 | 38 → 59 | 25 → 29 |
-| Lumen | +33 to +37 | 36 → 63 | 17 → 60 | 14 → 72 | 11 → 64 | 20 → 91 | 28 → 28 |
-| Slagbinder | +15 to +19 | 40 → 72 | 53 → 63 | 59 → 66 | 52 → 62 | 49 → 66 | 34 → 36 |
+**The six stretches.** Each has a lost Key in it, and in none did the Forge have enough for a raise. A raise past the caps cost 620 to 1,190 embers there, and a plain win paid about 180 to 245 plus 30. Four of the six are in seed 7's last hour, when it won 8 of 16 Keys.
 
-Wins over those cells: 255 of 320 now, 261 before (Emberwright 135 → 123 of 160, the other classes 126 → 132). The Emberwright now loses 14 of 160 to a boss, 2 before. All 40 medians sit between 46 and 91 s, 36 of them at 50 s or more; rooms last 18 to 42 s. The four other classes' heroes are made by `tools/pastcaps.ts` (60 delves past the caps from a level 19 hero), not taken from played runs.
+**Hour 2 is a harder climb.** The three seeds won 16 of 39 delves in hour 2 (31 of 44 in section 29) and 2 of 14 at Wrackline tier 14, and tier 14 fell at hour 2.3 (about 1.5 before). The three runs share dungeon seeds (a delve's seed is the run's plus its number), so they are not three separate tries. Checked apart: the 31 saves those delves started from, 8 new seeds each, 248 runs a build, average bot:
 
-**A slower player** (`WHO=casual`, two saves at Keys +10 and +20, 160 runs): 121 wins before, 122 after. A Key well under your own is still quick: on the hour-15 save the boss at +10 lasts 6 to 22 s.
+| Build | Wins of 248 |
+|---|---|
+| 7088d1f (section 29's step) | 155 |
+| 0cf26c5 (just before #1602) | 141 |
+| 7ca5d1f (#1602, two Sparks from one screen) | 121 |
+| 072a5d9 (this run's build) | 124 |
 
-@@H20@@
+The whole drop, 63% to 50%, is more than chance. No single step in the table is: #1602 is the biggest, not proven. The saves come from today's runs and lean to the tier they were stuck on. These are level 7-11 heroes at tiers 11-14, a place where stepping down a tier is a fair answer, so whether hour 2 should be this steep is a design call (12b).
 
-**Found on the way:** `tools/firsthour.cjs` had stopped counting Forge upgrades since #1615 changed the item sheet's words, so it reported dry stretches that were not there. Fixed.
+**Not measured:** casual hands, other classes, Cousin Fork as she is since #1621, and Equip best as it is since #1625 (section 34: Key wins 163 to 172 of 240), which should push Key wins up a little.
 
-**Not covered:** Keys below tier 15 at +6 and up are hard for heroes in tier-10 gear (0 to 4 wins of 8, before and after). The 20-hour runs play only the Emberwright.
+**The driver needed a fix first.** Since #1615 a worn piece's sheet prints the bare gear score, and `tools/firsthour.cjs` looked for "Gear score 16.8", so no Forge raise counted as an upgrade. That would have shown as stretches that aren't there. It reads both now.
+
+Files: project files horders/design/batch17-step12/ (logs, reports, the hour-20 heroes, `sum.py`; `replay.ts` for the hour-2 table, copy to tools/pt/).
+
+## 36. The hour-two climb (batch 17 step 12b, 23 Dec 2026)
+
+**The call (design, Steve may veto).** A level 7-11 hero should not stand at one tier for most of an hour. On the climb the average bot should win about 60-85% at its own top tier, and a fight that is lost should be lost in a couple of minutes, not after five. Being sent up is fine: the hub keeps opening the next tier, and "Try tier N" stays the answer to two losses. What was wrong was the fight.
+
+**The cause.** Aunt Ebb's health at tiers 11-14 was fitted to test heroes nobody is at that point. The Emberwright's hero-t13 file is level 19 with gear score 28; the saves of three played runs at tier 13 are level 9-11 with gear score 17 to 18. So she lasted 100-190 s against the 60-90 s she should, and Spring Tide takes a share of health every 21 s (10% in the ring, 30% out of it), so a fight twice as long costs twice as much. Spring Tide was the biggest source of damage in 43 of the 59 losses to her. The same fault was fixed for tiers 7-9 on 22 Dec (balance.md).
+
+**The saves.** Section 35's 31 saves were not kept and the runs do not repeat exactly, so these are new ones: the same build (072a5d9), seeds 7, 8 and 10, 145 minutes. They gave 27 Wrackline saves at tiers 11-14. On main they win 120 of 216 (56%), against 124 of 248 (50%) in section 35.
+
+**The change.** Her health for a lone hero at Wrackline tiers 11-14 (`SOLO_TIER_SHARE`, and tier 13's class shares in `ENTRY_BOSS`). The four other classes lost in the rooms, not to her (68 of 71 losses), so they also take 15-25% softer hits there (`HARDER.early`). Parties, Keys (tier 15) and tiers 5-10 are unchanged.
+
+Emberwright, 27 played saves, 8 dungeons each, average bot (`tools/firsthour.cjs`'s player). FRESH = other dungeons:
+
+| Tier | Main | Now | Main, FRESH | Now, FRESH | Her fight in wins, main | now |
+|---|---|---|---|---|---|---|
+| 11 | 36 of 48 | 40 | 30 of 48 | 37 | 99 / 119 s | 77 / 84 s |
+| 12 | 30 of 48 | 35 | 37 of 48 | 40 | 140 / 129 s | 77 / 75 s |
+| 13 | 28 of 56 | 44 | 22 of 56 | 42 | 190 / 188 s | 98 / 128 s |
+| 14 | 26 of 64 | 38 | 19 of 64 | 43 | 166 / 144 s | 84 / 102 s |
+| All | **120 of 216, 56%** | **157, 73%** | **108 of 216, 50%** | **162, 75%** | | |
+
+Tier 14 alone is 81 of 128 (63%, was 45, 35%). Tier 13 still runs longer than 90 s on these saves. It is 63 s in the fight check, which plays without the hub's Heat and Grit; a lower share put the check under its 60 s floor and won no more runs.
+
+The other classes, a second character of level 8-10 (`tools/progression.ts`), 12 dungeons a cell: 121 -> 147 of 192 (63% -> 77%), no class under 7 of 12 at any tier. Her fight ran 65-271 s and now runs 61-102 s.
+
+**The fight checks.** The gate's Wrackline row and the tier sweep's Wrackline tiers 11-14 now play `climb-t11` to `climb-t14` (tools/heroes/matrix), a hero a player has there. The five Wrackline cells of `matrix-baseline.json` are re-made with them. Lumen's named fight reads 64 s there (54 with the old file); on main the new file reads 73, so that is the hero, not the change.
+
+**Not fixed.**
+- One named pack, "Bollards in the Shoals", still ends some of these runs early: 20 of the 37 room losses on main, and the Emberwright's rooms did not change.
+- The other four solo places are fitted to the same over-levelled heroes at tiers 11-14. With fair ones, all classes, 4 dungeons a cell, they win 223 of 320 (70%), but the Kiln at tiers 13-14 wins 17 of 40 and many bosses run 100-150 s. That is new row 12d.
+- Not measured: a casual player, and a fresh two-hour run with the change in.
+
+Files: project files horders/design/batch17-step12b/ (`saves/`, `hour2.ts`, `run.sh`, results).

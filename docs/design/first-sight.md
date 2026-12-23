@@ -861,3 +861,53 @@ The big hits are Bellow Slam (Cousin Fork), Anvilfall (the Iron Uncle), Stamp (C
 | On a friend, and you can take the boss | "take her back" | "Shield Toss takes her back", or Charge when that is the one ready |
 | Loss screen, felled by one | "Red ground lands where it shows. Walk out, or roll through it." | "You can't dodge Bellow Slam. Save Anvil Skin for it, and stay near your healer while it cools down." A red mark of the same cast keeps the red ground line |
 | Loss screen, one of them took the most | "Watch Cousin Fork, Bellow Slam most of all: it took 60% of your health." | "Watch Cousin Fork, Bellow Slam most of all: save Anvil Skin for it." |
+
+## Batch 16 step 5zzzy (23 Dec 2026): the top boxes don't hide the boss or the goal
+
+Checks: `npm run build && node tools/topclear5zzzy.cjs <out>` (`KINDS=order,says,ember`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 2 min; main fails at every size and view, branch ALL PASS) and `tools/partybanner17s11b.cjs`. Drawing only: no words and nothing in the sim changed. The calls, marked (call), are open to Steve's veto.
+
+| Finding (5zzzt panel) | Cause, replayed on main | Change |
+|---|---|---|
+| Banners cover Cousin Fork's name, and at times her health bar (430) | 5zzzp let a banner stand over the foe's name, and over the bar when it was tall ("Felled by Bellow Slam", a boil-over) | (call) While a banner, a big word or an order speaks, the foe's name moves onto its health bar ("The Banked Queen 89%"). A tall banner makes the frame step down (up to 7 px at 430, 25 px at 320 Large in the check, 40 px at most) instead of covering the bar or the cast bar |
+| The Banked Queen stands behind her own frame (320 Large, 3D) | An order, your own chips ("+3 more") and a full frame stacked to 203 of 568 px | (call) A boss's order speaks alone: your chips wait until it is gone, and the frame draws in to the health bar. The stack ends at 144 px |
+| The ember room's gold ring lies under the tip and the foe's frame, and nothing points to it (320 Large) | The arrow went away once the brazier was on screen, whatever covered it | Carrying an ember, the arrow stays until the brazier can really be seen. A chip counts as cover too, for the other job rooms' arrows as well |
+
+How much of the Queen the top HUD covers at 320 Large in 3D while an order is up, with her straight above you (at 430 she is clear, before and after):
+
+| Distance | 140 | 170 | 200 |
+|---|---|---|---|
+| Main | 90% | 100% | 100% |
+| Now | 28% | 42% | 55% |
+
+**Left.** A 320 phone has too little room between its bars for your hero and a whole boss straight above. With no order up nothing changes there: over a 25 s bot fight in 2D a boss is over a third covered in about 31% of frames, on main and now. A hit's name ("Snuffer Hunt!") still prints across a boss who stands close above you: at 320 it is about half the screen wide, with the buttons right under your hero.
+
+## Batch 16 step 5zzzza (23 Dec 2026): small things from the 5zzzt panel
+
+Checks: `npm run build && node tools/smallthings5zzzza.cjs <out>` (`KINDS=doors,fade,fell,heat,town`, `VIEWS=2d,3d`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 90 s), `tools/bestfind5zzn.cjs` for the chest line's fit, and `tests/smallthings-5zzzza.test.ts`. Words and drawing only: the sim is untouched. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzt panel) | Cause | Change |
+|---|---|---|
+| "Two doors: pick one" doesn't say which door is which, nor does the map (veteran) | Every Kiln run starts inside the hard door's corridor (step 5zw's shorter first walk, then the fork became the first room), with both door signs behind you | The line says where you are: "Two doors: this is Hard" / "Extra rare loot · Easy is back and left: Hold the hearth + a Spark". The open Map names the two rooms Hard and Easy. Moving the start is row 5zzzzc |
+| A boss's opening line fades over her name (casual) | The banner stands on the name's row and faded in and out over 0.35 s | A banner on that row comes and goes at once |
+| A 63% bar under the fallen Queen's words, and "Max health" across the Snuffers' names (small phone) | The frame passed to the nearest helper she left behind | Once the run's boss has fallen no helper takes the frame, and none wears a name or bar |
+| "New Treasure: The Burning Glass. From the chest: 1 more. Also: 1 copy of a Treasure you already have" reads like a log (veteran) | Three sentences | One list: "Also in the chest: The Burning Glass (new Treasure), 1 more and 1 Treasure copy" |
+| Large text hardly changes the town (small phone) | Signs grew by 4 px | The signs' words are over a quarter bigger (24-25 px letters, were 21 against 19 at normal size). Her line, the place strip and Delve grow too, less at 320, where the town needs the room to keep its scale |
+| The Heat tip doesn't say what builds Heat (small phone) | It explained the number instead | "Heat is fuel for your skills: more is better. Your hits build it, up to 100." |
+| The locked Journal looks like an unnamed building (casual) | Signs hung only on open buildings | (call) After the first delves a shut building wears a grey sign with its name and "Not open yet" (the name alone at 320); a tap says when it opens |
+
+## Batch 16 step 5zzzzf (23 Dec 2026): small things from the 5zzzzb panel
+
+Checks: `npm run build && node tools/smallthings5zzzzf.cjs <out>` (`KINDS=quench,jar,stand,less,x`, `VIEWS=2d,3d`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 90 s) and `tests/smallthings-5zzzzf.test.ts`. Words and drawing only: no number in the sim changed (`tools/hashcheck.ts` gives the same 24 runs as main). The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzb panel) | Cause | Change |
+|---|---|---|
+| "Quench it, or the light round you shrinks" stays up after the Snuff, and Quench answers "No cast to stop" (small phone) | A warning stayed its full time whatever became of the cast | A warning that tells you to stop a cast leaves with that cast: Snuff, Glare, Fire Rings, Frost Lace and Sink |
+| The Sealed Jar's odds under the Heat bar at 320 Large and under the arrow at 430 (small phone, veteran) | The sign hung over the jar whatever stood there | It moves up or down to the nearest clear spot, off the buttons, the arrow, a banner and the big words. (call) With no clear spot within 110 px it is left off until there is one |
+| "Show less" lands on another Victory screen (casual) | It opened a short end screen the player had never seen | Back to the win or loss screen "More about this delve" was tapped on, as it stood |
+| Bags doesn't say a set Treasure counts as 2 or 3 pieces | Only the set's count showed it | On its card: "This Treasure alone counts as 2 pieces". The Bags' set hint: "A set Treasure alone counts as 2, or 3 from rank 2." |
+| Deep Pocket's "carry home none" beside "The Key paid +76 embers" | It only ever took what fights pay | "Win, and your fights pay 50% more embers. Fall, and they pay none."; a loss with it says "Deep Pocket: your fights paid no embers" |
+| Hits named only "Crock!" or "Cousin Fork!" | Lunges, boss rushes and marks drawn with no cast carried no attack name, nor did some boss clocks | "Crock's lunge!", the rush by its name, "Crock's red mark!" for a mark with no cast, and names such as "Meltdown!", "Tithe!" and "Decree!" for the raid bosses' clocks. The end screen's "Felled by" gains the same names |
+| "Stand here" cut at the left edge | Its words are centred on the circle | They slide in until whole while the circle shows; past the edge the gold arrow points to it, as before |
+| The X in Settings off-centre at 320 | 10 px of padding pushed it left | Centred, as in the Bags |
+| A tank's end screen says nothing of what it soaked | Only damage and healing were counted | (call) A tank's share in a party says what part of the damage aimed at the party was aimed at them: "You 20%, 61% soaked · Party" |
+| Two lettering styles | Hand-made pixel screens beside older plain ones | No change here, on purpose: #1613 (tutorial win card) and #1616 (Trade Hall, Long Hall, Settings) already carry the new look and wait on Steve. Restyling more before the choice could be work thrown away |

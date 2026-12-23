@@ -738,18 +738,27 @@ export class HallsView {
     }
     // Batch 16 step 5d: the opened map says what its three marks are, in words beside them: you, the door guard (until
     // it falls) and the boss door. tools/waycheck.cjs reads data-marks.
-    const marks: { x: number; y: number; half: number; text: string; col: string; left?: boolean }[] = [];
+    const marks: { x: number; y: number; half: number; text: string; col: string; left?: boolean; mid?: boolean }[] = [];
     if (big) {
       const me = this.world.heroData(this.world.acting).player;
       if (me.hp > 0) marks.push({ x: X(me.x), y: Y(me.y), half: 6 * px, text: 'You', col: '#5fe07a', left: true });
       if (guardUp) marks.push({ x: X(guard.x), y: Y(guard.y), half: Math.max(3 * px, 60 * sc) + 2 * px, text: 'Door guard', col: GOLD });
       marks.push({ x: X(m.door.x), y: Y(m.door.y), half: 9 * px, text: guard?.state === 'cleared' ? 'Boss door: open' : 'Boss door', col: guard?.state === 'cleared' ? GOLD : MAP_GLAZE.doorLip });
+      // Batch 16 step 5zzzza (veteran: "the doors and the map don't say which is which"): the fork's two rooms, by name.
+      const forks = m.packs.filter((p) => p.fork && p.state === 'asleep' && !p.skipped);
+      if (forks.length === 2) for (const p of forks) marks.push({ x: X(p.x), y: Y(p.y) - Math.max(3 * px, 60 * sc) - 9 * px, half: 0, text: p.fork === 'hard' ? 'Hard' : 'Easy', col: p.fork === 'hard' ? GOLD : MAP_GLAZE.doorLip, mid: true });
       ctx.font = `700 ${12 * px}px ${getComputedStyle(this.mapBox).fontFamily || 'sans-serif'}`;
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       const placed: { y: number; left: boolean }[] = [];
       for (const k of marks) {
         const tw = ctx.measureText(k.text).width, gap = 5 * px;
+        if (k.mid) {
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = ink; ctx.lineWidth = 3 * px; ctx.strokeText(k.text, k.x, k.y);
+          ctx.fillStyle = k.col; ctx.fillText(k.text, k.x, k.y);
+          continue;
+        }
         // Its own side (you on the left, so you and the guard don't share a line), the other side when a word already
         // sits there at its height (a short map puts the guard just under the door), else the side with room.
         let left = !!k.left;
@@ -829,7 +838,9 @@ export class HallsView {
         return;
       }
     }
-    if (!named && atGoal && at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
+    // Batch 16 step 5zzzy (small phone, 5zzzt panel: the brazier's gold ring lay under the tip and the foe's frame, and no
+    // arrow said so): carrying an ember, the arrow goes only once the brazier can really be seen.
+    if (!named && atGoal && (!carry || this.inSight(f, goal)) && at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
     const me = f.project(f.px, f.py) ?? { x: W / 2, y: H / 2 };
     // Screen direction from your hero to the way point (a point behind the camera still gives the right side).
     let dx: number, dy: number;
@@ -926,14 +937,14 @@ export class HallsView {
     return { x: s.x, y: s.y, name };
   }
 
-  /** Whether a spot on the floor can be seen: on screen, and not under the action bar the foe frame or a banner. */
+  /** Whether a spot on the floor can be seen: on screen, and not under the action bar, the foe frame, a banner or a chip. */
   private inSight(f: HallsFrame, s: { x: number; y: number }): boolean {
     const at = f.project(s.x, s.y);
     if (!at || at.x < 20 || at.x > f.rect.width - 20 || at.y < 60 || at.y > f.rect.height - 20) return false;
     const x = f.rect.left + at.x, y = f.rect.top + at.y;
-    for (const id of ['actionbar', 'target', 'banner']) {
-      const e = document.getElementById(id), q = e?.getBoundingClientRect();
-      if (!e || !q?.height || (id === 'banner' && !bannerUp(e))) continue;
+    for (const e of [...['actionbar', 'target', 'banner'].map((id) => document.getElementById(id)), ...document.querySelectorAll('#buffs > .buff')]) {
+      const q = e?.getBoundingClientRect();
+      if (!e || !q?.height || (e.id === 'banner' && !bannerUp(e as HTMLElement))) continue;
       // What stands on the spot rises about 30 px above it: all of it has to be clear.
       if (x > q.left && x < q.right && y > q.top && y - 30 < q.bottom) return false;
     }

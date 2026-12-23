@@ -362,6 +362,15 @@
   /* Batch 16 step 5zzzp: in a fight on a portrait phone the banner and the big word speak from the top HUD, over the chips
      and the foe's name (ui.ts headSlot), so nothing prints over the fight. */
   #banner.head.head, #ding.head { box-sizing: border-box; margin: 0; border-radius: 8px; background: rgb(20,12,10); border: 1px solid var(--line); }
+  /* Batch 16 step 5zzzza (casual: her opening line faded over her name): the name is off its row only while the banner speaks,
+     so a banner standing on that row comes and goes at once, with no half-faded words over the name. */
+  #banner.head { transition: none; }
+  /* Batch 16 step 5zzzy: while something speaks over a foe's name, the name is on its health bar (ui.ts sayHead). */
+  /* (It grows downward only: its top is what the words over it are measured against.) */
+  #hud #target.said .bar { height: 16px; }
+  #hud #target.said #tPct { display: flex; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box; font-size: 12px; white-space: nowrap; }
+  #hud #target.said #tPct::before { content: attr(data-who); min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--tcolor, #ffd0c0); }
+  #hud #target.said.order .tname, #hud #target.said.slim:not(.kilnLock) #tNext { display: none; }
   #ding.head { right: auto; display: flex; align-items: center; justify-content: center; opacity: 0; padding: 1px 8px; font-size: 18px; line-height: 1.1; text-wrap: balance; text-shadow: none; }
   body.text-large #ding.head { font-size: 20px; }
   #ding.head.show { animation-name: dingHead; }
@@ -1485,7 +1494,8 @@
   /* Playtest fix (29 Nov panel): the head (title and close) stays put while a long sheet scrolls, like the Journal's Treasures. */
   .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: -8px; z-index: 3; margin: 0 -4px; padding: 4px; background: #1a100e; }
   .sheet-head b { font: 600 20px var(--serif); }
-  .sheet-x { font-size: 24px; }
+  /* Batch 16 step 5zzzzf (small phone: the X sat up and left in its button): the drawn X in the middle, as in the Bags. */
+  .sheet-x { font-size: 24px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
   .sheet .how { margin-top: 14px; }
   .linkbox, .aboutbox { text-align: left; }
   .linkbox p, .aboutbox p { margin: 6px 0; }
@@ -1616,7 +1626,7 @@
   /* The Quench payoff (CP3 panel: "no interrupted moment"): a big pop mid-screen, on game time (ui.ts interruptPop). */
   #ipop { position: fixed; left: 0; right: 0; top: 34%; z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; text-align: center; }
   #ipop b { font-size: clamp(26px, 7vw, 40px); font-weight: 800; letter-spacing: 0.02em; color: var(--interrupt); text-shadow: 0 0 14px rgba(143,216,255,0.7), 0 2px 4px rgba(0,0,0,0.9); animation: ipopIn 0.28s ease-out; }
-  #ipop span { max-width: calc(100vw - 32px); padding: 2px 10px; border-radius: 8px; background: rgba(14,8,7,0.75); color: var(--ink); font-size: 13px; font-weight: 600; }
+  #ipop span { max-width: calc(100vw - 32px); padding: 2px 10px; border-radius: 8px; background: rgba(14,8,7,0.75); color: var(--ink); font-size: 13px; font-weight: 600; text-wrap: balance; }
   #ipop.good b { color: #7dffa0; text-shadow: 0 0 14px rgba(93,255,138,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   #ipop.gold b { color: #ffc861; text-shadow: 0 0 14px rgba(255,200,97,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   /* Batch 16 step 5zzk (5zze new player): the open Map hides the mid-screen line instead of sitting under its words. */

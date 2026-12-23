@@ -28,7 +28,7 @@ import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, CLASS_ICON, isBotAlly, me
 import { pix } from './pixicons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
-import { hasHealer, myGuard, quenchedWord } from './herowords';
+import { hasHealer, myGuard, myRole, quenchedWord } from './herowords';
 import { inside, insideChip, SWALLOW_BANNER } from './inside';
 import { BANNER_WAIT, DING_READ, DING_WAIT, speaker, type Voice, emberLine, hearthLine } from './onemsg';
 import { display } from './settings';
@@ -143,6 +143,8 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   const have = set && it.treasure ? Math.max(setPieces(it), worn?.[set.id] ?? 0) : set && worn ? worn[set.id] ?? 0 : 0;
   const setHtml = set
     ? `<div class="st set setb" style="--gc:${SET_COLOR}"><div class="sh"><span class="gtile">${pix(SET_ICON[set.id], 16)}</span><b>${set.name} set</b><span class="verb">${set.verb}</span>${worn && !it.treasure ? `<span class="pips" title="${have} of 3 worn">${[0, 1, 2].map((k) => `<i${k < have ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}</div>`
+      // Batch 16 step 5zzzzf (veteran: one piece worn and the set's tip came, "a bug"): a Treasure is more than one piece.
+      + (it.treasure ? `<div class="st tr-how">This Treasure alone counts as ${setPieces(it)} pieces</div>` : '')
       + set.bonus.map((_, k) => `<div class="sb${(worn || it.treasure) && have >= k + 2 ? ' on' : ''}"><em>${k + 2}</em>${setBonusText(set.id, k as 0 | 1, rank)}</div>`).join('')
       + '</div>'
     : '';
@@ -178,6 +180,9 @@ export const AIM_WORDS = {
 };
 /** Batch 16 step 5zzk: the room a cast bar takes in the phone foe frame (#tCast: 18 px and its 5 px margin). */
 const CAST_BAR_ROOM = 23;
+/** Batch 16 step 5zzzy: how far (px) the foe frame may step down for a tall banner; one that needs more stands below it. How long a big word shows (ms, #ding's animation). */
+const HEAD_DOWN = 40;
+const DING_LIFE = 1400;
 function bossClock(w: World, e: { kind: EnemyKind; spawnedAt: number }, phase: string): string {
   const after = w.boilAfter(e.kind);
   if (after === undefined) return phase;
@@ -537,6 +542,10 @@ export class Hud {
     // The hearth's clock is no message while the fire burns (as an order it would hush the room's own banner); only the
     // fire going out is.
     const h = this.hearth;
+    // Batch 16 step 5zzzy (small phone, 5zzzt panel: at 320 Large the Banked Queen stood behind her own frame): an order
+    // about to land speaks alone over the foe frame, which draws in to the health bar (sayHead). The chips come back after.
+    this.headOrder = say === 'order' && !!this.orderHtml && !this.ember && !h && !!this.headSlot();
+    if (this.headOrder) { this.drawBuffs(this.orderHtml); return; }
     this.drawBuffs((mine ? this.orderHtml : '') + (this.ember ? emberChip(this.ember, (mine || !say) && !this.orderHtml)
       : h ? `<span class="buff hearth${h.heat > 0 ? '' : ' out'}"${tipAttr(CHIP_TIPS.hearth)}>${hearthLine(h, mine && !this.orderHtml)}</span>` : this.chipsHtml));
   }
@@ -864,6 +873,7 @@ export class Hud {
     this.stackTop();
     this.placeBanner();
     this.tickDing();
+    this.sayHead();
     this.placePop();
 
     if (this.showPerf) {
@@ -884,6 +894,7 @@ export class Hud {
       this.bannerTop = '';
       this.placeBanner();
     }
+    if (this.bannerTimer && this.castOver()) this.bannerTimer = now - 1;
     if (this.bannerTimer && now > this.bannerTimer) {
       $('banner').classList.remove('show');
       this.bannerTimer = 0;
@@ -923,7 +934,7 @@ export class Hud {
     const dirty = () => { this.stackDirty = true; };
     // Restack right away: the observer runs after layout and before paint, so the reads are
     // cheap and the frames never overlap for a frame (waiting for the next tick lagged 100 ms).
-    this.stackWatch = new ResizeObserver(() => { dirty(); this.stackTop(); });
+    this.stackWatch = new ResizeObserver(() => { dirty(); this.stackTop(); this.sayHead(); });
     const fx = $('fxRow');
     for (const el of [fx.previousElementSibling, fx, $('target'), $('quests'), $('party')]) if (el) this.stackWatch.observe(el);
     addEventListener('resize', dirty);
@@ -946,7 +957,7 @@ export class Hud {
     let tTop = 0;
     let qTop = 0;
     if (this.narrow.matches) {
-      tTop = Math.round($('fxRow').getBoundingClientRect().bottom + 6);
+      tTop = Math.round($('fxRow').getBoundingClientRect().bottom + 6) + this.headDown;
       qTop = Math.max(118, target.hidden ? tTop : Math.round(tTop + target.offsetHeight + 6));
       key = `${tTop}:${qTop}:${quests.offsetHeight}:${target.hidden}:${party.hidden}:${this.inFight}`;
     }
@@ -976,6 +987,11 @@ export class Hud {
    * the fight; landscape phones, whose action bar fills the right side, keep it under the top row like a warning.
    */
   private placeBanner(): void {
+    this.putBanner();
+    this.sayHead();
+  }
+
+  private putBanner(): void {
     const b = $('banner');
     if (!b.classList.contains('show')) return; // keep its place while it fades out
     if (this.placeHead(b)) return;
@@ -1035,22 +1051,52 @@ export class Hud {
 
   /**
    * Batch 16 step 5zzzp: the space the top HUD already takes in a fight on a portrait phone, from the chip row down to the
-   * foe frame's cast bar. `soft`: down to its health bar (chips and the foe's name); `hard`: down to where its cast bar
-   * stands, which always stays in sight. Undefined when there is no fight, or no foe frame and `bare` isn't set.
+   * foe frame's health bar (`soft`: the chips and the foe's name). Undefined when there is no fight, or no foe frame and
+   * `bare` isn't set.
    */
-  private headSlot(bare = false): { top: number; left: number; width: number; soft: number; hard: number } | undefined {
+  private headSlot(bare = false): { top: number; left: number; width: number; soft: number } | undefined {
     if (!this.narrow.matches || window.innerWidth > window.innerHeight || this.world?.phase !== 'fight') return undefined;
     const target = $('target'), top = Math.round($('pauseBtn').getBoundingClientRect().bottom + 4);
-    if (target.hidden) return bare ? { top, left: 8, width: window.innerWidth - 16, soft: 30, hard: 30 } : undefined;
-    const q = target.getBoundingClientRect(), hp = $('tFill').parentElement!.getBoundingClientRect(), cast = $('tCast');
-    const end = cast.hidden ? q.bottom : cast.getBoundingClientRect().top - 2;
-    return { top, left: q.left, width: q.width, soft: Math.floor(hp.top - 1 - top), hard: Math.floor(end - top) };
+    if (target.hidden) return bare ? { top, left: 8, width: window.innerWidth - 16, soft: 30 } : undefined;
+    const q = target.getBoundingClientRect(), hp = $('tFill').parentElement!.getBoundingClientRect();
+    return { top, left: q.left, width: q.width, soft: Math.floor(hp.top - 1 - top) - this.headDown };
+  }
+
+  /** How far (px) the foe frame steps down for what speaks over it (sayHead). */
+  private headDown = 0;
+  /** An order chip speaks over the foe frame (oneMessage): it takes the room of the foe's name. */
+  private headOrder = false;
+
+  /**
+   * Batch 16 step 5zzzy (casual and small phone, 5zzzt panel: banners over Cousin Fork's name and at times her health bar):
+   * while a banner, a big word or an order speaks from the top HUD, the foe's name moves onto its health bar, and a frame
+   * the words would reach into steps down, so whose bar it is and how full it is always stay in sight.
+   */
+  private sayHead(): void {
+    const box = $('target'), slot = this.headSlot();
+    let down = 0, said = false;
+    if (slot) {
+      const b = $('banner'), d = $('ding');
+      const banner = b.classList.contains('show') && !b.classList.contains('hush') && b.classList.contains('head');
+      const ding = d.classList.contains('show') && d.classList.contains('head') && performance.now() - this.dingAt < DING_LIFE;
+      const el = banner ? b : ding ? d : undefined;
+      said = !!el || this.headOrder;
+      if (el === d) d.style.minHeight = `${slot.soft}px`; // chips came or went under it
+      if (el) down = Math.max(0, el.offsetHeight - slot.soft);
+    }
+    box.classList.toggle('said', said);
+    box.classList.toggle('order', this.headOrder);
+    box.classList.toggle('slim', this.headOrder || down > 0 || (said && !$('tCast').hidden));
+    if (down === this.headDown) return;
+    this.headDown = down;
+    this.stackDirty = true;
+    this.stackTop();
   }
 
   /**
    * Batch 16 step 5zzzp (small phone, 5zzzm panel: "The Long Night!" covered the boss and the hero): while a foe's frame is
-   * up, a banner speaks from the frame's own place, over the chips and the foe's name, never over the fight below it. False
-   * when it doesn't fit there (the first delve's long coach lines), and it takes its old place.
+   * up, a banner speaks from the frame's own place, over the chips and the foe's name, never over the fight below it. The frame
+   * steps down up to HEAD_DOWN for it (sayHead). False when it doesn't fit there (the first delve's long coach lines), and it takes its old place.
    */
   private placeHead(b: HTMLElement): boolean {
     const slot = this.headSlot(), was = b.classList.contains('head');
@@ -1063,7 +1109,7 @@ export class Hud {
         Object.assign(b.style, { top: `${slot.top}px`, bottom: 'auto', left: `${slot.left}px`, right: 'auto', width: `${slot.width}px`, maxWidth: 'none', minHeight: `${slot.soft}px` });
         if (this.fittedLeft !== b.style.left && !this.fitting && !b.classList.contains('brief')) this.fitBanner();
       }
-      if (b.offsetHeight <= Math.max(slot.soft, slot.hard)) { this.placeDing(); return true; }
+      if (b.offsetHeight <= slot.soft + HEAD_DOWN) { this.placeDing(); return true; }
     }
     if (was || slot) {
       b.classList.remove('head');
@@ -1096,7 +1142,14 @@ export class Hud {
   /** The foe the target frame shows (enemy index, -1 for none): on phones its name isn't repeated over its head. */
   targetShown = -1;
 
+  /**
+   * Batch 16 step 5zzzza (small phone, 5zzzt panel: "a health bar still read 63% under her words" after the Banked Queen
+   * fell): the run's boss has fallen (GameScene.bossDeath), so the frame doesn't pass to a helper she left behind.
+   */
+  bossFell = false;
+
   private targetIndex(w: World): number {
+    if (this.bossFell) return -1;
     if (w.bossIndex >= 0) {
       const b = w.enemies[w.bossIndex];
       if (b.alive && b.def.rank === 'boss') return w.bossIndex;
@@ -1144,7 +1197,9 @@ export class Hud {
     $('hud').classList.add('tgt');
     box.style.setProperty('--tcolor', RANK_COLOR[e.def.rank]);
     const shadow = e.kind === 'worldShadow';
-    $('tName').textContent = shadow && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : e.named >= 0 ? w.namedName(i) : e.def.name;
+    const name = shadow && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : e.named >= 0 ? w.namedName(i) : e.def.name;
+    $('tName').textContent = name;
+    $('tPct').dataset.who = name; // shown while something speaks over the name (sayHead)
     // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
     // Batch 3 step 4: the Dowager Bellows and the Glass Heir name theirs too ("Flowing · lean into the tide").
     const kmVer = bossVersion(e.kind, w.bossVariant, w.kmStage);
@@ -1494,6 +1549,7 @@ export class Hud {
     void d.offsetWidth;
     d.classList.add('show');
     this.placeDing();
+    this.sayHead();
   }
 
   /**
@@ -1818,12 +1874,23 @@ export class Hud {
    * warning must never cover the fight while it runs, so it is one slim line just under the top HUD (title and sub
    * side by side, the sub shrunk to fit) instead of the two-line card. Other screens get the usual banner.
    */
-  warn(title: string, sub: string, next?: BannerNext): void {
+  // Batch 16 step 5zzzzf (5zzzzb small phone: "Quench it" stayed up after the Snuff had ended, and Quench answered "No cast
+  // to stop"): `cast` is the cast the line asks you to stop; the line goes the moment that cast does (castOver).
+  warn(title: string, sub: string, next?: BannerNext, cast?: { index: number; id: string }): void {
     if (heroDown(this.world)) return; // no orders to a downed hero (batch 16 step 5zzzx)
     this.warnNext = this.compact;
     this.warnSaid = this.compact && !!sub && this.onCastBar(title);
     this.warnFrom = true;
     this.banner(title, sub, false, next);
+    this.bannerCast = cast;
+  }
+
+  /** The foe's cast the banner on screen asks you to stop, if it does. */
+  private bannerCast: { index: number; id: string } | undefined;
+  /** That cast is over (stopped, landed or its caster fell), so there is nothing left to stop. */
+  private castOver(): boolean {
+    const c = this.bannerCast, e = c && this.world?.enemies[c.index];
+    return !!c && !(e?.alive && e.castId === c.id);
   }
 
   /**
@@ -1832,11 +1899,11 @@ export class Hud {
    * over" (or one of her lines) when the two landed within a second of each other, so the player never read it.
    * (Not a timed call like "Cracked! Hit her now": 3 s later it would be wrong.)
    */
-  warnFirst(title: string, sub: string, keep: (title: string) => boolean): void {
+  warnFirst(title: string, sub: string, keep: (title: string) => boolean, cast?: { index: number; id: string }): void {
     const b = $('banner');
     const shown = b.classList.contains('show') && !b.classList.contains('warn') && !this.lastWarn && keep($('bannerTitle').textContent ?? '');
     const cur: BannerNext | undefined = shown ? { ...(this.bannerCur ?? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '' }), next: this.bannerNext } : this.bannerNext;
-    this.warn(title, sub, cur && cur.title !== title ? cur : undefined);
+    this.warn(title, sub, cur && cur.title !== title ? cur : undefined, cast);
   }
 
   /**
@@ -2015,6 +2082,7 @@ export class Hud {
     this.bannerMustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
+    this.bannerCast = undefined;
     $('banner').classList.toggle('said', this.warnSaid);
     this.warnNext = false;
     this.warnSaid = false;
@@ -2406,6 +2474,7 @@ export class Hud {
     this.bannerNext = undefined;
     this.bannerNextAt = 0;
     this.bannerCur = undefined;
+    this.bannerCast = undefined;
   }
 
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
@@ -2465,6 +2534,8 @@ export class Hud {
       // Batch 6 fix step 6b: a party run (bots or friends) builds Grit too (applyRun), so its loss says so as well.
       const ladder = !!bestKey(s) || (s.realHeroes !== undefined && !s.keyLevel && s.bounty === undefined);
       const grit = !s.victory && ladder ? gritFor(hero, s.dungeon ?? 'kiln', s.tier ?? 1) : 0;
+      // Batch 16 step 5zzzzf (veteran: Deep Pocket's "none" beside "The Key paid +76 embers"): it says which pay it took.
+      if (!s.victory && s.relic === 'deepPocket') notes.push('Deep Pocket: your fights paid no embers');
       bi.grit = grit;
       if (grit) notes.push(`<b>Grit ×${grit}: +${Math.round(grit * GRIT.perStack * 100)}% damage and health on your next try here</b>`);
       // 1.0 CP4 Blueprints (docs/design/blueprints.md): the word itself arrives with the second one (unlock-curve.md).
@@ -2637,7 +2708,7 @@ export class Hud {
     // Batch 15 step 13c: a tall phone shows END_BRIEF_TALL lines; the ones past END_BRIEF_LINES carry .tall, and
     // index.html shows them only from 700 px high, so a 320x568 screen stays at two.
     // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a party run says your share of its damage and healing.
-    bi.share = shareLine(w.partyShare(), w.acting) || undefined;
+    bi.share = shareLine(w.partyShare(), w.acting, myRole(w) === 'tank') || undefined;
     const lines = endBrief(bi, END_BRIEF_TALL);
     $('endBrief').innerHTML = lines.map((l, k) => {
       const tall = k >= END_BRIEF_LINES ? ' class="tall"' : '';
@@ -2747,9 +2818,12 @@ export class Hud {
     const tot = sh.dmg.reduce((a, x) => a + x, 0);
     const pc = (j: number) => (tot > 0 ? Math.round((sh.dmg[j] / tot) * 100) : 0);
     const order = [w.acting, ...others];
-    const bar = tot > 0 ? `<div class="ep-bar" role="img" aria-label="${esc(shareLine(sh, w.acting))}">${order.map((j) =>
+    const said = shareLine(sh, w.acting, myRole(w) === 'tank');
+    // Step 5zzzzf: a healer's healing and a tank's soaking stand here too (Show less no longer passes the short screen's line).
+    const job = /, (\d+% (?:healing|soaked))$/.exec(said)?.[1];
+    const bar = tot > 0 ? `<div class="ep-bar" role="img" aria-label="${esc(said)}">${order.map((j) =>
       `<i${j === w.acting ? ' class="me"' : ''} style="--gc:${CLASS_ICON[w.heroes[j].cls].color};flex-grow:${Math.max(0.001, sh.dmg[j] / tot)}"></i>`).join('')}</div>` : '';
-    box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `You ${pc(w.acting)}% · ` : ''}Party</span>` + others.map((j) => {
+    box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `You ${pc(w.acting)}%${job ? `, ${job}` : ''} · ` : ''}Party</span>` + others.map((j) => {
       const ic = CLASS_ICON[w.heroes[j].cls];
       const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${pix(BOT_BADGE, 8)}</span>` : '';
       return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${pix(ic.px, 16)}${bot}</span><b></b>${tot > 0 ? `<s>${pc(j)}%</s>` : ''}</button>`;
