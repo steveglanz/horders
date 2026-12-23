@@ -404,7 +404,9 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const t = TREASURES[n.treasure];
     const held = hero?.inventory.find((i) => i.treasure === n.treasure);
     const name = held?.name ?? t?.name ?? 'Treasure';
-    const slot = t?.slot ?? 'trinket';
+    // Batch 16 step 5zzzg (5zzzb veteran: the Shawl worn as a ring read "Your spare chest piece goes up"): a Mythic power
+    // rolls on any slot and convertBag makes that piece the Treasure where it is, so the slot is the held piece's own.
+    const slot = held?.slot ?? t?.slot ?? 'trinket';
     // Batch 16 step 5zz part 2 (veteran: "Your gloves go up: iLvl 27 to 33" while the Hero tab's worn gloves read 47): a
     // raised Treasure you hold but don't wear is the spare one, and the line names what you wear.
     const wornId = hero?.equipped[slot];

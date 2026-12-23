@@ -61,3 +61,16 @@ export function clearY(m: Box, taken: readonly Box[], top: number, bottom: numbe
   }
   return best;
 }
+
+/**
+ * Batch 17 step 11f: the middle of a word (`hw`, `hh`: half its size) that would print under the buttons in the corner: slid to
+ * their left when it fits there (its left edge at `left` or more) without landing on any of `taken`, else just above them.
+ * Its own spot when it is clear of them.
+ */
+export function offButtons(m: { x: number; y: number; hw: number; hh: number }, bar: Box, left: number, gap: number, taken: readonly Box[]): { x: number; y: number } {
+  const at = (x: number, y: number): Box => ({ l: x - m.hw, r: x + m.hw, t: y - m.hh, b: y + m.hh });
+  if (!overlaps(at(m.x, m.y), bar)) return { x: m.x, y: m.y };
+  const x = bar.l - gap - m.hw;
+  if (x - m.hw >= left && !taken.some((q) => overlaps(at(x, m.y), q))) return { x, y: m.y };
+  return { x: m.x, y: bar.t - gap - m.hh };
+}

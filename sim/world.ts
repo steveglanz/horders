@@ -243,9 +243,10 @@ export const HARDER = {
    * won all 80 Foundry t2 runs while the casual (roomfeel PLAYER=casual) won 30. `hit` 1.4 -> 1.15 there and 1.5 -> 1.2 at
    * Glarewell t3, and `cls` is one class's own share of the hits on that tier: melee stand in every blow and take
    * HARDER.hit 2.2, so the Cutwick and the Bulwark fell most. Table: docs/design/fight-danger.md "Batch 17 step 1".
+   * 22 Dec 2026 (step 1b): Foundry t3 the same way, `hit` 1.3 -> 1.1 with a melee share; the casual won 27 of 80 there.
    */
   early: {
-    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.3 } },
+    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } } },
     glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } } },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
     wrackline: { 5: { foes: 1.1, hit: 1.25 } },
@@ -1837,6 +1838,11 @@ export class World {
   arenaEventsMet = 0;
   /** Phase 15 Y4: the named foe's affix index once it has spawned this delve (-1 before), for the Seen log. */
   namedMet = -1;
+  /**
+   * Batch 17 step 11d: the floors this delve's fights really had, two bits a place (FLOOR_ORDER's index + 1; a map's room,
+   * else the route slot). Stones and lava count when a fight starts on them, vents once one flares; never the boss's floor.
+   */
+  floorsMet = 0;
   /** Maelra's steam vents (empty in other fights). */
   vents: { x: number; y: number; r: number }[] = [];
   /** Maelra's Temper stacks: each cuts her damage taken. */
@@ -4449,6 +4455,8 @@ export class World {
     }
     // C2: the delve's named elite still hides in one of the main-path fights (namedAt is a route slot).
     if (pk.main) this.rollNamed(firstElite);
+    if (this.stones.some((c) => roomGap(m.rooms[pk.room], c.x, c.y) > 0)) this.noteFloor(pk.room, 'pillars');
+    if (this.lava.some((c) => c.room === pk.room)) this.noteFloor(pk.room, 'channel');
     const vents = m.vents.filter((v) => v.room === pk.room);
     if (vents.length && !this.flareVents.length) { this.flareT = LAYOUT.ventFirst; this.flareK = 0; }
     for (const v of vents) if (!this.flareVents.some((f) => f.x === v.x && f.y === v.y)) this.flareVents.push({ x: v.x, y: v.y });
@@ -5097,6 +5105,7 @@ export class World {
     this.layout = this.layoutAt(this.encounter, id);
     const turn = ((h >>> 8) % 360) * (Math.PI / 180);
     this.layBoss(this.layout, turn);
+    if (this.layout === 'pillars' || this.layout === 'channel') this.noteFloor(this.encounter, this.layout);
     this.events.push({ type: 'layout', id: this.layout });
   }
 
@@ -5333,6 +5342,11 @@ export class World {
     }
   }
 
+  /** Batch 17 step 11d: records a floor in `floorsMet`. */
+  private noteFloor(at: number, l: Exclude<LayoutId, 'open'>): void {
+    this.floorsMet |= (FLOOR_ORDER.indexOf(l) + 1) << (at * 2);
+  }
+
   /** V2: lava burns whoever stands in it; Kiln vents flare in turn. */
   private layoutClock(dt: number): void {
     const at = this.acting;
@@ -5355,6 +5369,8 @@ export class World {
         this.flareK++;
         this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, LAYOUT.ventCast, LAYOUT.ventDamage, 'hit', -1, 'a flaring vent'); // scaled by tier as it lands
         this.events.push({ type: 'ventFlare', x: v.x, y: v.y });
+        if (this.hallsOn) this.noteFloor(this.halls!.vents.find((o) => o.x === v.x && o.y === v.y)!.room, 'vents');
+        else if (this.layoutRolls(this.route[this.encounter])) this.noteFloor(this.encounter, 'vents');
         // Vent-Fed: an Emberwright close to the flare, but outside its circle, feeds on it.
         for (let k = 0; k < this.heroes.length; k++) {
           const q = this.heroPlayer(k);
@@ -12930,8 +12946,10 @@ export class World {
       this.raidVentT -= dt;
       this.marksT -= dt;
     }
-    const ventsOpen = this.telegraphs.some((t) => t.alive && t.kind === 'soak' && t.owner === -2);
-    if (phase === 3 && this.raidVentT <= 0 && !ventsOpen) {
+    // Batch 17 step 3: her vents and Cinder Marks wait for any gold circle, the Full Ladle's ring (TOGETHER) too. Marks used
+    // to start with the ring up, asking the party to gather and to spread at once, and felled whoever had gathered.
+    const goldUp = this.telegraphs.some((t) => t.alive && t.kind === 'soak');
+    if (phase === 3 && this.raidVentT <= 0 && !goldUp) {
       this.raidVentT = SLAG.ventEvery;
       const tgt = this.heroPlayer(this.targetOf(i, 0));
       const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
@@ -12973,7 +12991,7 @@ export class World {
         const ang = base + (k * Math.PI * 2) / SLAG.pourLanes;
         this.addTelegraph('cone', e.x, e.y, SLAG.pourRange, ang, (SLAG.pourArc * Math.PI) / 180, SLAG.pourCast, SLAG.pourDamage, 'hit', i);
       }
-    } else if (phase === 3 && this.marksT <= 0 && !ventsOpen && this.raidVentT > YSMERET.scatterCast + 0.5) {
+    } else if (phase === 3 && this.marksT <= 0 && !goldUp && this.raidVentT > YSMERET.scatterCast + 0.5) {
       this.marksT = SLAG.marksEvery;
       // Cinder Marks work as Ysmeret's Scatter Embers (finishCast 'scatter'): spread out.
       this.startCast(i, 'scatter', 'Cinder Marks', YSMERET.scatterCast, false);
@@ -14959,6 +14977,14 @@ export const GLARE = {
 /** Drowned Foundry tuning. */
 /** V2 (variety): arena layouts. */
 export type LayoutId = 'open' | 'pillars' | 'channel' | 'vents';
+/** World.floorsMet's order. */
+const FLOOR_ORDER = ['pillars', 'channel', 'vents'] as const;
+/** Batch 17 step 11d: the floors a `floorsMet` mask holds, each with its place (a map's room, else the route slot). */
+export const floorsIn = (mask: number): { at: number; id: Exclude<LayoutId, 'open'> }[] => {
+  const out: { at: number; id: Exclude<LayoutId, 'open'> }[] = [];
+  for (let at = 0; at < 16; at++) { const v = (mask >>> (at * 2)) & 3; if (v) out.push({ at, id: FLOOR_ORDER[v - 1] }); }
+  return out;
+};
 /** The layouts each dungeon's fights roll from (open is listed twice in the Kiln, so it stays the most common). */
 export const LAYOUTS: Partial<Record<DungeonId, LayoutId[]>> = {
   kiln: ['open', 'open', 'pillars', 'channel', 'vents'],
@@ -15456,7 +15482,9 @@ export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
  */
 export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> }>>> = {
   foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.1 } } },
-  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
+  // Batch 17 step 1b (22 Dec 2026): t4 hit 0.67 -> 0.45. Between t3's 0.35 and t5's 0.5 it was a spike: 35 of the casual's
+  // 38 losses in 80 runs came at the Glass Heir. Table: docs/design/fight-danger.md "Batch 17 step 1b".
+  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
   // Batch F4 (21 Dec 2026): on the two-fight Wrackline map Lumen's t13 Hessa fight ran 108 s on the fast gate at 0.8 (main 73). 0.74: gate 87 s, gwrun probe seeds 1-12 65 s (main 92).
   wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 1.5, bulwark: 1.29, duskblade: 0.88, lumen: 0.74 }, clsHit: { emberwright: 0.65 } } },

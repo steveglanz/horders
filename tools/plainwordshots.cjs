@@ -40,16 +40,16 @@ const OLD = /\b(Route|Door|Relic|Waves|Rolled|Quenched):|Pincer|over par|Emberho
       const L = await page.evaluate((won) => new Promise((res) => {
         const sc = window.__ember.scene(); const w = sc.world; sc.warp = 0;
         document.getElementById('title').hidden = true;
-        // Every renamed chip: a hard door taken, a Relic carried, two packs from both sides and one surrounded.
+        // Every renamed chip: a hard door taken, a Relic carried, packs from both sides and one surrounded.
         w.halls = { ...(w.halls ?? {}), packs: [{ fork: 'hard', enc: w.route[1], skipped: false, state: 'done' }] };
         w.player.relic = 'fireBrick';
-        const V = ['pincer', 'ring', 'pincer'];
-        w.waveShapeAt = (k) => V[k % 3];
+        w.wavesMet = 1 | 2; // World.WAVE_BIT: pincer, ring
         const s0 = w.summary.bind(w);
         w.summary = () => ({ ...s0(), victory: won, time: 251 });
         const hero = window.__ember.hero();
         const rewards = { heroXp: 340, items: [], levelsGained: 0, embersGained: 9, carriedEmbers: 9, ...(won ? { newBest: true, bestBefore: 298, keyFrom: 3, keyTo: 3 } : {}) };
         sc.hud.showEnd(w, rewards, hero);
+        document.getElementById('endMore').click();
         setTimeout(() => {
           const end = document.querySelector('#end');
           const off = [...end.querySelectorAll('.shape, .m-tiles span, .m-best')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > innerWidth + 1); }).map((e) => e.textContent);

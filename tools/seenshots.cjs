@@ -53,11 +53,12 @@ if (process.env.SEEN_MORE) SEEN.push(...process.env.SEEN_MORE.split(','));
       s.scene.restart({ opts: { seed: 3, cls: 'emberwright', dungeon: 'kiln', tier: 5 }, hud: s.hud, onEnd: () => {} });
       setTimeout(() => {
         const sc = window.__ember.scene(); const w = sc.world; sc.warp = 0;
-        const L = ['pillars', 'channel', 'vents'], E = ['caveIn', 'ventSurge', 'caveIn'];
-        w.layoutAt = (k) => L[k % 3]; w.arenaEventAt = (k) => E[k % 3]; const V = ['arc', 'reinforce', 'ring', 'reinforce']; w.waveShapeAt = (k) => V[k % 4];
-        w.namedPlan = () => ({ at: 1, affix: 'Smoldering' });
+        // What the run met (sim/runshape.ts reads these): three floors, the Smoldering mark, two events, ring + reinforce.
+        w.floorsMet = 1 | (2 << 2) | (3 << 4); w.namedMet = 4; w.arenaEventsMet = 3; w.wavesMet = 6;
         w.heat = 'stoneFloor'; w.bossVariant = 'cataclysm'; w.stirsMet = 1 | 8;
+        sc.scene.pause();
         sc.hud.showEnd(w, { heroXp: 0, items: [], levelsGained: 0, seenNew: ['kiln:stir:elite', 'kiln:wave:reinforce', 'kiln:boss:cataclysm', 'kiln:mark:Smoldering', 'kiln:event:ventSurge'] });
+        if (document.getElementById('endMore').offsetParent) document.getElementById('endMore').click(); // phones: the chips are under More
         res([...document.querySelectorAll('#endShape .shape')].map((e) => `${e.dataset.shape}${e.classList.contains('new') ? '*' : ''}`));
       }, 500);
     }));
