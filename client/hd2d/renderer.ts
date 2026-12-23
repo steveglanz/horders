@@ -2010,6 +2010,16 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   };
   /** How many numbered frames `pre` has in a hero's set. */
   const moveFrames = (M: Record<string, unknown>, pre: string) => { let k = 0; while (M[pre + k]) k++; return k; };
+  /** Which side (1 right, -1 left) the nearest foe stands on: an ability's move faces it, as p.facing may still be the way you last ran. */
+  const towardFoe = (p: { x: number; y: number; facing?: number }) => {
+    let best = 260 ** 2, dir = Math.cos(p.facing ?? 0) < 0 ? -1 : 1;
+    for (const e of A.world().enemies) {
+      if (!e.alive) continue;
+      const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+      if (d < best && Math.abs(e.x - p.x) > 1) { best = d; dir = e.x < p.x ? -1 : 1; }
+    }
+    return dir;
+  };
   /** A hero's hit frames play over this long after a hit lands. */
   const HERO_HIT = 0.24;
   // Every hero's green ring, its faint disc and its blob shadow are three instanced meshes for the whole party, not three
@@ -3513,7 +3523,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         const slot = cast ? cds.findIndex((c, k) => c > (h.lastCds[k] ?? 0) + 0.05) : -1;
         if (slot >= 0) {
           const alt = p.alts?.find((a) => ALT_MOVE[a]?.[0] === slot), mv = alt ? ALT_MOVE[alt][1] : MOVE_OF[slot] ?? '';
-          if (mv && h.mats[mv + '0']) { h.move = mv; h.moveAt = w.time; const c = Math.cos(p.facing ?? 0); h.moveDir = mv === 'e' ? 0 : Math.abs(c) > 0.2 ? Math.sign(c) : Math.sign(h.mesh.scale.x) || 1; }
+          if (mv && h.mats[mv + '0']) { h.move = mv; h.moveAt = w.time; h.moveDir = mv === 'e' ? 0 : towardFoe(p); }
         }
         // The blow's smear (30 Nov): melee classes sweep a bright crescent through the arc they hit, alternating sides
         // swing to swing; the cannon blows a flash out of the muzzle.
