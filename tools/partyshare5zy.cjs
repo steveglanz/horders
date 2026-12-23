@@ -114,7 +114,7 @@ const MINE = '#ffd27a', OTHER = '#b9aea4', AIM = '#b8ffc8';
       return { bar: !!r && r.width > 100 && r.height > 10 && !!at && bar.contains(at), parts: bar ? bar.children.length : 0, me: !!me && me.getBoundingClientRect().width > 0, head: document.querySelector('#endParty .ep-h')?.textContent ?? '', pcts: [...document.querySelectorAll('#endParty .ep s')].map((s) => s.textContent), label: bar?.getAttribute('aria-label') };
     });
     await page.screenshot({ path: path.join(out, `end-more-${vp.width}.png`) });
-    ok(m.bar && m.parts === 4 && m.me && /^You \d+%(, \d+% (healing|soaked))? · Party$/.test(m.head) && m.pcts.length === 3 && m.pcts.every((p) => /^\d+%$/.test(p)), `${tag}: More shows the party's damage bar, yours outlined, a share on each friend ${JSON.stringify(m)}`);
+    ok(m.bar && m.parts === 4 && m.me && /^You \d+%(, (\d+% healing|took \d+% of hits))? · Party$/.test(m.head) && m.pcts.length === 3 && m.pcts.every((p) => /^\d+%$/.test(p)), `${tag}: More shows the party's damage bar, yours outlined, a share on each friend ${JSON.stringify(m)}`);
     // Show less goes back to the win screen it came from (step 5zzzzf), so More's own line carries the healing.
     await page.locator('#endMore').click();
     await page.waitForTimeout(500);

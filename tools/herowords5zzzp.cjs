@@ -5,7 +5,7 @@
 //           at a time (numbers aside), and the big word is read, whole, in the top HUD
 //   banner  four of a boss's banners and a warning, with and without her cast bar: never on her body or yours, never on her
 //           health bar's cast bar, words whole
-//   pain    one death heals the foe in the frame: nothing floats, its frame says "Healed 15%"
+//   pain    one death heals the foe in the frame: nothing floats, its frame says "Shared Pain: healed 15%"
 // Usage: npm run build && node tools/herowords5zzzp.cjs [outDir]   (DIST=<dir> VIEWS=2d,3d SIZES=430x932,320x568 KINDS=...)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -157,7 +157,7 @@ async function one(b, view, size) {
           if (!had) w.omens.splice(w.omens.indexOf('sharedPain'), 1);
           return { healed: ev.length, floats: Object.keys(floats), says };
         }, v3);
-        ok(r.healed >= 2 && !r.floats.length && r.says['Healed 15%'], `pain: nothing floats, the frame says it ${JSON.stringify(r)}`);
+        ok(r.healed >= 2 && !r.floats.length && r.says['Shared Pain: healed 15%'], `pain: nothing floats, the frame says it ${JSON.stringify(r)}`);
       }
     }
   } catch (e) { ok(false, e.message.split('\n').slice(0, 2).join(' ')); }

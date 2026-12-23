@@ -5,6 +5,8 @@
  * The window's rim is dithered (whole pixels, no fade: the material stays opaque and costs no extra draw).
  * Batch 17 step 11k: a second window opens the same way over the boss (the Crucible's pot over Grandmother Slag's head
  * when she stands at the wall).
+ * Batch 16 step 5zzzzk: and a third over Cousin Fork's other flame, or in a room over the foe the target frame shows (the
+ * Ashvents' vent stacks stood before both).
  */
 import * as THREE from 'three';
 
@@ -15,16 +17,16 @@ export const SEE = {
   soft: 0.72,
 };
 
-/** Shared by every material, your hero's window then the boss's: the figure's middle on screen (x, y in -1..1), its half sizes there, and the depth it is drawn at (0: no window). */
-const at = { value: [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(0, 0, 1, 1)] }, depth = { value: [0, 0] };
+/** Shared by every material, your hero's window, the boss's, then the third's: the figure's middle on screen (x, y in -1..1), its half sizes there, and the depth it is drawn at (0: no window). */
+const at = { value: [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(0, 0, 1, 1)] }, depth = { value: [0, 0, 0] };
 
 const foot = new THREE.Vector3(), top = new THREE.Vector3(), fwd = new THREE.Vector3();
 /**
  * Puts the window over the figure from `feet` to `head` (3D units), drawn `lift` nearer the camera than it stands. Call
- * once a frame for each window (0 your hero, 1 the boss) with the camera in place; without a figure (your hero is down or
+ * once a frame for each window (0 your hero, 1 the boss, 2 the boss's other half or the foe in the frame) with the camera in place; without a figure (your hero is down or
  * swallowed, no boss) there is no window.
  */
-export function seeAt(i: 0 | 1, camera: THREE.PerspectiveCamera, feet?: THREE.Vector3, head?: THREE.Vector3, lift = 0): void {
+export function seeAt(i: 0 | 1 | 2, camera: THREE.PerspectiveCamera, feet?: THREE.Vector3, head?: THREE.Vector3, lift = 0): void {
   if (!feet || !head) { depth.value[i] = 0; return; }
   camera.updateMatrixWorld();
   depth.value[i] = Math.max(0, top.addVectors(feet, head).multiplyScalar(0.5).sub(camera.position).dot(camera.getWorldDirection(fwd)) - lift);
@@ -42,9 +44,9 @@ export function seeThrough<M extends THREE.Material>(mat: M): M {
     s.uniforms.seeAt = at; s.uniforms.seeDepth = depth;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vSee;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvSee = gl_Position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSee; uniform vec4 seeAt[2]; uniform float seeDepth[2];')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSee; uniform vec4 seeAt[3]; uniform float seeDepth[3];')
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        for (int i = 0; i < 2; i++) if (vSee.w < seeDepth[i]) {
+        for (int i = 0; i < 3; i++) if (vSee.w < seeDepth[i]) {
           float sd = length((vSee.xy / vSee.w - seeAt[i].xy) / seeAt[i].zw);
           // A 2 x 2 step pattern, two device pixels to a step.
           vec2 sq = mod(floor(gl_FragCoord.xy / 2.0), 2.0);
@@ -52,6 +54,6 @@ export function seeThrough<M extends THREE.Material>(mat: M): M {
           if (sd < mix(${SEE.soft.toFixed(2)}, 1.0, st)) discard;
         }`);
   };
-  mat.customProgramCacheKey = () => key + '|see2';
+  mat.customProgramCacheKey = () => key + '|see3';
   return mat;
 }

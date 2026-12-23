@@ -35,6 +35,8 @@ export interface Hd2dAdapter {
   kindTex?(kind: string): string;
   /** Phase 18 Halls: how much more than today's view the camera shows (1 = today's), for the room zoom. */
   zoom?(): number;
+  /** Batch 16 step 5zzzzk: the foe the target frame shows (its enemy slot), or -1: scenery before it opens a window. */
+  framedFoe?(): number;
   /** Run time (World.time) of the boss's last echoed cast (the 'echo' event, Phase 16 U1), or -Infinity for none. */
   echoAt?(): number;
   /** How far (world units) the camera looks past your hero this frame ({0, 0} when it doesn't): phones' boss framing. */

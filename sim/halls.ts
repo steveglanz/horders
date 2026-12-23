@@ -827,6 +827,27 @@ export function inside(m: HallsGeo, x: number, y: number, pad = 0): boolean {
   return roomAt(m, x, y, pad) >= 0 || corridorAt(m, x, y, pad) >= 0;
 }
 
+/**
+ * Batch 16 step 5zzzzk: the floor within `reach` of (x, y) as closed outlines ([x0, y0, x1, y1, ...]: rooms without their islands,
+ * and corridors), all wound the same way, so that filled together (non-zero) they are its union.
+ */
+export function floorNear(m: HallsGeo, x: number, y: number, reach: number): number[][] {
+  const out: number[][] = [];
+  for (const rm of m.rooms) {
+    if (dhypot(rm.x - x, rm.y - y) > rm.r + reach) continue;
+    out.push(rm.edge?.[0] && rm.edge[0].length >= 6 ? rm.edge[0] : Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * Math.PI * 2; return [rm.x + dcos(a) * rm.r, rm.y + dsin(a) * rm.r]; }).flat());
+  }
+  const hw = HALLS.corridor / 2;
+  for (const c of m.corridors) {
+    const e = corridorEnds(m, c), q = segClosest(x, y, e.x1, e.y1, e.x2, e.y2);
+    if (dhypot(x - q.x, y - q.y) > hw + reach) continue;
+    const d = dhypot(e.x2 - e.x1, e.y2 - e.y1) || 1, nx = (-(e.y2 - e.y1) / d) * hw, ny = ((e.x2 - e.x1) / d) * hw;
+    out.push([e.x1 + nx, e.y1 + ny, e.x2 + nx, e.y2 + ny, e.x2 - nx, e.y2 - ny, e.x1 - nx, e.y1 - ny]);
+  }
+  const area = (l: number[]) => { let a = 0; for (let k = 0; k < l.length; k += 2) { const j = (k + 2) % l.length; a += l[k] * l[j + 1] - l[j] * l[k + 1]; } return a; };
+  return out.map((l) => (area(l) >= 0 ? l : l.reduce<number[]>((r, _, k) => (k % 2 ? r : [l[k], l[k + 1], ...r]), [])));
+}
+
 /** Keeps `o` (radius `r`) inside the map: outside every room and corridor, it moves to the nearest point inside one. */
 export function clampHalls(m: HallsGeo, o: { x: number; y: number }, r: number): void {
   if (inside(m, o.x, o.y, r)) return;
