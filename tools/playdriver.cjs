@@ -5,7 +5,8 @@
 //   npm ci && npm run build                       (once; rebuild after every git pull)
 //   node tools/playdriver.cjs start [--view phone|p390|se|p320|land|tablet|desk] [--fresh|--hero tools/heroes/hero-t6.json]
 //                                   [--out <dir>] [--port 7811] [--2d|--flat] [--live] [--query "localparty=1&seed=5"]
-//   --2d is much faster in a cloud container (headless 3D runs the game ~8x slower; move/wait still count game time).
+//   3D is what players see: score fun and clarity in it (15 s of fight took 7-10 s real with three browsers up, 23 Dec 2026).
+//   --2d is for bug hunts and menus.
 //   --flat is the QA debug view (?flat=1, client/flatart.ts): flat shapes, no art, no 3D; it keeps working once the 2D art is gone.
 //   node tools/playdriver.cjs look [name]        screenshot + what is on screen (overlays, buttons, HUD, nearby foes, run.lastHitName,
 //                                                run.lastButtonNote: why the last ability press couldn't fire, for 5 game s;
@@ -381,6 +382,15 @@ async function server() {
     }
     if (!live) await freeze(true);
   };
+  // Batch 16 step 5zzzzg (small phone, 3D panel: four `cast 4` in a row did nothing): the game keeps a press for 350 ms of
+  // real time (GameScene.cast), which slow headless 3D can spend before one tick runs. Here a queued press is kept for
+  // 350 ms of GAME time instead, as a phone at full speed gives it, and dropped after that.
+  const runPress = async (ms) => {
+    const hold = (on) => page.evaluate((on) => { const s = window.__ember?.scene(); if (s?.queued) { if (on) s.queued.until = Infinity; else if (s.queued.until === Infinity) s.queued = null; } }, on).catch(() => {});
+    const want = +ms || 0;
+    await hold(true); await run(Math.min(want, 350)); await hold(false);
+    if (want > 350) await run(want - 350);
+  };
   const log = async (line) => { const gt = await gameTime(); fs.appendFileSync(actions, `[real ${((Date.now() - t0) / 1000).toFixed(1)}s | game ${gt == null ? '-' : gt.toFixed(1) + 's'}] ${line}\n`); };
 
   const state = () => page.evaluate(() => {
@@ -460,7 +470,7 @@ async function server() {
       const target = rest.join(' ');
       const r = await resolveTap(target);
       const inRun = await page.evaluate(() => { const s = window.__ember?.scene(); return !!(s?.sys?.isActive() && s.world?.state === 'running'); }).catch(() => false);
-      if (inRun) await run(250); else { await page.waitForTimeout(250); await freeze(!live); }
+      if (inRun) await runPress(250); else { await page.waitForTimeout(250); await freeze(!live); }
       await log(r); return { ok: r };
     },
     move: async ([dir, ms]) => {
@@ -496,7 +506,7 @@ async function server() {
       // number keys pick a card while a draft is open): `cast` refuses then and names the cards; tap one by its name.
       const draft = await page.evaluate(() => { const w = window.__ember.scene()?.world; const dom = [...document.querySelectorAll('#cards .card:not(.gone) .name')].map((n) => (n.firstChild?.textContent ?? n.textContent).trim()); return w && w.state === 'draft' && w.choices?.length ? (dom.length ? dom : w.choices.map((c) => c.name || c.id)) : null; });
       if (draft) { await log(`cast ${n} refused: a Spark draft is open (${draft.join(' | ')})`); return { error: `a Spark draft is open, cast ${n} would pick a card. Cards: ${draft.join(' | ')}. Tap the one you want by its name (tap <name>).`, draft }; }
-      await page.keyboard.press(String(n)); await run(ms || 300); await log(`cast ${n}`); return withHold({ ok: true, run: (await state()).run });
+      await page.keyboard.press(String(n)); await runPress(ms || 300); await log(`cast ${n}`); return withHold({ ok: true, run: (await state()).run });
     },
     key: async ([k, ms]) => { await page.keyboard.press(k); await run(ms || 200); await log(`key ${k}`); return withHold({ ok: true }); },
     // Batch 16 step 5zz (kid, 5zv panel: `wait 2000` three times at game 98.6 s said ok with the clock stuck): a wait
