@@ -5,7 +5,7 @@
 import { KilnHint, KILN_HINT } from './kilnhint';
 import { zoomCap } from './camera';
 import { warmPhaserShaders } from './warmshaders';
-import { HALLS_CHEST, corridorAt, corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
+import { HALLS_CHEST, corridorAt, corridorEnds, floorNear, type HallsPack, type JobKind } from '../sim/halls';
 import { forkLine } from './forkline';
 /** The easy door's sign for each job room (top ten idea 6). */
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
@@ -940,6 +940,7 @@ export class GameScene extends Phaser.Scene {
           texScale: BASE,
           floor: () => (this.bridge ? { canvas: this.bridge.canvas, span: this.bridge.span, stamp: this.bridge.stamp, x: this.bridge.cx, y: this.bridge.cy } : null),
           kindTex: (kind) => this.enemyTex({ kind } as Enemy, 0),
+          framedFoe: () => this.hud.targetShown,
           echoAt: () => this.echoAt,
           // The shake moves the 3D camera too (it never did before CP2's feel kit).
           focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.bandY + this.shakeY }),
@@ -1513,7 +1514,22 @@ export class GameScene extends Phaser.Scene {
     const drew = b.cam.renderList.some((o) => !(o instanceof Phaser.GameObjects.Graphics) || o.commandBuffer.some((c) => c === 3 || (c >= 8 && c <= 11)));
     if (drew || !b.blank) {
       b.ctx.clearRect(0, 0, b.n, b.n);
-      if (drew) b.ctx.drawImage(this.game.canvas, 0, 0, b.n, b.n, 0, 0, b.n, b.n);
+      if (drew) {
+        // Batch 16 step 5zzzzk (small phone, the Coldmarrow's corridors): the coal's light ends where the floor does. Over the
+        // dark beside it, it was a bright half disc with a hard edge down through your hero.
+        const w = this.world, cold = w.hallsOn && this.coalLights.length > 0;
+        if (cold) {
+          const k = b.n / b.span, at = (v: number, c: number) => (v - c) * k + b.n / 2;
+          b.ctx.save(); b.ctx.beginPath();
+          for (const l of floorNear(w.halls!, b.cx, b.cy, b.span * 0.71)) {
+            for (let i = 0; i < l.length; i += 2) b.ctx[i ? 'lineTo' : 'moveTo'](at(l[i], b.cx), at(l[i + 1], b.cy));
+            b.ctx.closePath();
+          }
+          b.ctx.clip();
+        }
+        b.ctx.drawImage(this.game.canvas, 0, 0, b.n, b.n, 0, 0, b.n, b.n);
+        if (cold) b.ctx.restore();
+      }
       b.blank = !drew;
       b.stamp++;
     }
@@ -6059,6 +6075,8 @@ export class GameScene extends Phaser.Scene {
   /** HD-2D: this frame's foe health and cast bars, for the overlay (world units, as drawBar draws them in 2D). */
   private botPings = new BotPings();
   private pingRecs: Ping[] = [];
+  /** Where the 3D view drew each foe's bar and the name over it last frame (canvas CSS px), and where the foe stood then (x, y), by enemy slot; `named` when a name was drawn. */
+  private nameBoxes = new Map<number, Box & { x: number; y: number; named: boolean }>();
   private barRecs: { i: number; pack: boolean; trash?: boolean; sx: number; sy: number; x: number; y: number; top: number; bw: number; hp: number; col: string; cast: number; castCol: string; ward: number }[] = [];
   /** The 3D view's overlay for the phone edge chevrons (it covers the Phaser canvas they are drawn on in 2D). */
   private edgeCanvas: HTMLCanvasElement | null = null;
@@ -6416,6 +6434,7 @@ export class GameScene extends Phaser.Scene {
     // small to read a cast on (QA playtest, 23 Nov: the first delve's coach line points at the Brute's cast bar).
     const zb = Math.max(z, 1);
     const placed: { l: number; r: number; t: number; b: number }[] = [];
+    this.nameBoxes.clear();
     // Batch 16 step 5zzv: your own figure on screen, so a damage number stands beside it, as in 2D (numbersOffHero).
     const hh = view.heroHead?.(this.world.acting), hf = view.project(this.player.x, this.player.y);
     const tall = hh && hf ? Math.max(0, hf.y - hh.y) : 0;
@@ -6459,6 +6478,7 @@ export class GameScene extends Phaser.Scene {
       }
       const x = cxp - bw / 2;
       placed.push({ l: cxp - half, r: cxp + half, t: y - nameH, b: y + h * zb });
+      this.nameBoxes.set(r.i, { ...placed[placed.length - 1], x: p.x, y: p.y, named: false });
       r.sx = cxp; r.sy = y;
       // Under the top row or a full-width panel the bar goes with its name (below), so neither clutters the HUD.
       if (y < top) continue;
@@ -6533,6 +6553,8 @@ export class GameScene extends Phaser.Scene {
         }
         if ((me && overlaps(box, me)) || nums.some((q) => overlaps(box, q))) continue;
         heads.push({ ...box, text: t.text });
+        const own = this.barRecs.find((r) => Math.abs(r.x - t.x) < 1 && Math.abs(r.top - (t.y + 2)) < 1);
+        if (own) this.nameBoxes.set(own.i, { ...this.nameBoxes.get(own.i)!, l: Math.min(box.l, own.sx - own.bw * zb / 2), r: Math.max(box.r, own.sx + own.bw * zb / 2), t: box.t, b: Math.max(box.b, own.sy + 6 * zb), named: true });
       }
       if (float) {
         const tw = g.measureText(t.text).width;
@@ -6551,11 +6573,13 @@ export class GameScene extends Phaser.Scene {
         box.t += was; box.b += was;
         if (box.t < top) { box.b += top + 2 - box.t; box.t = top + 2; }
         const taken = [...nums, ...heads, ...hud, ...own];
-        if (name && lift && this.hushName([lift])) {
+        if (name && lift && this.offBoss([lift])) {
           const bb = this.bossBox3d(view, zb);
           if (bb && me) {
-            if (!clearSpot(box, me, [...taken, bb], { l: 0, r: W, t: top, b: H }, 1)) { lift.life = 0; t.setVisible(false); continue; }
-            taken.push(bb);
+            // (Off a boss by the size it settles to: it pops in larger.)
+            const s = Math.max(1, t.scaleX), hw = tw / 2 / s, hh = size / 2 / s, mx = (box.l + box.r) / 2, my = (box.t + box.b) / 2;
+            if (clearSpot({ l: mx - hw, r: mx + hw, t: my - hh, b: my + hh }, me, [...taken, bb], { l: 0, r: W, t: top, b: H }, 1)) taken.push(bb);
+            else if (this.hud.topSpeaks) { lift.life = 0; t.setVisible(false); continue; }
           }
         }
         // (Beside you by its settled size: popping in, a long name is too wide to stand beside you.)
@@ -7006,6 +7030,8 @@ export class GameScene extends Phaser.Scene {
       view: this.viewUnits,
       // Your hero's height at zoom 1: measured by the 3D view, or the 2D sprite at the base zoom.
       zoomMax: zoomCap(view?.heroPx ? view.heroPx() * this.halls!.zoomK : this.player.displayHeight * this.baseZoom * ((rect.width || 1) / this.game.canvas.width)),
+      // (Moved along with the foe since: last frame's box lags a camera on the move.)
+      nameBox: view ? (i, at) => { const q = this.nameBoxes.get(i); return q?.named ? { l: q.l + at.x - q.x, r: q.r + at.x - q.x, t: q.t + at.y - q.y, b: q.b + at.y - q.y } : undefined; } : undefined,
       project: view ? (x, y) => view.project(x, y) : (x, y) => ({ x: (x - cam.worldView.x) * zc, y: (y - cam.worldView.y) * zc }),
     });
     // The arena's edge props stand round the boss arena; on the map they would stand in the first rooms.
@@ -9729,12 +9755,13 @@ export class GameScene extends Phaser.Scene {
     if (!words.length) return;
     const me = this.heroBox(), taken = [...solid];
     if (!me) return;
-    const boss = this.hushName(words) ? this.bossBox2d() : undefined;
+    const boss = this.offBoss(words) ? this.bossBox2d() : undefined;
     for (const f of words) {
       if (boss && f.name) {
-        const m = floatBox(f.txt), at = clearSpot(m, me, [...taken, boss], view, gap);
-        if (!at) { f.life = 0; f.txt.setVisible(false); continue; }
-        f.txt.setPosition(at.x, at.y); taken.push(floatBox(f.txt)); continue;
+        f.txt.setScale(Math.min(1, f.txt.scaleX));
+        const at = clearSpot(floatBox(f.txt), me, [...taken, boss], view, gap);
+        if (at) { f.txt.setPosition(at.x, at.y); taken.push(floatBox(f.txt)); continue; }
+        if (this.hud.topSpeaks) { f.life = 0; f.txt.setVisible(false); continue; }
       }
       // It pops in at its larger size only where that fits over your head; else it comes at the size it settles to.
       const full = floatBox(f.txt);
@@ -9755,10 +9782,11 @@ export class GameScene extends Phaser.Scene {
   /**
    * Batch 16 step 5zzzzh (small phone, 5zzzzg panel: "Snuffer Hunt!" across the Queen under a banner saying "Snuffer Tide!"):
    * while the top HUD speaks on a portrait phone, a hit's name also keeps off the boss, and with no room for that it is
-   * left off: the call at the top is what to act on, and the hit's number still shows.
+   * left off: the call at the top is what to act on, and the hit's number still shows. Step 5zzzzk: with no call up it keeps
+   * off the boss as well, wherever there is room for that.
    */
-  private hushName(words: readonly FloatText[]): boolean {
-    return this.hud.compact && window.innerHeight > window.innerWidth && this.world.bossIndex >= 0 && this.hud.topSpeaks && words.some((f) => f.name);
+  private offBoss(words: readonly FloatText[]): boolean {
+    return this.hud.compact && window.innerHeight > window.innerWidth && this.world.bossIndex >= 0 && words.some((f) => f.name);
   }
 
   /** The run's boss as drawn in 2D (world units). */

@@ -370,7 +370,7 @@ export function landmarkMesh(place: string, at: LandmarkAt[]): { mesh: THREE.Ins
  * shadow). `smoke` is landmarkMesh's vent points, in order. The Flue has its own dressing (fix 7p, flueStack below).
  * `standing` says which pieces have their SOLID up (the boss room's near piece stays flat). Null where the place has neither.
  */
-export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true, lean?: number): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } | null {
+export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true, lean?: number): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number, near?: readonly { x: number; z: number }[]) => void } | null {
   if (place === 'flue') return flueStack(at.filter((_, k) => standing(k)), saver, lean);
   const glow: Placed[] = [], shafts: Shaft[] = [];
   if (place === 'ashvents') {
@@ -386,11 +386,12 @@ export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.V
   const last: number[] = at.map(() => 1), n = glow.length / at.length;
   return {
     group: d.group,
-    tick: (t, hx, hz) => {
+    tick: (t, hx, hz, near) => {
       d.tick(t);
       if (hx === undefined || hz === undefined) return;
       at.forEach((p, j) => {
-        const k = ventFade(p, hx, hz);
+        // Step 5zzzzk: they die down beside a boss too (`near`): the light washed Cousin Fork out.
+        const k = Math.min(ventFade(p, hx, hz), ...(near ?? []).map((q) => ventFade(p, q.x, q.z)));
         if (Math.abs(k - last[j]) < 0.01) return;
         last[j] = k;
         for (let i = j * n; i < (j + 1) * n; i++) d.setGain(i, k);

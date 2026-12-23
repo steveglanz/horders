@@ -833,6 +833,8 @@
 
   /* Bags & Forge. */
   .bag-top { display: flex; align-items: center; gap: 12px; }
+  /* Batch 16 step 5zzzzk (small phone: the back arrow scrolled away): the header stays at the top while the bags scroll. */
+  #bag .bag-top { position: sticky; top: 0; z-index: 5; background: #161013; }
   .bag-top > div:nth-child(2) { flex: 1; }
   .bag-top h2 { font-size: 24px; }
   /* Batch 16 step 5zzd (5zza panel, 320 Large text: "Bags &amp; / Forge" on two lines, half under an open gear sheet,
@@ -1698,6 +1700,7 @@
   .prep-chip svg { flex: none; }
   /* Phase 15 Y4: the Seen log. Met entries in full, the rest dimmed with a "?". */
   .seen { display: flex; flex-direction: column; gap: 6px; }
+  .hint.seen-n { margin: 0 0 6px; }
   .seen-k { font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
   .seen-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .seen-e { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px dashed var(--card-line); color: var(--muted); font: 500 12px var(--sans); max-width: 100%; }
