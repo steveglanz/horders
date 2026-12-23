@@ -1139,7 +1139,14 @@ export class Hud {
   /** The foe the target frame shows (enemy index, -1 for none): on phones its name isn't repeated over its head. */
   targetShown = -1;
 
+  /**
+   * Batch 16 step 5zzzza (small phone, 5zzzt panel: "a health bar still read 63% under her words" after the Banked Queen
+   * fell): the run's boss has fallen (GameScene.bossDeath), so the frame doesn't pass to a helper she left behind.
+   */
+  bossFell = false;
+
   private targetIndex(w: World): number {
+    if (this.bossFell) return -1;
     if (w.bossIndex >= 0) {
       const b = w.enemies[w.bossIndex];
       if (b.alive && b.def.rank === 'boss') return w.bossIndex;

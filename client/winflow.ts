@@ -332,10 +332,14 @@ export function moreLine(p: ChestPick): string {
   if (fromChest > 0) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
   const copyLine = copies > 0 ? copies === 1 ? '1 copy of a Treasure you already have' : `${copies} copies of Treasures you already have` : '';
-  const held = p.newTreasure && fromChest > 0 ? `New Treasure: ${p.newTreasure}${fromChest > 1 ? `. From the chest: ${fromChest - 1} more` : ''}`
-    : p.chestHeld && fromChest > 0 ? `From the chest: ${p.chestHeld}${fromChest > 1 ? ` and ${fromChest - 1} more` : ''}` : '';
-  // Short, for a 320 px phone with Large text: "From the chest: Coat and 1 more. From foes: 3 more".
-  if (held) return [held, foes > 0 ? `From foes: ${foes} more` : '', copyLine ? `Also: ${copyLine}` : ''].filter(Boolean).join('. ');
+  // Short, for a 320 px phone with Large text: "From the chest: Coat and 1 more. From foes: 3 more". Batch 16 step 5zzzza
+  // (veteran: "New Treasure: ... From the chest: 1 more. Also: 1 copy of ..." reads like a log): what the chest held is one list.
+  const named = p.newTreasure ? `${p.newTreasure} (new Treasure)` : p.chestHeld;
+  if (named && fromChest > 0) {
+    const held = [named, fromChest > 1 ? `${fromChest - 1} more` : '', copies > 0 ? `${copies} Treasure ${copies === 1 ? 'copy' : 'copies'}` : ''].filter(Boolean);
+    const list = held.length > 1 ? `${held.slice(0, -1).join(', ')} and ${held[held.length - 1]}` : held[0];
+    return `${p.newTreasure ? 'Also in the chest' : 'From the chest'}: ${list}${foes > 0 ? `. From foes: ${foes} more` : ''}`;
+  }
   if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
   return `Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
 }

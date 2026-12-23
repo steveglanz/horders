@@ -96,7 +96,7 @@ describe('the chest says what you wear went up', () => {
     h.inventory.push(ring);
     const p = chestPick(win([ring], [tongs({ embers: 35 }), tongs({ ilvl: [54, 55] }), tongs({ roll: 11 })]), h);
     expect(p).toMatchObject({ name: "The Stoker's Last Tongs", kind: 'Treasure weapon', up: 'Your weapon goes up: iLvl 54 to 55', newTreasure: "The Taster's Ring" });
-    expect(moreLine(p)).toBe("New Treasure: The Taster's Ring. Also: 1 copy of a Treasure you already have");
+    expect(moreLine(p)).toBe("Also in the chest: The Taster's Ring (new Treasure) and 1 Treasure copy");
   });
 
   it('a new Treasure that is for you still leads, and the worn piece that went up is said under it', () => {
