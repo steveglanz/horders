@@ -1,8 +1,8 @@
 /**
  * The Kiln run's two doors in words (batch 16 step 5zzzza; 5zzzt veteran: "Hard: extra rare loot · Easy: ... does not say
- * which door is which"). A run starts 400 units short of its first fight (sim/halls.ts HALLS_START), which on this map is
- * already past the hard door, so the line says which door you stand in and where the other one is. Kept free of the DOM so
- * tests can check it. Words open to Steve's veto.
+ * which door is which"). A run starts midway between the two doors (sim/halls.ts hallsStart, step 5zzzzc), so the line says
+ * which side each is on; should it only come up inside a door, it says which one and where the other is. Kept free of the
+ * DOM so tests can check it. Words open to Steve's veto.
  */
 /** `at`: the door whose corridor the hero stands in, if any. `gives`: what the easy door holds ("Carry the ember"). */
 export function forkLine(hardX: number, easyX: number, at: 'hard' | 'easy' | undefined, gives: string): { title: string; sub: string } {

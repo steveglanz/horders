@@ -1107,13 +1107,22 @@ function wayPoint(m: HallsGeo, x: number, y: number, tx: number, ty: number, ste
  * this many world units of walking short of where its first room wakes (`lead`), on the walking line from the
  * entrance's middle to the first main-path room, so the first foe is up in about 2-2.5 s (it was 3.9-5.2 s). A map
  * whose first wake is closer than `lead` keeps the entrance's middle. The map itself doesn't change.
+ *
+ * Batch 16 step 5zzzzc: on a map whose first room is a fork (the Kiln run) that spot was inside the hard door's corridor,
+ * past the choice. Such a run starts in the entrance midway between the two doorways, `forkBack` short of their line, so
+ * both signs are ahead of the hero and the doors cost the same walk (the first foe is up in about 6 s).
  */
-export const HALLS_START = { lead: 400 };
+export const HALLS_START = { lead: 400, forkBack: 90 };
 
 /** Batch 16 step 5zw: where a run's party starts on map `m` (see HALLS_START). */
 export function hallsStart(m: HallsMap): { x: number; y: number } {
   const first = mainRooms(m)[1];
   if (first === undefined || first < 0) return { x: 0, y: 0 };
+  const doors = m.packs.filter((p) => p.fork).map((p) => m.corridors.find((c) => c.a === 0 && c.b === p.room));
+  if (doors.length === 2 && doors[0] && doors[1]) {
+    const a = corridorEnds(m, doors[0]), b = corridorEnds(m, doors[1]);
+    return { x: (a.x1 + b.x1) / 2, y: (a.y1 + b.y1) / 2 + HALLS_START.forkBack };
+  }
   const rm = m.rooms[first];
   const goal = m.packs.find((p) => p.room === first) ?? rm;
   const line = hallsWalkLine(m, 0, 0, goal.x, goal.y);
