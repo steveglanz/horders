@@ -86,10 +86,12 @@ describe('batch F: two fights before the boss on a TWO_FIGHTS place', () => {
 
     it(`${place}: each hero picks KILN_RUN.startSparks Sparks at the entrance, and a bot walks both fights to the boss`, () => {
       // F7 the Ashvents: a gearless level-1 hero alone is no Ashvents case (the door opens at level 9 for a party) and dies
-      // at the door guard on some seeds (4 of 1-12 since batch 16 step 5zzi); seed 2 walks every place.
+      // at the door guard on some seeds (4 of 1-12 since batch 16 step 5zzi); seed 2 walks every other place.
       // (Seed 3 did until step 5zzv put out every mark on a clear: it now falls in the Crucible, where 11 of seeds 1-16
       // reach the boss, 10 before.)
-      const w = mk(place, 2, DUNGEONS[place].unlockTier);
+      // Since foes keep to their way round a wall (23 Dec 2026) seed 2 falls in the Hoard and no seed of 1-16 walks
+      // every place, so the Hoard has its own (it reaches the boss on 169 of seeds 1-200, 170 before).
+      const w = mk(place, place === 'hoard' ? 3 : 2, DUNGEONS[place].unlockTier);
       const n = TWO_FIGHT_TUNE[place]?.sparks ?? KILN_RUN.startSparks;
       expect(w.player.level).toBe(1 + n);
       expect(w.player.pendingLevels).toBe(n);

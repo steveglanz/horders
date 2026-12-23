@@ -1012,14 +1012,14 @@ function floorGap(m: HallsGeo, x: number, y: number): number {
 }
 
 /** The walking-graph points the walk from (x, y) reaches in a straight line, with how far each is. */
-function seen(m: HallsGeo, nav: Nav, x: number, y: number): [number, number][] {
+function seen(m: HallsGeo, nav: Nav, x: number, y: number, step = 40, room = WAY_PAD): [number, number][] {
   const here = areasAt(m, x, y);
   const out: [number, number][] = [];
   // With room to spare first (a walker aiming past a jutting corner, as where a twin's halves meet, snags on it).
-  for (const pad of [Math.max(0, Math.min(WAY_PAD, floorGap(m, x, y))), 0]) {
+  for (const pad of [Math.max(0, Math.min(room, floorGap(m, x, y))), 0]) {
     nav.pts.forEach((p, i) => {
       if (here.length && !nav.area[i].some((a) => here.includes(a))) return;
-      if (clearWalk(m, x, y, p.x, p.y, pad)) out.push([i, dhypot(p.x - x, p.y - y)]);
+      if (clearWalk(m, x, y, p.x, p.y, pad, step)) out.push([i, dhypot(p.x - x, p.y - y)]);
     });
     if (out.length) return out;
   }
@@ -1032,14 +1032,52 @@ function seen(m: HallsGeo, nav: Nav, x: number, y: number): [number, number][] {
 /**
  * Where a walker at (x, y) should head to reach (tx, ty): the target itself when the straight walk is clear, else the
  * next point on the shortest walk through the map's walking graph (round a ring's island, a cross's pillars, the
- * corridors). Used by awake foes (World.updateEnemies) and bots (sim/bot.ts).
+ * corridors). Used by awake foes (World.updateEnemies) and bots (sim/bot.ts), who pass a `memo` so they keep to it.
  */
-export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: number, step = 40, bot = false): { x: number; y: number } {
+export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: number, step = 40, bot = false, memo?: WayMemo): { x: number; y: number } {
+  const room = Math.max(WAY_PAD, memo?.r ?? 0);
+  let i = wayPoint(m, x, y, tx, ty, step, bot, room);
+  if (memo) {
+    if (memo.to !== i && memo.to !== WAY_NONE && wayKept(m, memo.to, x, y, tx, ty, step, room)) i = memo.to;
+    memo.to = i;
+  }
+  if (i === WAY_STRAIGHT) return { x: tx, y: ty };
+  const p = navOf(m).pts[i];
+  return { x: p.x, y: p.y };
+}
+
+/**
+ * Where a walker was last heading (one per foe or bot): a walking-graph point, WAY_STRAIGHT at its target, or WAY_NONE.
+ * 23 Dec 2026: without it the way is picked fresh each tick with as much wall margin as the walker has right there, so
+ * one step could shut the line it was walking, the next step open it again, and a foe shook on the spot for good while
+ * its hero stood still (a Glarewell ring room, 230-290 s; about 1 walk in 100 on all 12 places). `r`: the walker's
+ * radius, so a wide foe doesn't pick a line past a corner that its body can't follow.
+ */
+export interface WayMemo { to: number; r?: number }
+export const WAY_NONE = -2;
+export const WAY_STRAIGHT = -1;
+/** A kept way point may cost this much more walking than the best one. */
+const WAY_SLACK = 60;
+
+/** Whether a walker keeps to its last heading: the line there is still open, it isn't there yet, and it's no real detour. */
+function wayKept(m: HallsGeo, to: number, x: number, y: number, tx: number, ty: number, step: number, room: number): boolean {
+  const pad = Math.max(0, Math.min(floorGap(m, x, y), floorGap(m, tx, ty), room) - 1);
+  if (to === WAY_STRAIGHT) return clearWalk(m, x, y, tx, ty, pad, step);
+  const nav = navOf(m), n = nav.pts.length, p = nav.pts[to];
+  const d = dhypot(p.x - x, p.y - y);
+  if (d < 30 || !clearWalk(m, x, y, p.x, p.y, pad, step)) return false;
+  const ends = seen(m, nav, tx, ty, step, room);
+  const cost = (from: [number, number][]) => { let c = Infinity; for (const [i, di] of from) for (const [j, dj] of ends) c = Math.min(c, di + nav.d[i * n + j] + dj); return c; };
+  return cost([[to, d]]) <= cost(seen(m, nav, x, y, step, room)) + WAY_SLACK;
+}
+
+/** hallsWay's pick from where the walker stands: a walking-graph point's index, or WAY_STRAIGHT. */
+function wayPoint(m: HallsGeo, x: number, y: number, tx: number, ty: number, step: number, bot: boolean, room = WAY_PAD): number {
   // Room to spare, but no more than either end has (a bag dropped against a wall is still walked straight to).
-  const pad = Math.max(0, Math.min(WAY_PAD, floorGap(m, x, y), floorGap(m, tx, ty)));
-  if (clearWalk(m, x, y, tx, ty, pad, step)) return { x: tx, y: ty };
+  const pad = Math.max(0, Math.min(room, floorGap(m, x, y), floorGap(m, tx, ty)));
+  if (clearWalk(m, x, y, tx, ty, pad, step)) return WAY_STRAIGHT;
   const nav = navOf(m), n = nav.pts.length;
-  const from = seen(m, nav, x, y), to = seen(m, nav, tx, ty);
+  const from = seen(m, nav, x, y, step, room), to = seen(m, nav, tx, ty, step, room);
   let best = Infinity, bi = from[0][0], bj = to[0][0];
   for (const [i, di] of from) for (const [j, dj] of to) {
     const c = di + nav.d[i * n + j] + dj;
@@ -1050,14 +1088,14 @@ export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: numb
   // straight at the target (below), but one step on it is past 30 and the padded line fails (a hole's corner near the
   // bag), so it turned back to the point, and so on forever. A bot whose nav point sees the target walks straight at it
   // whenever the unpadded line is clear, from both sides of that 30.
-  if (bot && bi === bj && clearWalk(m, x, y, tx, ty, 0, step)) return { x: tx, y: ty };
+  if (bot && bi === bj && clearWalk(m, x, y, tx, ty, 0, step)) return WAY_STRAIGHT;
   if (dhypot(p.x - x, p.y - y) < 30) {
     // Already there: on to the next point (or the target, from the last one).
-    if (bi === bj) return { x: tx, y: ty };
+    if (bi === bj) return WAY_STRAIGHT;
     const k = nav.next[bi * n + bj];
-    if (k >= 0) return nav.pts[k];
+    if (k >= 0) return k;
   }
-  return { x: p.x, y: p.y };
+  return bi;
 }
 
 /**

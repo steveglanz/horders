@@ -35,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, BOT_WALK_STEP, WAY_NONE, WayMemo, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -750,6 +750,8 @@ export interface Enemy {
   lungeW: number;
   lungeD: number;
   lungeA: number;
+  /** Halls: where it was last heading round the walls (hallsWay), so it keeps to it. */
+  way: WayMemo;
   /** BOSS_RUSH: seconds her target has stayed out of her reach. */
   farT?: number;
   /** BOSS_RUSH: the length of the lane she showed (she rushes that far). */
@@ -2250,7 +2252,7 @@ export class World {
       alive: false, kind: 'ashling' as EnemyKind, def: ENEMIES.ashling,
       x: 0, y: 0, px: 0, py: 0, hp: 0, maxHp: 0, touchCd: 0, orbitCd: 0,
       burnDps: 0, burnT: 0, woundT: 0, flash: 0, abilityT: 0, spawnedAt: 0,
-      castId: '', castName: '', castT: 0, castDur: 0, interruptible: false, stunT: 0, aux: 0, aux2: 0, ward: 0, warded: false, named: -1, affix: 0, lungeT: 0, lungeW: 0, lungeD: 0, lungeA: 0, swingT: 0, swingA: 0,
+      castId: '', castName: '', castT: 0, castDur: 0, interruptible: false, stunT: 0, aux: 0, aux2: 0, ward: 0, warded: false, named: -1, affix: 0, lungeT: 0, lungeW: 0, lungeD: 0, lungeA: 0, way: { to: WAY_NONE }, swingT: 0, swingA: 0,
     }));
     this.orbs = pool(CAP.orbs, () => ({ alive: false, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, life: 0, target: -1, dmg: 0, owner: 0, pierce: 0, lastHit: -1 }));
     this.gems = pool(CAP.gems, () => ({ alive: false, x: 0, y: 0, px: 0, py: 0, value: 0, pulled: false }));
@@ -5654,6 +5656,7 @@ export class World {
     e.lungeW = 0;
     e.lungeD = 0;
     e.lungeA = 0;
+    e.way.to = WAY_NONE;
     e.ward = 0;
     e.warded = false;
     e.restCalm = 0;
@@ -8494,7 +8497,8 @@ export class World {
       // Phase 18 Halls: a foe that can't walk straight at its hero heads round the wall, room to room.
       let roundWall = false;
       if (this.hallsOn) {
-        const wp = hallsWay(this.halls!, e.x, e.y, p.x, p.y);
+        e.way.r = e.def.radius;
+        const wp = hallsWay(this.halls!, e.x, e.y, p.x, p.y, BOT_WALK_STEP, false, e.way);
         if (wp.x !== p.x || wp.y !== p.y) {
           const wx = wp.x - e.x, wy = wp.y - e.y, wd = dhypot(wx, wy) || 1;
           mx = (wx / wd) * speed;
