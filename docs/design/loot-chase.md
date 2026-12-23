@@ -799,6 +799,34 @@ On short and landscape phones those lines take the room of the run's numbers and
 
 Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `COPY=1` and/or `HP=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>` (also with `WEAR=1`, `FX=1`, `ALSO=1`), and `KINDS=toast TOAST_LOSS=154 node tools/smallthings5zp.cjs <out>`. Data: project files horders/design/batch16-step5zzzzj/.
 
+### Step 5zzzzr (23 Dec 2026): a better roll reads as better
+
+The 5zzzzm veteran, the third panel in a row: "+12.4% move speed, -9.0% attack speed, -13 health, -48.9% pickup range" is honest and still reads as a downgrade.
+
+**Measured first.** Of 636 better rolls made up for that save (1,000 copies of each worn Treasure), 327 lower more stats than they raise and 111 more lower as many. Then `MODE=roll tools/swapworth.ts`: the same delves in the held roll and in the new one (average bot, tier 15, 40 rolls, 12 seeds each).
+
+| The roll | Wins with the held roll | Wins with the new roll |
+|---|---|---|
+| lowers more stats than it raises | 229 of 324 | 219 |
+| lowers as many as it raises | 124 of 156 | 116 |
+| raises more than it lowers | 111 of 168 | 113 |
+
+Emberwright (Kiln +34, Coldmarrow +28), Bulwark (Kiln +32) and Slagbinder (Kiln +30) Key saves. The gaps are within noise. They show no gain from the first two kinds, not that those do harm.
+
+**Built (design call, open to Steve's veto):**
+
+1. A Treasure copy's roll is taken only when it scores higher **and** raises more stats than it lowers (`readsBetter`, sim/hero.ts). Crit past 100% counts as no change, as before. All three panels' rolls would now be turned down, and the weapon stays as it was.
+2. The same for the roll a higher copy brings (`takeCopy`): the held roll is raised to the new level instead.
+3. The chest's short line names every fall and one more rise than falls, so it never shows more losses than gains for such a roll: "Better roll: +11.0% move speed, +45 health, -48.9% pickup range". It named only one rise before.
+
+**What it costs.** Better rolls in won Keys at the save's own Key, 1,500 wins a save (`applyRun`, no fights): 38 to 18 (Emberwright), 51 to 7 (Bulwark), 21 to 10 (Slagbinder), 69 to 16 (hour-15 rings save). Embers a win are the same within 1, and a worn slot still gets better on 99-100% of Key wins (`tools/keyups.ts`). `pastcaps` (20 runs, two saves) ends on the same gear score and Key as main.
+
+**Turned down:** "+12.4% move speed outweighs ..." (the score says so, the fights don't); a keep-or-swap button (as in step 5zzzze); only rolls that lower nothing (43 of the 636, so the find would all but vanish).
+
+**Left as it was:** a **rarer** copy still brings its own stats whatever they lower (it has more of them). On these saves that is the only line left with as many losses as gains. Cutwick and Lumen saves had too few better rolls to test. No tester has seen the new lines.
+
+Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `ROLL=1`, `ALSO=1` or `COPY=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>` (with `WEAR=1`, `FX=1`, `HP=1`), now on the longest line, five stats. On short and landscape phones it takes the flavour line's and the run numbers' room. Data: project files horders/design/batch16-step5zzzzr/.
+
 ## 33. Step 5zzzu (23 Dec 2026): Equip best leaves out wasted crit too
 
 After section 32 the chest judged a Treasure's roll for its hero, while Equip best still counted crit past 100%, so the button could put on a piece the chest had called weaker.

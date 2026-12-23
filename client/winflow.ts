@@ -307,7 +307,7 @@ export interface ChestPick {
   chestHeld?: string;
   /** Batch 16 step 5zzzn: a worn Treasure that went up leads; the Treasure new to your bags in the same chest, by name. */
   newTreasure?: string;
-  /** Batch 16 step 5zzzze: a better roll here lowers two stats or more (or a higher copy one, step 5zzzzj), and names each, so its line is a long one. */
+  /** Batch 16 steps 5zzzze and 5zzzzr: a better roll or a higher copy here lowers a stat, so its line names that and more rises, three to five stats in all. */
   longRoll?: boolean;
   /** Batch 16 step 5zzzn: the piece shown is a Treasure you held that a copy changed, not one of the run's pieces. */
   copy?: true;
@@ -408,7 +408,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   const finish = (p: ChestPick, shown?: string, noted?: TreasureNote): ChestPick => {
     const beside = wornUp.filter((n) => n.treasure !== noted?.treasure);
     const alsoUp = beside.map(upShort);
-    const longRoll = [noted, ...beside].some((n) => (!!n?.roll || !!n?.ilvl) && (n.moves ?? []).filter((m) => m.by < 0).length > (n.ilvl ? 0 : 1));
+    const longRoll = [noted, ...beside].some((n) => (!!n?.roll || !!n?.ilvl) && (n.moves ?? []).some((m) => m.by < 0));
     const other = forYou.find((i) => i.id !== shown);
     // Others ready to wear are counted by the Wear button and in the Bags; others already on you only here.
     const others = other && isWorn(other) ? forYou.filter((i) => i.id !== shown).length - 1 : 0;
@@ -781,7 +781,7 @@ class WinFlow {
     this.root.classList.toggle('full', !!(p.hp || p.also || p.effect || p.chestHeld));
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.
     this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect || p.chestHeld) && !!p.wear);
-    // With Large text a roll that names two losses or more needs the numbers' room on a short or landscape phone too.
+    // A roll that names what it lowers and what it raises needs the numbers' or the flavour line's room on a short or landscape phone.
     this.root.classList.toggle('long-roll', !!p.longRoll);
     // Batch 16 step 5zzzzj: one piece's fall in health under another, with a third named too, is two lines more.
     this.root.classList.toggle('hp-other', !!(p.hp && p.also));
