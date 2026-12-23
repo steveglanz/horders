@@ -3,14 +3,14 @@
 // your hero just below it, casts rays from the camera to the boss's body and to the floor round its feet, and fails when
 // solid scenery stands in front of either. Then shoots the boss with a red mark under it at the back, on the old landmark's
 // spot and in front of it, at 430x932 and 320x568, and prints the most draws a frame took with four heroes.
-//   npm run build && node tools/bosshidden17s11k.cjs [outDir]     (DIST=<dir>; PLACES=crucible,smeltery; about a minute)
+//   npm run build && node tools/bosshidden17s11k.cjs [outDir]     (DIST=<dir>; PLACES=crucible,smeltery,flue; about a minute)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/bosshidden17s11k'); fs.mkdirSync(out, { recursive: true });
 const dist = path.resolve(process.env.DIST || 'dist');
 const three = path.resolve(path.dirname(require.resolve('three')));
 const ALL = { crucible: ['grandmotherSlag', 9], smeltery: ['colossus', 11], flue: ['regent', 12], ashvents: ['ysmeret', 9], hoard: ['vorhulm', 10], pressworks: ['oskel', 11], hammerdeep: ['ondrel', 5] };
-const PLACES = (process.env.PLACES || 'crucible,smeltery').split(',');
+const PLACES = (process.env.PLACES || 'crucible,smeltery,flue').split(',');
 /** Shots: the boss's spot as shares of the arena's radius (0, -0.54 is the old pot's middle). */
 const SHOTS = { back: [0, -0.92], behind: [0, -0.75], middle: [0, -0.54], front: [0, -0.24], home: [0, 0] };
 const srv = http.createServer((q, r) => {
