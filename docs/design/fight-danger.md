@@ -857,9 +857,59 @@ now **12 of 32**. Skipping still loses the fight, but no longer nearly always.
 
 **Still true:** the Emberwright, Cutwick and Lumen win only 19-34% by the casual's hands. About half of those losses are plates on
 the player's own turn, which the model forgets 9 times in 10, as it does any mark, though the game calls it out by name. Whether a
-person misses that often is not measured. Roadmap row 2b.
+person misses that often was not measured here; step 2b below did: by hand they don't.
 
 Logs and probes: project files horders/classes/batch17-step2/.
+
+## Batch 17 step 2b (23 Dec 2026): whose fault is a missed turn at Cousin Stamp
+
+**Answer: the player model's, not the boss's. Cousin Stamp's numbers stay as they are (design call, Steve may veto).** The
+casual model walked past 9 in 10 of the plates called as its own turn. By hand none was missed while standing. Even a
+player who misses half of their turns wins at least 69% at tier 10 with every class.
+
+**By hand.** Play driver, phone 430x932, 2D, tier 10 with Fill bots, after step 11c put the words on the plate. Nine boss
+fights (Lumen 3, Emberwright 3, Cutwick 2, Slagbinder 1; heroes of the door's level 12). The rooms were skipped with the
+game's bot; at the boss the casual hands fought with `gold:no`, so they never walk to a plate by themselves.
+
+| | own turns called | taken | missed |
+|---|---|---|---|
+| standing | 10 | **10** | 0 |
+| down, waiting for a pick-up | 2 | - | 2 (nobody can take these) |
+
+- The first three fights were looked at about every 2 s; after that the driver stopped about 1.5 s after each plate showed, whoever's
+  it was. The first look had 2.2 to 3.2 s left of the 4, and the plate was up to 330 away. The words said whose turn it
+  was at every look, also while "Cracked!" held the banner. The step 11 tester's one own turn was taken too: 11 of 11.
+- The last three were fought with no skills, so he lasted longer. Eight fights were won. The ninth was stopped with the hero down and the boss at 3%.
+- **What this doesn't show:** the player was an AI reading still pictures of a frozen game, who knew what was being
+  counted. It shows that the call can be read and the plate reached in time. It is not a miss rate for people, who also
+  have a thumb, a busy screen and no pause. Play log data or a cold tester would give that.
+
+**So how often may a person miss?** Casual model, client Omens, week 2972, `tools/heroes/matrix` t10 heroes, seeds 1-16; only the
+share of own turns missed changes, everything else is still missed 9 times in 10. Wins:
+
+| own turns missed | Cutwick | Emberwright | Lumen | Slagbinder |
+|---|---|---|---|---|
+| the model until now (about 9 in 10) | 6 | 5 | 7 | 13 |
+| 3 in 4 | 7 | 7 | 9 | 16 |
+| **half** | **12** | **11** | **14** | **16** |
+| 1 in 4 | 16 | 12 | 15 | 16 |
+| none | 16 | 12 | 16 | 16 |
+
+- Half missed on fresh seeds 17-32: 12, 11, 12 and 15 of 16. The row's goal, 40% for each class, holds already at 3 in 4 (44%, on 16 seeds).
+- The Bulwark tanks and is never called: 15 of 16.
+- Tier 11, half missed: 9, 7, 15, 14 of 16. Tier 12: 12, 1, 14, 14.
+- **The Emberwright at tier 12** is not about turns: with none missed it wins 4 of 16, and 9 of its 12 losses are in the
+  rooms. That test hero is level 8, and the door opens at 12. The same hero set to level 12 wins 7 of 16 with half missed.
+
+**Why not softer anyway.** With turns taken, a casual already wins 75-100% at tier 10, and the all-average party 46 of 48
+(step 2). Another cut would make the turn not matter, and it is what he is about.
+
+**Changed:** `tools/roomfeel.ts` lets the casual, driver and kite players miss half of their own turns (`TURN_MISS`, default
+0.5, `tools/ownturn.ts`) and prints the count. Half is a careful guess, see above. `TURN_MISS=0.9` is close to the older rows; casual
+Pressworks rows from before this step read too low for everyone but the Bulwark. Nothing in the game changed.
+
+Measured on main ab9e61a, before #1602 (two Sparks from one screen), which changes the cards each run draws.
+Logs, probe and shots: project files horders/classes/batch17-step2b/.
 
 ## Batch 17 step 3 (23 Dec 2026): a Bulwark at the raid bosses
 
