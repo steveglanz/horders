@@ -12,7 +12,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyEmbers, keyIlvl, keyPar, keyPieceShare, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
-import { applyKeyFx, fxHeld, homeFx, withSlotFx, type KeyFxFind } from './keyfx';
+import { fxHeld, homeFx, offerKeyFx, withSlotFx, type KeyFxSteer } from './keyfx';
 import { asWorn, carryForge, keyForgeLead, raisedStats, refireOpen } from './forge';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
@@ -100,6 +100,8 @@ export interface HeroProfile {
   keyBest?: Partial<Record<DungeonId, number>>;
   /** Batch 16 step 5zzb: the lower Key picked per solo place (pickKey); none = the hero's own Key there. */
   keyPick?: Partial<Record<DungeonId, number>>;
+  /** Batch 16 step 5zzzzl: won Keys spent on each effect's next rank (sim/keyfx.ts). */
+  fxWork?: Partial<Record<RingFxId, number>>;
   /** Batch 6 fix step 6c: per solo place, this character's `runs` count at its last win there that took the fire (grownPlace). */
   fireTaken?: Partial<Record<DungeonId, number>>;
   /** Batch 7 fix step 5c: per group place or raid, this character's `runs` count at the last sure Treasure from there (SURE_TREASURE). */
@@ -183,7 +185,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'keyPick', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'keyPick', 'fxWork', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -423,12 +425,12 @@ export function gearDelta(before: number, after: number): string {
 
 // ------------------------------------------------------------------ loot
 
-/** What a won Key's effect roll reads of a run. */
+/** What a won Key's effects read of a run. */
 export type RunSummaryKey = Pick<RunSummary, 'victory' | 'keyLevel'>;
 
 export interface RunRewards {
-  /** Batch 16 step 5zzp: the effect this won Key added to, or raised on, a worn piece (sim/keyfx.ts). */
-  keyFx?: KeyFxFind;
+  /** Batch 16 step 5zzzzl: the effects this won Key offered, and the one it went to (sim/keyfx.ts). */
+  keySteer?: KeyFxSteer;
   heroXp: number;
   /** Batch L step L1: the chest a won delve opened (loot-chase.md section 6); its items are also in `items`. */
   chest?: RunChest;
@@ -1293,7 +1295,7 @@ export function applyRun(
   const treasures = rankUpTreasures(hero, fresh);
   convertBag(hero);
   homeFx(hero, fxBefore);
-  const keyFx = applyKeyFx(hero, seed, s, ownKey);
+  const keySteer = offerKeyFx(hero, seed, s, ownKey);
   const stillOn = put.worn.filter((w) => hero.equipped[w.slot] === w.id).map(({ id, from }) => ({ id, ...(from !== undefined ? { from } : {}) }));
   const collection = applyCollection(hero, known);
   // Seasons are off at launch (roadmap "Next batch" step 5, decided 27 Nov): no marks, levels or season rewards.
@@ -1309,7 +1311,7 @@ export function applyRun(
   }
   // The chest lists everything that came out of it, even a Treasure copy that ranked up the held one (then in `treasures`, not in the bags).
   const chest = loot.chest;
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(keyFx ? { keyFx } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(keySteer ? { keySteer } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**

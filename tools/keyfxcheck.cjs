@@ -1,9 +1,10 @@
-// Batch 16 step 5zzp part 2 ("Effects to collect"): a won Key whose seed brings an effect, and how the player hears of it.
+// Batch 16 steps 5zzp and 5zzzzl ("Steer the effects"): a won Key offers two effects; the player picks where the win goes.
 // Real build, 2D, the hour-10 Key save made strong (worn iLvl 85, own Kiln Key +46), at 430x932, 320x568 and 844x390, normal
-// and Large text, with and without a "Wear" button; once finding a new effect, once raising one already worn. Checks:
-//   sheet  the Key sheet says how often a win brings an effect, and which ones are held
-//   chest  the opened chest's screen names the effect, the slot and what it does, on screen and uncut
-//   end    the end screen's short lines carry it, uncut
+// and Large text, with and without a "Wear" button; once with nothing yet, once with every effect at rank 1 and 4 of 5 wins in. Checks:
+//   sheet  the Key sheet says a win works on an effect, which are held and which are under way
+//   chest  the opened chest shows two cards and one is marked, all on screen and uncut; a tap on the other moves the win,
+//          and the saved hero has it
+//   end    the end screen's short lines and its More line name the picked one, uncut
 //   card   the worn piece's card says "rank N of 3" and what it does
 // Usage: npx vite build && node tools/keyfxcheck.cjs <outDir>   (DIST=folder for another build, SEED, ONLY=844x390). Exits 1 on a FAIL.
 const { chromium } = require('playwright');
@@ -21,6 +22,7 @@ const hero = (raise, wear) => {
     const k = ['weapon', 'head', 'chest', 'hands'].indexOf(it.slot);
     if (raise && k >= 0) it.keyFx = { id: ['secondFiring', 'thickGlaze', 'firstScore', 'hotRim'][k], rank: 1 };
   }
+  if (raise) h.fxWork = { secondFiring: 4, thickGlaze: 4, firstScore: 4, hotRim: 4 };
   if (wear) {
     // The lowest worn piece is a plain helm, so the win's piece is one to put on: the chest screen gets its Wear button.
     const helm = h.inventory.find((i) => i.id === h.equipped.head);
@@ -61,7 +63,7 @@ const srv = http.createServer((q, r) => {
     await page.waitForTimeout(400);
     const sheet = await page.evaluate(() => document.querySelector('#sheetBody .key-fxline')?.innerText ?? '');
     await shot('1-sheet');
-    ok(/^1 win in 5 also adds an effect/.test(sheet) && /You have: /.test(sheet) === raise, `(${tag}) sheet: "${sheet}"`);
+    ok(/^Every win: pick an effect to work on/.test(sheet) && /Yours: .*1\/3 \(4 of 5 wins\)/.test(sheet) === raise, `(${tag}) sheet: "${sheet}"`);
     await page.locator('#sheetBody [data-key]').tap();
     await page.waitForFunction(() => {
       const s = window.__ember.scene(); const w = s?.world; if (!w) return false;
@@ -76,14 +78,24 @@ const srv = http.createServer((q, r) => {
     const box = await page.locator('#winflow .wf-chest').boundingBox();
     if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.7);
     await page.waitForTimeout(3500);
-    const chest = await page.evaluate(() => {
-      const e = document.querySelector('#winflow .wf-fx'), r = e?.getBoundingClientRect();
-      const all = [...document.querySelectorAll('#winflow p, #winflow button')].filter((x) => x.getBoundingClientRect().height && !x.closest('[hidden]'));
-      return { wear: document.querySelector('#winflow .wf-wear')?.hidden === false, text: e?.textContent ?? '', on: !!r && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, cut: all.filter((x) => { const q = x.getBoundingClientRect(); return q.right > innerWidth + 1 || q.bottom > innerHeight + 1 || q.top < -1; }).map((x) => x.className || x.textContent) };
+    const look = () => page.evaluate(() => {
+      const cards = [...document.querySelectorAll('#winflow .wf-steer button')];
+      const all = [...document.querySelectorAll('#winflow p, #winflow button, #winflow .wf-steer span')].filter((x) => x.getBoundingClientRect().height && !x.closest('[hidden]'));
+      return { wear: document.querySelector('#winflow .wf-wear')?.hidden === false, cards: cards.map((c) => ({ id: c.dataset.fx, on: c.getAttribute('aria-pressed') === 'true', text: c.innerText.replace(/\s+/g, ' ') })),
+        cut: all.filter((x) => { const q = x.getBoundingClientRect(); return q.left < -1 || q.right > innerWidth + 1 || q.bottom > innerHeight + 1 || q.top < -1 || (x.clientWidth && x.scrollWidth > x.clientWidth + 1); }).map((x) => x.className || x.textContent) };
     });
+    const chest = await look();
     await shot('2-chest');
-    ok(NAMES.test(chest.text) && (raise ? / 2\/3 on your /.test(chest.text) : /^New: /.test(chest.text)) && /\. .+\.$/.test(chest.text), `(${tag}) chest: "${chest.text}"`);
-    ok(chest.on && !chest.cut.length && chest.wear === !!wear, `(${tag}) chest screen: line ${chest.on ? 'on screen' : 'OFF SCREEN'}, Wear button ${chest.wear}, cut: ${JSON.stringify(chest.cut)}`);
+    ok(chest.cards.length === 2 && chest.cards.filter((c) => c.on).length === 1 && chest.cards.every((c) => NAMES.test(c.text) && (raise ? /Rank 2 now/ : /1 of 5 wins/).test(c.text)), `(${tag}) cards: ${JSON.stringify(chest.cards)}`);
+    ok(!chest.cut.length && chest.wear === !!wear, `(${tag}) chest screen: Wear button ${chest.wear}, cut: ${JSON.stringify(chest.cut)}`);
+    const from = chest.cards.find((c) => c.on)?.id, to = chest.cards.find((c) => !c.on)?.id;
+    await page.locator(`#winflow [data-fx="${to}"]`).tap({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const moved = await look();
+    await shot('2b-picked');
+    const saved = await page.evaluate(() => { const h = JSON.parse(localStorage.getItem('horders.hero.v1')); return { work: h.fxWork ?? {}, ranks: Object.fromEntries(h.inventory.filter((i) => i.keyFx).map((i) => [i.keyFx.id, i.keyFx.rank])) }; });
+    ok(moved.cards.find((c) => c.on)?.id === to && !moved.cut.length && (raise ? saved.ranks[to] === 2 && saved.ranks[from] === 1 && saved.work[from] === 4 && !saved.work[to] : saved.work[to] === 1 && !saved.work[from]), `(${tag}) tap moves the win ${from} -> ${to}, saved: ${JSON.stringify(saved)}`);
+    const name = { secondFiring: 'Second Firing', thickGlaze: 'Thick Glaze', firstScore: 'First Score', hotRim: 'Hot Rim' }[to];
     await page.locator('#winflow .wf-more').click();
     await page.waitForTimeout(600);
     const end = await page.evaluate(() => ({
@@ -92,7 +104,8 @@ const srv = http.createServer((q, r) => {
       full: [...document.querySelectorAll('#end *')].filter((x) => !x.children.length || x.matches('p,li')).map((x) => x.textContent).join(' | '),
     }));
     await shot('3-end');
-    ok(NAMES.test(end.brief) && !end.cut, `(${tag}) end lines: "${end.brief.replace(/\n+/g, ' / ')}"${end.cut ? ' CUT' : ''}`);
+    const note = await page.evaluate(() => document.querySelector('#end .steer-note')?.textContent ?? '');
+    ok(end.brief.includes(name) && note.startsWith(name) && !end.cut, `(${tag}) end lines: "${end.brief.replace(/\n+/g, ' / ')}"${end.cut ? ' CUT' : ''}`);
     await page.locator('#menuBtn').click();
     await page.waitForTimeout(800);
     const card = await page.evaluate(() => {
@@ -104,7 +117,7 @@ const srv = http.createServer((q, r) => {
     });
     await page.waitForTimeout(500);
     await shot('4-card');
-    ok(card.worn && NAMES.test(card.text) && card.text.includes(`rank ${raise ? 2 : 1} of 3`), `(${tag}) card: "${card.text}"`);
+    ok(!raise || (card.worn && card.text.includes(`${name}, rank 2 of 3`)), `(${tag}) card: "${card.text}"`);
     ok(!errs.length, `(${tag}) no page error ${errs[0] ?? ''}`);
     await ctx.close();
   };
