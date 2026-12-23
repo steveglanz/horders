@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { furyPlan } from '../client/furybar';
-import { World, BOSS_FURY, YSMERETV2 } from '../sim/world';
+import { World, BOSS_FURY } from '../sim/world';
 
 // Panel 12 Dec follow-up 1b: the boss frame's Fury notches and the next step's name.
 const boss = (kind: string) => ({ kind, def: { rank: 'boss' } }) as never;
@@ -21,8 +21,8 @@ describe('furyPlan', () => {
     expect(furyPlan(world({ kmOpen: 1 }), boss('kilnMother'))!.next!.name).toBe('Hounds');
     expect(furyPlan(world({}), boss('kilnMother'))).toBeNull(); // the old fight has no steps
   });
-  it('rescales Cousin Fork in stage 2 to her shared pool, and skips stress runs and non-Fury foes', () => {
-    expect(furyPlan(world({ ysStage: 2, furyStep: 2 }), boss('ysmeret'))!.notches).toEqual([0.4 / YSMERETV2.split, 0.2 / YSMERETV2.split]);
+  it('keeps Cousin Fork\'s notches where they were once she splits, and skips stress runs and non-Fury foes', () => {
+    expect(furyPlan(world({ ysStage: 2, furyStep: 2 }), boss('ysmeret'))!.notches).toEqual([0.4, 0.2]);
     expect(furyPlan(world({ stress: true }), boss('maelra'))).toBeNull();
     expect(furyPlan(world({}), boss('glut'))).toBeNull();
   });

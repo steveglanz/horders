@@ -25,7 +25,7 @@ after the older tips (red, gold, plant, Parry, no interrupter), 6 s each.
 | Word | Where | Line |
 |---|---|---|
 | Spark (before the first card) | The first draft a hero sees that isn't the opening's (a save from before it, a skipped opening), lit where the hold hint goes | "Sparks are power-ups for this delve. Pick one. Hold a card to read more about it." (the opening's own first draft already says it; it marks the word seen) |
-| iLvl and gear score | Over the first loot rows on an end screen, lit | "iLvl is item level: the higher, the stronger. Your gear score is the average iLvl of what you wear." |
+| iLvl and gear score | Over the first loot rows on an end screen, lit | "iLvl is item level: higher means bigger stats. A rarer piece has more stats, so it can beat a higher iLvl. Your gear score is the average iLvl of what you wear." (batch 17 step 11f; was "the higher, the stronger") |
 | Temper (and the Forge's numbers) | Under the first item opened in the Bags, lit in place of the grey line; the costs also wear a small ember | "The numbers on the buttons are embers. Upgrade raises the item's iLvl. Temper rerolls its weakest bonus stat." |
 | Tier | The Delve sheet's Difficulty line (always; it is the row's own line) | "Tier is how hard a place is: higher tiers, tougher foes and better loot." then "Win your top tier to open the next." (or, at tier 1, "Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.") |
 
@@ -522,6 +522,28 @@ Checks: `npm run build && node tools/smallthings5zzza.cjs <out>` (`KINDS=ward,pa
 | "1 copy of Treasures you hold" (small phone) | One phrase for one and many | "1 copy of a Treasure you already have" / "3 copies of Treasures you already have" |
 | "Needs 30 Heat" doesn't say what builds Heat (small phone) | The coach's line on it waits for the fight's end | For 2.5 s after such a tap the bar's own small words read "hits build it" (every class's basic attack feeds its bar). The coach's line now says so for every class, not only the Emberwright |
 
+## Batch 16 step 5zzzi (23 Dec 2026): how many embers are left, and what to do about the pack
+
+Checks: `npm run build && JOBS=ember node tools/jobroom5zzx.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text; main fails, branch ALL PASS) and `tests/ember-line-5zzzi.test.ts`. Words are open to Steve's veto, and so are the design calls marked (call).
+
+| Finding (5zzzb panel, small phone) | Cause | Change |
+|---|---|---|
+| No count of the embers left | It floated up once as each went in | For as long as the job runs one chip under your health counts them: "Embers: 4 left". It takes the other chips' place, as the hearth's clock does |
+| Seven Rimehounds, basic attack off, 34 of 259 health left | The first ember lay on the way in: every hero held it 0.6 s after the pack woke, and it can't be put down but in the ring | (call) That ember lies half a room's radius to the side (`EMBER_SPOTS.doorSide`), so taking it is a choice. No foe, hit or count changed |
+| "I expected to be told how to fight back" | The chip said only what is off | Holding: "Embers: 4 left. Skills and Roll only, follow the gold line". Empty-handed with 3 or more of the room's foes up: "Embers: 4 left. Fight first, then carry". The room's banner starts with "Fight first" too |
+| "Needs 30 Heat" and "hits build it" with no hits to give | The bar's word didn't know about the ember | With an ember in hand it says "hands full" |
+
+Measured (Coldmarrow t4, tools/heroes/hero-t4.json, casual bot, ember job forced, 40 seeds; health lost in the room, median). The probe is project file horders/design/batch16-5zzzi/emberroom.ts.
+
+| | Before | After |
+|---|---|---|
+| Fights first, then carries | 23%, first ember at 0.6 s with 7 foes up | 12%, first ember at 4.1 s with 2 up |
+| Carries with the pack up, as the tester did | 44%, under 20% health in 10 of 40 rooms | 43%, 9 of 40 |
+
+The tester's own map (seed 4), before: 77% lost, lowest 23%. Hold the hearth in the same room costs 2%. Fighting first at Foundry t4 goes from 29% to 22%, at Glarewell t4 from 50% to 29% (30 seeds each).
+
+The gate's baseline is refreshed for the Coldmarrow: with its 6 seeds the Emberwright's boss median fell under 60 s (62 to 56 s). At 40 seeds it is 65 to 64 s, with wins 40 to 39. The Kiln, Foundry and Glarewell pass on main's baseline.
+
 ## Batch 17 step 11e (23 Dec 2026): words for this hero, now
 
 Checks: `npx vite build && node tools/herowords17s11e.cjs <out>` (`KINDS=call,ebb,mirror,armor`, `CLS=`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS), `node tools/shorttips.cjs`, `node tools/tauntfit.cjs` and `tests/herowords-11e.test.ts`. Words only: no number or rule changed. **Every word here is open to Steve's veto.**
@@ -566,6 +588,35 @@ Check: `npm run build && node tools/partybanner17s11b.cjs <out>` (about a minute
 
 Seen, not changed: at 320 with Large text a boss's two-line warning reaches up to 25 px into the last party frame, as on main.
 
+## Batch 17 step 11f (23 Dec 2026): small leftovers from the five hand-played places
+
+Check: `npm run build && node tools/leftovers17s11f.cjs <out>` (about a minute a view; `VIEWS=2d,3d`, `SIZES=`, `KINDS=death,ebb,maxhp,names`, `DIST=`). Main fails every kind in 2D at 320 and 430 wide; branch ALL PASS in 2D and 3D. Drawing and words only: no pick, foe or number changed. Words open to Steve's veto.
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| "Heavy Draught: stand in the gold circle!" and "Dowager Bellows" still up over her death line (Foundry) | The gold ring outlives her in the sim, and the route tag still counted her as the fight to win | Once the boss has fallen no order chip shows and the route tag goes |
+| "The Ebb! Get on a raft" over a cleared room, 3 of 3 rooms (Wrackline) | A warning stayed until its own time was up. The water's clock also stops mid-way when a room clears (3 of 36 clears in a bot probe), so foam and lit rafts could stay too | A warning goes with the last fight that is on, in every place; between fights the water lies still |
+| "Max health 245 → 234" after a card had made it 275 (Foundry) | Two picks in a row happen between two steps of the game, so the line compared with the number before both. A Relic's own event was wiped the same way: its pick-up line never showed for a hand pick, and the line had no "why" | "Max health 275 → 234: Spare Wick". A Relic with no health cost shows its name as its pick-up line; one with a cost is said once, in the max-health line |
+| "Red Iron!" cut by the buttons at 320 (Hammerdeep) | In 2D only damage numbers kept off the buttons | On phones a hit's name or a call that would print there slides to their left, or goes just above them. In 3D, which already did that, a call by the side edge is now whole |
+| "The higher the iLvl, the stronger" over a worn Rare iLvl 4 that beat an Uncommon iLvl 6 (Foundry) | True within one rarity only: a Rare has 2 bonus stats, an Uncommon 1 | "iLvl is item level: higher means bigger stats. A rarer piece has more stats, so it can beat a higher iLvl." |
+
+### Are 10 Sparks and a Relic in a 2:40 Pressworks run too many? (design, answer for Steve)
+
+**Recommendation: leave the number of picks as it is.** Nothing was changed. The tester's 10 is the top end, not the usual run.
+
+Bot runs at the door tiers, 16 seeds a row, main path only (`average` hands; `casual` picks the same number):
+
+| Place, tier | Sparks a run (lowest to highest) | Relic | From tough foes' chests | Most cards in a row |
+|---|---|---|---|---|
+| Pressworks 10 | 6.1 (4-7) | 1 | 2.1 | 3.3 |
+| Hammerdeep 6 | 6.1 (4-7) | 1 | 2.1 | 3.3 |
+| Ashvents 9 | 5.4 (4-7) | 1 | 1.4 | 2.6 |
+
+- Where they come from: 2 at the entrance, 1 a room, and 1 from each tough foe's chest (the Hand Press and its like). The bots never enter a side room; the tester's log includes one, which pays a Spark for the room and one for each tough foe in it. So the extra picks were earned by an optional fight.
+- One tester said "too many". Of the four who played the other places (4 to 6 stops), two called it right, one a bit many and one slightly too many.
+- What was tried: only the first chest in a room gives a Spark. It takes the Pressworks from 6.1 to 5.6 and the longest row from 3.3 to 2.9 cards. Wins of 16: average 15 to 14, casual 4 to 2, too few runs to call either a change. It buys little and costs power in the place step 2 has just made fairer.
+- What to do if another tester says it: treat the row of cards before the boss, not the count. The door guard's room gives up to 4 Sparks and then the Relic. Paying a side room's tough foes in embers instead of Sparks would cut the top end and leave the main path, and its balance, alone.
+
 ## Batch 17 step 11c (23 Dec 2026): whose turn it is, on Cousin Stamp's plate
 
 Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; the plate at 48 spots a size and view; main fails all 48 in each, branch ALL PASS) and `tests/plateword.test.ts`. Drawing only. Words, and the design calls marked (call), are open to Steve's veto.
@@ -576,3 +627,39 @@ Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, 
 | "Stand here 3.0" reads the same on your turn and a friend's | One label for every gold circle | "Your turn! 3.0", larger and gold; "Cutwick's turn 3.0", smaller and pale, also while you are Pressed; "Stay out 3.0" when you are Pressed and nobody could be called. Other gold circles still say "Stand here" |
 | Twice the plate lay under the boss's bar or the party list | The arrow for it came only while nobody stood on it, and in 2D it didn't count the party list or the buttons | While the plate's middle is off screen or behind the boss's bar, party list or buttons, an arrow points at it with the words beside it: gold for you, pale for a friend. The words step clear of those and of the banner. (call) An ally's edge arrow that would print on them is left off |
 | "One hero who is not Pressed stands under the plate", and no plate in view | Not reproduced: in 114 simulated Downstrokes (6 seeds) every call had its plate and a name | The banner is left out if there is no plate |
+
+## Batch 16 step 5zzzj (23 Dec 2026): a boss that splits doesn't look healed
+
+Check: `npm run build && node tools/splitbar5zzzj.cjs <out>` (`SIZES=`, `DIST=`; 430x932, and 320x568 with Large text, 2D, under a minute; main fails four of its seven lines, branch ALL PASS), and `tests/ysmeretv2.test.ts`. Drawing only: her health, damage and moves are as they were. The design call (call) is open to Steve's veto.
+
+| Finding (casual, 5zzzb panel) | Cause | Change |
+|---|---|---|
+| Cousin Fork's bar fell to 59%, then read 81% under "Next at 80%" again: "she healed" | When she splits at half health, her two flames share a new pool, and the bar showed that pool from full | (call) The bar carries on: it goes on down from about 50%, and "Next at 40%: Flame Bridge" stays where it was. The frame still says "Two flames · one health". `World.bossShare` |
+| "81% left" after a loss to her flames, and in the closest try | The same new pool | Both use the share her bar showed. A closest try saved before this keeps its old number until it is beaten |
+
+The other way, announcing a second full bar, was not taken: it needs one more message in the busiest second of the fight, and the bar would still jump up for anyone who missed it. The flames hold 1.6 times what she had left (as before), so each hit now moves the bar less after the split than before it.
+
+## Batch 16 step 5zzzh (23 Dec 2026): one set of words on your hero at a boss
+
+Checks: `npm run build && node tools/bosswords5zzzh.cjs <out>` (`KINDS=names,pain,coal`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 30 s; main fails every kind, branch ALL PASS) and `tests/heroline-5zzzh.test.ts`. Drawing and words only: the sim is untouched. Words, and the design calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzb panel) | Cause, replayed on main | Change |
+|---|---|---|
+| "Cinder Mark!", "Long Night!" and "Being Frozen!" on the hero at once (small phone; seen in 2D, the same in 3D) | Each new hit's name floated a line above the last, up to three at once | (call) One name at a time. The newest takes the place of the one up; a lighter hit waits 0.8 s after a worse one. The blow that fells you always speaks. This replaces 5zp's stacking |
+| Two heals over them, side by side | Heals joined only within half a second and 60 units of each other | (call) Your hero has one heal number: a heal soon after joins it, a later one replaces it |
+| All of it on the hero | At 320 a boss's two-line warning leaves about 30 px over your head, and the words were pushed down onto you | A hit's name and a heal stand over your head if there is room, else beside you, clear of the banner, buttons and each other |
+| "Shared Pain +15%" once per foe healed, on top of itself (small phone; the veteran would take it off) | Only foes standing together shared one | (call) Once a death, over the healed foe nearest you. Two deaths within 0.8 s say it once |
+| "The brighter your coal, the less it takes": the tester never found a coal | The line named neither the light round you nor what feeds it | Solo: "Your coal, the light round you, holds it off. Kill Snuffers to widen it", "... Walk over embers to widen it" when embers lie on the floor, or "... The wider, the less it takes" when there is nothing to do. Snuff, solo: "Quench it, or the light round you shrinks" |
+
+Not changed: "Being Frozen!" still doesn't say what to do about it.
+
+## Batch 17 step 11l (23 Dec 2026): swallowed by Uncle Glut
+
+Check: `npm run build && node tools/swallowed17s11l.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 30 s a size; main fails, branch ALL PASS). Drawing and words only: the sim is untouched. Words (client/inside.ts), and the design calls marked (call), are open to Steve's veto.
+
+| Finding (Strongroom tester, step 11) | Cause, replayed on main | Change |
+|---|---|---|
+| "Hold on: your party is breaking the Craw" and "Swallowed! Break the Craw" at once | The words over a swallowed hero were the same for everyone | Inside, only the banner speaks: "Swallowed! Wait: your party is breaking you out", then the chip "Swallowed 5s: wait for your party". No words over your own head. For the others nothing changed: "Break the Craw" |
+| (found while replaying) Another warning, a phase banner or "tap Quench!" could still give you an order inside | They didn't look at who is inside | (call) While you are inside nothing else gives an order. A warning is dropped; a phase banner waits its turn, as behind any order |
+| Skill buttons lit for up to 8 s, doing nothing | The buttons knew only cooldowns and Heat | All five are grey and dim until you are out, Quench never lights up, and no "Combustion ready" chip shows. A tap on a skill says "Swallowed: wait" |
+| (found while replaying) "Break the Craw" stayed up after the Craw had broken | The banner kept its own time | Both banners go the moment the hero is out |
