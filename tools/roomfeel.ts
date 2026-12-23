@@ -11,7 +11,7 @@
 //   Unset, a solo run has no Omens and no Heat (5s numbers), which is far kinder at high tiers.
 //   GRIT=1 (solo) brings that many Grit stacks, as a retry after losses does (batch 17 step 1, 22 Dec). Default 0, a first try.
 //   MODE=solo KEY=client|<n> HERO=<save.json> DUNGEON=kiln: a Delver's Key run (batch 16 step 5zzb, 21 Dec).
-//   VERBOSE=1 prints every room. TUNE='{"escortLast":1}' tries a TWO_FIGHT_TUNE row for DUNGEON (step 5zzi, 22 Dec).
+//   VERBOSE=1 prints every room. ROOMS=1 adds a table by the room's place on the walk, ROOMS=2 by its fight too; OUT=x.json saves every room. TUNE='{"escortLast":1}' tries a TWO_FIGHT_TUNE row for DUNGEON (step 5zzi, 22 Dec).
 //   Every lost run is booked by the foe that landed the last hit, the blow, and the room (step 5zzh, 22 Dec), and the
 //   health the player's hero lost in room fights by foe over all runs.
 //   Step 5zi (20 Dec): MODE=group now builds the run as client/main.ts does (halls: true, tier rules, each Fill bot its
@@ -29,7 +29,7 @@
 // Summary per run set: room length median and longest by kind (trash / named / hard), rooms that hurt the hero
 // (lost >= ASK, default 0.15 of max), rooms with no hit on the hero, bot downs per room, runs with every bot down at
 // once before the boss door, wins.
-import { readFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { World } from '../sim/world';
 import { botChoose, botInput, reactBot } from '../sim/bot';
 import { equippedItems, HeroProfile, keyLevelOf } from '../sim/hero';
@@ -98,7 +98,16 @@ function hands(seed: number): (w: World) => Input {
   return reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: seed });
 }
 
-interface Room { id: string; kind: string; t0: number; t1: number; lost: number; low: number; hits: number; downs: number; allDown: boolean; burst: number; log: [number, number][]; foeHp: number; lastDrop: number; stall: number }
+interface Room { id: string; kind: string; slot: string; foes: string; t0: number; t1: number; lost: number; low: number; hits: number; downs: number; allDown: boolean; burst: number; log: [number, number][]; foeHp: number; lastDrop: number; stall: number }
+
+/** Where a Halls room sits on the walk (step 5zzzzd): the first room (the fork's two doors apart), the door guard's, a side room. */
+const slotOf = (p: { main: boolean; guard?: boolean; fork?: string }): string => (!p.main ? 'side' : p.fork ? `first, ${p.fork} door` : p.guard ? 'door guard' : 'first');
+/** A pack's foes as "2 rimehound + 1 crock" (escort and visitors too), for the room table. */
+function foesOf(foes: { kind: string }[]): string {
+  const n = new Map<string, number>();
+  for (const f of foes) n.set(f.kind, (n.get(f.kind) ?? 0) + 1);
+  return [...n].map(([k, c]) => `${c} ${k}`).join(' + ');
+}
 
 function kindOf(w: World, id: string): string {
   const d = w.dungeonDef as unknown as { named?: string[]; hard?: string[] };
@@ -185,18 +194,18 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
         if (p.enc === 'shrine') return;
         const key = `${k}:${p.enc}`;
         if (p.state === 'awake') live.push(key);
-        if (p.state === 'awake' && !open.has(key)) { const r: Room = { id: p.enc, kind: p.main ? 'named' : p.role === 'E' ? 'named' : 'trash', t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], foeHp: -1, lastDrop: w.time, stall: 0 }; open.set(key, r); rooms.push(r); }
+        if (p.state === 'awake' && !open.has(key)) { const r: Room = { id: p.enc, kind: p.main ? 'named' : p.role === 'E' ? 'named' : 'trash', slot: slotOf(p), foes: foesOf(p.foes), t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], hurts: [], foeHp: -1, lastDrop: w.time, stall: 0 }; open.set(key, r); rooms.push(r); }
         if (p.state === 'cleared' && open.has(key)) { open.get(key)!.t1 = w.time; open.delete(key); }
       });
     } else if (!inBoss && w.phase === 'fight') {
       const key = `${w.encounter}:${w.encounterDef.id}`;
       live.push(key);
-      if (!open.has(key)) { const r: Room = { id: w.encounterDef.id, kind: kindOf(w, w.encounterDef.id), t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], foeHp: -1, lastDrop: w.time, stall: 0 }; open.set(key, r); rooms.push(r); }
+      if (!open.has(key)) { const r: Room = { id: w.encounterDef.id, kind: kindOf(w, w.encounterDef.id), slot: 'arena', foes: '', t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], hurts: [], foeHp: -1, lastDrop: w.time, stall: 0 }; open.set(key, r); rooms.push(r); }
       open.get(key)!.t1 = w.time;
     }
     // The boss fight as its own row (step 5s: "never hurt in 4 rooms and the boss").
     if (!live.length && inBoss && w.encounterDef.id === boss && w.enemies.some((e) => e.alive)) {
-      if (!open.has('boss')) { const r: Room = { id: boss, kind: 'boss', t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], foeHp: -1, lastDrop: w.time, stall: 0 }; open.set('boss', r); rooms.push(r); }
+      if (!open.has('boss')) { const r: Room = { id: boss, kind: 'boss', slot: 'boss', foes: '', t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], hurts: [], foeHp: -1, lastDrop: w.time, stall: 0 }; open.set('boss', r); rooms.push(r); }
       open.get('boss')!.t1 = w.time;
       live.push('boss');
     }
@@ -214,6 +223,7 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
       cur.hits++;
       // The worst BURST s window: the most health lost in any BURST seconds of the room ("379 to 107 in 7 s").
       cur.log.push([w.time, a]);
+      cur.hurts.push([+(w.time - cur.t0).toFixed(2), +a.toFixed(3)]);
       while (cur.log.length && cur.log[0][0] < w.time - BURST) cur.log.shift();
       cur.burst = Math.max(cur.burst, cur.log.reduce((t, x) => t + x[1], 0));
     }
@@ -291,6 +301,18 @@ for (const kind of ['trash', 'named', 'hard', 'boss']) {
   const len = rs.map((x) => x.t1 - x.t0);
   console.log(`| ${kind} | ${rs.length} | ${med(len).toFixed(0)} s | ${Math.max(...len).toFixed(0)} s | ${pct(med(rs.map((x) => x.lost)))} | ${pct(rs.filter((x) => x.lost >= ASK).length / rs.length)} | ${pct(rs.filter((x) => x.hits === 0).length / rs.length)} | ${pct(med(rs.map((x) => x.low)))} | ${pct(med(rs.map((x) => x.burst)))} | ${pct(Math.max(...rs.map((x) => x.burst)))} | ${(rs.reduce((s, x) => s + x.downs, 0) / rs.length).toFixed(2)} | ${med(rs.map((x) => x.stall)).toFixed(1)} s | ${Math.max(...rs.map((x) => x.stall)).toFixed(1)} s |`);
 }
+// Step 5zzzzd (23 Dec 2026): danger by room. ROOMS=1 by its place on the walk, ROOMS=2 by its fight too.
+if (process.env.ROOMS) {
+  const key = (x: Room) => (process.env.ROOMS === '2' && x.kind !== 'boss' ? `${x.slot}: ${x.id}` : x.slot);
+  console.log(`\n| room | n | length median | lost median | rooms costing under ${pct(ASK)} | lowest health median | rooms never under 85% | worst ${BURST} s median | hero fell |`);
+  console.log('|---|---|---|---|---|---|---|---|---|');
+  for (const k of [...new Set(all.map(key))].sort()) {
+    const rs = all.filter((x) => key(x) === k);
+    const share = (f: (x: Room) => boolean) => pct(rs.filter(f).length / rs.length);
+    console.log(`| ${k} | ${rs.length} | ${med(rs.map((x) => x.t1 - x.t0)).toFixed(0)} s | ${pct(med(rs.map((x) => x.lost)))} | ${share((x) => x.lost < ASK)} | ${pct(med(rs.map((x) => x.low)))} | ${share((x) => x.low >= 0.85)} | ${pct(med(rs.map((x) => x.burst)))} | ${rs.filter((x) => x.low <= 0).length} |`);
+  }
+}
+if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(all.map(({ log: _log, ...x }) => x)));
 if (player === 'kite') {
   const r = (x: { drop: number; t: number }) => Math.round(x.drop / Math.max(1e-9, x.t));
   const ru = (x: { dropUp: number; tUp: number }) => Math.round(x.dropUp / Math.max(1e-9, x.tUp));
