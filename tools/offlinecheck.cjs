@@ -86,7 +86,7 @@ async function runMode(browser, mode) {
     const r = await play(page, `opening fight ${k + 1}`, k > 0);
     const btn = await page.evaluate(() => document.querySelector('#againBtn').textContent.trim());
     console.log(`opening fight ${k + 1}:`, JSON.stringify(r), `button "${btn}"`);
-    await page.click('#againBtn');
+    await page.click('#lossflow .lf-go');
     await page.waitForTimeout(1500);
     if (btn !== 'Take Combustion') break;
   }

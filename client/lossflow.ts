@@ -13,8 +13,8 @@
  * stay in one place, and More lifts this layer off. It chooses no words of its own beyond the kept
  * embers, XP and pieces: Hud.showEnd hands it what the end screen says.
  *
- * The same layer draws the three small end screens (batch 17 step 6c, words in client/endcards.ts): the opening's lost
- * fight, a Boss Rush and the Deeper Door's room. A won one is in gold: your hero standing before the broken boss, or
+ * The same layer draws the small end screens (batch 17 steps 6c and 6d, words in client/endcards.ts): the opening's lost
+ * and won fights, a Boss Rush and the Deeper Door's room. A won one is in gold: your hero standing before the broken boss, or
  * beside the piece the room gave.
  */
 import './lossflow.css';
@@ -57,6 +57,8 @@ export interface LossRow {
   /** The row's number, at its right end. */
   value?: string;
   tone?: 'new' | 'felled' | 'stopped' | 'unseen';
+  /** An item's name wears its rarity's colour. */
+  color?: string;
   /** May give way on a short phone. */
   spare?: boolean;
 }
@@ -313,6 +315,7 @@ class LossFlow {
       const d = document.createElement('div');
       d.className = `lf-line${r.spare ? ' spare' : ''}${r.text === input.pieces ? ' pieces' : ''}${r.tone ? ` ${r.tone}` : ''}`;
       d.append(r.num ? make('b', String(r.num), 'lf-num') : icon(r.icon ?? 'spark'), make('span', r.text));
+      if (r.color) (d.children[1] as HTMLElement).style.color = r.color;
       if (r.value) d.append(make('em', r.value));
       return d;
     }));

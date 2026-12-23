@@ -7,6 +7,7 @@
 // ("skill": the hero at level 2, Blink), and the opening's Home card ("home": Victory, hero level, Blink and Combustion).
 // Batch 17 step 4: the loss is said on the loss screen (client/lossflow.ts) over #end: every #endBrief line
 // must be on it, uncut, on screen, in the pixel fonts, with no scroll and no empty band over a third.
+// Batch 17 step 6d: the Home card is on that screen too, so "home" reads its level row there.
 // Usage: npx vite build && node tools/endbriefshots.cjs <hero.json> <outDir>
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -53,7 +54,7 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
         brief: brief.map((d) => d.textContent), briefCut: brief.filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent),
         shows: Object.fromEntries(['#endCause', '#endMastery', '#endXp .note', '#endXp .meter', '#endParty', '#rewards', '#stats'].map((s) => [s, vis(s)])),
         key: document.querySelector('#endXp .keynote')?.textContent ?? '',
-        title: document.querySelector('#endTitle').textContent, homeLevel: document.querySelector('#endMastery .m-level')?.innerText.replace(/\n/g, ' / ') ?? '',
+        title: document.querySelector('#endTitle').textContent, homeLevel: [...document.querySelectorAll('#lossflow:not([hidden]) .lf-line.new')].map((e) => e.textContent).join(' / '),
       };
     }, [win, kind]);
     // Batch 15 step 13c: the biggest empty band, after the end screen's animations settle (measured on the shot's frame).
