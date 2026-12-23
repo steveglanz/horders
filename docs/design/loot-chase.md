@@ -863,3 +863,29 @@ The whole drop, 63% to 50%, is more than chance. No single step in the table is:
 **The driver needed a fix first.** Since #1615 a worn piece's sheet prints the bare gear score, and `tools/firsthour.cjs` looked for "Gear score 16.8", so no Forge raise counted as an upgrade. That would have shown as stretches that aren't there. It reads both now.
 
 Files: project files horders/design/batch17-step12/ (logs, reports, the hour-20 heroes, `sum.py`; `replay.ts` for the hour-2 table, copy to tools/pt/).
+
+## 36. Step 5zzzze (23 Dec 2026): a better roll names every stat it lowers
+
+The 5zzzzb veteran's chest said "better roll (+11.0% move speed, -6.1% attack speed)" and left -48.9% pickup range to "More about this delve".
+
+**Measured first** (`tools/weaponworth.ts`, average bot, the veteran's Key save, 40 seeds a row, the same seeds for both). Only the weapon's stats differ; both are the rank 3 Tongs at iLvl 54.
+
+| Tier 15, Key | Wins, old roll / new | Damage a second | Health lost a minute | Median win |
+|---|---|---|---|---|
+| Kiln +20 | 37 / 39 | +2% | 47% / 40% | 78 / 80 s |
+| Kiln +30 | 33 / 33 | +8% | 48% / 52% | 93 / 92 s |
+| Coldmarrow +25 | 36 / 38 | +13% | 56% / 45% | 61 / 59 s |
+| Wrackline +25 | 29 / 31 | 0% | 71% / 80% | 76 / 81 s |
+| All 160 | **135 / 141** | | | |
+
+So the new roll is no worse, and probably a little better: the rule was right for this weapon and the words were at fault. One save, one class, one pair of rolls.
+
+**Built (design call, open to Steve's veto):** the chest names the biggest rise and **every** fall: "better roll (+11.0% move speed, -6.1% attack speed, -48.9% pickup range)". "More" still lists all, the other rises too. Of 6,180 better rolls made up for two Key saves, 92% lower at least one stat and 49% two or more; none lowered over four. On short and landscape phones a line with two falls or more takes the room of the run's numbers (with Large text or a Wear button) and of the chest's other pieces (with a Wear button, or a Key's effect and Large text); both wait under "More".
+
+**Turned down:** a higher bar for a swap that lowers a stat (nearly all do, and this one did no harm), and a refuse button (one more choice after every such win, against a swap that fights as well or better).
+
+**Left as it was:** crit past 100% is still not named (the veteran's +8 did nothing for them). With both a Key's effect and a Wear button, short and landscape phones leave the whole "Also up" line to "More", as before.
+
+**Found, not changed:** a copy that raises the item level can bring its own roll too (`takeCopy`), and its line says only "iLvl 53 to 54". A stat that falls there is named nowhere.
+
+Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `ROLL=1` or `ALSO=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>`, each also with `WEAR=1` and `FX=1` (three phone sizes, two with Large text).

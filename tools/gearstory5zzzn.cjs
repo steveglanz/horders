@@ -3,7 +3,10 @@
 //  - the chest of that Key +20 win leads with the weapon that went up and names the new ring under it, on the smallest
 //    phones too, with nothing cut or scrolled.
 // Batch 16 step 5zzzo: ROLL=1 plays the same win with only a better roll in it, and wants the chest to name the stat that
-// rose and the one that fell.
+// rose most and every one that fell (step 5zzzze). ALSO=1 has another worn piece lead, so the roll is told on the smaller
+// "Also up" line, as the 5zzzzb veteran saw it.
+// With either, WEAR=1 adds a better helm to put on and FX=1 a Key's effect on the ring: the chest at its fullest
+// (with both, short phones leave the "Also up" line to More, as before).
 // Usage: npx vite build && node tools/gearstory5zzzn.cjs <outDir> <hero.json>   (VPS=390x844,320x568,568x320; about 30 s)
 const { chromium } = require('playwright');
 const http = require('http');
@@ -13,7 +16,9 @@ const out = path.resolve(process.argv[2] || 'tools/shots/gearstory');
 fs.mkdirSync(out, { recursive: true });
 const hero = fs.readFileSync(path.resolve(process.argv[3] || 'tools/heroes/matrix/emberwright/hero-t4.json'), 'utf8');
 const VPS = (process.env.VPS || '390x844,320x568,568x320').split(',').map((v) => v.split('x').map(Number));
-const ROLL = !!process.env.ROLL;
+const ALSO = !!process.env.ALSO;
+const ROLL = !!process.env.ROLL || ALSO;
+const WEAR = !!process.env.WEAR, FX = !!process.env.FX;
 let bad = 0;
 const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) bad++; };
 
@@ -53,21 +58,27 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
       return h.inventory.filter((i) => i.treasure && on.has(i.id)).map((i) => ({ name: i.name, rank: i.rank, text: text(i) }));
     }, JSON.parse(hero));
     if (tag === '390x844') for (const c of cards) console.log('  ', c.text);
-    const r = await page.evaluate(([h, only]) => {
+    const r = await page.evaluate(([h, only, also, wear, fx]) => {
       const { showWinFlow } = window.__kit;
       const wid = h.equipped.weapon;
       const w = h.inventory.find((i) => i.id === wid);
+      const am = h.inventory.find((i) => i.id === h.equipped.trinket);
       const ring = { id: 'new1', slot: 'ring', rarity: 'epic', ilvl: 40, name: "The Taster's Ring", stats: [{ stat: 'crit', value: 3 }], treasure: 'tastersRing', mythic: 'gluttonsGem', rank: 1 };
       h.inventory = h.inventory.filter((i) => i.treasure !== 'tastersRing' || i.id === h.equipped.ring);
       h.inventory.push(ring);
       const note = (x) => ({ treasure: w.treasure, rank: 3, ...x });
-      const rewards = { heroXp: 0, levelsGained: 0, embersGained: 412, items: [ring], chest: { kind: 'hoard', items: [ring] }, treasures: !w.treasure ? [] : only ? [note({ roll: 11, moves: [{ stat: 'swiftness', by: 12.5 }, { stat: 'power', by: 1 }, { stat: 'haste', by: -10.3 }, { stat: 'vitality', by: -13 }] })] : [note({ embers: 35 }), note({ ilvl: [w.ilvl, w.ilvl + 1] }), note({ roll: 11 })] };
+      const rewards = { heroXp: 0, levelsGained: 0, embersGained: 412, items: [ring], chest: { kind: 'hoard', items: [ring] }, treasures: !w.treasure ? [] : only ? [note({ roll: 11, moves: [{ stat: 'swiftness', by: 12.5 }, { stat: 'power', by: 1 }, { stat: 'haste', by: -10.3 }, { stat: 'vitality', by: -13 }, { stat: 'reach', by: -48.9 }] }), ...(also && am?.treasure ? [{ treasure: am.treasure, rank: 3, ilvl: [am.ilvl - 1, am.ilvl] }] : [])] : [note({ embers: 35 }), note({ ilvl: [w.ilvl, w.ilvl + 1] }), note({ roll: 11 })] };
+      if (wear) {
+        const helm = { id: 'new2', slot: 'head', rarity: 'epic', ilvl: 90, name: 'The Bargee\'s Hood', stats: [{ stat: 'vitality', value: 900 }, { stat: 'power', value: 400 }] };
+        h.inventory.push(helm); rewards.items.push(helm); rewards.chest.items.push(helm);
+      }
+      if (fx) rewards.keyFx = { slot: 'hands', id: 'secondFiring', rank: 1 };
       w.ilvl += 1;
       document.getElementById('title').hidden = true;
       document.getElementById('end').hidden = false;
       showWinFlow({ world: { summary: () => ({ time: 133, kills: 88, damageDealt: 214000 }), dungeonDef: { boss: 'kilnMother' } }, rewards, hero: h, boss: null, heroArt: null, still: true });
-      return w.name;
-    }, [JSON.parse(hero), ROLL]);
+      return also ? am.name : w.name;
+    }, [JSON.parse(hero), ROLL, ALSO, WEAR, FX]);
     await page.waitForTimeout(400);
     await page.mouse.click(W / 2, 20);
     await page.waitForTimeout(500);
@@ -77,12 +88,13 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
     const C = await page.evaluate(() => {
       const root = document.getElementById('winflow'); const t = (s) => root.querySelector(s)?.textContent;
       const off = [...root.querySelectorAll('.wf-item p, button')].filter((e) => { const q = e.getBoundingClientRect(); return q.width && (q.left < -1 || q.right > innerWidth + 1 || q.bottom > innerHeight + 1); }).map((e) => e.className);
-      return { name: t('.wf-name'), kind: t('.wf-kind'), up: t('.wf-up'), more: root.querySelector('.wf-moreitems').offsetParent ? t('.wf-moreitems') : '', also: t('.wf-also'), scroll: root.scrollHeight - root.clientHeight, off };
+      return { name: t('.wf-name'), kind: t('.wf-kind'), up: t('.wf-up'), more: root.querySelector('.wf-moreitems').offsetParent ? t('.wf-moreitems') : '', also: t('.wf-also'), alsoSeen: !!root.querySelector('.wf-also').offsetParent, scroll: root.scrollHeight - root.clientHeight, off };
     });
     await page.screenshot({ path: `${out}/${tag}-chest.png` });
     console.log(tag, JSON.stringify(C));
-    check(`${tag} the weapon that went up leads`, C.name === r && (ROLL ? /^Better roll: \+12\.5% move speed, -10\.3% attack speed$/ : /^Your weapon goes up: iLvl \d+ to \d+$/).test(C.up));
-    check(`${tag} the new ring is named`, /^New Treasure: The Taster's Ring/.test(C.more));
+    if (ALSO) check(`${tag} the roll beside it names every loss`, C.name === r && /^Also up: your weapon, better roll \(\+12\.5% move speed, -10\.3% attack speed, -13 health, -48\.9% pickup range\)/.test(C.also) && (C.alsoSeen || (FX && WEAR && H < 700)));
+    else check(`${tag} the weapon that went up leads`, C.name === r && (ROLL ? /^Better roll: \+12\.5% move speed, -10\.3% attack speed, -13 health, -48\.9% pickup range$/ : /^Your weapon goes up: iLvl \d+ to \d+$/).test(C.up));
+    check(`${tag} the new ring is named`, /^Also in the chest: The Taster's Ring \(new Treasure\)/.test(C.more) || (ROLL && (W > H || large || WEAR)));
     check(`${tag} nothing cut or scrolled`, C.scroll <= 1 && !C.off.length);
     check(`${tag} page errors ${errs.join('; ')}`, !errs.length);
     await ctx.close();
