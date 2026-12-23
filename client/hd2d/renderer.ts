@@ -2605,11 +2605,11 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         vec2 dx = vec2(vK.z * 1.5, 0.0), dy = vec2(0.0, vK.w * 1.5);
         float n = max(max(max(A(u + dx), A(u - dx)), max(A(u + dy), A(u - dy))), max(max(A(u + dx + dy), A(u - dx - dy)), max(A(u + dx - dy), A(u - dx + dy))));
         float e = step(0.5, n) * (1.0 - step(0.5, A(u))) * (1.0 - smoothstep(reach, reach * 1.35, abs(u.x - 0.5))) * step(u.y, top);
-        vec3 col = mix(vec3(0.05, 0.03, 0.03), tint, lit);
+        vec3 col = mix(vec3(0.006, 0.004, 0.004), tint, lit);
         ${back ? `if (n < 0.5) {
           vec2 ex = dx * 1.8, ey = dy * 1.8;
           float o = max(max(max(A(u + ex), A(u - ex)), max(A(u + ey), A(u - ey))), max(max(A(u + (ex + ey) * 0.75), A(u - (ex + ey) * 0.75)), max(A(u + (ex - ey) * 0.75), A(u - (ex - ey) * 0.75))));
-          e = 0.7 * step(0.5, o) * (1.0 - smoothstep(reach, reach * 1.35, abs(u.x - 0.5))) * step(u.y, top); col = vec3(0.07, 0.05, 0.04);
+          e = 0.7 * step(0.5, o) * (1.0 - smoothstep(reach, reach * 1.35, abs(u.x - 0.5))) * step(u.y, top); col = mix(vec3(0.006, 0.004, 0.004), vec3(0.07, 0.05, 0.04), lit);
         }` : ''}
         if (e * opacity < 0.01) discard;
         gl_FragColor = vec4(col, e * opacity);

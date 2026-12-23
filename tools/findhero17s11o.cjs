@@ -14,30 +14,37 @@ const ALL = { hoard: ['vorhulm', 12], pressworks: ['oskel', 10], kiln: ['kilnMot
 /** HOWS=plain,planted: walking, or stood still with the full-power glow up. */
 const HOWS = (process.env.HOWS || 'plain,planted').split(',');
 const PLACES = (process.env.PLACES || 'hoard,pressworks,kiln').split(',');
-const MIN_EDGE = 0.85;
+const MIN_EDGE = 0.95;
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.html': 'text/html' };
+const three = path.resolve(path.dirname(require.resolve('three')));
 const srv = http.createServer((q, r) => {
-  const p = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname));
-  const f = p.startsWith(dist) && fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html');
+  const u = decodeURIComponent(new URL(q.url, 'http://x').pathname), p = path.join(dist, u);
+  const f = u.startsWith('/__three/') ? path.join(three, path.basename(u)) : p.startsWith(dist) && fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html');
   r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
 }).listen(0);
 let bad = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
 
-/** In the page: draws the frozen moment with the figure (A) and without it (B) in one go; its mask is where they differ. */
-const MEASURE = ([x, y]) => {
+/** In the page: draws the frozen moment (A), then again with the figure in flat magenta (B): that is its mask, without its bloom. */
+const MEASURE = async ([x, y]) => {
+  const T3 = await import('/__three/three.module.js');
   const v = window.__ember.scene().hd2d, S = 1 / 70, f3 = v.project(x, y), { scene } = v.inspect();
   const cv = [...document.querySelectorAll('canvas')].find((c) => c.getContext('webgl2')), r3 = cv.getBoundingClientRect(), d = cv.width / r3.width;
   const W = Math.round(130 * d), H = Math.round(130 * d), bx = Math.round(f3.x * d - W / 2), by = Math.round(f3.y * d - H * 0.85);
   const grab = () => { v.frame(0); const c = document.createElement('canvas'); c.width = W; c.height = H; const k = c.getContext('2d'); k.drawImage(cv, -bx, -by); return k.getImageData(0, 0, W, H).data; };
   let me = null, best = 1e9;
   scene.traverse((o) => { if (o.isMesh && o.visible && !Array.isArray(o.material) && o.material.customProgramCacheKey().startsWith('heroRim')) { const q = Math.hypot(o.position.x - x * S, o.position.z - y * S); if (q < best) { best = q; me = o; } } });
-  const A = grab(); me.layers.set(9); const B = grab(); me.layers.set(0);
+  const A = grab(); const skin = me.material, flat = new T3.MeshBasicMaterial({ map: skin.map, alphaTest: 0.5, side: T3.DoubleSide });
+  flat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(0.7, 0.0, 0.7);'); };
+  // frame() picks the pose's own material each time, so the swap is made as the figure is about to be drawn.
+  let put = skin; Object.defineProperty(me, 'material', { configurable: true, get: () => flat, set: (m) => { put = m; } });
+  const B = grab(); Object.defineProperty(me, 'material', { configurable: true, writable: true, enumerable: true, value: put }); flat.dispose();
   const f = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116), l = (v) => ((v /= 255) > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92);
   const lab = (d, i) => { const r = l(d[i]), g = l(d[i + 1]), q = l(d[i + 2]), X = f((0.4124 * r + 0.3576 * g + 0.1805 * q) / 0.9505), Y = f(0.2126 * r + 0.7152 * g + 0.0722 * q), Z = f((0.0193 * r + 0.1192 * g + 0.9505 * q) / 1.089); return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
   // The body only: a spell's flame is part of its frame, and may melt into the room.
+  const mag = (q, i) => q[i] + q[i + 2] - 2 * q[i + 1];
   const m = new Uint8Array(W * H), HALF = 20 * d;
-  for (let i = 0; i < W * H; i++) m[i] = Math.abs((i % W) - W / 2) > HALF ? 0 : Math.abs(A[i * 4] - B[i * 4]) + Math.abs(A[i * 4 + 1] - B[i * 4 + 1]) + Math.abs(A[i * 4 + 2] - B[i * 4 + 2]) > 30 ? 1 : 0;
+  for (let i = 0; i < W * H; i++) m[i] = Math.abs((i % W) - W / 2) > HALF ? 0 : mag(B, i * 4) - mag(A, i * 4) > 60 ? 1 : 0;
   const R = 4 * Math.max(1, Math.round(d)); let n = 0, good = 0, area = 0;
   for (let y = R; y < H - R; y++) for (let x = R; x < W - R; x++) {
     if (!m[y * W + x]) continue; area++;
