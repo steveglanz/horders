@@ -11,7 +11,7 @@ Omens take tiers **3, 6, 9, 12 and 15** (1 to 5 Omens, the week's rotation, `OME
 | Tier | Adds | What it does | Tip (the reaction) |
 |---|---|---|---|
 | 3 | Omen 1 | the week's first Omen | |
-| 4 | **Named Hunt** | Every delve has a named foe (today about half do) | Read its mark |
+| 4 | **Named Hunt** | Every delve has a named foe (about a quarter do below tier 4) | Read its mark |
 | 5 | **Early Boil** | Bosses boil over 15 s sooner (the plate counts down to it) | Save your burst for the boss |
 | 6 | Omen 2 | | |
 | 7 | **Wide Circles** | Red circles cast by non-boss foes are 20% wider | Step farther out |
@@ -30,7 +30,7 @@ With 8 Omens, tier 15 still leaves 3 unseen each week, so the top of the ladder 
 
 Each rule follows the Omen rules in [omens.md](omens.md) ("The rule for an Omen"): one reaction, drawn before it hurts, never heals or shields a boss, data in `TIER_RULE_TUNING`. Each one is built on a system the bots and the client already know, so there is no new art, sound or bot work:
 
-- **Named Hunt / Named Ward**: the C2 named foe, its mark banner and the Warded shield bar (`planNamed`, `rollNamed`). The chance is still drawn first, so tiers 1 to 3 don't move.
+- **Named Hunt / Named Ward**: the C2 named foe, its mark banner and the Warded shield bar (`planNamed`, `rollNamed`). The chance is still drawn first, so tiers 1 to 3 don't move. **Batch 17 step 11g (23 Dec 2026):** the pick was one of the old route's four fights, and since "fewer, bigger fights" (batch F, 21 Dec) a map holds two of them, so only 35 of 72 bot runs met one. That was a side effect, not a decision: batch F's write-up never mentions the rule. A pick the map doesn't hold now moves to a main-path fight it has (`namedSlots`); if the Kiln's easy door has no elite, the door guard gets the name. A new place or map needs no table for this.
 - **Early Boil**: the Boil-over countdown on the boss plate (`boilAfter`), stacking with Loose Lid and Sand Glass.
 - **Wide Circles**: foe-owned `hit` circles only (`addTelegraph`); soaks, blooms, hazards, Omen rings and a boss's own circles keep their size, so no boss's safe spots move.
 - **Restless Packs / Long Lunges**: the FOE_AI lunge (`runLunge`). The cap of 2 at once and the 0.6 s red lane stay, so the floor stays readable on a phone.
