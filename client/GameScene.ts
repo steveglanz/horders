@@ -4659,6 +4659,9 @@ export class GameScene extends Phaser.Scene {
     this.nearWords();
     if (!this.bridge) {
       const solid = [...marks, ...(hudClear?.words ?? []), ...(hudClear?.frames ? [hudClear.frames] : []), ...(hudClear?.bar ? [hudClear.bar] : [])];
+      // (The Sealed Jar's odds too, step 5zzzs: its sign hangs up from its point.)
+      const j = this.jarText;
+      if (j?.visible) solid.push({ l: j.x - j.displayWidth / 2, r: j.x + j.displayWidth / 2, t: j.y - j.displayHeight, b: j.y });
       this.wordsOffHero(solid, { l: view.x, r: view.right, t: Math.max(hudB, hudClear?.b ?? -Infinity, view.y), b: view.bottom }, 2 / cam.zoom);
     }
     if (!this.bridge) this.numbersOffHero(2 / cam.zoom);
