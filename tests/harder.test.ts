@@ -68,6 +68,16 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     expect(hit('lumen', 15)).toBeCloseTo(hit('lumen', 10));
   });
 
+  it('batch 17 step 12d: the Kiln, Glarewell and Coldmarrow ease tiers 11-14 the same way, not 10 or 15', () => {
+    const hit = (dungeon: 'kiln' | 'glarewell' | 'coldmarrow', cls: ClassId, tier: number) => inFight({ seed: 1, dungeon, tier, cls }).w.harderHit;
+    for (const d of ['kiln', 'glarewell', 'coldmarrow'] as const) for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as ClassId[]) {
+      const base = hit(d, cls, 10);
+      expect(hit(d, cls, 15)).toBeCloseTo(base);
+      for (const t of [11, 14]) expect(hit(d, cls, t)).toBeCloseTo(base * (HARDER.early[d]![t].cls![cls] ?? 1));
+    }
+    expect(hit('kiln', 'emberwright', 13)).toBeLessThan(hit('kiln', 'emberwright', 10));
+  });
+
   it('Kiln foes have more health past the opening, not in it', () => {
     const hp = (firstDelve: boolean) => {
       const { w, inner } = inFight({ seed: 2, dungeon: 'kiln', tier: 1, cls: 'emberwright', runsDone: firstDelve ? 0 : 5, firstDelve });

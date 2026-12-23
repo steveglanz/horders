@@ -211,6 +211,14 @@ export const GRIT_CUT = { perStack: 0.07, fromTier: 4 };
  */
 const WRACK_CLIMB = { foes: 1, hit: 1, cls: { duskblade: 0.85, bulwark: 0.8, lumen: 0.75, slagbinder: 0.8 } as Partial<Record<ClassId, number>> };
 /**
+ * Batch 17 step 12d (23 Dec 2026): the same rows for the other solo places' tiers 11-14 (the Foundry needs none). On main the
+ * Emberwright fell to the Kiln Mother and the Glass Heir, and Lumen and the Slagbinder to Coldmarrow's Rimehound rooms.
+ * docs/design/loot-chase.md section 38.
+ */
+const KILN_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.6, bulwark: 0.85, lumen: 0.85, slagbinder: 0.9 } as Partial<Record<ClassId, number>> };
+const GLARE_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.85 } as Partial<Record<ClassId, number>> };
+const COLD_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.85, lumen: 0.75, slagbinder: 0.85 } as Partial<Record<ClassId, number>> };
+/**
  * HARDER (Steve's playtest, 12 Dec 2026: his son "just circled around things, didn't take enough damage, was too fast").
  * Measured on main 9f93eae (average skill, Kiln tiers 1-3, no gear, 8 seeds x 5 classes): 120/120 wins, and the hero never
  * fell under 48-92% health (median lowest point by class); melee cleared a trash room in ~4 s and bosses died in 40-60 s.
@@ -263,9 +271,10 @@ export const HARDER = {
    * with ENTRY_BOSS's t4 hits 0.57 -> 0.45). fight-danger.md "Batch 17 step 11j".
    */
   early: {
+    kiln: { 11: KILN_CLIMB, 12: KILN_CLIMB, 13: KILN_CLIMB, 14: KILN_CLIMB },
     foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } }, 4: { foes: 1, hit: 0.9, cls: { duskblade: 0.55, bulwark: 0.7 } } },
-    glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } } },
-    coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
+    glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } }, 11: GLARE_CLIMB, 12: GLARE_CLIMB, 13: GLARE_CLIMB, 14: GLARE_CLIMB },
+    coldmarrow: { 4: { foes: 1.15, hit: 1.3 }, 11: COLD_CLIMB, 12: COLD_CLIMB, 13: COLD_CLIMB, 14: COLD_CLIMB },
     wrackline: { 5: { foes: 1.1, hit: 1.25 }, 11: WRACK_CLIMB, 12: WRACK_CLIMB, 13: WRACK_CLIMB, 14: WRACK_CLIMB },
   } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>>,
   /**
@@ -15872,12 +15881,15 @@ export const TIER_BOSS_HIT = 0.9;
  * Batch 17 step 12b (23 Dec 2026): Wrackline t11-14 re-fitted to a hero a player has there (tools/heroes/matrix climb-t11 to
  * climb-t14, level 7-10). They were fitted on hero-t10/t13 (the Emberwright's t13 file is level 19), so in hour two Aunt Ebb ran
  * 100-190 s and Spring Tide, a share of health every 21 s, felled the hero. Table: docs/design/loot-chase.md section 36.
+ * Batch 17 step 12d (23 Dec 2026): tiers 11-14 of the other four places the same way, on the climb files. The Emberwright's
+ * sit low in the 60-90 s, because on played saves her fights run 10-30 s longer than here. Tier 15 stays on hero-t13: a hero
+ * passes 11-14 once but plays 15 for good. Table: docs/design/loot-chase.md section 38.
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
-  kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.78, 12: 0.6, 13: 0.74, 14: 0.7, 15: 0.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 12: 0.72 }, lumen: { 2: 1.4, 3: 1.19, 10: 1.15, 12: 0.62, 13: 0.99 }, slagbinder: { 2: 1.18, 3: 1.6, 12: 0.6, 15: 0.72 } },
-  foundry: { emberwright: { 2: 0.97, 3: 0.92, 4: 1.1, 6: 0.81, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.6, 13: 0.86, 14: 0.8, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.83, 14: 1.17, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 12: 0.84, 13: 0.79, 14: 0.74, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 0.85, 14: 0.8, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.73, 12: 0.72, 15: 0.84 } },
-  glarewell: { emberwright: { 3: 0.74, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2.3, 9: 2.15, 10: 1.43, 11: 1.2, 13: 1.1, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 9: 1.17, 10: 1.17, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.41, 9: 1.29, 10: 1.36, 11: 1.21 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 13: 1.16 }, slagbinder: { 3: 0.75, 8: 1.15, 12: 0.8, 13: 1.26, 14: 1.24 } },
-  coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78 }, duskblade: { 8: 1.23, 9: 1.4, 13: 1.07 }, bulwark: { 8: 1.09, 12: 0.85, 13: 1.2, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 0.74, 12: 0.9, 13: 1.22 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.81, 15: 0.93 } },
+  kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 10: 1.15, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.6, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
+  foundry: { emberwright: { 2: 0.97, 3: 0.92, 4: 1.1, 6: 0.81, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.72, 13: 0.76, 14: 0.76, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
+  glarewell: { emberwright: { 3: 0.74, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2.3, 9: 2.15, 10: 1.43, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.76 } },
+  coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.8, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.83 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
   wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.75, 14: 0.5, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 14: 0.8 }, slagbinder: { 6: 1.17, 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
 };
 /** A longer solo fight's hits (share over 1) soften by the square root; a shorter one keeps its hits. */
