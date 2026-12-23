@@ -60,6 +60,7 @@ A miss on 6 seeds is a flag, not a verdict (40 seeds swing about plus or minus 5
 - **Slower-boss check:** `BOSSSLOW=1.3 CHECK=1 PLACES=crucible` gives every boss 1.3x health; on 16 Dec it failed `crucible/lumen boss: median 84 s is more than 20% slower than the baseline's 62 s`.
 - **Any slice:** `PLACES=foundry CLASSES=lumen SEEDS=1-20 npx tsx tools/matrix.ts`. `SLOW=1.5` gives every foe 1.5x health (the gate's own test: on the Kiln it fails `kiln/lumen named: median 60 s is over the 45 s budget (was 41 s)`).
 - The sim is deterministic per seed, so the same code gives the same numbers; any change on seeds 1-6 comes from the PR.
+- The Ashvents and Smeltery bot-party rows play seeds 1-24 in the gate (`gateSeeds`, 23 Dec 2026) and may lose 4 wins: on 6 seeds one lucky set passed or failed them. `SEEDS=` still overrides it.
 - Rules are unit-tested in tests/matrix-gate.test.ts.
 
 ## Gate baseline (seeds 1-6, main abfe8c1, 15 Dec 2026)
