@@ -663,3 +663,19 @@ Check: `npm run build && node tools/swallowed17s11l.cjs <out>` (`VIEWS=2d,3d`, `
 | (found while replaying) Another warning, a phase banner or "tap Quench!" could still give you an order inside | They didn't look at who is inside | (call) While you are inside nothing else gives an order. A warning is dropped; a phase banner waits its turn, as behind any order |
 | Skill buttons lit for up to 8 s, doing nothing | The buttons knew only cooldowns and Heat | All five are grey and dim until you are out, Quench never lights up, and no "Combustion ready" chip shows. A tap on a skill says "Swallowed: wait" |
 | (found while replaying) "Break the Craw" stayed up after the Craw had broken | The banner kept its own time | Both banners go the moment the hero is out |
+
+## Batch 16 step 5zzzl (23 Dec 2026): small things from the 5zzzb panel
+
+Checks: `npm run build && node tools/smallthings5zzzl.cjs <out>` (`KINDS=quench,pink,chip,key,word`, `VIEWS=2d,3d`, `DIST=` split it up; main fails each kind, branch ALL PASS), `node tools/bestfind5zzn.cjs <out>` and `tests/smallthings-5zzzl.test.ts`. Words are open to Steve's veto, and so is the design call marked (call). No number or rule changed.
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| Quench pressed early said "No cast to stop" with Ground Pound on screen (veteran, tier 10 up) | Hard Casts: a cast can't be stopped in its first half second, and that press got the same words as no cast at all | "Too soon: wait for blue" (the cast bar turns blue when it can be stopped). A cast out of reach, or one nobody can stop, still says "No cast to stop" |
+| "step aside on a pink li..." (small phone, 320, Large text, colour-blind colours) | The banner was fitted with the word "red" and only then turned to "pink", which is wider | Banners are fitted with the words they will show |
+| "Phoe... Feather" (small phone, 320, Large text) | The check for cut words measured to the chip's border; the browser cuts at its inner edge | It measures to the inner edge, so the Omen chip gives up its word and the name shows whole |
+| The chest leads with a piece "found on a foe", and its own is "1 from the chest" in small print (casual) | On purpose since 5zzn: three testers had missed a better find | (call) The better find still leads, one voice against three, but the chest's own piece is named first under it: "From the chest: Coat and 1 more. From foes: 3 more" |
+| "On to Key +15" when your own is +19 (veteran) | The same words for new ground and for climbing after a lower pick | "Back up to Key +15", and "Back to your Key +19" when the climb gets there. "On to" is only for new ground |
+| A player whose best Key is +22 is told what a Key is (veteran) | The line shows once a save, whoever you are | Not to a hero who has won a Key |
+| "A group set: it does nothing solo" on a solo hero's helm (veteran) | The three group sets' first bonus really needs an ally | It says where it works: "Works in a party only: friends or bots." |
+
+Left: the Key sheet's Omens are icons with no names. That waits for the pixel icons (#1575).

@@ -13,6 +13,14 @@ export function cbWords(text: string): string {
 
 let observer: MutationObserver | undefined;
 
+/**
+ * Batch 16 step 5zzzl (small phone: "step aside on a pink li..."): the words as they will read. Whatever measures a line
+ * to fit it asks this first: "pink" is wider than "red", and the pass below comes only after the fitting.
+ */
+export function asShown(text: string): string {
+  return observer ? cbWords(text) : text;
+}
+
 function fixNode(n: Node): void {
   if (n.nodeType === Node.TEXT_NODE) {
     const t = n.nodeValue ?? '';
