@@ -27,7 +27,7 @@ import { BOT_FILL, botFillBlocker, coopBotLine, fillClasses } from '../sim/conte
 import type { ClassId } from '../sim/content/emberwright';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, keyOmenWords, omenMakeup, omensFor, tierOmenWords, weekOf } from '../sim/content/omens';
-import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
+import { TIER_RULES, tierRuleAt } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
 import { SEEN_KIND_NAME, SEEN_KIND_NOTE, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
@@ -36,7 +36,6 @@ import { keeperBackfill, keeperLine } from '../sim/keeper';
 import { bountyEmbers, bountyFor, dayOf } from '../sim/content/bounty';
 import { clock } from '../sim/mastery';
 import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/content/bossrush';
-import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
@@ -52,6 +51,7 @@ import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PL
 import { hideTip, setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
+import { newcomer } from './mystery';
 import { FIRST_SIGHT, HELP } from '../sim/content/help';
 import { BOOK_ICON, BOT_ICON, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, WEAPON_FX_ICON, heatTile, omenTile, seenIcon } from './icons';
 import { gridSvg, pix, PIX, type PixId } from './pixicons';
@@ -586,10 +586,12 @@ export class Hub {
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
     const d = DUNGEONS[home ? 'kiln' : this.dungeon];
     const freshPlace = !home && this.newPick === this.dungeon;
+    // Lines that explain the town itself go after a hero's first few delves (client/mystery.ts).
+    const fresh = newcomer(h.runs ?? 0);
     $('placePill').innerHTML = `${freshPlace ? '<b class="tp-new">New</b>' : ''}<b class="tp-name">${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
       + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : `<i class="tp-arrow" aria-hidden="true">${townPix('down')}</i>`)
       // Clear-phones pass 2 (12 Dec, Steve's son's playtest): what a tier and an Omen are, on the pill, without a tap.
-      + (home ? '' : `<small class="tp-does"><span>Higher tier: tougher foes, more loot</span>${omens ? ' <span>· Omens: foe tricks</span>' : ''}</small>`);
+      + (home || !fresh ? '' : `<small class="tp-does"><span>Higher tier: tougher foes, more loot</span>${omens ? ' <span>· Omens: foe tricks</span>' : ''}</small>`);
     $('placePill').classList.toggle('still', home);
     $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1. More places open after your next delve` : `${freshPlace ? 'New: ' : ''}${d.name}, tier ${this.tier}. Choose a delve`);
     // Badges: the old tab bar's and chips' rules, on the plates.
@@ -632,14 +634,14 @@ export class Hub {
       const bd = tag !== 'New' || b === firstNew ? tag : b === 'board' ? boardRest : '';
       const does = b === 'forge' && badge.forge === 'Equip' ? 'Better gear to wear' : b === 'forge' && refire ? 'Refire ready' : BUILDING_DOES[b];
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${plateTop(b, s)}px">`
-        + `<span class="tn">${BUILDING_NAME[b]}<small${does !== BUILDING_DOES[b] ? ' class="ready"' : ''}>${does}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
+        + `<span class="tn">${BUILDING_NAME[b]}${does !== BUILDING_DOES[b] ? `<small class="ready">${does}</small>` : fresh ? `<small>${does}</small>` : ''}</span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
     }).join('') + (home ? '' : BUILDINGS.filter((b) => !st.lit[b]).map((b) => {
       // Batch 16 step 5zzzza (casual, 5zzzt panel: the shut Journal is "a dark, unlabeled building"): past the home hub a
       // building still shut wears its name on a grey sign. A tap says when it opens, as a tap on the house does.
       const sp = TOWN_SPOTS[b];
       return `<button class="town-plate shut" data-dark="${b}" style="left:${sp.px * s}px;top:${plateTop(b, s)}px"><span class="tn">${BUILDING_NAME[b]}<small>Not open yet</small></span></button>`;
     }).join('') + `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
-      + `<span class="tn">${HEARTH_PLATE.name}<small>${HEARTH_PLATE.does}</small></span></button>`);
+      + `<span class="tn">${HEARTH_PLATE.name}${fresh ? `<small>${HEARTH_PLATE.does}</small>` : ''}</span></button>`);
     $('townPlates').classList.toggle('tight', s < 3);
     // Batch 6 step 2 (15 Dec panel, casual B2): with the Delve sheet up on a phone the plates sit dimmed behind it, and a
     // "Forge" tap landed on the sheet's Omens chip. The plates are inert until the town is back.
@@ -1088,7 +1090,7 @@ export class Hub {
       + (firstWin.places.length && this.tier === firstWin.tier ? `<div class="hint firstwin-hint">First win: a sure ${firstWinRarity}.</div>` : '')
       + (firstWin.places.length && this.tier !== firstWin.tier ? `<div class="hint firstwin-hint">Tier ${firstWin.tier}: a sure ${firstWinRarity} for your first win in ${firstWin.places.length === 1 ? DUNGEONS[firstWin.places[0]].name : `${firstWin.places.length} older places`}.</div>` : '')
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
-      + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : `${FIRST_SIGHT.tier} Win your top tier to open the next.`}</div>` : '') + '</div>'
+      + (h.maxTier > 1 && newcomer(h.runs ?? 0) ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : `${FIRST_SIGHT.tier} Win your top tier to open the next.`}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? `<div class="hint">${FIRST_SIGHT.tier} Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.</div>` : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens)
       + `<div class="prep-full">${this.heatLine()}${this.omenLine(omens)}${this.dareLine(omens)}${this.boardLine()}${this.keyLine()}</div>`;
@@ -1384,7 +1386,7 @@ export class Hub {
   /** A tap on the Key sheet's Omens: each one's icon, name and what to do about it, as the pause menu lists them. */
   private keyOmenTip(): string {
     return this.keyOmenMakeup(keyPlayed(this.hero(), this.dungeon)).all
-      .map((id) => `<div class="tip-omen">${omenTile(id, 24)}<span><b>${OMENS[id].name}</b><i>${OMENS[id].tip}</i></span></div>`).join('');
+      .map((id) => `<div class="tip-omen">${omenTile(id, 24)}<span><b>${OMENS[id].name}</b><i>${OMENS[id].text}</i></span></div>`).join('');
   }
 
   /** The Key sheet's part that follows the picked Key: the run it opens, what it adds, pays and does to the Key. */
@@ -1417,9 +1419,9 @@ export class Hub {
       // Batch 14 fix 7c: in item levels the player can hold against their own (the panel's min-maxer read "5 item levels
       // higher" as higher than what he wore, which was 7+ above every drop).
       // Batch 7 fix step 5d: say why a Key sits higher than it was left (the floor under the best Key won anywhere).
-      + (lower ? `<div class="hint">Easier than your own +${own}, and pays less. Your +${own} stays where it is.</div>` : own > 1 ? '<div class="hint">Too hard? Slide to a lower Key: easier, and it pays less.</div>' : '')
+      + (lower ? `<div class="hint">Easier than your own +${own}, and pays less. Your +${own} stays where it is.</div>` : '')
       + (!lower && level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
-      + (lower && level <= (best ?? 0) ? '' : '<div class="hint">A new best Key here lets the Forge go higher too.</div>')
+      + (level <= (best ?? 0) || (best ?? 0) > 0 ? '' : '<div class="hint">A new best Key here lets the Forge go higher too.</div>')
       // Batch 7 fix step 5a: +2 only climbs back to the best Key won here; new ground goes up one a win.
       + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span>${!lower && keyLossHeld(h, this.dungeon, level) ? `<span class="dn">▬ stays +${level} on a loss (within ${KEYS.floorGap} of your best)</span>` : '<span class="dn">▼ −1 on a loss</span>'}</div>`
       + `<div class="row2"><span>Win <span class="pay">+${keyEmbers(level, true)} embers</span></span><button class="sbtn gold" data-key>Start Key +${level}</button></div>`;
@@ -1630,11 +1632,10 @@ export class Hub {
     const h = this.hero();
     if (!rushOpen(h.maxTier)) return `<div class="box bounty rush"><div class="lbl">Boss Rush</div><div class="hint">Opens when you win tier ${RUSH_RUN.openTier - 1}.</div></div>`;
     const places = rushPlaces(h.maxTier);
-    const names = places.map((d) => ENEMIES[DUNGEONS[d].boss as keyof typeof ENEMIES]?.name.replace(/^The /, 'the ') ?? d);
     const best = h.rushBest?.[rushKey(places.length)];
     return `<div class="box bounty rush"><div class="lbl">Boss Rush</div>`
       + `<div class="ttl">${places.length} bosses back to back, tier ${rushTier(places)}</div>`
-      + `<div class="tw"><div>${names.join(', ')}. A Spark and ${Math.round(RUSH_RUN.heal * 100)}% health between bosses, no Omens.${places.some((d) => DUNGEONS[d].style === 'group') ? ' Bots join you for the party boss.' : ''}</div></div>`
+      + `<div class="tw"><div>A Spark and ${Math.round(RUSH_RUN.heal * 100)}% health between bosses, no Omens.${places.some((d) => DUNGEONS[d].style === 'group') ? ' Bots join you for the party boss.' : ''}</div></div>`
       + `<div class="row2"><span>${best !== undefined ? `Your best <b>${clock(best)}</b>` : 'No best time yet'} · <span class="pay">+${RUSH_RUN.embersPerBoss} embers a boss</span></span>`
       + `<button class="sbtn gold" data-rush>Boss Rush</button></div></div>`;
   }
@@ -1649,10 +1650,10 @@ export class Hub {
     const twist = OMENS[b.twist];
     return `<div class="box bounty quick"><div class="lbl">Quick Delve</div>`
       + `<div class="ttl">${DUNGEONS[b.dungeon].name}, tier ${b.tier} · 4 fights and the boss</div>`
-      + `<div class="tw" title="${twist.tip}">${omenTile(b.twist, 30)}<div>Twist: <b>${twist.name}</b>. ${twist.text}</div></div>`
+      + `<div class="tw">${omenTile(b.twist, 30)}<div>Twist: <b>${twist.name}</b>. ${twist.text}</div></div>`
       + `<div class="row2">${paid ? `<span class="muted">Paid today.${best !== undefined ? ` Your best <b>${clock(best)}</b>.` : ''} Run it again to beat ${best !== undefined ? 'it' : 'your time'}.</span>` : `<span>First win today <span class="pay">+${bountyEmbers(b.tier)} embers</span></span>`}`
       + `<button class="sbtn gold" data-bounty>${paid ? 'Run again' : 'Quick Delve'}</button></div>`
-      + `<div class="hint">Same map and seed for everyone today. A win posts your time.</div>${this.bountyBoardHtml(day, b.tier)}</div>`;
+      + `${newcomer(h.runs ?? 0) ? '<div class="hint">Same map and seed for everyone today. A win posts your time.</div>' : ''}${this.bountyBoardHtml(day, b.tier)}</div>`;
   }
 
   /** Grit after losses in a row on the picked dungeon and tier. */
@@ -1751,14 +1752,14 @@ export class Hub {
     if (t < OMEN_FROM_TIER) return '';
     const rule = tierRuleAt(t);
     // Batch 14 fix 7e: the count is the Omens chip's (the world boss's included), and names the boss's when it adds one.
-    const adds = rule ? `<b>${rule.name}</b>: ${rule.text} ${rule.tip}` : OMEN_TIERS.includes(t) ? tierOmenWords(t, omenMakeup(t, omensFor(t, weekOf(Date.now())), this.bossOmen())) : '';
-    const kept = tierRules(t).filter((id) => id !== rule?.id).map((id) => TIER_RULES.find((r) => r.id === id)!.name);
-    return `<div class="hint tierrule">${adds ? `Tier ${t} adds ${adds}` : ''}${kept.length ? `${adds ? ' ' : ''}Also: ${kept.join(', ')}.` : ''}</div>`;
+    const adds = rule ? `<b>${rule.name}</b>: ${rule.text}` : OMEN_TIERS.includes(t) ? tierOmenWords(t, omenMakeup(t, omensFor(t, weekOf(Date.now())), this.bossOmen())) : '';
+    // The rules the lower tiers added stay on: the Omens sheet lists them.
+    return adds ? `<div class="hint tierrule">Tier ${t} adds ${adds}</div>` : '';
   }
 
   private omenRow(id: OmenId, cls = 'box omen'): string {
     const o = OMENS[id];
-    return `<div class="${cls}" title="${o.tip}">${omenTile(id)}<div><b>${o.name}</b><div>${o.text}</div></div></div>`;
+    return `<div class="${cls}">${omenTile(id)}<div><b>${o.name}</b><div>${o.text}</div></div></div>`;
   }
 
   /** The next delve's Heat (variety V4: one per delve) when it applies to the picked dungeon and tier; never on a hero's first delve. */
@@ -1783,7 +1784,7 @@ export class Hub {
       + sn.entries.filter((e) => e.kind === k).map((e) => {
         // Y6: a met entry carries its own glyph (the trait's badge, the event's mark, the Heat's glyph, a crown for a boss version).
         const ic = e.seen ? seenIcon(e.kind, e.id) : null;
-        return `<span class="seen-e ${e.seen ? 'met' : ''}" title="${e.seen ? e.tip : 'Not met yet'}"${ic ? ` style="--gc:${ic.color}"` : ''}>${ic ? pix(ic.px, 16) : e.seen ? '' : '<i aria-hidden="true">?</i>'}${e.name}</span>`;
+        return `<span class="seen-e ${e.seen ? 'met' : ''}" title="${e.seen ? e.tip : 'Not met yet'}"${e.seen ? '' : ' role="img" aria-label="Not met yet"'}${ic ? ` style="--gc:${ic.color}"` : ''}>${ic ? pix(ic.px, 16) : e.seen ? '' : '<i aria-hidden="true">?</i>'}${e.seen ? e.name : ''}</span>`;
       }).join('')
       + '</div>').join('');
     return `<div class="seen">${rows}</div>`
@@ -1813,7 +1814,7 @@ export class Hub {
       const o = OMENS[id];
       const has = carried.includes(id);
       const lit = has || on.includes(id);
-      return `<button type="button" class="box omen dare${!has && lit ? ' on' : ''}" ${has ? 'disabled' : `data-dare="${id}"`} aria-pressed="${lit}" title="${o.tip}">${omenTile(id)}`
+      return `<button type="button" class="box omen dare${!has && lit ? ' on' : ''}" ${has ? 'disabled' : `data-dare="${id}"`} aria-pressed="${lit}">${omenTile(id)}`
         // Clarity (kid tester 12 Dec): a bare On/Off read as a settings switch. The row now says what it is (a harder rule
         // for more loot), in one line (first sentence of the Omen's text), and the state names the deal: "Add +10% loot" / "Added".
         + `<div><b>${o.name}</b><div>${firstSentence(o.text)}</div></div><span class="dare-st">${has ? (id === boss && !omens.includes(id) ? 'World boss' : 'This week') : lit ? `Added<br>${loot}` : `Add<br>${loot}`}</span></button>`;
@@ -1839,7 +1840,9 @@ export class Hub {
   private omenSheet(omens: OmenId[]): string {
     const boss = this.bossOmen();
     const extra = boss && !omens.includes(boss) ? boss : undefined;
+    const kept = TIER_RULES.filter((r) => this.tier >= r.tier).map((r) => r.name);
     return `<div class="omens">${omens.map((o) => this.omenRow(o)).join('')}${extra ? this.omenRow(extra) : ''}</div>`
+      + (kept.length ? `<div class="hint">Also on at tier ${this.tier}: ${kept.join(', ')}.</div>` : '')
       + `<div class="hint">Each Omen adds loot. They change every week.${extra ? ` ${OMENS[extra].name} comes from the world boss and stays while it lives.` : ''}</div>`;
   }
 
@@ -2182,7 +2185,7 @@ export class Hub {
       // Batch 14 fix 7f (18 Dec panel: "Upgrade 6 / Temper 7" read as levels, "Temper" and "iLvl" unexplained): the first
       // item a hero opens says it lit, the costs first; after that the plain grey line.
       + (firstForge ? `<div class="hint firstSight">${amuletTemper(it) ? FIRST_SIGHT.forgeAmulet : FIRST_SIGHT.forge}</div>`
-        : `<div class="hint">Upgrade raises item level. ${amuletTemper(it) ? '' : 'Temper swaps the weakest bonus stat for a random other one. '}Salvage breaks spare gear into embers.</div>`);
+        : newcomer(h.runs ?? 0) ? `<div class="hint">Upgrade raises item level. ${amuletTemper(it) ? '' : 'Temper swaps the weakest bonus stat for a random other one. '}Salvage breaks spare gear into embers.</div>` : '');
     openSheet(SLOT_LABEL[it.slot], body, 'item');
     $('sheet').dataset.item = it.id;
     this.bindActs($('sheetBody'), (done, gone) => {

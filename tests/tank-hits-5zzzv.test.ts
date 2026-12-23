@@ -4,10 +4,9 @@ import { CLASS_IDS } from '../sim/content/classes';
 import type { ClassId } from '../sim/content/emberwright';
 import type { DungeonId } from '../sim/content/dungeon';
 import { mastery, TANK_HITS, type MasteryInput } from '../sim/mastery';
-import { hasHealer, myGuard, tankHitLine } from '../client/herowords';
-import { ForkWords } from '../client/forkwords';
+import { hasHealer, myGuard } from '../client/herowords';
 
-/** Batch 16 step 5zzzv (5zzzt panel, casual felled by Bellow Slam): the warning and the loss screen say what a tank can do. */
+/** Batch 16 step 5zzzv (5zzzt panel, casual felled by Bellow Slam): the loss screen says what a tank can do. */
 const BLOWS: [DungeonId, number, string, string, string, string][] = [
   ['hammerdeep', 6, 'ondrel', 'anvilfall', 'Anvilfall', 'anvilTarget'], ['pressworks', 10, 'oskel', 'stamp', 'Stamp', 'stampTarget'],
   ['ashvents', 9, 'ysmeret', 'bellowSlam', 'Bellow Slam', 'bellowTarget'], ['crucible', 8, 'grandmotherSlag', 'ladlePour', 'Ladle Pour', 'ladleTarget'],
@@ -57,22 +56,5 @@ describe('a big blow on whoever holds the boss', () => {
     expect(lesson(w)).toMatch(/^Red ground/);
     const say = mastery({ victory: false, player: { tells: 4, dodges: 4, hurtBy: { 'Cousin Fork': 90 }, hurtMoves: { 'Cousin Fork': { 'Bellow Slam': 80 } }, lastHurtBy: 'Cousin Fork' }, kick: true, fName: 'Shield Toss', guard: 'Anvil Skin', soaks: 0, soaksMade: 0, time: 90, place: 'X', tier: 9, timed: false } as MasteryInput).lesson;
     expect(say).toBe('Watch Cousin Fork, Bellow Slam most of all: save Anvil Skin for it.');
-  });
-  it('Bellow Slam speaks up again only when the guard is ready to press', () => {
-    const w = struck(BLOWS[2], 'bulwark', 4000), words = new ForkWords();
-    const ready = (on: boolean) => { w.player.heat = 100; w.player.gcd = 0; w.player.cds[2] = on ? 0 : 9; };
-    ready(false);
-    expect(words.line(w, 'Bellow Slam')).toBe("It's on you: stay near your healer. Save Anvil Skin for these");
-    expect(words.line(w, 'Bellow Slam')).toBe('');
-    ready(true);
-    expect(words.line(w, 'Bellow Slam')).toBe("It's on you: Anvil Skin now");
-    expect(words.line(w, 'Bellow Slam')).toBe("It's on you: Anvil Skin now");
-    (w as unknown as Inner).bellowTarget = 1;
-    expect(words.line(w, 'Bellow Slam')).toBe('');
-    Object.defineProperty(w, 'tauntCue', { value: true });
-    w.player.cds[3] = 0;
-    expect(tankHitLine(w, 1, 'her')).toMatch(/: Shield Toss takes her back$/);
-    w.player.cds[3] = 9; w.player.cds[1] = 0;
-    expect(tankHitLine(w, 1, 'her')).toMatch(/: Charge takes her back$/);
   });
 });

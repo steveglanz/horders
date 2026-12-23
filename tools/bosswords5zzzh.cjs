@@ -4,14 +4,13 @@
 //   names  three named hits within a second and three heals under the Long Night warning: never two hit names at once,
 //          never two heals of yours, neither on your figure, on each other or on the banner; the worst hit is named first
 //   (pain: since step 5zzzp the foe's frame says it, tools/herowords5zzzp.cjs)
-//   coal   the Long Night line says what your coal is and what widens it now (embers, Snuffers), whole, in 2 lines
 // Usage: npm run build && node tools/bosswords5zzzh.cjs [outDir]   (DIST=<dir> VIEWS=2d,3d SIZES=430x932,320x568 KINDS=...)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/bosswords5zzzh'); fs.mkdirSync(out, { recursive: true });
 const dist = path.resolve(process.env.DIST || 'dist');
 const VIEWS = (process.env.VIEWS || '2d,3d').split(','), SIZES = (process.env.SIZES || '430x932,320x568').split(',');
-const KINDS = (process.env.KINDS || 'names,coal').split(',');
+const KINDS = (process.env.KINDS || 'names').split(',');
 const SAVE = fs.readFileSync(path.join(__dirname, 'heroes/hero-t8.json'), 'utf8');
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.html': 'text/html' };
 const srv = http.createServer((q, r) => {
@@ -108,24 +107,6 @@ async function one(b, view, size) {
           return { frames, settled, mostNames, mostHeals, said, bad };
         }, v3);
         ok(r.settled > 10 && r.mostNames === 1 && r.mostHeals === 1 && !Object.keys(r.bad).length && r.said.join() === 'Cinder Mark!,Long Night!,Being Frozen!,Feather Cut!', `names: one hit name and one heal at a time, off the hero ${JSON.stringify(r)}`);
-      }
-      if (kind === 'coal') {
-        const r = await page.evaluate(async () => {
-          const T = window.__t, s = window.__ember.scene(), w = s.world, i = window.__put('nhevra', 10, -110, { hp: 1e6 }), out = {};
-          const say = async (k) => {
-            s.hud.clearBanner(); await T.wait(300); w.player.coal = 0.4;
-            s.handleEvents([{ type: 'castStart', index: i, id: 'longNight', name: 'Long Night' }]); await T.wait(400);
-            const e = document.getElementById('bannerSub'), z = document.createRange(); z.selectNodeContents(e);
-            const q = z.getBoundingClientRect(), b = document.getElementById('banner').getBoundingClientRect(), lh = parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.2;
-            out[k] = { says: e.textContent, lines: Math.round(q.height / lh), whole: q.left >= 0 && q.right <= innerWidth && q.right <= b.right + 1 && q.bottom <= b.bottom + 1 && e.scrollWidth <= e.clientWidth + 1 };
-            await window.__snap('coal-' + k);
-          };
-          await say('none');
-          window.__put('snuffer', 120, 60); await say('snuffer');
-          w.driftEmbers = [{ x: w.player.x + 150, y: w.player.y }]; await say('embers'); w.driftEmbers = [];
-          return out;
-        });
-        ok(Object.values(r).every((q) => /light round you/.test(q.says) && q.whole && q.lines <= 2) && /Kill Snuffers/.test(r.snuffer.says) && /over embers/.test(r.embers.says), `coal: the line says what your coal is and what widens it ${JSON.stringify(r)}`);
       }
     }
   } catch (e) { ok(false, e.message.split('\n').slice(0, 2).join(' ')); }

@@ -3,8 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { World, REVIVE_RADIUS } from '../sim/world';
 import { botInput, noRescueWhy, rescuerOf } from '../sim/bot';
-import { ForkWords } from '../client/forkwords';
-import { heroDown, phaseTitle } from '../client/downline';
+import { phaseTitle } from '../client/downline';
 
 type Inner = {
   use(i: number): void;
@@ -95,16 +94,6 @@ describe('a started pick-up is finished', () => {
 });
 
 describe('no orders to a downed hero', () => {
-  it("Cousin Fork's answers wait until you are up, and are not used up while you lie there", () => {
-    const { w } = party();
-    const words = new ForkWords();
-    expect(heroDown(w)).toBe(true);
-    expect(words.line(w, 'Split Flame', 'Step off your red mark')).toBe('');
-    w.heroData(0).player.hp = 50;
-    expect(heroDown(w)).toBe(false);
-    expect(words.line(w, 'Split Flame', 'Step off your red mark')).toBe('Step off your red mark');
-  });
-
   it('a phase banner keeps its title and is known by it', () => {
     expect(phaseTitle('Stage 2: Twofold')).toBe(true);
     expect(phaseTitle('Felled by Bellow Slam')).toBe(false);
