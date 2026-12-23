@@ -685,7 +685,7 @@ Files: project files horders/design/batch16-step5zzp/run20h/ (logs, reports, `st
 
 From the hour-10 save, 0 of 750 single wins made a new one, so it is a late-game thing.
 
-**Open for Steve: may a Treasure sit in a foreign slot at all? Recommended: yes, leave the rule as it is.**
+**Steve picked "Keep it" (23 Dec 2026): a Treasure may sit in a foreign slot, the rule stays as it is.** What was weighed:
 
 - **For keeping it.** It lets a hero wear two Treasures that normally share a slot (the Shawl on the chest and the Quilt as a ring), in 186 of the 600 wins above. That is a find worth having, past the point where most drops stop mattering. Stopping it would mean taking such pieces off heroes who wear them, or keeping old ones and refusing new ones, and Key fights were tuned with it in.
 - **Against.** The name doesn't match the slot: "Ice-Saw Mitts" as a ring reads like a mistake even when the line is right.
