@@ -37,10 +37,12 @@ import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
 import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, BOT_WALK_STEP, WAY_NONE, WayMemo, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
-import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, TANK_HITS, bigHitLine, burstLine } from './mastery';
+import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, LUNGE_BLOW, TANK_HITS, bigHitLine, burstLine } from './mastery';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
 export { KILNTRASH };
+/** Every foe's name, to tell a foe's mark from a hazard's or an Omen's (hurtPlayer). */
+const FOE_NAMES = new Set<string>(Object.values(ENEMIES).map((e) => e.name));
 export const TICK = 1 / 30;
 export const MINI_BOSS_AT = 240; // seconds
 export const BOSS_AT = 480; // seconds
@@ -958,6 +960,8 @@ export interface Player {
   healsGiven?: number;
   /** Batch 16 step 5zy: effective healing this hero gave other heroes this run (healAllies), for the end screen's share. */
   healDone?: number;
+  /** Batch 16 step 5zzzzf: party runs: the damage aimed at this hero over the run, before armour, shields and blocks (partyShare). */
+  faced?: number;
   /**
    * 1.0 CP2 mastery card (sim/mastery.ts): red blows aimed at this hero (it stood in the tell when it appeared, or when it
    * landed) and the ones it walked or rolled out of; casts it could have Kicked (a kick class with F open) that went off.
@@ -2468,12 +2472,13 @@ export class World {
   /** Co-op snapshot: hero `i`'s changing state. */
   /**
    * Batch 16 step 5zy (Steve's pick, 22 Dec 2026): each hero's damage this run and effective healing given to other
-   * heroes, by hero index, for the end screen's "Your share" line and party bars (docs/design/party-share.md).
+   * heroes (and the damage aimed at each, what a tank soaks), by hero index, for the end screen's "Your share" line and party bars (docs/design/party-share.md).
    */
-  partyShare(): { dmg: number[]; heal: number[] } {
+  partyShare(): { dmg: number[]; heal: number[]; soak: number[] } {
     const dmg = this.heroes.map((_, k) => (k === this.acting ? this.damageDealt : this.heroes[k].damageDealt));
     const heal = this.heroes.map((_, k) => this.heroPlayer(k).healDone ?? 0);
-    return { dmg, heal };
+    const soak = this.heroes.map((_, k) => this.heroPlayer(k).faced ?? 0);
+    return { dmg, heal, soak };
   }
 
   heroData(i: number): HeroSlotData {
@@ -6018,6 +6023,7 @@ export class World {
     // Swallowed: nothing outside can reach this hero (coalClock digests them).
     if ((this.player.swallowT ?? 0) > 0) return;
     const p = this.player;
+    if (this.heroes.length > 1 && amount > 0) p.faced = (p.faced ?? 0) + amount;
     // Parry (Bulwark, shield raised on E): a red tell timed just after the raise is turned aside; any other blow lands lighter.
     if (!unblockable && amount > 0 && this.shieldRaised) {
       const from = src >= 0 ? src : this.tellFrom;
@@ -6052,6 +6058,7 @@ export class World {
       if (k >= 0 && k !== this.acting && k < this.heroes.length && this.heroPlayer(k).hp > 0) {
         const moved = amount * SLAG_KIT.interposeShare;
         amount -= moved;
+        p.faced = Math.max(0, (p.faced ?? 0) - moved / (this.bossFightMult * this.harderHit)); // the Slagbinder's now
         const back = this.acting;
         this.use(k);
         // (Boil-over and the raid share are already in `moved`: the inner call would add them again.)
@@ -6209,7 +6216,8 @@ export class World {
     if (p.hp <= 0) this.fightDown = true;
     // Batch 16 step 5k: a big hit names its attack by the hero as it lands (client/GameScene.ts playerHurt). Step 5p:
     // so does damage that adds up (burstName).
-    const line = bigHitLine(hurtCause, hurtBlow, this.swinging);
+    // Step 5zzzzf: a mark drawn with no cast behind it (telegraphs pass their blow, '' for none) says it was a red mark.
+    const line = bigHitLine(hurtCause, hurtBlow, this.swinging, blow === '' && FOE_NAMES.has(hurtCause));
     // Step 5v: the blow that downs the hero names itself as it lands, whatever its size (the end screen and the down
     // banner already name it; the 20 Dec panel's veteran fell to an unnamed 3% Ground Pound).
     const single = amount >= p.maxHp * BIG_HIT_SHARE || p.hp <= 0 ? line : '';
@@ -8544,7 +8552,7 @@ export class World {
       if (e.named >= 0 && AFFIXES[e.affix] === 'Smoldering') {
         const age = this.time - e.spawnedAt;
         if (Math.floor(age / NAMED.smolderEvery) > Math.floor((age - dt) / NAMED.smolderEvery) && age > dt) {
-          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg, 'hit', -1, e.def.name);
+          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg, 'hit', -1, e.def.name, 'Smoldering fire');
         }
       }
       let speed = e.castId ? 0 : this.foeWalk(e) * this.foePace(e) * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
@@ -8864,7 +8872,7 @@ export class World {
     e.lungeT = FOE_AI.lungeEvery * (this.hasRule('restlessPacks') ? TIER_RULE_TUNING.lungeEvery : 1) * (0.75 + 0.5 * foeHash(i, 4 + Math.floor(this.time)));
     e.lungeW = FOE_AI.lungeWind;
     e.lungeA = datan2(p.y - e.y, p.x - e.x);
-    this.addTelegraph('cone', e.x, e.y, this.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i);
+    this.addTelegraph('cone', e.x, e.y, this.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i, undefined, LUNGE_BLOW);
     return { x: 0, y: 0 };
   }
 
@@ -8909,7 +8917,7 @@ export class World {
     e.lungeA = datan2(ay - e.y, ax - e.x);
     e.rushLen = len;
     const dmg = open ? FIRST_DELVE.boss.swipeDamage : e.def.damage * R.hit;
-    this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i);
+    this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i, undefined, BOSS_RUSH.names[e.kind]);
     this.events.push({ type: 'bossRush', index: i, name: BOSS_RUSH.names[e.kind] ?? 'Rush' });
     return { x: 0, y: 0 };
   }
@@ -11012,7 +11020,7 @@ export class World {
     if (e.named >= 0) {
       // A named elite (a rare spawn): its own loot from the rare table, and a Vengeful one bursts where it fell.
       this.dropLoot(e.x, e.y, 'rare');
-      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg, 'hit', -1, e.def.name);
+      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg, 'hit', -1, e.def.name, 'Vengeful burst');
       // Phase 14 X2 Brood: its pack comes out of it.
       if (AFFIXES[e.affix] === 'Brood') {
         const kind = BROOD_KIND[this.dungeonId] ?? 'cinderhound';
@@ -11101,7 +11109,7 @@ export class World {
 
   private addTelegraph(
     shape: 'circle' | 'cone', x: number, y: number, r: number, angle: number, arc: number, dur: number, dmg: number,
-    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1, cause?: string,
+    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1, cause?: string, blow?: string,
   ): Telegraph | undefined {
     const t = this.telegraphs.find((q) => !q.alive);
     if (!t) return undefined;
@@ -11112,7 +11120,7 @@ export class World {
     // (Dowager Bellows' Gust, the Glass Heir's beam, Aunt Ebb's Tide Lane all landed on it, tools/_p late-ring probe).
     // Half-room moves (arc of half a turn or more, Aunt Ebb's Flood) are placed anyway: they and the ring wait for each other.
     if (kind === 'hit' && arc < Math.PI && this.tgRingCovered(shape, x, y, r, angle, arc)) return undefined;
-    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, blow: kind === 'hit' ? this.blowFor(owner, cause) : '', echo: false, art: '', turn: -1 });
+    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, blow: kind === 'hit' ? blow || this.blowFor(owner, cause) : kind === 'bloom' ? 'Bloom' : '', echo: false, art: '', turn: -1 });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
       let m = 0;
@@ -13061,7 +13069,7 @@ export class World {
           this.flowTickT += OVERFLOW.tick;
           const back = this.acting;
           this.eachHero(() => {
-            if (dist2(this.player.x, this.player.y, e.x, e.y) > sq(OVERFLOW.safeR)) this.hurtPlayer(this.player.maxHp * OVERFLOW.burn, i, true);
+            if (dist2(this.player.x, this.player.y, e.x, e.y) > sq(OVERFLOW.safeR)) this.hurtPlayer(this.player.maxHp * OVERFLOW.burn, i, true, undefined, 'Rising slag');
           });
           this.use(back);
         }
@@ -13100,7 +13108,7 @@ export class World {
         const brim = move === 'brim';
         this.eachHero(() => {
           const share = brim ? (this.onIsland(this.player.x, this.player.y) ? 0 : BRIM.heat) : move === 'flow' ? OVERFLOW.heat : SLAG.heat;
-          if (share > 0) this.hurtPlayer(this.player.maxHp * share, i, true);
+          if (share > 0) this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Rising slag');
         });
         this.use(at);
       }
@@ -13203,7 +13211,7 @@ export class World {
         this.officeT += REGENT.officeEvery;
         this.officePulses++;
         const share = REGENT.officeDamage * (1 + REGENT.officeGrow * (this.officePulses - 1));
-        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true));
+        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Abdication'));
         this.events.push({ type: 'officePulse', n: this.officePulses });
       }
     }
@@ -13308,7 +13316,7 @@ export class World {
         // It bursts: on a fallen holder, or when time runs out.
         this.regentDecree.splice(n, 1);
         const share = REGENT.decreeBurst;
-        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, boss, true));
+        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, boss, true, undefined, 'Decree'));
         this.events.push({ type: 'decreeBurst', hero: d.hero });
         continue;
       }
@@ -13321,7 +13329,7 @@ export class World {
         const near = k !== d.hero && dist2(q.x, q.y, h.x, h.y) <= REGENT.scorchRadius * REGENT.scorchRadius;
         if (k !== d.hero && !near) continue;
         this.use(k);
-        this.hurtPlayer(this.player.maxHp * (k === d.hero ? REGENT.decreeTick : REGENT.scorchTick) * burn * dt, boss, true);
+        this.hurtPlayer(this.player.maxHp * (k === d.hero ? REGENT.decreeTick : REGENT.scorchTick) * burn * dt, boss, true, undefined, 'Decree');
       }
       if (d.held < REGENT.settle) continue;
       // Pass it on: touch an ally who can take it.
@@ -13376,7 +13384,7 @@ export class World {
         this.meltPulses++;
         const share = COLO.meltDamage * (1 + COLO.meltGrow * (this.meltPulses - 1));
         const at = this.acting;
-        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true));
+        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Meltdown'));
         this.use(at);
         this.events.push({ type: 'meltPulse', n: this.meltPulses });
       }
@@ -13396,7 +13404,7 @@ export class World {
           if (d > e.def.radius + MILL.range + PLAYER_RADIUS) continue;
           if (Math.abs(angleDiff(datan2(q.y - e.y, q.x - e.x), this.colFacing)) > MILL.arc) continue;
           this.use(k);
-          this.hurtPlayer(q.maxHp * MILL.damage, i, true);
+          this.hurtPlayer(q.maxHp * MILL.damage, i, true, undefined, 'Millstone');
         }
         this.use(at);
       }
@@ -13641,7 +13649,7 @@ export class World {
           }
           if (bite && d <= mouth + PLAYER_RADIUS) {
             this.use(k);
-            this.hurtPlayer(q.maxHp * INHALE.damage, i, true);
+            this.hurtPlayer(q.maxHp * INHALE.damage, i, true, undefined, 'Inhale');
             this.events.push({ type: 'slam', x: q.x, y: q.y, r: 40 });
           }
         }
@@ -13788,7 +13796,7 @@ export class World {
           for (let k = 0; k < this.heroes.length; k++) {
             this.use(k);
             const p = this.player;
-            if (p.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= sq(ONDRELV2.r + PLAYER_RADIUS * 0.5)) this.hurtPlayer(p.maxHp * ONDRELV2.burn, i, true);
+            if (p.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= sq(ONDRELV2.r + PLAYER_RADIUS * 0.5)) this.hurtPlayer(p.maxHp * ONDRELV2.burn, i, true, undefined, 'Burning slag');
           }
         }
       } else if ((a.glow -= dt) <= 0) a.glow = -1;
@@ -13955,7 +13963,7 @@ export class World {
         // It lands ringing: every hero loses a share of health, like a lighter Choir.
         const at = this.acting;
         const ring = HOMEWARD.ring + ONDREL.choirGrow * (this.choirN - 1);
-        if (ring > 0) this.eachHero(() => this.hurtPlayer(this.player.maxHp * ring, i, true));
+        if (ring > 0) this.eachHero(() => this.hurtPlayer(this.player.maxHp * ring, i, true, undefined, 'Homeward Hammer'));
         this.use(at);
         const d = Math.max(1, dhypot(e.x - this.homeX, e.y - this.homeY));
         const ang = datan2(e.y - this.homeY, e.x - this.homeX);
@@ -13983,7 +13991,7 @@ export class World {
         }
         const share = (IRONLOAD.share + IRONLOAD.grow * this.choirN) / Math.max(1, near.length);
         this.choirN++;
-        for (const k of near) { this.use(k); this.hurtPlayer(this.player.maxHp * share, i, true); }
+        for (const k of near) { this.use(k); this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Ironload'); }
         this.use(at);
         this.events.push({ type: 'slam', x: m.x, y: m.y, r: IRONLOAD.radius });
         this.loadHero = -1;
@@ -14366,7 +14374,7 @@ export class World {
     const owner = this.enemies[t.owner];
     if (!owner?.alive) return;
     const before = this.telegraphs.find((q) => !q.alive);
-    this.addTelegraph('circle', t.x, t.y, t.r, 0, 0, OMEN_TUNING.twiceDelay, t.dmg * OMEN_TUNING.twiceDamage, 'hit', t.owner, owner.def.name);
+    this.addTelegraph('circle', t.x, t.y, t.r, 0, 0, OMEN_TUNING.twiceDelay, t.dmg * OMEN_TUNING.twiceDamage, 'hit', t.owner, owner.def.name, t.blow);
     if (before?.alive) before.echo = true;
   }
 
@@ -14494,8 +14502,8 @@ export class World {
           const boss = this.bossIndex;
           if (took.length >= TITHE.need) {
             const share = TITHE.cost / took.length;
-            for (const k of took) { this.use(k); this.hurtPlayer(this.player.maxHp * share, boss, true); }
-          } else this.eachHero(() => this.hurtPlayer(this.player.maxHp * TITHE.miss, boss, true));
+            for (const k of took) { this.use(k); this.hurtPlayer(this.player.maxHp * share, boss, true, undefined, 'Tithe'); }
+          } else this.eachHero(() => this.hurtPlayer(this.player.maxHp * TITHE.miss, boss, true, undefined, 'Tithe'));
           this.use(0);
           this.events.push({ type: 'tithe', ok: took.length >= TITHE.need, n: took.length });
           continue;

@@ -95,3 +95,24 @@ export function offButtons(m: { x: number; y: number; hw: number; hh: number }, 
   if (x - m.hw >= left && !taken.some((q) => overlaps(at(x, m.y), q))) return { x, y: m.y };
   return { x: m.x, y: bar.t - gap - m.hh };
 }
+
+/** Step 5zzzzf: the furthest (px) a sign hangs from its own thing; further, it is left off. */
+export const SIGN_STRAY = 110;
+
+/**
+ * Batch 16 step 5zzzzf (5zzzzb panel: the Sealed Jar's odds over the Heat bar at 320, under the way-on arrow at 430): how far
+ * up or down (px) a sign goes to stand clear of `taken` (the buttons, the arrow, a banner), and of your hero too when there is room.
+ * `was`: where it went last frame, kept while that is still clear and the new spot is a jump away, so it doesn't hop as the
+ * arrow turns. Undefined: no clear spot near enough, so it is left off.
+ */
+export function signLift(m: Box, taken: readonly Box[], hero: Box | undefined, top: number, bottom: number, was: number): number | undefined {
+  const at = (d: number, by = 0): Box => ({ l: m.l, r: m.r, t: m.t + d - by, b: m.b + d + by });
+  if (!taken.some((q) => overlaps(at(0, was ? 6 : 0), q))) return 0;
+  const all = hero ? [...taken, hero] : taken;
+  const mid = (m.t + m.b) / 2, h = m.b - m.t;
+  // (From a hair inside, so a sign only touching something looks for its next spot too.)
+  const near = (q: readonly Box[]): number | undefined => { const y = clearY(m, q, top, bottom, 4); return y === undefined || Math.abs(y - mid) > SIGN_STRAY ? undefined : y - mid; };
+  const free = near(all);
+  if (was && (free === undefined || Math.abs(free - was) > h / 2) && Math.abs(was) <= SIGN_STRAY && m.t + was >= top && m.b + was <= bottom && !all.some((q) => overlaps(at(was), q))) return was;
+  return free ?? near(taken);
+}

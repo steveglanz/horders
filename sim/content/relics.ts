@@ -36,7 +36,7 @@ export const RELICS: Record<RelicId, RelicDef> = {
   fireBrick: { id: 'fireBrick', name: 'Fire Brick', text: 'Standing still, you take 30% less damage. Moving, you take 15% more.' },
   slipGlaze: { id: 'slipGlaze', name: 'Slip Glaze', text: 'Your dodge roll comes back twice as fast, but each roll costs 4% of your health.' },
   warmingPan: { id: 'warmingPan', name: 'Warming Pan', text: 'Your hits mend you for 4% of the damage they deal. All other healing on you is halved.' },
-  deepPocket: { id: 'deepPocket', name: 'Deep Pocket', text: 'Win, and you carry home 50% more embers. Fall, and you carry home none.' },
+  deepPocket: { id: 'deepPocket', name: 'Deep Pocket', text: 'Win, and your fights pay 50% more embers. Fall, and they pay none.' },
   wetRag: { id: 'wetRag', name: 'Wet Rag', text: 'Your blue F ability comes back twice as fast. Your other abilities come back 15% slower.' },
   sandGlass: { id: 'sandGlass', name: 'Sand Glass', text: 'The boss starts hitting harder 30 s later, but its hits on you are 15% stronger until then.', needsBoil: true },
   thinWall: { id: 'thinWall', name: 'Thin Wall', text: 'Below half health, you hit 30% harder. Above half, you hit 10% softer.' },
