@@ -22,6 +22,7 @@ import { wipeSave } from '../sim/savewipe';
 import { CHEST_A } from '../sim/content/chests';
 import { craftRank } from '../sim/content/craft';
 import { BOSS_SHARE, bossShare, altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { steerKeyFx } from '../sim/keyfx';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -649,6 +650,8 @@ function runEnded(w: World): void {
       boss: key ? m?.standingFrame?.(key) ?? null : null,
       heroArt: m?.standingFrame?.(`hero:${w.cls}`) ?? null,
       onOpen: (p) => audio.chestOpened(p.rarity),
+      // Batch 16 step 5zzzzl: the won Key goes to another of the effects it offered.
+      onSteer: (id) => { if (rewards?.keySteer && steerKeyFx(hero, rewards.keySteer, id)) { save(); hub.render(); hud.steered(rewards.keySteer); } },
       still: display.shake === 'off',
       // The loot design's chest (sim/content/chests.ts, PR #1486): wooden, iron, gilded or hoard.
       look: rewards?.chest?.kind,

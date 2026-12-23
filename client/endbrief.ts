@@ -93,7 +93,7 @@ export interface EndBriefInput {
   best?: string;
   /** Batch 10 step 3: this win reached the Court's First Seal ("Tier 7 is sealed."). */
   seal?: boolean;
-  /** Batch 16 step 5zzp: the effect a won Key put on a worn piece (sim/progressline.ts keyFxFindLine). */
+  /** Batch 16 step 5zzp: the effect a won Key went to (sim/progressline.ts steerLine). */
   effect?: string;
   /** Batch 8 step 4: past the caps, a win's one progress line (sim/progressline.ts pastCapsLine). */
   progress?: string;
