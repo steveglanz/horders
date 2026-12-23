@@ -27,8 +27,7 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, lazy, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
-import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
-import { UNCLE_KIT } from './kitbosses';
+import { KIT_NO_RIM } from './kit';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [STEEL, WHET] = ACCENTS.hammerdeep;
@@ -208,10 +207,10 @@ function uncle(P, o = {}) {
   hot(P, hx + 2, hy - 1, FI[4]); hot(P, hx + 8, hy - 1, FI[4]);
   hot(P, hx + 2, hy, glow > 0 ? FI[4] : FI[3]); hot(P, hx + 8, hy, glow > 0 ? FI[4] : FI[3]);
   ball(P, hx + 8, hy + 3, 2.4, 2, CLAY, 2); // the nose
-  // The moustache: two swept bunches of clay, ends curled up.
+  // The moustache: two swept bunches of soot-black bristle, ends curled up (clay on clay, it vanished at phone size).
   for (const [dx, dir] of [[3, -1], [10, 1]]) {
-    ball(P, hx + dx, hy + 6, 3.6, 1.8, [SO[2], SO[3], CL[0], CL[1]], 0);
-    px1(P, hx + dx + dir * 4, hy + 5, CL[0]); px1(P, hx + dx + dir * 5, hy + 4, CL[1]);
+    ball(P, hx + dx, hy + 6, 4.2, 2.2, [SO[1], SO[2], SO[3], SO[4]], 0);
+    line(P, hx + dx + dir * 4, hy + 5, hx + dx + dir * 6, hy + 3, SO[3]); px1(P, hx + dx + dir * 5, hy + 5, SO[2]);
   }
   if (o.grin) { // roaring: mouth wide, fire inside
     P.r(hx + 3, hy + 8, 8, 3, SO[0]); hot(P, hx + 6, hy + 9, FI[3]); hot(P, hx + 7, hy + 9, FI[4]);
@@ -260,8 +259,9 @@ export function uncleSets() {
   m.wind = make({ pose: 'up', glow: 2, by: -1, grin: 1, swing: -1 });
   // The cast going off: the sledge swept round low in front of him, sparks off the arc.
   m.atk = make({ pose: 'sweep', glow: 1, by: 1, feet: [0, 1], grin: 1, swing: 1 });
-  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
-  kitAll(m, UNCLE_KIT, KIT_FOE_K); KIT_NO_RIM.add('ondrel');
+  // Batch 17 row 11a (docs/art/stock-bosses/): the free sprite that covered these frames (a horned bull-man) read as a stock
+  // creature, so it no longer does. No glow rim, as the sprite had (KIT_NO_RIM). Hit and idle frames: framefill.ts.
+  KIT_NO_RIM.add('ondrel');
   _sets = { ondrel: m };
   return _sets;
 }

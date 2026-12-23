@@ -25,17 +25,16 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, lazy, ball, post, px1, tone } from './art';
 import { poly, line, glazeTop } from './foes48';
-import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
-import { MAELRA_KIT } from './kitbosses';
+import { KIT_NO_RIM } from './kit';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [VERDIGRIS, FDRUST] = ACCENTS.foundry;
 const [ASHGREY] = ACCENTS.kiln;
 const BONE = HE[1];
 /** Her bellows leather: soaked rust, dark in the folds. */
-const LEATH = [SO[0], SO[1], SO[2], CL[0], FDRUST, CL[1]];
+const LEATH = [SO[1], SO[2], SO[3], FDRUST, CL[1], CL[2]];
 /** Her clay face (the Court's clay, wet so a step darker than the Kiln Mother's). */
-const CLAY = [SO[2], SO[3], SO[4], CL[0], CL[1]];
+const CLAY = [SO[3], SO[4], CL[0], CL[1], CL[2]];
 /** The soaked black hood. */
 const HOOD = [SO[0], SO[1], SO[2], SO[3], SO[4]];
 /** The lace frill and cap (house-proud, even drowned). */
@@ -65,8 +64,8 @@ function puff(P, x, y, s) {
 
 /* ---------- Dowager Bellows ---------- */
 /** Canvas: room on the right for the nozzle's blast and above for her raised arms. */
-const MA = { W: 110, H: 98, ox: 3, oy: 4 };
-const CX = 44, BASE = 84;
+const MA = { W: 118, H: 118, ox: 5, oy: 6 };
+const CX = 46, BASE = 102;
 /**
  * o: top (y of the yoke: higher = bellows open), sx (sway), lean (head and arms, px), arms 'grip' | 'up' | 'down',
  * blow 0-2 (steam out of the nozzle), glow 0-2 (fire in her eyes and the nozzle), hp (head steam phase 0-3),
@@ -79,13 +78,13 @@ function dowager(P, o = {}) {
 
   // The anchor chain dragging behind her off the base board, link by link down to the floor.
   for (let k = 0; k < 6; k++) {
-    const lx = bx - 27 - k * 3 + (k > 2 ? chain : 0), ly = BASE - 1 + Math.min(k, 3) + (k > 3 ? 1 : 0);
+    const lx = bx - 31 - k * 3 + (k > 2 ? chain : 0), ly = BASE - 1 + Math.min(k, 3) + (k > 3 ? 1 : 0);
     if (k % 2) { P.r(lx - 1, ly, 3, 1, IRON[2]); px1(P, lx, ly, IRON[0]); }
     else { P.r(lx - 1, ly - 1, 3, 3, IRON[1]); px1(P, lx, ly, IRON[0]); px1(P, lx - 1, ly - 1, IRON[3]); }
   }
   // A last fluke of the anchor on the floor behind her.
-  poly(P, [[bx - 47 + chain, BASE + 2], [bx - 41 + chain, BASE + 2], [bx - 44 + chain, BASE - 3]], IRON[1]);
-  px1(P, bx - 44 + chain, BASE - 3, IRON[3]);
+  poly(P, [[bx - 50 + chain, BASE + 2], [bx - 44 + chain, BASE + 2], [bx - 47 + chain, BASE - 3]], IRON[1]);
+  px1(P, bx - 47 + chain, BASE - 3, IRON[3]);
 
   // The far arm (behind the body): her left, grabbing the yoke or hauling it up.
   const yokeL = [bx - 27 + lean, top], yokeR = [bx + 27 + lean, top];
@@ -97,10 +96,10 @@ function dowager(P, o = {}) {
   ball(P, handL[0], handL[1], 3.2, 3, IRON, 0);
 
   // The pleats: soaked rust leather between the yoke and the base board, bulging between the folds, widest low.
-  const n = 5, span = BASE - top;
+  const n = 6, span = BASE - top;
   for (let y = top + 1; y < BASE; y++) {
     const t = (y - top) / span, k = Math.min(n - 1, Math.floor(t * n)), f = t * n - k; // which pleat, and where in it
-    const hw = 21 + 6 * t + 2.6 * Math.sin(Math.PI * f) + (k === n - 1 ? 1 : 0);
+    const hw = 22 + 9 * t + 2.6 * Math.sin(Math.PI * f) + (k === n - 1 ? 1 : 0);
     const ny = -Math.cos(Math.PI * f) * 0.85; // each pleat faces up at its top, down at its bottom
     const fold = f < 0.13; // the valley between two pleats
     for (let x = Math.floor(bx - hw); x <= Math.ceil(bx + hw); x++) {
@@ -120,12 +119,12 @@ function dowager(P, o = {}) {
   });
 
   // The base board: a slab of iron-bound oak she drags along, puddling.
-  P.r(bx - 29, BASE, 58, 4, IRON[1]); P.r(bx - 29, BASE, 58, 1, IRON[3]); P.r(bx - 29, BASE + 3, 58, 1, SO[1]);
-  [-24, -8, 8, 24].forEach((dx) => { px1(P, bx + dx, BASE + 1, BRASS[2]); px1(P, bx + dx, BASE + 2, BRASS[0]); });
+  P.r(bx - 33, BASE, 66, 4, IRON[1]); P.r(bx - 33, BASE, 66, 1, IRON[3]); P.r(bx - 33, BASE + 3, 66, 1, SO[1]);
+  [-28, -10, 10, 28].forEach((dx) => { px1(P, bx + dx, BASE + 1, BRASS[2]); px1(P, bx + dx, BASE + 2, BRASS[0]); });
   [[-20, 1], [-6, 2], [12, 1], [25, 2]].forEach(([dx, w]) => P.r(bx + dx, BASE + 4, w + 2, 1, WATER[0])); // the puddle's edge
 
   // The nozzle: brass, out of her front like a snout, its mouth burning. Lower when she's crushed shut.
-  const ny0 = Math.round(top + span * 0.42), nx0 = bx + 22;
+  const ny0 = Math.round(top + span * 0.42), nx0 = bx + 24;
   const tipX = nx0 + 16, tipY = ny0 + 3;
   for (let i = 0; i <= 16; i++) {
     const x = nx0 + i, y = ny0 + Math.round(i * 3 / 16), r = 4.4 - i * 0.16;
@@ -168,38 +167,44 @@ function dowager(P, o = {}) {
     px1(P, x, y, i % 3 ? LACE[2] : LACE[3]); px1(P, x, y + 1, SO[2]); if (i % 2) px1(P, x + 1, y, LACE[1]);
   });
 
-  // Head: a clay dowager's face in a soaked black hood, a lace frill round it, kelp hanging off the hood.
-  const hx = bx + 4 + lean, hy = top - 15;
-  ball(P, hx - 1, hy + 1, 13, 13, HOOD, 0); // the hood's bulk behind and over
-  poly(P, [[hx - 14, hy + 2], [hx - 6, hy - 16], [hx + 4, hy - 12], [hx + 7, hy - 5]], (x, y) => tone(HOOD, (x - hx) / 12, (y - hy) / 12, 0.6)); // its peak, flopped back
-  ball(P, hx + 3, hy + 2, 9, 9.5, CLAY, 1); // the face, drowned grey-clay
-  glazeTop(P, hx + 3, hy + 2, 9, 9.5, 5, HOOD, 3); // the hood's brim over the brow
-  // The lace frill: a scalloped bone-white edge round the face.
-  for (let y = hy - 12; y <= hy + 14; y++) for (let x = hx - 9; x <= hx + 14; x++) {
-    const d = Math.hypot((x + 0.5 - hx - 3) / 10.5, (y + 0.5 - hy - 2) / 11), a = Math.atan2(y + 0.5 - hy - 2, x + 0.5 - hx - 3);
-    if (d > 0.86 && d <= 1 && a > -2.5 && a < 1.3) px1(P, x, y, (x + y) % 3 === 0 ? LACE[1] : d > 0.94 ? LACE[2] : LACE[3]);
+  // Head: a clay dowager's face, broad and jowly, in a soaked black hood over a white lace mob cap, kelp hanging off it.
+  const hx = bx + 3 + lean, hy = top - 17;
+  poly(P, [[hx - 17, hy + 4], [hx - 11, hy - 19], [hx - 2, hy - 17], [hx + 6, hy - 9]], (x, y) => tone(HOOD, (x - hx) / 14, (y - hy) / 14, 0.6)); // the hood's peak, flopped back
+  ball(P, hx - 1, hy + 1, 16, 16, HOOD, 0); // its bulk behind and over
+  // The cap's frill: a scalloped ring of lace standing proud round the face, lit from the top left.
+  for (let y = hy - 14; y <= hy + 16; y++) for (let x = hx - 12; x <= hx + 18; x++) {
+    const dx = x + 0.5 - hx - 3, dy = y + 0.5 - hy - 2, a = Math.atan2(dy, dx), sc = Math.sin(a * 11);
+    const d = Math.hypot(dx / 13.2, dy / 13.4);
+    if (d <= 0.76 || d > 0.95 + 0.06 * sc || (a > 0.95 && a < 2.2)) continue; // open under her chin
+    px1(P, x, y, d < 0.8 ? LACE[0] : sc < -0.55 ? LACE[1] : dx + dy > 9 ? LACE[2] : d > 0.9 && sc < 0.2 ? LACE[2] : LACE[3]);
   }
+  ball(P, hx + 3, hy + 3, 10, 10.5, CLAY, 1); // the face
+  ball(P, hx + 5, hy + 11, 7, 4, CLAY, 0); // her jowls
+  // Grey hair scraped flat under the cap.
+  for (let x = hx - 4; x <= hx + 10; x++) { const y = hy - 7 + Math.round(Math.pow((x - hx - 3) / 5, 2) * 0.8); px1(P, x, y, x % 3 ? ASHGREY : SO[4]); px1(P, x, y + 1, x % 3 ? SO[4] : SO[3]); }
   // Kelp hanging off the hood down over the yoke.
-  [[-9, 6, 12, -1], [-6, 8, 10, 1], [8, 7, 9, 1], [-11, 3, 14, -2]].forEach(([dx, dy, len, sw]) => {
+  [[-12, 7, 13, -1], [-9, 10, 11, 1], [-14, 3, 15, -2]].forEach(([dx, dy, len, sw]) => {
     for (let i = 0; i < len; i++) px1(P, hx + dx + Math.round(Math.sin(i * 0.6 + hp) * 0.8 + sw * i / len), hy + dy + i, KELP[i % 3 === 0 ? 2 : 1]);
   });
   // Eyes: forge fire in sunken sockets, brows pinched down in a glare (a very bad Temper).
-  P.r(hx + 1, hy - 1, 4, 3, SO[0]); P.r(hx + 7, hy - 1, 4, 3, SO[0]);
-  [[2, 0], [3, 0], [8, 0], [9, 0]].forEach(([dx, dy]) => hot(P, hx + dx, hy + dy, FI[4]));
-  [[2, 1], [3, 1], [8, 1], [9, 1]].forEach(([dx, dy]) => hot(P, hx + dx, hy + dy, glow > 0 ? FI[4] : FI[3]));
-  line(P, hx, hy - 3, hx + 5, hy - 1, SO[0]); line(P, hx + 11, hy - 3, hx + 7, hy - 1, SO[0]);
-  px1(P, hx + 11, hy + 3, CL[3]); px1(P, hx + 11, hy + 4, CL[3]); px1(P, hx + 12, hy + 4, CL[2]); // a sharp nose
-  // A put-upon scowl turned down at the corners, wide with needle teeth (drowned, and in a very bad Temper); wider in a hiss when she blasts.
-  const mw = blow > 1 ? 8 : 7, mo = blow > 1 ? 3 : 2;
-  P.r(hx + 3, hy + 5, mw, mo, SO[0]); px1(P, hx + 2, hy + 6, SO[0]); px1(P, hx + 3 + mw, hy + 6, SO[0]); px1(P, hx + 2, hy + 7, SO[0]); px1(P, hx + 3 + mw, hy + 7, SO[0]);
-  for (let i = 0; i < mw; i += 2) { px1(P, hx + 3 + i, hy + 5, BONE); px1(P, hx + 4 + i, hy + 4 + mo, LACE[2]); }
-  if (blow > 1) hot(P, hx + 6, hy + 6, FI[2]);
-  // Hollow cheeks under the hood's shadow.
-  [[0, 2], [0, 3], [1, 4], [11, 2], [11, 3]].forEach(([dx, dy]) => px1(P, hx + dx, hy + dy, SO[2]));
-  px1(P, hx + 1, hy + 5, CL[0]); px1(P, hx + 1, hy + 6, CL[0]); // a jowl line
+  P.r(hx, hy, 5, 4, SO[1]); P.r(hx + 8, hy, 5, 4, SO[1]);
+  [[1, 1], [2, 1], [3, 1], [9, 1], [10, 1], [11, 1]].forEach(([dx, dy]) => hot(P, hx + dx, hy + dy, FI[4]));
+  [[2, 2], [3, 2], [9, 2], [10, 2]].forEach(([dx, dy]) => hot(P, hx + dx, hy + dy, glow > 0 ? FI[4] : FI[3]));
+  for (const k of [0, 1]) { line(P, hx - 1, hy - 3 + k, hx + 5, hy + k, SO[1]); line(P, hx + 13, hy - 3 + k, hx + 8, hy + k, SO[1]); }
+  px1(P, hx + 1, hy + 4, CL[0]); px1(P, hx + 2, hy + 5, CL[0]); px1(P, hx + 10, hy + 5, CL[0]); // the bags under them
+  // A sharp nose she looks down.
+  P.r(hx + 6, hy + 1, 2, 5, CL[2]); P.r(hx + 6, hy + 5, 4, 2, CL[2]); P.r(hx + 6, hy + 1, 1, 4, CL[3]); px1(P, hx + 9, hy + 5, CL[3]); P.r(hx + 6, hy + 7, 4, 1, CL[0]);
+  // A put-upon mouth, turned right down at the corners; open in a hiss, fire inside, when she blasts.
+  if (blow > 1) {
+    P.r(hx + 3, hy + 9, 9, 4, SO[0]); P.r(hx + 4, hy + 13, 7, 1, SO[0]); [3, 5, 8, 11].forEach((dx) => px1(P, hx + dx, hy + 9, BONE)); P.r(hx + 6, hy + 11, 4, 1, SO[0]);
+    hot(P, hx + 6, hy + 12, FI[2]); hot(P, hx + 7, hy + 12, FI[3]); hot(P, hx + 8, hy + 12, FI[2]);
+  } else {
+    P.r(hx + 4, hy + 9, 7, 1, SO[0]); P.r(hx + 3, hy + 10, 2, 1, SO[0]); P.r(hx + 10, hy + 10, 2, 1, SO[0]); px1(P, hx + 2, hy + 11, SO[0]); px1(P, hx + 12, hy + 11, SO[0]);
+    P.r(hx + 5, hy + 10, 5, 1, CL[0]); P.r(hx + 5, hy + 12, 5, 1, CL[0]);
+  }
   // Water running off her chin; steam coming off her head (her Temper).
-  px1(P, hx + 5, hy + 10 + (drip % 2), WATER[2]);
-  [[-3, -14], [2, -16], [-6, -17], [0, -20], [4, -19]].forEach(([dx, dy], i) => { if ((i + hp) % 3 !== 0) puff(P, hx + dx + ((i + hp) % 2), hy + dy - (hp % 2), i === 3 ? 1 : 0); });
+  px1(P, hx + 6, hy + 15 + (drip % 2), WATER[2]);
+  [[-3, -19], [2, -20], [-7, -21], [0, -24], [5, -22]].forEach(([dx, dy], i) => { if ((i + hp) % 3 !== 0) puff(P, hx + dx + ((i + hp) % 2), hy + dy - (hp % 2), i === 3 ? 1 : 0); });
 
   // The near arm (in front): her right, from the shoulder to the yoke's end or up over her head.
   const shR = [bx + 22 + lean, top - 5];
@@ -226,14 +231,15 @@ export function maelraSets() {
   const m = {};
   // Dragging along she pumps herself: the pleats squeeze (yoke drops), puff, open again; the chain swings.
   [0, 1, 2, 3].forEach((k) => {
-    m[k] = make({ top: [44, 47, 50, 47][k], sx: [0, 1, 0, -1][k], blow: k === 2 ? 1 : 0, hp: k, drip: k, chain: [0, 1, 0, -1][k] });
+    m[k] = make({ top: [47, 50, 53, 50][k], sx: [0, 1, 0, -1][k], blow: k === 2 ? 1 : 0, hp: k, drip: k, chain: [0, 1, 0, -1][k] });
   });
   // Undertow (her cast): both arms haul the bellows wide open, drawing in, the forge in her glaring brighter.
-  m.wind = make({ top: 38, lean: -2, arms: 'up', glow: 2, hp: 1, drip: 1 });
+  m.wind = make({ top: 42, lean: -2, arms: 'up', glow: 2, hp: 1, drip: 1 });
   // A move going off: the bellows crushed shut under both fists, a blast of steam out of the nozzle.
-  m.atk = make({ top: 54, lean: 2, sx: 1, arms: 'down', blow: 2, glow: 1, hp: 2, drip: 3, chain: 1 });
-  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
-  kitAll(m, MAELRA_KIT, KIT_FOE_K); KIT_NO_RIM.add('maelra');
+  m.atk = make({ top: 62, lean: 2, sx: 1, arms: 'down', blow: 2, glow: 1, hp: 2, drip: 3, chain: 1 });
+  // Batch 17 row 11a (docs/art/stock-bosses/): the free sprite that covered these frames (a fish-man with tentacles) read as a stock
+  // creature, so it no longer does. No glow rim, as the sprite had (KIT_NO_RIM). Hit and idle frames: framefill.ts.
+  KIT_NO_RIM.add('maelra');
   _sets = { maelra: m };
   return _sets;
 }
