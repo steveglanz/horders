@@ -4,7 +4,7 @@
  * for rank 1, 2 and 3. A hero has each effect once and a piece holds one, never a ring (it rolls its own). Effects don't
  * stack: the best number a hero wears counts (loadoutFrom), so one the ring already gives at full is not found.
  * An effect belongs to its slot: put another piece on and it moves over (homeFx), so it never makes new loot worse and
- * item scores leave it out. See docs/design/loot-chase.md section 28.
+ * item scores leave it out. See docs/design/loot-chase.md section 29.
  */
 import { Rng } from './rng';
 import { equippedItems, keyLevelOf, type HeroProfile, type RunSummaryKey } from './hero';
