@@ -97,7 +97,7 @@ describe('win screen chest (hand-crafted UI step 1)', () => {
     expect(p.up).toBe('Better than your worn helm: iLvl 40 to 45');
     expect(p.wear).toBe(1);
     expect(p.wearSlot).toBeUndefined();
-    expect(moreLine(p)).toBe('From the chest: Piece c1 (Rare chest piece)');
+    expect(moreLine(p)).toBe('From the chest: Piece c1');
   });
 
   it('a find the run put on leads too, with what it replaced, and is never "in your Bags"', () => {
@@ -111,7 +111,7 @@ describe('win screen chest (hand-crafted UI step 1)', () => {
     expect(p.name).toBe('Piece f1');
     expect(p.up).toBe('You are wearing it: iLvl 40 to 45');
     expect(p.wear).toBeUndefined();
-    expect(moreLine(p)).toBe('From the chest: Piece c1 (Rare helm)');
+    expect(moreLine(p)).toBe('From the chest: Piece c1');
     const up = (from: number) => chestPick(rewards([ring, cap], { chest, wornInRun: [{ id: 'f1', from }] }), hero).up;
     expect(up(47)).toBe('You are wearing it: stronger stats, iLvl 47 to 45');
     expect(up(45)).toBe('You are wearing it: stronger stats, same iLvl 45');

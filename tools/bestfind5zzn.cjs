@@ -89,10 +89,12 @@ hero.equipped = Object.fromEntries(hero.inventory.map((i) => [i.slot, i.id]));
     ok(r.all.includes(NAME[kind]), `(${tag}) the best find is named on the chest screen`);
     const waiting = await page.evaluate((all) => {
       const h = JSON.parse(localStorage.getItem('horders.hero.v1'));
-      return h.inventory.filter((i) => !/^Old /.test(i.name) && h.equipped[i.slot] !== i.id && !all.includes(i.name)).length;
+      // A name on the screen speaks for one piece: a second with the same name is still counted.
+      const named = new Set();
+      return h.inventory.filter((i) => !/^Old /.test(i.name) && h.equipped[i.slot] !== i.id && !(all.includes(i.name) && !named.has(i.name) && named.add(i.name))).length;
     }, r.all);
     // (Batch 16 step 5zzzl: under a foe's piece the chest's own is named, "From the chest: X and 2 more".)
-    const said = [...r.more.matchAll(/(?<=^From the chest: .* and )(\d+) more|(\d+) (?:more )?(?:from the chest|found on foes)/g)].reduce((a, m) => a + Number(m[1] ?? m[2]), 0);
+    const said = [...r.more.matchAll(/(?<=^From the chest: .* and |From foes: )(\d+) more|(\d+) (?:more )?(?:from the chest|found on foes)/g)].reduce((a, m) => a + Number(m[1] ?? m[2]), 0);
     // (Landscape phones have no such line.)
     ok(W > H ? !r.more : said === waiting, `(${tag}) "in your Bags" counts what waits there: says ${said}, save has ${waiting}`);
     ok(!/you wear (is|are) better/.test(r.up), `(${tag}) the piece that leads is one for you (${r.up})`);

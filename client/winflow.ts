@@ -300,7 +300,7 @@ export interface ChestPick {
   found?: boolean;
   /**
    * Batch 16 step 5zzzl (5zzzb casual: "I expected the chest to show what was in the chest", under a Treasure from a foe
-   * and "1 from the chest"): when a foe's piece leads, the chest's own best waiting piece by name, "Coat (Rare chest piece)".
+   * and "1 from the chest"): when a foe's piece leads, the chest's own best waiting piece by name.
    */
   chestHeld?: string;
   /** Other pieces this run found, waiting in the Bags (not worn, and not named in `also`). */
@@ -316,19 +316,21 @@ export interface ChestPick {
 
 /**
  * The line under the piece about the rest: "Also in your Bags: 1 more from the chest, 6 found on foes". Under a foe's
- * piece the chest's own is named first: "From the chest: Coat (Rare chest piece). Also in your Bags: 6 found on foes".
+ * piece the chest's own is named first: "From the chest: Coat. From foes: 6 more".
  */
 export function moreLine(p: ChestPick): string {
   const foes = p.foes ?? 0;
   const fromChest = p.more - foes;
   const copies = p.copies ?? 0;
   const bits: string[] = [];
-  if (fromChest > 0 && !p.chestHeld) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
+  if (fromChest > 0) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
   const copyLine = copies > 0 ? copies === 1 ? '1 copy of a Treasure you already have' : `${copies} copies of Treasures you already have` : '';
   const held = p.chestHeld && fromChest > 0 ? `From the chest: ${p.chestHeld}${fromChest > 1 ? ` and ${fromChest - 1} more` : ''}` : '';
-  if (!bits.length) return [held, copyLine ? `Also: ${copyLine}` : ''].filter(Boolean).join('. ');
-  return `${held ? `${held}. ` : ''}Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
+  // Short, for a 320 px phone with Large text: "From the chest: Coat and 1 more. From foes: 3 more".
+  if (held) return [held, foes > 0 ? `From foes: ${foes} more` : '', copyLine ? `Also: ${copyLine}` : ''].filter(Boolean).join('. ');
+  if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
+  return `Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
 }
 
 /** "is" or "are" for a slot's word (gloves are). */
@@ -378,7 +380,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const by = h && h.by !== shown ? all.find((i) => i.id === h.by)?.name : undefined;
     return {
       ...p, ...(rewards?.keyFx ? { effect: `${keyFxFindLine(rewards.keyFx)}. ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}` } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
-      chestHeld: held ? `${held.name} (${kindOf(held)})` : undefined,
+      chestHeld: held?.name,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : undefined,
       hp: h && !withOther ? `M${lost}${by ? `: ${by}` : ''}` : undefined,
@@ -687,9 +689,9 @@ class WinFlow {
     this.q('.wf-hp').textContent = p.hp ?? '';
     this.q('.wf-also').textContent = p.also ?? '';
     // A short phone drops the piece's flavour line to make room for these (winflow.css).
-    this.root.classList.toggle('full', !!(p.hp || p.also || p.effect));
+    this.root.classList.toggle('full', !!(p.hp || p.also || p.effect || p.chestHeld));
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.
-    this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect) && !!p.wear);
+    this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect || p.chestHeld) && !!p.wear);
     // Batch 16 step 5zzp: a Key's effect is the news; the run's numbers wait under More on any short or landscape phone.
     this.root.classList.toggle('found-fx', !!p.effect);
     const wear = this.q<HTMLButtonElement>('.wf-wear');

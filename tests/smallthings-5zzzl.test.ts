@@ -41,10 +41,10 @@ describe('small things from the 5zzzb panel', () => {
   });
 
   it("under a foe's piece the chest's own is named, and the rest counted", () => {
-    const p = { found: true, chestHeld: 'Coat (Rare chest piece)', more: 1, foes: 0 } as ChestPick;
-    expect(moreLine(p)).toBe('From the chest: Coat (Rare chest piece)');
-    expect(moreLine({ ...p, more: 5, foes: 2 })).toBe('From the chest: Coat (Rare chest piece) and 2 more. Also in your Bags: 2 found on foes');
-    expect(moreLine({ ...p, copies: 1 })).toBe('From the chest: Coat (Rare chest piece). Also: 1 copy of a Treasure you already have');
+    const p = { found: true, chestHeld: 'Coat', more: 1, foes: 0 } as ChestPick;
+    expect(moreLine(p)).toBe('From the chest: Coat');
+    expect(moreLine({ ...p, more: 5, foes: 2 })).toBe('From the chest: Coat and 2 more. From foes: 2 more');
+    expect(moreLine({ ...p, copies: 1 })).toBe('From the chest: Coat. Also: 1 copy of a Treasure you already have');
   });
 
   it('a party set says where it works, not that it does nothing', () => {
