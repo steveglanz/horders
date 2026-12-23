@@ -2,6 +2,8 @@
 //  - every worn Treasure's card in Bags & Forge says one number for its effect (the rank's), not rank 1's;
 //  - the chest of that Key +20 win leads with the weapon that went up and names the new ring under it, on the smallest
 //    phones too, with nothing cut or scrolled.
+// Batch 16 step 5zzzo: ROLL=1 plays the same win with only a better roll in it, and wants the chest to name the stat that
+// rose and the one that fell.
 // Usage: npx vite build && node tools/gearstory5zzzn.cjs <outDir> <hero.json>   (VPS=390x844,320x568,568x320; about 30 s)
 const { chromium } = require('playwright');
 const http = require('http');
@@ -11,6 +13,7 @@ const out = path.resolve(process.argv[2] || 'tools/shots/gearstory');
 fs.mkdirSync(out, { recursive: true });
 const hero = fs.readFileSync(path.resolve(process.argv[3] || 'tools/heroes/matrix/emberwright/hero-t4.json'), 'utf8');
 const VPS = (process.env.VPS || '390x844,320x568,568x320').split(',').map((v) => v.split('x').map(Number));
+const ROLL = !!process.env.ROLL;
 let bad = 0;
 const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) bad++; };
 
@@ -50,7 +53,7 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
       return h.inventory.filter((i) => i.treasure && on.has(i.id)).map((i) => ({ name: i.name, rank: i.rank, text: text(i) }));
     }, JSON.parse(hero));
     if (tag === '390x844') for (const c of cards) console.log('  ', c.text);
-    const r = await page.evaluate((h) => {
+    const r = await page.evaluate(([h, only]) => {
       const { showWinFlow } = window.__kit;
       const wid = h.equipped.weapon;
       const w = h.inventory.find((i) => i.id === wid);
@@ -58,13 +61,13 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
       h.inventory = h.inventory.filter((i) => i.treasure !== 'tastersRing' || i.id === h.equipped.ring);
       h.inventory.push(ring);
       const note = (x) => ({ treasure: w.treasure, rank: 3, ...x });
-      const rewards = { heroXp: 0, levelsGained: 0, embersGained: 412, items: [ring], chest: { kind: 'hoard', items: [ring] }, treasures: w.treasure ? [note({ embers: 35 }), note({ ilvl: [w.ilvl, w.ilvl + 1] }), note({ roll: 11 })] : [] };
+      const rewards = { heroXp: 0, levelsGained: 0, embersGained: 412, items: [ring], chest: { kind: 'hoard', items: [ring] }, treasures: !w.treasure ? [] : only ? [note({ roll: 11, moves: [{ stat: 'swiftness', by: 12.5 }, { stat: 'power', by: 1 }, { stat: 'haste', by: -10.3 }, { stat: 'vitality', by: -13 }] })] : [note({ embers: 35 }), note({ ilvl: [w.ilvl, w.ilvl + 1] }), note({ roll: 11 })] };
       w.ilvl += 1;
       document.getElementById('title').hidden = true;
       document.getElementById('end').hidden = false;
       showWinFlow({ world: { summary: () => ({ time: 133, kills: 88, damageDealt: 214000 }), dungeonDef: { boss: 'kilnMother' } }, rewards, hero: h, boss: null, heroArt: null, still: true });
       return w.name;
-    }, JSON.parse(hero));
+    }, [JSON.parse(hero), ROLL]);
     await page.waitForTimeout(400);
     await page.mouse.click(W / 2, 20);
     await page.waitForTimeout(500);
@@ -78,7 +81,7 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
     });
     await page.screenshot({ path: `${out}/${tag}-chest.png` });
     console.log(tag, JSON.stringify(C));
-    check(`${tag} the weapon that went up leads`, C.name === r && /^Your weapon goes up: iLvl \d+ to \d+$/.test(C.up));
+    check(`${tag} the weapon that went up leads`, C.name === r && (ROLL ? /^Better roll: \+12\.5% move speed, -10\.3% attack speed$/ : /^Your weapon goes up: iLvl \d+ to \d+$/).test(C.up));
     check(`${tag} the new ring is named`, /^New Treasure: The Taster's Ring/.test(C.more));
     check(`${tag} nothing cut or scrolled`, C.scroll <= 1 && !C.off.length);
     check(`${tag} page errors ${errs.join('; ')}`, !errs.length);

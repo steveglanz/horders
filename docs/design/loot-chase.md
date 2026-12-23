@@ -716,3 +716,29 @@ When 2 leads, the new Treasure is named under it ("New Treasure: The Taster's Ri
 Words only: no loot rule, roll or number changes. The order is a design call, open to Steve's veto. Left for step 5zzzo: what "better roll: stats +11%" counts.
 
 Checks: tests/gear-story-5zzzn.test.ts (main fails); `npx vite build && node tools/gearstory5zzzn.cjs <out> <hero.json>` for the chest on three phone sizes and with Large text (about 25 s).
+
+## 32. Step 5zzzo (23 Dec 2026): a better roll is better for your hero
+
+**Measured first** (`tools/rollworth.ts`: six Emberwright Key saves, 2,000 copies of every worn Treasure at its own rarity and item level, no fights). "Weaker" is item score with crit past 100% left out, for the hero who wears it.
+
+| | Before | After |
+|---|---|---|
+| Copies called better, of 56,000 | 11,890 | 15,408 |
+| Weaker for the hero | 970 (8.2%; 42% and 49% on two of the six saves) | 0 |
+| Better for the hero, but turned down | 4,700 | 0 |
+| Some stat that works falls | 84% | 86% |
+| Less damage a second, for health or move speed | 39% | 45% |
+
+- In whole Key wins it came up far less: 339 better rolls in 4,320 wins (the same saves, all 12 places), 1 of them weaker. Most copies in a Key win raise a piece's item level instead.
+- The veteran's weapon (5zzzm) really was better for them, by about 10% of its stats' score with its wasted crit left out. The words were the fault: "stats +11%" over five stats, three of which fell.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **Crit past 100% counts for nothing** when a Treasure copy is judged (`betterRoll`), when a higher copy brings its own roll (`takeCopy`), and when a Key's piece picks its slot. Crit from everything else you wear and your talents fills the 100% first (`critRoom`).
+2. **The line names the stats.** "Took a better roll: +12.5% move speed, +1.0% damage, -6.3% attack speed, -13 health, -48.9% pickup range." The chest has one line, so it gives the biggest rise and the biggest fall; "More about this delve" gives all. Crit that did nothing is not listed. The "+11%" is gone.
+
+**Key wins hold:** `pastcaps` (AVG=1 MIX=1, 40 runs, seeds 1 and 101, hour-15 save from Key +61 and hour-10 save from +18) won 69 of 80 Keys, main 70 of 80. The 20-hour run was not repeated. `tools/keyups.ts` betters a worn slot on 99-100% of Key wins, as on main; it and the event log's "beat what you wore" now use the hero's own score (`heroScore`).
+
+**Not changed:** Equip best, the "better than yours" verdict and the gear a run puts on by itself still count crit in full (`itemScore`). They can call a piece better that isn't for a hero who always crits; changing them changes what the bots wear, so the fight baseline would need a refresh.
+
+Checks: tests/better-roll-5zzzo.test.ts; `npx vite build && ROLL=1 node tools/gearstory5zzzn.cjs <out> <hero.json>` (the chest line on three phone sizes and with Large text).
