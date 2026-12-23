@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, equipBest, equip, equipPreview, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
+  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -2146,14 +2146,16 @@ export class Hub {
     const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets)}</div>`
       + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it)}</span></div>`
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${piecePic(cur)}${itemHtml(cur, '', sets)}</div>` : '')
-      + (isWorn ? `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>` : '')
+      // Batch 16 step 5zzzs: it was a heading, "Equipped · Gear score 16.8", with nothing under it.
+      + (isWorn ? `<div class="gs-row"><span>Your gear score</span><span class="gold" data-gs>${gearText(gearScore(h))}</span></div>` : '')
+      + (cur && higherButWeaker(h, it) ? `<div class="hint swap-low">${higherButWeaker(h, it)}: gear score counts iLvl only.</div>` : '')
       + (cur ? this.swapStats(it, cur) : '')
       + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`
       + this.forgeNext(it) + this.temperNext(it)
       // Batch 14 fix 7f (18 Dec panel: "Upgrade 6 / Temper 7" read as levels, "Temper" and "iLvl" unexplained): the first
       // item a hero opens says it lit, the costs first; after that the plain grey line.
-      + (firstForge ? `<div class="hint firstSight">${FIRST_SIGHT.forge}</div>`
-        : '<div class="hint">Upgrade raises item level. Temper swaps the weakest bonus stat for a random other one. Salvage breaks spare gear into embers.</div>');
+      + (firstForge ? `<div class="hint firstSight">${amuletTemper(it) ? FIRST_SIGHT.forgeAmulet : FIRST_SIGHT.forge}</div>`
+        : `<div class="hint">Upgrade raises item level. ${amuletTemper(it) ? '' : 'Temper swaps the weakest bonus stat for a random other one. '}Salvage breaks spare gear into embers.</div>`);
     openSheet(SLOT_LABEL[it.slot], body, 'item');
     $('sheet').dataset.item = it.id;
     this.bindActs($('sheetBody'), (done, gone) => {
