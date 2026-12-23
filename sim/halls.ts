@@ -366,7 +366,9 @@ export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort
   hammerdeep: { sparks: 2, namedB: true, escortFull: true },
   // F6 the Pressworks (group, 21 Dec 2026, probe as F5 at t10/13/16): the Hammerdeep's set as it is; with it Oskel's
   // fight ran 92-102 s at t10 and the party won 63/90 (main 74), so ENTRY_BOSS pressworks hp x0.8 at every tier: 76/90.
-  pressworks: { sparks: 2, namedB: true, escortFull: true },
+  // Batch 17 step 2 (22 Dec 2026): the Ashvents' answer here too. The whole pack made the door guard's room end 48 of 80
+  // casual runs (roomfeel, t10, five classes); with one foe of it and HARDER.group 1.6 -> 1.2, 1 of 80 (fight-danger.md).
+  pressworks: { sparks: 2, namedB: true, escortFull: true, escortLast: 1 },
   // F7 the Ashvents (group, 21 Dec 2026; probe as F5, t7/10/13, seeds 1-6): no trash packs either, so the Hammerdeep's tune
   // as it is, and Cousin Fork's ENTRY_BOSS rows x0.85 (with the map alone wins were 81/90, every loss in her fight). Wins
   // 87/90 (main 89), time to the boss 54-82 s (main 110-164), boss 48-80 s.
