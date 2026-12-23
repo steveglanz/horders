@@ -4,6 +4,7 @@
  * and the marks speak for themselves, unless the move has just taken a big hit out of you, which says it again next time.
  * No DOM here, so tests can read it. Words open to Steve's veto (docs/design/first-sight.md "Batch 16 step 5zzzq").
  */
+import { heroDown } from './downline';
 import type { World } from '../sim/world';
 import { guardLit, tankHitLine } from './herowords';
 
@@ -27,6 +28,7 @@ export class ForkWords {
 
   /** What her move asks, the first time; '' once said; undefined when this isn't one of her moves. */
   line(w: World, move: string, given = ''): string | undefined {
+    if (heroDown(w) && move in FORK_LINES) return ''; // down: nothing is shown, so it isn't used up (step 5zzzx)
     if (!(move in FORK_LINES)) return undefined;
     // Batch 16 step 5zzzv: Bellow Slam on you with your guard ready is a button to press now, so it says so each time.
     if (this.said.has(move) && !(move === 'Bellow Slam' && w.bellowSlamTarget === w.acting && guardLit(w))) return '';

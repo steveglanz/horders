@@ -2,6 +2,8 @@
 // with a bot party, on a 430x932 phone and a 320x568 phone. While down:
 //  - the health bar's text holds a word ("Down ..." or "Reviving N%"), never a bare "54%" / "Cutwick: 5 s";
 //  - the down banner is stacked (title over sentence), and its title and sentence boxes don't overlap.
+// Batch 16 step 5zzzx: a warning called while down puts no order on the screen, and a red mark on the body, or a bot busy
+// with somebody else, is said on the bar ("Down · red mark on you", "Down · you're next").
 // Usage: npx vite build && node tools/downbar5zb.cjs <outDir>   (~1 min)
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -69,6 +71,38 @@ const fail = (m) => { console.log('FAIL', m); failed++; };
       if (r.hp > 0) break;
       await page.waitForTimeout(200);
     }
+    // Step 5zzzx: hold the hero down and freeze the run, then call a warning and lay a red mark on the body.
+    const why = await page.evaluate(async () => {
+      const s = window.__ember.scene(), w = s.world, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const step = w.step; w.step = () => {};
+      w.player.hp = 0; w.player.reviveT = 0;
+      const title = () => { const b = document.getElementById('banner'); return b.classList.contains('show') ? `${document.getElementById('bannerTitle').textContent} / ${document.getElementById('bannerSub').textContent}` : ''; };
+      const bar = () => document.getElementById('hpText').innerText.trim();
+      await wait(300);
+      s.hud.warn('Split Flame!', 'Step off your red mark, away from allies');
+      const warned = title();
+      w.telegraphs.forEach((t) => { t.alive = false; });
+      const t = w.addTelegraph('circle', w.player.x, w.player.y, 200, 0, 0, 1, 1, 'hit', 0); t.t = 0.5;
+      await wait(400);
+      const mark = bar(), box = document.getElementById('hpText').getBoundingClientRect(), span = document.querySelector('#hpText span').getBoundingClientRect();
+      const fits = span.left >= box.left - 1 && span.right <= box.right + 1;
+      return { warned, mark, fits };
+    });
+    await page.screenshot({ path: path.join(out, `mark-${z.tag}.png`) });
+    const busy = await page.evaluate(async () => {
+      const w = window.__ember.scene().world, p = w.player;
+      w.telegraphs.forEach((t) => { t.alive = false; });
+      // One bot up, half way through picking another one up.
+      w.heroes[1].player.hp = 0; w.heroes[1].player.reviveT = 1; w.heroes[2].player.hp = 0;
+      const q = w.heroes[3].player; q.hp = q.maxHp; q.x = w.heroes[1].player.x; q.y = w.heroes[1].player.y;
+      p.reviveT = 0;
+      await new Promise((r) => setTimeout(r, 400));
+      return document.getElementById('hpText').innerText.trim();
+    });
+    console.log(`${z.tag}: warned while down "${why.warned}", mark "${why.mark}" fits=${why.fits}, busy "${busy}"`);
+    if (/Split Flame|Step off/.test(why.warned)) fail(`${z.tag}: an order shows while down`);
+    if (!/^Down · red mark/.test(why.mark) || !why.fits) fail(`${z.tag}: a mark on the body is not said, or does not fit`);
+    if (!/^Down · you're next/.test(busy)) fail(`${z.tag}: "you're next" is not said`);
     console.log(`${z.tag}: bar while down ${JSON.stringify([...seen])}; banner ${ban ? `"${ban.title}" / "${ban.sub}" stack=${ban.stack} overlap=${ban.overlap}` : 'none'}`);
     if (!seen.size) fail(`${z.tag}: never read the bar while down`);
     for (const t of seen) if (!/^(Down|Reviving)\b/.test(t)) fail(`${z.tag}: bar "${t}" has no Down/Reviving word`);
