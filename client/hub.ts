@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
+  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -2175,7 +2175,9 @@ export class Hub {
     this.markSeen();
     $('bagBadge').hidden = true;
     const worn = new Set(Object.values(h.equipped));
-    const sorted = [...h.inventory].sort((a, b) => (worn.has(b.id) ? 1 : 0) - (worn.has(a.id) ? 1 : 0) || itemScore(b) - itemScore(a));
+    // Batch 16 step 5zzzu: strongest first by the score Equip best uses.
+    const scores = new Map(h.inventory.map((i) => [i.id, heroScore(h, i)]));
+    const sorted = [...h.inventory].sort((a, b) => (worn.has(b.id) ? 1 : 0) - (worn.has(a.id) ? 1 : 0) || scores.get(b.id)! - scores.get(a.id)!);
     $('bagSub').textContent = `${h.inventory.length} ${h.inventory.length === 1 ? 'item' : 'items'} · ${worn.size} equipped`;
     $('bagEmbers').textContent = h.embers.toLocaleString();
     const wornSets = setsWorn(h);
@@ -2312,7 +2314,7 @@ export class Hub {
     const ups = lootUpgrades(h, h.inventory);
     if (!ups.length) return '';
     // It counts the pieces rather than a score: the header's gear score is the average item level, while upgrades are
-    // picked by itemScore (the "+N" on item cards), so a score here wouldn't match what the header then shows.
+    // picked by heroScore, so a score here wouldn't match what the header then shows.
     const n = ups.length;
     return `<button class="sbtn ebest" data-ebest data-sfx="open" aria-label="Equip best: ${n} ${n === 1 ? 'upgrade' : 'upgrades'}">Equip best<span class="gain">${n} ${n === 1 ? 'upgrade' : 'upgrades'}</span></button>`;
   }

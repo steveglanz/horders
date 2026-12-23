@@ -739,6 +739,33 @@ Checks: tests/gear-story-5zzzn.test.ts (main fails); `npx vite build && node too
 
 **Key wins hold:** `pastcaps` (AVG=1 MIX=1, 40 runs, seeds 1 and 101, hour-15 save from Key +61 and hour-10 save from +18) won 69 of 80 Keys, main 70 of 80. The 20-hour run was not repeated. `tools/keyups.ts` betters a worn slot on 99-100% of Key wins, as on main; it and the event log's "beat what you wore" now use the hero's own score (`heroScore`).
 
-**Not changed:** Equip best, the "better than yours" verdict and the gear a run puts on by itself still count crit in full (`itemScore`). They can call a piece better that isn't for a hero who always crits; changing them changes what the bots wear, so the fight baseline would need a refresh.
+**Not changed here (section 33 did it):** Equip best, the "better than yours" verdict and the gear a run puts on by itself still count crit in full (`itemScore`). They can call a piece better that isn't for a hero who always crits; changing them changes what the bots wear, so the fight baseline would need a refresh.
 
 Checks: tests/better-roll-5zzzo.test.ts; `npx vite build && ROLL=1 node tools/gearstory5zzzn.cjs <out> <hero.json>` (the chest line on three phone sizes and with Large text).
+
+## 33. Step 5zzzu (23 Dec 2026): Equip best leaves out wasted crit too
+
+After section 32 the chest judged a Treasure's roll for its hero, while Equip best still counted crit past 100%, so the button could put on a piece the chest had called weaker.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **One score for "is it better"** (`heroScore`: item score with crit past 100% left out). Equip best, the end screen's Equip upgrade, the chest's "better" and "stronger stats" lines, "Higher iLvl, weaker stats", the ring-effect check, a Key's aimed piece, the order of the Bags and the gear a run puts on by itself all use it.
+2. **Pieces are picked one at a time**, biggest gain first, each judged beside the ones already picked (`lootUpgrades`). Crit is shared by all six slots: judged apart, two pieces could both be taken for the same missing crit, or both for shedding the same spare crit, and leave the hero under 100%.
+3. **Salvage all keeps more, never less:** also any piece Equip best would put on.
+
+**Key wins** (`pastcaps`, AVG=1 MIX=1, 40 runs, seeds 1, 101, 201, 301, 401 and 501, each save from its own Keys; all three saves are Emberwrights, no other class was tried):
+
+| Save | Crit | Before | After |
+|---|---|---|---|
+| Hour 10 | 168% | 96 of 120 | 111 of 120 |
+| Hour 15 | 220% | 88 of 120 | 101 of 120 |
+| Hour 20 | 233% | 91 of 120 | 95 of 120 |
+| All | | 275 of 360 | 307 of 360 |
+
+"Before" is main with #1617 and #1618 in. The wins of one 40-run series lean on each other (each run wears what the last one paid), and 5 of the 18 series went the other way, so read it as "no worse, probably better". Keys may climb a little faster; the 20-hour run was not repeated. `tools/keyups.ts` still betters a worn slot in 500 of 500 Key wins on each of three saves.
+
+**The fight baseline did not move:** all 40 cells of the gate (seeds 1-6) came out identical to #1618's, so `tools/matrix-baseline.json` is unchanged. Its bots wear fixed gear files (5-87% crit) and only put on drops below tier 6 (`CHEST.bagEmbersFrom`), where nobody is near 100%.
+
+**Seen, unchanged:** when a higher-level piece goes on, the Forge levels it passes on can lift another spare a little further, so Equip best sometimes offers one more small swap after a press (0-3% of made-up four-piece chests).
+
+Checks: tests/equip-best-crit-5zzzu.test.ts. In the built page at 390x844 with the hour-15 save: "Equip best 4 upgrades", one tap, crit 220% to 158%, button gone.

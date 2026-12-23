@@ -17,7 +17,7 @@ import { keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
-import { Loadout, PointId, itemScore, loadoutFrom, rollDrop } from './hero';
+import { Loadout, PointId, heroScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
 /** Character tree numbers, re-exported so the tools' TUNE=TREE.bulkHp=8 reaches them. */
 export { TREE };
@@ -14577,7 +14577,9 @@ export class World {
     if (same && (same.rank ?? 1) > 1) item = { ...item, rank: same.rank };
     this.runDrops.push(item);
     const cur = this.gear.find((g) => g.slot === item.slot);
-    const delta = Math.round(itemScore(item) - (cur ? itemScore(cur) : 0));
+    // Batch 16 step 5zzzu: scored for this hero, as Equip best does (crit past 100% counts for nothing).
+    const me = { cls: this.cls, passives: this.passives, inventory: this.gear, equipped: Object.fromEntries(this.gear.map((g) => [g.slot, g.id])) };
+    const delta = Math.round(heroScore(me, item) - (cur ? heroScore(me, cur) : 0));
     const breaksSet = !!cur?.set && cur.set !== item.set && (this.loadout.sets[cur.set] ?? 0) >= 2;
     const equipped = delta > 0 && !breaksSet;
     if (equipped) {
