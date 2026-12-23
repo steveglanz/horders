@@ -53,7 +53,7 @@ const judge = (tag, L, want) => {
   check(`${tag}: art ${L.art} px wide`, L.art >= 100);
   check(`${tag}: the ways on (${L.btns})`, L.btnsOn && !L.small && L.btns.join() === [L.again, ...want].join());
   check(`${tag}: no scroll (${L.scroll}), nothing off screen (${L.off}) or cut (${L.cut})`, L.scroll <= 1 && !L.off.length && !L.cut.length);
-  check(`${tag}: pixel fonts only (${L.fonts}), none under 15 px (${L.tiny})`, L.loaded && !L.tiny && L.fonts.every((f) => ['Jersey 10', 'Pixelify Sans', 'Silkscreen'].includes(f)));
+  check(`${tag}: pixel fonts only (${L.fonts}), none under 15 px (${L.tiny})`, L.loaded && !L.tiny && L.fonts.every((f) => ['Wick Sign', 'Wick Head', 'Wick Text', 'Wick Body'].includes(f)));
 };
 
 /** Each kind's results: what is drawn, and the ways on under the big button. */

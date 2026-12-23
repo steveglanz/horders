@@ -28,7 +28,7 @@ let bad = 0;
 
 /** Runs in the page: fonts, cut words, small buttons and font-drawn marks inside `root`. */
 function look(sel, phone) {
-  const PIX = /^["']?(Jersey 10|Pixelify Sans|Silkscreen)/;
+  const PIX = /^["']?(Wick (Sign|Text|Body|Head))/;
   const root = document.querySelector(sel);
   const vw = document.documentElement.clientWidth;
   const fonts = new Set(), cut = new Set(), small = new Set(), marks = new Set(), faint = new Set(); let words = 0;

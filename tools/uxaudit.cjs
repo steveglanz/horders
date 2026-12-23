@@ -220,11 +220,11 @@ async function run(browser, tag) {
     await shoot(page, 'home-hub', ['#title'], [], backHome, { reset: backHome });
     // The scene is one canvas: tap each building that has no plate, and the Hearth, where a thumb would.
     const spots = await page.evaluate(() => {
-      const cv = document.getElementById('townCanvas'); const r = cv.getBoundingClientRect(); const s = r.width / 128;
+      const cv = document.getElementById('townCanvas'); const r = cv.getBoundingClientRect(); const s = r.width / 192;
       const lit = new Set([...document.querySelectorAll('#townPlates [data-b]')].map((p) => p.dataset.b));
-      const T = { long: [40, 30, 48, 36], trade: [0, 50, 40, 32], journal: [88, 50, 40, 32], board: [88, 98, 34, 24] };
+      const T = { long: [66, 25, 66, 77], trade: [0, 40, 66, 66], journal: [145, 25, 47, 100], board: [134, 148, 54, 44] };
       const out = Object.entries(T).filter(([b]) => !lit.has(b)).map(([b, [x, y, w, h]]) => ({ b, x: r.x + (x + w / 2) * s, y: r.y + (y + h / 2) * s }));
-      out.push({ b: 'hearth', x: r.x + 64 * s, y: r.y + 100 * s });
+      out.push({ b: 'hearth', x: r.x + 96 * s, y: r.y + 150 * s });
       return out;
     });
     for (const sp of spots) {

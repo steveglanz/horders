@@ -543,7 +543,7 @@ body.tabs .hub.townmode[data-tab="delve"] :is(.pill.ember, #heroChip) { visibili
   /* The box is wider than the x2 scene (256 px) so the edge plates (Trade Hall, Notice Board) stay on screen. */
   body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) { --town-w: 296px; padding-left: calc(var(--town-w) + 10px + env(safe-area-inset-left)); }
   body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #town {
-    position: fixed; top: 0; bottom: 0; left: env(safe-area-inset-left); width: var(--town-w); margin: 0; align-items: center;
+    position: fixed; top: 0; bottom: 0; left: env(safe-area-inset-left); width: var(--town-w); margin: 0; align-items: flex-end;
   }
   body.tabs .hub.townmode[data-tab="town"] .hub-foot { margin-top: auto; }
   body.tabs .hub.townmode[data-tab="town"] .hub-foot .primary.big { width: 100%; }

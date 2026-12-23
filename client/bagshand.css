@@ -9,11 +9,11 @@
  */
 :is(#bag, #sheet[data-hand]) {
   --z: 1px;
-  --sans: 'Jersey 10', monospace; --serif: 'Jersey 10', monospace;
+  --sans: 'Wick Text', monospace; --serif: 'Wick Text', monospace;
   --pixel: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0);
   --iron: inset 0 3px 0 var(--ash1), inset 0 -3px 0 #1d1619;
   --good: #84c2a0;
-  font-family: 'Jersey 10', monospace; font-weight: 400; font-synthesis: none; letter-spacing: 0; font-size: calc(18 * var(--z)); line-height: 1.05;
+  font-family: 'Wick Text', monospace; font-weight: 400; font-synthesis: none; letter-spacing: 0; font-size: calc(18 * var(--z)); line-height: 1.05;
   font-feature-settings: 'liga' 0, 'clig' 0;
 }
 body.text-large :is(#bag, #sheet[data-hand]) { --z: 1.14px; }
@@ -267,10 +267,10 @@ body #bag .bag-foot .primary { min-height: 50px; font: 400 calc(28 * var(--z))/1
 /* ---- Small phones. ---- */
 @media (max-width: 374px) {
   body #bag .bag-top { gap: 5px; }
-  body #bag .bag-top h2 { font-size: calc(26 * var(--z)); }
+  body #bag .bag-top h2 { font-size: calc(21 * var(--z)); }
   body #bag .rack { gap: 6px; padding: 10px 6px 11px; }
   body #sheet[data-hand="journal"] .jr-tabs { gap: 3px; padding: 0; }
-  body #sheet[data-hand="journal"] .jr-tabs button { font-size: calc(20 * var(--z)); }
+  body #sheet[data-hand="journal"] .jr-tabs button { font-size: calc(17 * var(--z)); }
   body #bag .rack .itile { min-height: 40px; }
   body #sheet[data-hand="item"] .it-pic { width: 44px; height: 44px; }
   body #sheet[data-hand="item"] .it-pic svg { width: 32px; height: 32px; }
