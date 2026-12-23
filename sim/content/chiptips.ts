@@ -26,7 +26,7 @@ export const CHIP_TIPS = {
   soak: 'Gold circles hit hard when they land without enough heroes inside. Standing in one is safe.',
   /** The Hoard's Craw. */
   /** Carry the ember (World.weaponsTick, moveSpeed): what holding one costs, and what still works. */
-  ember: 'While you hold an ember you walk slower and your basic attack is off. Skills and Roll still work. The gold line leads to the ring where you set it down.',
+  ember: 'Set every ember in the gold ring to clear the room. Holding one, you walk slower and your basic attack is off until you set it down. Skills and Roll still work.',
   /** Hold the hearth (HEARTH_JOB): what the clock counts, and what stops it. */
   hearth: 'The room clears when the count ends. It runs by itself while the hearth burns. Foes that reach the fire put it out; stand by it to light it again.',
   swallowed: 'A swallowed hero can\'t act. The others free them by breaking the Craw.',
@@ -45,7 +45,9 @@ export const CHIP_TIPS = {
   more: 'More effects on you now:',
   /** Foe frame states. */
   warded: 'Warded: a shield takes your hits before its health does. The shield shows at the end of its health bar.',
-  mirrored: 'Mirrored: part of every hit you land on it comes back at you while this lasts.',
+  mirrored: 'Mirror Ward: part of every hit you land on it comes back and hurts you. Step away until it ends, or Quench the next one.',
+  /** Dowager Bellows' stacks (World.temper, FOUNDRY.temperCut): "Armor ×3" on her frame. */
+  armor: 'Her armor: each stack makes your hits 15% weaker. Lead her over a steam vent to boil it all off, and the steam heals you.',
   /** A draft card's "New" mark (a Blueprint before the word is taught, hero.blueprintMark); "Blueprint" uses BLUEPRINT_WORD. */
   newCard: 'New: a card you found in a delve. It can come up in every delve now.',
   /** The Halls goal line (guardLine). */

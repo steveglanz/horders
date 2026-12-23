@@ -107,9 +107,10 @@ function ashvents(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
 /**
  * The Crucible (batch 6 fix 7g, redrawn for 7j): the floor piece under Grandmother Slag's pot (SOLID.crucible stands on
  * it). A spill of cooled black slag round the pot's feet, a molten pool where the spout runs over (front right), and
- * spatter. No swirl: from the top camera a swirling disc read as a vent or Kiln heat.
+ * spatter. `pool` false (the boss room, batch 17 step 11k: its pot stands at the wall): no molten pool, which alone on the
+ * floor of a fight would read as a danger. No swirl: from the top camera a swirling disc read as a vent or Kiln heat.
  */
-function crucible(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
+function crucible(pool = true): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, MOLTEN = '#d86008', F = new Field(N, [
     { ramp: R.slag, base: 1.4, nz: 0.6, k: 3 },              // 0 spatter, the spill's thin edge
     { ramp: R.slag, base: 3.0, nz: 1.2, k: 7 },              // 1 cooled slag crust, ropy
@@ -122,8 +123,8 @@ function crucible(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
   F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c) / (100 * ro(Math.atan2(y - c, x - c))); return d < 1.08 && r() < 0.45 + (1.08 - d) * 3 ? 0 : null; });
   F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c) / (92 * ro(Math.atan2(y - c, x - c))); return d < 1 ? (1 - d) * 1.2 + Math.sin(x * 0.4 + y * 0.25) * 0.25 : null; });
   // The pool under the spout and its trickle on toward the edge.
-  F.paint(2, (x, y) => (Math.hypot(x - px, y - py) < 15 * (1 + 0.2 * Math.sin(Math.atan2(y - py, x - px) * 4)) ? 0 : null), true);
-  F.paint(3, (x, y) => (Math.hypot(x - px, y - py) < 14 && r() < 0.18 ? 0.4 : null));
+  if (pool) F.paint(2, (x, y) => (Math.hypot(x - px, y - py) < 15 * (1 + 0.2 * Math.sin(Math.atan2(y - py, x - px) * 4)) ? 0 : null), true);
+  if (pool) F.paint(3, (x, y) => (Math.hypot(x - px, y - py) < 14 && r() < 0.18 ? 0.4 : null));
   const { map, glow } = F.draw(9);
   return { map, glow, vents: [[0, 0]] };
 }
@@ -334,7 +335,7 @@ export const LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasEle
 };
 /** Landmarks drawn only in the boss room (batch 6 fix 7b): the Pressworks' map rooms already read (the press frames). */
 export const BOSS_LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] }; share: number }>> = {
-  ...LANDMARK, pressworks: { draw: pressworks, share: 0.5 },
+  ...LANDMARK, pressworks: { draw: pressworks, share: 0.5 }, crucible: { draw: () => crucible(false), share: 0.55 },
 };
 
 /** One placed landmark: middle (3D units), floor height, turn about y, and its side in 3D units. */
@@ -701,12 +702,18 @@ function crucibleMapSolid(): THREE.BufferGeometry {
 }
 
 /**
+ * Batch 17 step 11k (23 Dec 2026): how far behind their floor piece the Colossus's legs stand in the boss room (share of its
+ * side): 4.3 room units, so off the floor. They stood on the piece, in the fight, and hid the boss and the red marks.
+ */
+const BOSS_LEGS_BACK = 0.77;
+/**
  * The Smeltery's Colossus (batch 9 step 1, 16 Dec 2026; was one boot, fix 7i). Where the Colossus was fired and still
  * stands: his two cast-iron legs and the armoured girdle of his lower body, broken off at the waist like a fallen
  * statue's, standing astride the molten iron river (the floor piece). Boots toe-forward to the camera, riveted rust bands
  * at ankle and knee, greaves down the shins, knee cops, thighs splayed a little, the girdle's plates on top. Two legs
  * with a gap and knees between read as legs; one boot alone read as a furnace (rerun5: "big dark furnace thing").
- * Built facing +z (the camera). `boss` adds the river back to the furnace in the boss room's back wall and away east.
+ * Built facing +z (the camera). `boss` adds the river back to the furnace in the boss room's back wall and away east;
+ * there the legs stand BOSS_LEGS_BACK behind the floor piece, astride the furnace's mouth.
  */
 function colossusLegs(boss: boolean): THREE.BufferGeometry {
   const I = R.castiron, U = R.rust, A = R.amber, P: SolidPart[] = [];
@@ -739,6 +746,7 @@ function colossusLegs(boss: boolean): THREE.BufferGeometry {
   const rr = rng(47);
   for (let k = 0; k < 6; k++) { const an = (k / 6) * 6.28 + rr() * 0.5; P.push({ g: new THREE.BoxGeometry(0.05 + rr() * 0.04, 0.03 + rr() * 0.07, 0.05 + rr() * 0.03).rotateZ((rr() - 0.5) * 0.6).translate(Math.cos(an) * 0.1, 0.86, -0.03 + Math.sin(an) * 0.08), ramp: I, base: 2.0, jit: 1.4 }); }
   if (boss) {
+    for (const p of P) p.g.translate(0, 0, -BOSS_LEGS_BACK);
     // The river beyond the floor piece: back to the tapped furnace in the boss room's back wall, and away to the east.
     const run = (pts: [number, number][], w: number) => {
       for (let k = 0; k + 1 < pts.length; k++) {

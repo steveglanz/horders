@@ -1056,9 +1056,9 @@ export const EDGE_SPOTS: Partial<Record<string, readonly [readonly (readonly [nu
   glarewell: [[[Math.PI, 9.6]], []],
   // Three fumaroles; the cairns are at the same seeded random spots as the Glarewell's shards, so they keep the random side.
   ashvents: [[[Math.PI, 9.5], [Math.PI - 0.8, 9.5], [Math.PI + 0.8, 9.5]], []],
-  // The giant ladle at the back wall centre (z -9.3), and Grandmother Slag's great pot at the back of the ring
-  // (renderer.ts CRUCIBLE_POT z 4.0; batch 8 fix 1a: it replaced the two slag pots either side).
-  crucible: [[[Math.PI, 9.3]], [[Math.PI, 4.0]]],
+  // The giant ladle at the back wall centre (z -9.3), and Grandmother Slag's great pot under it at the wall
+  // (renderer.ts CRUCIBLE_POT z 9.0, moved off the fight by batch 17 step 11k; batch 8 fix 1a: it replaced the two slag pots either side).
+  crucible: [[[Math.PI, 9.3]], [[Math.PI, 9.0]]],
   // The three gold mounds (radius 9.4 + r * 0.25 for r 3.4 and 2.0); the bone heaps are at seeded random spots.
   hoard: [[[Math.PI, 10.25], [Math.PI - 0.85, 9.9], [Math.PI + 0.85, 9.9]], []],
   // The three frosted arches; the frost (ice shards) is at seeded random spots.

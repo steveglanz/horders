@@ -35,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -243,9 +243,10 @@ export const HARDER = {
    * won all 80 Foundry t2 runs while the casual (roomfeel PLAYER=casual) won 30. `hit` 1.4 -> 1.15 there and 1.5 -> 1.2 at
    * Glarewell t3, and `cls` is one class's own share of the hits on that tier: melee stand in every blow and take
    * HARDER.hit 2.2, so the Cutwick and the Bulwark fell most. Table: docs/design/fight-danger.md "Batch 17 step 1".
+   * 22 Dec 2026 (step 1b): Foundry t3 the same way, `hit` 1.3 -> 1.1 with a melee share; the casual won 27 of 80 there.
    */
   early: {
-    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.3 } },
+    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } } },
     glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } } },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
     wrackline: { 5: { foes: 1.1, hit: 1.25 } },
@@ -1651,6 +1652,8 @@ export class World {
   ysBel0 = 0;
   /** YSMERETV2 stage 2: the flames' one shared health (both show it). */
   ysPool = 0;
+  /** YSMERETV2 stage 2: how much of her whole health she had left as she split (0..1). Display only (bossShare). */
+  ysSplitAt = 0;
   /**
    * ONDRELV2 stage 2: the burning slag each Anvilfall leaves (design, 25 Nov: flat patches, no block). A patch burns a
    * hero standing in it until stage 3; then `glow` counts down to its burst (0 = still burning).
@@ -1837,6 +1840,11 @@ export class World {
   arenaEventsMet = 0;
   /** Phase 15 Y4: the named foe's affix index once it has spawned this delve (-1 before), for the Seen log. */
   namedMet = -1;
+  /**
+   * Batch 17 step 11d: the floors this delve's fights really had, two bits a place (FLOOR_ORDER's index + 1; a map's room,
+   * else the route slot). Stones and lava count when a fight starts on them, vents once one flares; never the boss's floor.
+   */
+  floorsMet = 0;
   /** Maelra's steam vents (empty in other fights). */
   vents: { x: number; y: number; r: number }[] = [];
   /** Maelra's Temper stacks: each cuts her damage taken. */
@@ -3188,8 +3196,26 @@ export class World {
     };
   }
 
+  /**
+   * Batch 16 step 5zzzj (casual, 5zzzb panel: Cousin Fork's bar fell to 59%, then read 81%, "she healed"): how full a foe's
+   * bar is drawn (0-1), for `hp` of its health. Her two flames start a new pool (ysSplit), so in stage 2 the bar carries on
+   * from where she split instead of filling up again. It meets each Fury step's notch exactly when forkFuryCheck fires
+   * the step, also when one hit took her past the split. Display only.
+   */
+  bossShare(e: Enemy, hp = e.hp): number {
+    const f = Math.max(0, hp) / e.maxHp;
+    if (e.kind !== 'ysmeret' || this.ysStage !== 2) return f;
+    const from = this.ysSplitAt || YSMERETV2.split;
+    const step = BOSS_FURY.at.find((a) => a < from) ?? 0;
+    const at = step / YSMERETV2.split; // the pool left when that step comes
+    return f <= at ? f * YSMERETV2.split : step + ((f - at) * (from - step)) / (1 - at);
+  }
+
   /** Batch 4 step 6b: the boss's health left now (0-1), every boss-rank foe of the fight together. */
   private bossLeft(): number {
+    // Step 5zzzj: two flames, one health: what is left is what her bar showed, not the new pool's share.
+    const flame = this.ysStage === 2 ? this.enemies.find((e) => e.alive && e.kind === 'ysmeret') : undefined;
+    if (flame) return Math.round(100 * this.bossShare(flame)) / 100;
     let hp = 0, max = 0;
     for (const e of this.enemies) {
       if (e.def.rank !== 'boss' || e.kind === 'worldShadow' || e.maxHp <= 0) continue;
@@ -3309,7 +3335,19 @@ export class World {
       if (r.chance(NAMED.newAffixChance)) this.namedAffix = C2_AFFIXES + r.int(AFFIXES.length - C2_AFFIXES);
       if (NAMED.forceAffix >= 0) this.namedAffix = NAMED.forceAffix;
       if (NAMED.forceNamed && this.namedAt < 0) this.namedAt = 1;
+      // Batch 17 step 11g: a two-fight map holds two of the route's fights, so half the picks above fell on a fight the
+      // map doesn't have. Under Named Hunt such a pick moves to one it has (an extra draw, last, so the rest don't move).
+      if (this.namedAt >= 0 && this.hasRule('namedHunt')) {
+        const slots = this.namedSlots();
+        if (slots.length && !slots.includes(this.namedAt)) this.namedAt = slots[r.int(slots.length)];
+      }
     }
+  }
+
+  /** The route slots a named foe can take on this map: its main-path packs that hold an elite, in order ([] with no map). */
+  private namedSlots(): number[] {
+    const packs = this.halls?.packs.filter((p) => p.main && p.foes.some((f) => ENEMIES[f.kind].rank === 'elite')) ?? [];
+    return [...new Set(packs.map((p) => p.slot))].sort((a, b) => a - b);
   }
 
   /**
@@ -3323,7 +3361,7 @@ export class World {
   }
 
   /**
-   * C2: about half of all delves hide one named elite in a fight before the boss.
+   * C2: some delves (every one under Named Hunt) hide one named elite in a fight before the boss.
    * Rolled on its own stream, so a delve's other rolls don't move.
    */
   private rollNamed(elite: number): void {
@@ -3332,8 +3370,9 @@ export class World {
     this.planNamed();
     if (this.encounter !== this.namedAt) return;
     if (elite < 0) {
-      // A fight with no elite in it (a shrine): the next fight before the boss gets it.
-      this.namedAt = this.encounter + 1 < this.route.length - 1 ? this.encounter + 1 : -1;
+      // A fight with no elite in it (a shrine, a fork's easy door): the next fight before the boss gets it.
+      const later = this.hasRule('namedHunt') ? this.namedSlots().find((s) => s > this.encounter) : undefined;
+      this.namedAt = later !== undefined ? later : this.encounter + 1 < this.route.length - 1 ? this.encounter + 1 : -1;
       return;
     }
     const e = this.enemies[elite];
@@ -4449,6 +4488,8 @@ export class World {
     }
     // C2: the delve's named elite still hides in one of the main-path fights (namedAt is a route slot).
     if (pk.main) this.rollNamed(firstElite);
+    // Vents are noted when they flare (layoutClock).
+    for (const l of this.roomFloors(pk.room)) if (l !== 'vents') this.noteFloor(pk.room, l);
     const vents = m.vents.filter((v) => v.room === pk.room);
     if (vents.length && !this.flareVents.length) { this.flareT = LAYOUT.ventFirst; this.flareK = 0; }
     for (const v of vents) if (!this.flareVents.some((f) => f.x === v.x && f.y === v.y)) this.flareVents.push({ x: v.x, y: v.y });
@@ -4989,12 +5030,26 @@ export class World {
   }
 
   /**
-   * Site cards: whether `s` is still ahead in this run, as the route stands (a fork can still
-   * swap a fight; that small miss is accepted). The fight under way counts only before it starts.
+   * Site cards: whether `s` is still ahead in this run. On a map (batch 17 step 11h) only a fight the hero is sure to
+   * reach counts: a main-path pack still asleep, in a room that has the floor or with the foe in it. Of the Kiln fork's two
+   * doors only one is fought, so both must have it. The boss counts by her foes; her arena is always open. The old arena
+   * route reads its own rolls (a fork can still swap a fight), and the fight under way counts only before it starts.
    */
   situationAhead(s: Situation): boolean {
     // Solo dungeons only for now: group tables (the Hammerdeep's stones and vents since W2) are measured without them.
     if (SITE_CARDS.off || this.dungeonDef.style !== 'solo') return false;
+    const brings = (kinds: EnemyKind[]) => (s === 'spitter' || s === 'lane') && kinds.some((k) => SPITTERS.has(k) || (s === 'lane' && like(k) === 'ashbuck'));
+    const m = this.halls;
+    if (m && !m.done) {
+      // The Glarewell's pillars stand in every fight, the boss's too.
+      if (s === 'pillars' && this.dungeonId === 'glarewell') return true;
+      const has = (pk: HallsPack) => (s === 'vents' || s === 'lava' || s === 'pillars'
+        ? this.roomFloors(pk.room).includes(s === 'lava' ? 'channel' : s) : brings(pk.foes.map((f) => f.kind)));
+      const ahead = m.packs.filter((pk) => pk.main && pk.state === 'asleep' && !pk.skipped);
+      const doors = ahead.filter((pk) => pk.fork);
+      return ahead.some((pk) => !pk.fork && has(pk)) || (doors.length > 0 && doors.every(has))
+        || brings(ENCOUNTERS[this.dungeonDef.boss].spawns.map((x) => x.kind));
+    }
     const from = this.phase === 'fight' ? this.encounter + 1 : this.encounter;
     for (let k = from; k < this.route.length; k++) {
       const id = this.route[k];
@@ -5003,10 +5058,18 @@ export class World {
       if (s === 'vents' && this.layoutAt(k, id) === 'vents') return true;
       if (s === 'lava' && this.layoutAt(k, id) === 'channel') return true;
       if (s === 'pillars' && (this.layoutAt(k, id) === 'pillars' || this.dungeonId === 'glarewell')) return true;
-      if (s === 'spitter' && def.spawns.some((x) => SPITTERS.has(x.kind))) return true;
-      if (s === 'lane' && def.spawns.some((x) => SPITTERS.has(x.kind) || like(x.kind) === 'ashbuck')) return true;
+      if (brings(def.spawns.map((x) => x.kind))) return true;
     }
     return false;
+  }
+
+  /** The floors a map room really has (a piece that would stand off its floor was left out, hallsLayouts). */
+  private roomFloors(room: number): Exclude<LayoutId, 'open'>[] {
+    const m = this.halls!, out: Exclude<LayoutId, 'open'>[] = [];
+    if (this.stones.some((c) => roomGap(m.rooms[room], c.x, c.y) > 0)) out.push('pillars');
+    if (this.lava.some((c) => c.room === room)) out.push('channel');
+    if (m.vents.some((v) => v.room === room)) out.push('vents');
+    return out;
   }
 
   /** Read the Lane: the hero stands in an Ember Lob circle or an Ashbuck charge lane that hasn't landed. */
@@ -5097,6 +5160,7 @@ export class World {
     this.layout = this.layoutAt(this.encounter, id);
     const turn = ((h >>> 8) % 360) * (Math.PI / 180);
     this.layBoss(this.layout, turn);
+    if (this.layout === 'pillars' || this.layout === 'channel') this.noteFloor(this.encounter, this.layout);
     this.events.push({ type: 'layout', id: this.layout });
   }
 
@@ -5333,6 +5397,11 @@ export class World {
     }
   }
 
+  /** Batch 17 step 11d: records a floor in `floorsMet`. */
+  private noteFloor(at: number, l: Exclude<LayoutId, 'open'>): void {
+    this.floorsMet |= (FLOOR_ORDER.indexOf(l) + 1) << (at * 2);
+  }
+
   /** V2: lava burns whoever stands in it; Kiln vents flare in turn. */
   private layoutClock(dt: number): void {
     const at = this.acting;
@@ -5355,6 +5424,8 @@ export class World {
         this.flareK++;
         this.addTelegraph('circle', v.x, v.y, LAYOUT.ventRadius, 0, 0, LAYOUT.ventCast, LAYOUT.ventDamage, 'hit', -1, 'a flaring vent'); // scaled by tier as it lands
         this.events.push({ type: 'ventFlare', x: v.x, y: v.y });
+        if (this.hallsOn) this.noteFloor(this.halls!.vents.find((o) => o.x === v.x && o.y === v.y)!.room, 'vents');
+        else if (this.layoutRolls(this.route[this.encounter])) this.noteFloor(this.encounter, 'vents');
         // Vent-Fed: an Emberwright close to the flare, but outside its circle, feeds on it.
         for (let k = 0; k < this.heroes.length; k++) {
           const q = this.heroPlayer(k);
@@ -12350,6 +12421,7 @@ export class World {
     for (const t of this.telegraphs) if (t.alive && t.kind === 'soak' && t.owner === -2) t.alive = false;
     this.rollLeft = 0;
     this.cfClock.leapAt = 0; // RESTLESS Fork Leap: she splits where she is (her ring still lands)
+    this.ysSplitAt = e.hp / e.maxHp;
     const pool = e.hp * YSMERETV2.hpMult;
     const tgt = this.heroPlayer(this.targetOf(i, 0));
     const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
@@ -12930,8 +13002,10 @@ export class World {
       this.raidVentT -= dt;
       this.marksT -= dt;
     }
-    const ventsOpen = this.telegraphs.some((t) => t.alive && t.kind === 'soak' && t.owner === -2);
-    if (phase === 3 && this.raidVentT <= 0 && !ventsOpen) {
+    // Batch 17 step 3: her vents and Cinder Marks wait for any gold circle, the Full Ladle's ring (TOGETHER) too. Marks used
+    // to start with the ring up, asking the party to gather and to spread at once, and felled whoever had gathered.
+    const goldUp = this.telegraphs.some((t) => t.alive && t.kind === 'soak');
+    if (phase === 3 && this.raidVentT <= 0 && !goldUp) {
       this.raidVentT = SLAG.ventEvery;
       const tgt = this.heroPlayer(this.targetOf(i, 0));
       const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
@@ -12973,7 +13047,7 @@ export class World {
         const ang = base + (k * Math.PI * 2) / SLAG.pourLanes;
         this.addTelegraph('cone', e.x, e.y, SLAG.pourRange, ang, (SLAG.pourArc * Math.PI) / 180, SLAG.pourCast, SLAG.pourDamage, 'hit', i);
       }
-    } else if (phase === 3 && this.marksT <= 0 && !ventsOpen && this.raidVentT > YSMERET.scatterCast + 0.5) {
+    } else if (phase === 3 && this.marksT <= 0 && !goldUp && this.raidVentT > YSMERET.scatterCast + 0.5) {
       this.marksT = SLAG.marksEvery;
       // Cinder Marks work as Ysmeret's Scatter Embers (finishCast 'scatter'): spread out.
       this.startCast(i, 'scatter', 'Cinder Marks', YSMERET.scatterCast, false);
@@ -14435,7 +14509,8 @@ export class World {
     const equipped = delta > 0 && !breaksSet;
     if (equipped) {
       this.gear = this.gear.filter((g) => g.slot !== item.slot);
-      this.gear.push(item);
+      // The slot's Key effect stays with the slot (sim/keyfx.ts); the drop itself comes home without it.
+      this.gear.push(cur?.keyFx ? { ...item, keyFx: cur.keyFx } : item);
       this.runEquipped.push(item.id);
       const before = this.loadout.maxHpBonus;
       this.loadout = loadoutFrom(this.passives, this.gear);
@@ -14628,7 +14703,8 @@ export class World {
   rollDraft(): DraftOption[] {
     const out: DraftOption[] = [];
     const sp = sparkPool(this.cls, this.player.blueprints);
-    const ok = (id: TalentId) => this.canDraft(id);
+    // No pool holds a site card since the 8 Sparks (CP2); one that joins later comes up only while its situation is ahead.
+    const ok = (id: TalentId) => this.canDraft(id) && (!TALENTS[id].where || this.situationAhead(TALENTS[id].where!));
     const changed = sp.change.some((id) => this.rank(id) > 0);
     const change = changed ? [] : sp.change.filter(ok);
     // Top ten step 2 (FUSIONS): with both parts held, a Fusion takes the first card. Every Fusion has a play-changer as
@@ -14958,6 +15034,14 @@ export const GLARE = {
 /** Drowned Foundry tuning. */
 /** V2 (variety): arena layouts. */
 export type LayoutId = 'open' | 'pillars' | 'channel' | 'vents';
+/** World.floorsMet's order. */
+const FLOOR_ORDER = ['pillars', 'channel', 'vents'] as const;
+/** Batch 17 step 11d: the floors a `floorsMet` mask holds, each with its place (a map's room, else the route slot). */
+export const floorsIn = (mask: number): { at: number; id: Exclude<LayoutId, 'open'> }[] => {
+  const out: { at: number; id: Exclude<LayoutId, 'open'> }[] = [];
+  for (let at = 0; at < 16; at++) { const v = (mask >>> (at * 2)) & 3; if (v) out.push({ at, id: FLOOR_ORDER[v - 1] }); }
+  return out;
+};
 /** The layouts each dungeon's fights roll from (open is listed twice in the Kiln, so it stays the most common). */
 export const LAYOUTS: Partial<Record<DungeonId, LayoutId[]>> = {
   kiln: ['open', 'open', 'pillars', 'channel', 'vents'],
@@ -15455,7 +15539,9 @@ export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
  */
 export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> }>>> = {
   foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.1 } } },
-  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.67, cls: { emberwright: 1.15 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
+  // Batch 17 step 1b (22 Dec 2026): t4 hit 0.67 -> 0.45. Between t3's 0.35 and t5's 0.5 it was a spike: 35 of the casual's
+  // 38 losses in 80 runs came at the Glass Heir. Table: docs/design/fight-danger.md "Batch 17 step 1b".
+  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
   // Batch F4 (21 Dec 2026): on the two-fight Wrackline map Lumen's t13 Hessa fight ran 108 s on the fast gate at 0.8 (main 73). 0.74: gate 87 s, gwrun probe seeds 1-12 65 s (main 92).
   wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 1.5, bulwark: 1.29, duskblade: 0.88, lumen: 0.74 }, clsHit: { emberwright: 0.65 } } },
@@ -15587,10 +15673,12 @@ export const TIER_BOSS_HIT = 0.9;
  * Tiers 7-9 are fitted to the hero-t7/8/9 files (they played hero-t6, up to three tiers behind on gear, and the bosses
  * fell in 17-55 s to the new ones), so the Emberwright's shares there go past 2.
  * Table: docs/design/balance.md "Solo bosses after two fights before the boss".
+ * Batch 17 step 11g (23 Dec 2026): Foundry Emberwright t4 1 -> 1.1. Named Hunt now keeps its promise, so the hero comes to her
+ * with one more rare drop and she fell in 54 s on seeds 1-24 (62 before).
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
   kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.78, 12: 0.6, 13: 0.74, 14: 0.7, 15: 0.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 12: 0.72 }, lumen: { 2: 1.4, 3: 1.19, 10: 1.15, 12: 0.62, 13: 0.99 }, slagbinder: { 2: 1.18, 3: 1.6, 12: 0.6, 15: 0.72 } },
-  foundry: { emberwright: { 2: 0.97, 3: 0.92, 6: 0.81, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.6, 13: 0.86, 14: 0.8, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.83, 14: 1.17, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 12: 0.84, 13: 0.79, 14: 0.74, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 0.85, 14: 0.8, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.73, 12: 0.72, 15: 0.84 } },
+  foundry: { emberwright: { 2: 0.97, 3: 0.92, 4: 1.1, 6: 0.81, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.6, 13: 0.86, 14: 0.8, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.83, 14: 1.17, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 12: 0.84, 13: 0.79, 14: 0.74, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 0.85, 14: 0.8, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.73, 12: 0.72, 15: 0.84 } },
   glarewell: { emberwright: { 3: 0.74, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2.3, 9: 2.15, 10: 1.43, 11: 1.2, 13: 1.1, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 9: 1.17, 10: 1.17, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.41, 9: 1.29, 10: 1.36, 11: 1.21 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 13: 1.16 }, slagbinder: { 3: 0.75, 8: 1.15, 12: 0.8, 13: 1.26, 14: 1.24 } },
   coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78 }, duskblade: { 8: 1.23, 9: 1.4, 13: 1.07 }, bulwark: { 8: 1.09, 12: 0.85, 13: 1.2, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 0.74, 12: 0.9, 13: 1.22 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.81, 15: 0.93 } },
   wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 12: 1.2, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 13: 1.17, 14: 1.47, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.79, 13: 0.6, 14: 0.79, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 11: 0.86 }, slagbinder: { 6: 1.17, 7: 1.18, 8: 1.24, 14: 1.27, 15: 1.21 } },
