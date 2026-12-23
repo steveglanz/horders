@@ -2,8 +2,8 @@
 // A saved hero (tools/heroes/matrix) delves the Kiln at tier 1 with the autopilot. It checks and shoots:
 //   guard    the gold chevron (#hallsGuard) over the door guard (rooms wake as you step in, so mostly in its fight);
 //   guardgone once the guard is cleared the chevron is gone and the HUD says "The boss door is open";
-//   bossnext the boss frame shows one line: "Next at N%: <move>" with no phase line;
-//   bossclock in the Boil-over countdown's last 30 s only "Hits harder in N s" shows (no "Next at");
+//   bossnext the boss frame says nothing about the next move (docs/design/mystery.md);
+//   bossclock in the Boil-over countdown's last 30 s only "Hits harder in N s" shows;
 //   home     the first win's Home card with a new Spark: one line plus "More", then opened.
 // The delve-1 action bar (2x2 from the start) and the opening are checked by tools/openingcheck.cjs.
 // Usage: npx vite build && node tools/kidwordsshots.cjs [outDir]   (HERO=emberwright/hero-t4 SEED=4 VPS=320x568,390x844; SEAL=1 plays with ?seal=1)
@@ -46,7 +46,7 @@ async function run(browser, vw, vh) {
     const w = window.__ember.scene().world; const g = w.halls?.packs.find((p) => p.guard);
     const shown = (id) => { const e = document.getElementById(id); return !!e && !e.hidden && e.getBoundingClientRect().width >= 0 && getComputedStyle(e).display !== 'none'; };
     return { t: w.time, phase: w.phase, state: w.state, guard: g?.state, next: document.getElementById('next').textContent, mark: shown('hallsGuard'),
-      target: shown('target'), tPhase: document.getElementById('tPhase').textContent, tNext: shown('tNext') ? document.getElementById('tNext').textContent : '' };
+      boss: w.bossIndex >= 0, target: shown('target'), tPhase: document.getElementById('tPhase').textContent, tNext: shown('tNext') ? document.getElementById('tNext').textContent : '' };
   });
   // Wait in game seconds and stop only when the run has ended. The old loop gave up on any state but 'running', so a
   // poll that landed in a Spark draft (autoPick closes it within a frame or two; one opens at ~78 game s on seed 4,
@@ -80,8 +80,8 @@ async function run(browser, vw, vh) {
     await page.screenshot({ path: `${out}/${tag}-guard-gone.png` });
   }
   // 2. The boss frame, one line at a time.
-  const n = await until((s) => s.target && s.tNext.startsWith('Next at'), 300, 'the boss frame with Next at');
-  if (ok(!!n && !/Phase \d/.test(n.tPhase), `(${tag}) boss frame: "${n?.tNext}" with phase slot "${n?.tPhase}" (no "Phase N of M")`)) {
+  const n = await until((s) => s.target && s.boss, 300, 'the boss frame');
+  if (ok(!!n && !n.tNext, `(${tag}) boss frame: next line "${n?.tNext}" (none), phase slot "${n?.tPhase}"`)) {
     await page.evaluate(() => { window.__ember.scene().warp = 0; });
     await page.screenshot({ path: `${out}/${tag}-boss-next.png` });
     // Jump her clock into its last 30 s (as if the fight ran long) to see the countdown take the line.

@@ -1,5 +1,7 @@
 # First-sight lines (batch 14 fix 7f, 18 Dec 2026)
 
+**23 Dec 2026: [mystery.md](mystery.md) wins over this page.** Lines here that explain the game show in a hero's first five delves only, and any that say how to win a fight show in the opening only.
+
 The all-8 panel (playtesters/reports/2026-12-18-batch14, issue 6) met these words with no line the first time they
 showed: Heat's bare number, Temper, iLvl, Spark before the first card, Omens and their HUD icons, the Planted and
 Shielded chips, "Stops cast", Tier. Each now gets **one plain line the first time it shows**. Several already had

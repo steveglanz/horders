@@ -959,9 +959,7 @@
   #endMore { display: none; }
   #endBrief { display: none; margin-top: 8px; font-size: 15px; line-height: 1.35; color: var(--gold); font-weight: 600; }
   #endBrief div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* Batch 15 step 12: a loss's lesson on the short phone screen (client/endbrief.ts frontTip). Plain text, wrapped, so
-     the tip is read whole; hidden everywhere else (the lesson card under More, and wide screens, already show it). */
-  #endTip { display: none; margin-top: 6px; font-size: 14px; line-height: 1.35; color: var(--text); }
+
   /* Batch 15 step 13f (small phone panel, 19 Dec, 320x568): with the Deeper Door card up, the Hero XP box started under
      the sticky button row, half drawn behind "More about this delve". On a short portrait phone it waits while the door
      asks (the headline already says "Level N!", More shows it); Leave puts it back. */
@@ -1005,7 +1003,6 @@
        best, a new Spark, the Key, the embers), then the XP bar and the loot. The full notes, the lesson card, who hurt
        you and the party wait behind #endMore. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endBrief:not(:empty) { display: block; }
-    #end.loss:not(.home, .rush, .deeper, .openloss, .more) #endTip:not(:empty) { display: block; }
     #end:not(.home, .rush, .deeper, .openloss, .more) :is(#endCause, #endMastery, #endParty, #endXp .note) { display: none !important; }
     /* Batch 12 step 6: at the level cap #endXp holds only the notes (no XP bar), so the short screen drops its box. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endXp.capped { display: none !important; }
@@ -1638,7 +1635,6 @@
   #ipop { position: fixed; left: 0; right: 0; top: 34%; z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; text-align: center; }
   #ipop b { font-size: clamp(26px, 7vw, 40px); font-weight: 800; letter-spacing: 0.02em; color: var(--interrupt); text-shadow: 0 0 14px rgba(143,216,255,0.7), 0 2px 4px rgba(0,0,0,0.9); animation: ipopIn 0.28s ease-out; }
   #ipop span { max-width: calc(100vw - 32px); padding: 2px 10px; border-radius: 8px; background: rgba(14,8,7,0.75); color: var(--ink); font-size: 13px; font-weight: 600; text-wrap: balance; white-space: pre-line; }
-  #ipop.good b { color: #7dffa0; text-shadow: 0 0 14px rgba(93,255,138,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   #ipop.gold b { color: #ffc861; text-shadow: 0 0 14px rgba(255,200,97,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   /* Batch 16 step 5zzk (5zze new player): the open Map hides the mid-screen line instead of sitting under its words. */
   /* Batch 16 step 5zzt: beside the party frames on a short phone (Hud.placePop). */
@@ -1646,10 +1642,6 @@
   @media (max-width: 560px) { #ipop b { animation-name: ipopInPhone; transform-origin: 50% 0; } #ipop.beside b { animation: none; } }
   @keyframes ipopInPhone { 0% { transform: scale(1.2); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   #ipop.beside span { max-width: 100%; font-size: 12px; }
-  /* Batch 16 step 5zzzzh: on a small phone a fight's order ("Stand in the green!") speaks from the top HUD (Hud.placePop). */
-  #ipop.head { box-sizing: border-box; justify-content: center; gap: 0; padding: 1px 6px 2px; border-radius: 8px; background: rgb(20,12,10); border: 1px solid #7dffa0; }
-  #ipop.head b { font-size: 21px; line-height: 1.1; animation: none; }
-  #ipop.head span { max-width: 100%; padding: 0; background: none; font-size: 13px; line-height: 1.2; }
   body.hallsMapOpen #ipop { visibility: hidden; }
   /* Batch 16 step 5zzzs (320 px: "Took Conflagration" over the open Map): nor does a banner speak over it. */
   /* Batch 16 step 5zzzzh: nor a coach line (it covered "You"); its time waits too (coach.ts). */
@@ -2437,7 +2429,6 @@
     <h2 id="endTitle"></h2>
     <div class="muted" id="endSub"></div>
     <div id="endBrief" aria-label="This delve in a few words"></div>
-    <div id="endTip" aria-label="What to do next time"></div>
     <div id="endCause" hidden></div>
     <div id="endMastery" aria-label="How you played"></div>
     <div id="endDeeper" class="box" hidden></div>

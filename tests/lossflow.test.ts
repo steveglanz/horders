@@ -4,7 +4,7 @@ import { ART_W, IPAL, LETTERS, wordWidth } from '../client/winflow';
 
 const input = (more: Partial<LossFlowInput> = {}): LossFlowInput => ({
   title: 'You fell', sub: 'You fell in fight 2 of 3.', blow: 'Felled by Hound, a charging foe', lines: ['Felled by Hound, a charging foe'],
-  tip: '', embers: 0, pieces: '', better: 0, ...more,
+  embers: 0, pieces: '', better: 0, ...more,
 });
 
 describe('loss screen (batch 17 step 4)', () => {

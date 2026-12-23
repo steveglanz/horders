@@ -7,7 +7,7 @@ import { GRIT } from '../sim/content/scaling';
 import { newBlueprintHead } from '../sim/hero';
 import { FREE_PART } from '../sim/content/freepart';
 import { KEYS } from '../sim/content/keys';
-import { clock, LESSON_CARRY } from '../sim/mastery';
+import { clock } from '../sim/mastery';
 
 /** The Delver's Key result in plain words: "Key up to +3", "Key kept at +1", "Key down to +1". */
 export function keyLine(from: number, to: number, victory: boolean): { short: string; full: string } {
@@ -158,17 +158,6 @@ export const SEAL_END_LINE = `Tier ${FREE_PART.lastTier + 1} is sealed.`;
  */
 export function sealEndButton(): string {
   return `<button class="seal-end" data-seal-end data-sfx="open">${SEAL_END_LINE} <span>See what's behind <span aria-hidden="true">›</span></span></button>`;
-}
-
-/**
- * Batch 15 step 12 (batch 14 panel Q3): a loss's lesson ("Stop blue casts with Quench, the blue button, before the bar
- * fills.") sat behind "More about this delve" while the short screen was half empty, so the survivors fan died to a
- * cast and never saw how to stop it. On a loss the short phone screen now shows the lesson under its lines (#endTip),
- * in plain text, wrapped, not cut. A win's lesson ("Try the next tier") and a loss's lesson with no tip in it
- * (LESSON_CARRY: nothing hurt you on record) stay behind More.
- */
-export function frontTip(victory: boolean, lesson: string): string {
-  return !victory && lesson && lesson !== LESSON_CARRY ? lesson : '';
 }
 
 /** How many lines the short phone screen shows under its headline (the headline makes three). */
