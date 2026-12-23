@@ -1991,8 +1991,12 @@ export function treasureLine(n: TreasureNote, bag?: Bag): string {
 export function treasureLines(notes: readonly TreasureNote[], bag?: Bag): string[] {
   const out: string[] = [];
   const maxed = new Map<TreasureId, { at: number; n: number; embers: number }>();
+  const spent = new Map<TreasureId, number[]>();
   for (const n of notes) {
     if (n.embers === undefined || n.ilvl || n.roll) { out.push(treasureLine(n, bag)); continue; }
+    // Batch 16 step 5zzzn (veteran: "Your Stoker's Last Tongs is at its best" one line over "took a better copy: iLvl 54 to
+    // 55"): a Treasure this run also raised says what its other copies paid, after the raise.
+    if (notes.some((x) => x.treasure === n.treasure && (x.ilvl || x.roll))) { spent.set(n.treasure, [...(spent.get(n.treasure) ?? []), n.embers]); continue; }
     const g = maxed.get(n.treasure);
     if (g) { g.n++; g.embers += n.embers; continue; }
     maxed.set(n.treasure, { at: out.length, n: 1, embers: n.embers });
@@ -2001,6 +2005,10 @@ export function treasureLines(notes: readonly TreasureNote[], bag?: Bag): string
   for (const [t, g] of maxed) {
     const name = (TREASURES[t]?.name ?? '').replace(/^The /, '');
     out[g.at] = g.n === 1 ? treasureLine({ treasure: t, rank: 3, embers: g.embers }) : `Your ${name} is at its best. ${g.n} copies: ${g.embers} embers instead.`;
+  }
+  for (const [t, paid] of spent) {
+    const name = (TREASURES[t]?.name ?? '').replace(/^The /, '');
+    out.push(`${paid.length === 1 ? 'Another copy' : `${paid.length} more copies`} of your ${name}: ${paid.reduce((a, b) => a + b, 0)} embers instead.`);
   }
   return out;
 }
