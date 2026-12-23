@@ -4,8 +4,8 @@ import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve
 import { like, type EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
 import { HEAT_FLOOR_NOTE } from './heatlook';
-import { rescuerOf } from '../sim/bot';
-import { downstrokeLine, downTitle, lowerFirst, spreadLine } from './downline';
+import { noRescueWhy, rescuerOf } from '../sim/bot';
+import { downstrokeLine, downTitle, heroDown, lowerFirst, NO_RESCUE, phaseTitle, spreadLine } from './downline';
 import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TITHE, TOGETHER, PLANT, OVERHEAT } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
@@ -747,7 +747,9 @@ export class Hud {
     // Batch 16 step 5zb (5z panel, co-op duo: a bare "54%" / "Cutwick: 5 s" on the bar while down, no word): the words
     // "Reviving" and "Down" stay on every phone; at 340 px and under the rescuer's name drops ("Down · 5 s").
     const comingLine = coming && isBotAlly(w, coming.by) ? `<span class="hpwho">${esc(botName(w.heroes[coming.by].name))} in </span>${Math.max(1, Math.ceil(coming.secs))} s` : '';
-    const hpHtml = rev < 0 ? `<span>${Math.min(Math.round(p.maxHp), Math.ceil(Math.max(0, p.hp)))}<span class="hpmax"> / ${Math.round(p.maxHp)}</span></span>` : rev > 0 ? `<span>Reviving ${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : comingLine ? `<span>Down · ${comingLine}</span>` : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
+    // Batch 16 step 5zzzx: nobody on the way in a bot party says why, not just "Down".
+    const why = rev === 0 && !noRevive && !coming && w.fillBots > 0 ? NO_RESCUE[noRescueWhy(w, w.acting)] : undefined;
+    const hpHtml = rev < 0 ? `<span>${Math.min(Math.round(p.maxHp), Math.ceil(Math.max(0, p.hp)))}<span class="hpmax"> / ${Math.round(p.maxHp)}</span></span>` : rev > 0 ? `<span>Reviving ${Math.round(rev * 100)}%</span>` : noRevive ? '<span>Down<span class="hplong"> · no revives left this boss</span></span>' : comingLine ? `<span>Down · ${comingLine}</span>` : why ? `<span>Down · ${why.text}<span class="hpwho">${why.more}</span></span>` : '<span>Down<span class="hplong"> · an ally can revive you</span></span>';
     // Phones show just "Down" / "45%" in the bar, so the how-to goes in a banner the moment you fall.
     const down = rev >= 0;
     // Phones hide the long health text, so the banner says it, and says it again if the party
@@ -1863,6 +1865,7 @@ export class Hud {
    * side by side, the sub shrunk to fit) instead of the two-line card. Other screens get the usual banner.
    */
   warn(title: string, sub: string, next?: BannerNext): void {
+    if (heroDown(this.world)) return; // no orders to a downed hero (batch 16 step 5zzzx)
     this.warnNext = this.compact;
     this.warnSaid = this.compact && !!sub && this.onCastBar(title);
     this.warnFrom = true;
@@ -2053,6 +2056,7 @@ export class Hud {
 
   banner(title: string, sub: string, full = false, next?: BannerNext, brief: BannerShort = {}): void {
     const { short, shortTitle, unlisted, oneLine, stack, taunt } = brief;
+    if (phaseTitle(title) && heroDown(this.world)) sub = '';
     const mustRead = full;
     this.bannerMustRead = full;
     const warn = this.warnNext;
