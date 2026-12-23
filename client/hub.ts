@@ -1700,7 +1700,7 @@ export class Hub {
       }).join('')
       + '</div>').join('');
     return `<div class="seen">${rows}</div>`
-      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and delve twists change from run to run: keep delving to meet them all.</div>`;
+      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes and delve twists change from run to run: keep delving to meet them all.</div>`;
   }
 
   /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */
@@ -1994,7 +1994,13 @@ export class Hub {
       }
       return r;
     };
-    act('[data-u]', 'u', (id) => forged(id, 'up', () => upgradeItem(h, id)));
+    act('[data-u]', 'u', (id) => forged(id, 'up', () => {
+      const it = h.inventory.find((i) => i.id === id);
+      const refire = !!it && !!canUpgrade(h, it).refire;
+      const ok = upgradeItem(h, id);
+      if (ok && refire) telemetry.refired();
+      return ok;
+    }));
     // Batch L step L4: Temper on a Rare+ amulet rerolls its skill buff.
     const isAmulet = (id: string): boolean => { const it = h.inventory.find((i) => i.id === id); return !!it && amuletTemper(it); };
     act('[data-tm]', 'tm', (id) => forged(id, 'temper', () => (isAmulet(id) ? temperAmulet(h, id) : temperItem(h, id))));

@@ -19,4 +19,15 @@ and the floor and the slag spill carry the place. Not re-run with the place-nami
 `<place>-<width>.jpg`: before on top, now below; the boss at the wall, behind the old spot, on its middle, in front.
 Check: `npm run build && node tools/bosshidden17s11k.cjs <out>` (about a minute): 121 boss spots in each room at 430 and 320.
 Before / now, spots where scenery covers the boss: Crucible 19 / 0, Smeltery 8 / 0; the floor round its feet: 11 / 0 and 3 / 0.
-Most draws, four heroes: 80 and 76, unchanged. Still open: the Flue's chimney foot (`PLACES=flue`), roadmap row 11q.
+Most draws, four heroes: 80 and 76, unchanged. 
+
+## The Flue (step 11q, 23 Dec 2026)
+
+The chimney (`FLUE_CHIMNEY`, renderer.ts) moved the same way: from the ring to the middle of the back wall, a fifth smaller,
+its stack upright (leaning, it would run through the wall). The wall's own middle chimney, which it stands in front of, is
+gone, and the Regent's throne moved from behind it to its right. The flat soot and fallen bricks lie on the floor before it.
+The stack now has the see-through window (in the map rooms too, where it still folds away), and the room's back light moved
+up and forward, off the brick. With the fight in the middle of the room the chimney is mostly out of the picture.
+
+`flue-<width>.jpg`: before on the left, now on the right; the boss at the wall, on the old spot, in front of it.
+Before / now, of 121 spots: over the boss 4 / 0, over the floor round its feet 10 / 0. Most draws 85 / 80 (84 / 80 at 320).

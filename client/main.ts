@@ -18,7 +18,8 @@ import { metIn, recordSeen } from '../sim/seen';
 import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { CHEST_A } from '../sim/content/chests';
-import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { craftRank } from '../sim/content/craft';
+import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -45,7 +46,7 @@ import type { DungeonId } from '../sim/content/dungeon';
 import { checkOf, replayRun, RunLog, sameCheck, type RunOp } from '../sim/runlog';
 import type { QuickClaim } from '../sim/quickcheck';
 import { BUILD_ID, clearRun, loadRun, resumeBlocker, SavedRun, SIM_HASH, storeRun } from './resume';
-import { platformOf, telemetry, watchErrors } from './telemetry';
+import { beatWorn, platformOf, telemetry, watchErrors, wornScores } from './telemetry';
 import { BUG_WORDS, bugReport, buildInfo, buildLine, copyText } from './bugreport';
 import { audio } from './audio';
 import { cloudSealServer, nativePlatform, pickStore, SealShop } from './seal';
@@ -352,10 +353,13 @@ function finishRun(w: World, quit = false) {
   }
   const topBefore = hero.maxTier;
   const felledBefore = bossesFelled(hero).length;
+  const wornBefore = wornScores(hero);
   const rewards = applyRun(hero, runSeed, summary, w.eliteKilled, drops, equipped);
   telemetry.endRun(w, {
     won: summary.victory, fights: summary.fightsCleared ?? 0, level: summary.level, cause: w.player.lastHurtBy,
     embers: rewards.embersGained ?? 0, opening: !!summary.firstDelve, quit: quit && !summary.victory, blueprint: rewards.blueprint,
+    // Batch 17 step 8: the loot chase, the chest's kind and whether anything won beat what was worn.
+    chest: rewards.chest?.kind, better: rewards.items.length || rewards.treasures?.length ? beatWorn(wornBefore, hero, rewards.items) : undefined,
     // Batch step 3: run_end waits for the Deeper Door's card (deeperCard below shows it on the same test).
     deeper: w.deeperOpen && coop?.role !== 'guest',
   });
@@ -554,7 +558,8 @@ function startRun(bounty = false, key = false): void {
     telemetry.startRun({
       dungeon: runOpts.dungeon ?? 'kiln', tier: runOpts.tier ?? 1, cls: runOpts.cls ?? 'emberwright',
       heroes: Math.max(1, (runOpts.partySize ?? 1) - bots), bots, mode: bounty ? 'daily' : key ? 'keys' : 'delve',
-      omens: [...(runOpts.omens ?? [])], opening: !!runOpts.firstDelve,
+      omens: [...(runOpts.omens ?? [])], opening: !!runOpts.firstDelve, craft: craftRank(hero),
+      key: runOpts.keyLevel, keyLower: !!runOpts.keyLevel && runOpts.keyLevel < keyLevelOf(hero, hub.dungeon),
     });
   }
   // Security batch S step 7: the server sees the delve start, so its world boss strike can count (migration 0017).
@@ -644,7 +649,7 @@ function rushLeg(): void {
     heroLevel: hero.level, nextItemId: hero.nextItemId, week: weekOf(Date.now()), day: dayOf(Date.now()), cls,
     stance: hero.stance, alts: altsOn(cls, hero), blueprints: hero.blueprints, unlockLevel: hero.level, bonusSlots: bonusSlots(hero),
   }, r.places, r.leg, r.carry, (c) => ({ passives: botTree(c, hero.level - 1), unlockLevel: hero.level }));
-  if (r.leg === 0) telemetry.startRun({ dungeon: opts.dungeon ?? 'kiln', tier: opts.tier ?? 1, cls, heroes: 1, bots: 0, mode: 'rush', omens: [], opening: false });
+  if (r.leg === 0) telemetry.startRun({ dungeon: opts.dungeon ?? 'kiln', tier: opts.tier ?? 1, cls, heroes: 1, bots: 0, mode: 'rush', omens: [], opening: false, craft: craftRank(hero) });
   liveOpts = opts;
   game.scene.start('game', { opts, hud, glow: hero.wear?.glow, trail: wornTrail(hero), onEnd: rushLegEnded });
 }
