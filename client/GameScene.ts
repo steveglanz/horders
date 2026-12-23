@@ -3899,7 +3899,9 @@ export class GameScene extends Phaser.Scene {
         // Kid playtest 13 Dec (phone): a door at the room's edge ran its sign off the screen ("Easy door / eals · an
         // extra Spark"). In 2D the sign slides back in, as the Sealed Jar's does (3D clamps it in drawLabels3d).
         if (!this.bridge) {
-          const v = this.cameras.main.worldView;
+          // Where the camera looks this frame: its worldView is still the last frame's until it draws, ~10 px off mid slide.
+          const cam = this.cameras.main, vw = cam.worldView.width, vx = cam.scrollX + (cam.width - vw) / 2;
+          const v = { x: vx, right: vx + vw, y: cam.scrollY + (cam.height - cam.worldView.height) / 2, width: vw };
           const half = (txt.width * up) / 2 + 6 / z;
           if (v.width > 2 * half) txt.x = Math.min(Math.max(sign.x, v.x + half), v.right - half);
           // Batch 16 step 5ze: both slid to one edge printed over each other ("Easy doorard door"): the second moves beside.

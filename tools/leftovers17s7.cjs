@@ -94,10 +94,9 @@ async function one(b, view, size) {
               const signs = s.hd2d ? T.signs.filter((q) => /door$|Rare loot|extra Spark/.test(q.s)) : s.gateTexts.filter((t) => t.visible).map((t) => { const q = t.getBounds(); return { s: t.text, l: c.left + (q.left - v.x) * z, r: c.left + (q.right - v.x) * z, t: c.top + (q.top - v.y) * z, b: c.top + (q.bottom - v.y) * z }; });
               T.log = false; clearInterval(iv);
               const bar = T.box(document.getElementById('actionbar'));
-              // (Sideways a 2D sign is placed by the last frame's camera, up to 7 px behind one still sliding.)
               for (const q of signs) {
                 if (q.b < 0 || q.t > innerHeight || q.r < 0 || q.l > innerWidth) continue; // not in view at all
-                rows.push({ x, y, i, k, s: q.s.replace('\n', ' / '), bar: T.over(q, bar), edge: q.l < -8 || q.r > innerWidth + 8 || q.b > innerHeight + 1, box: [q.l, q.t, q.r, q.b].map(Math.round) });
+                rows.push({ x, y, i, k, s: q.s.replace('\n', ' / '), bar: T.over(q, bar), edge: q.l < -1 || q.r > innerWidth + 1 || q.b > innerHeight + 1, box: [q.l, q.t, q.r, q.b].map(Math.round) });
               }
               const [a, d] = signs; if (!s.hd2d && a && d && T.over(a, d)) rows.push({ x, y, i, k, s: 'both signs', pair: true, box: [] });
             }
@@ -122,10 +121,15 @@ async function one(b, view, size) {
             // The way on, far off at this bearing: the arrow's own code places it.
             h.frame = function (f) { const p = f.project, gx = x + Math.cos(a) * 600, gy = y + Math.sin(a) * 600; const m = this.map; void m; return real.call(this, { ...f, project: (X, Y) => (X === f.px && Y === f.py ? p(X, Y) : p(gx, gy) ?? { x: f.rect.width / 2 + Math.cos(a) * 900, y: f.rect.height / 2 + Math.sin(a) * 900 }) }); };
             const iv = setInterval(hold, 8); await T.settle(hold); await T.frames(1); clearInterval(iv);
-            const q = h.arrowAt; if (!q || document.getElementById('hallsArrow').hidden) continue;
-            const c = s.game.canvas.getBoundingClientRect(), box = { l: q.l + c.left + 6, r: q.r + c.left - 6, t: q.t + c.top + 6, b: q.b + c.top - 6 }; n++;
-            omens ||= !!T.box(document.getElementById('omenChips'));
-            const hit = ['#omenChips', '#buffs > *', '#hallsMapBtn', '#actionbar'].filter((sel) => [...document.querySelectorAll(sel)].some((e) => T.over(box, T.box(e))));
+            const over = () => {
+              const q = h.arrowAt; if (!q || document.getElementById('hallsArrow').hidden) return null;
+              const c = s.game.canvas.getBoundingClientRect(), box = { l: q.l + c.left + 6, r: q.r + c.left - 6, t: q.t + c.top + 6, b: q.b + c.top - 6 };
+              return ['#omenChips', '#buffs > *', '#hallsMapBtn', '#actionbar'].filter((sel) => [...document.querySelectorAll(sel)].some((e) => T.over(box, T.box(e))));
+            };
+            let hit = over(); if (!hit) continue;
+            n++; omens ||= !!T.box(document.getElementById('omenChips'));
+            // A chip that came up after the arrow was placed this frame: it steps down the next.
+            if (hit.length) { await T.frames(2); hit = over() ?? []; }
             if (hit.length) { bad.push(`${deg}: ${hit}`); if (!window.__snapAt) { window.__snapAt = deg; } }
           }
           h.frame = real;
