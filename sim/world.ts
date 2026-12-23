@@ -3475,7 +3475,19 @@ export class World {
     if (this.stress || this.rush || this.dungeonDef.raid) return 1;
     if (this.dungeonDef.style === 'group') return this.encounterDef.id === this.dungeonDef.boss ? 1 : HARDER.group[this.dungeonId] ?? 1;
     if (this.heroes.length > 1) return 1;
-    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (this.harderEarly?.cls?.[this.cls] ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1);
+    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (this.harderEarly?.cls?.[this.cls] ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1) * this.guardHit;
+  }
+
+  /** TWO_FIGHT_TUNE.guardHp: the health share of the door guard's room at this tier (undefined off the table; solo two-fight maps only). */
+  private get guardShare(): number | undefined {
+    if (this.heroes.length > 1 || this.stress || !this.halls || !twoFightMap(this.halls)) return undefined;
+    return TWO_FIGHT_TUNE[this.dungeonId]?.guardHp?.[this.tier];
+  }
+
+  /** TWO_FIGHT_TUNE.guardHit: this class's share of the hits while the door guard's room is awake, on the tiers guardHp lists. */
+  private get guardHit(): number {
+    const hit = TWO_FIGHT_TUNE[this.dungeonId]?.guardHit?.[this.cls];
+    return hit && this.guardShare !== undefined && this.halls!.packs.some((p) => p.guard && p.state === 'awake') ? hit : 1;
   }
 
   /** HARDER.early: this place's share at this tier (solo, past the opening and the ease-in; not Boss Rush or a stress run). */
@@ -4491,6 +4503,8 @@ export class World {
     this.hallsWaking = k;
     let lead = -1;
     let firstElite = -1;
+    // Batch 16 step 5zzzzd: the door guard's room carries its own health share on the tiers TWO_FIGHT_TUNE.guardHp lists (solo).
+    const guardHp = pk.guard ? this.guardShare ?? 1 : 1;
     pk.foes.forEach((f, j) => {
       const i = this.spawn(f.kind, f.x, f.y);
       if (i < 0) return;
@@ -4503,6 +4517,7 @@ export class World {
       }
       // KILNTRASH.named (design, 25 Nov): on a map with trash, the other packs' foes at this share of health.
       else if (KILNTRASH.named !== 1 && this.halls!.packs.some((q) => q.trash)) e.maxHp = e.hp = e.maxHp * KILNTRASH.named;
+      if (guardHp !== 1) e.maxHp = e.hp = e.maxHp * guardHp;
       if (firstElite < 0 && e.def.rank === 'elite') firstElite = i;
       // As startEncounter: acolytes circle the pack's first foe, and some foes start their ability clocks offset.
       if (like(f.kind) === 'acolyte') {
