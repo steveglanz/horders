@@ -10,6 +10,7 @@ import { HALLS_CHEST, corridorEnds, type HallsPack, type JobKind } from '../sim/
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
 import { OMENS } from '../sim/content/omens';
 import { JAR_TEXT, SEALED_JAR, jarSign } from '../sim/content/sealedjar';
+import { inside, INSIDE_NOTE, SWALLOW_BANNER } from './inside';
 import { AB_NOTES, deniedNote, quenchMissed } from './abnote';
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import { RELICS } from '../sim/content/relics';
@@ -1674,13 +1675,15 @@ export class GameScene extends Phaser.Scene {
   /** Queue an ability press; it fires on the next tick it is usable (within 0.35s). */
   cast(slot: number): void {
     if (this.paused || this.world.state !== 'running') return;
+    // Batch 17 step 11l: nothing fires inside Uncle Glut, and the button says why (a press just before you are out still counts).
+    if (slot !== ROLL_SLOT && !this.autopilot && inside(this.world)) this.noteDenied(slot, INSIDE_NOTE);
     if (this.coop?.role === 'guest') {
       this.coop.sendCast(slot);
       return;
     }
     this.queued = { slot, until: this.time.now + 350 };
     // Batch 16 step 5x: a press that won't fire inside that wait says why over its button (cooldown, too little Heat).
-    if (slot !== ROLL_SLOT && !this.autopilot) {
+    if (slot !== ROLL_SLOT && !this.autopilot && !inside(this.world)) {
       const note = deniedNote(this.world, slot);
       this.noteDenied(slot, note);
       // Batch 16 step 5zp: the first "Needs 30 Heat" also says what fills the bar (coach.ts WORD_LINES.heatHow).
@@ -2583,7 +2586,10 @@ export class GameScene extends Phaser.Scene {
           // Raid 4: the Furnace Regent.
           else if (ev.name === 'Last Word') this.hud.warn('Last Word!', 'Kill him before he finishes');
           // Raid 2: Old Vorhulm.
-          else if (ev.name === 'Swallow') this.hud.warn('Swallow!', (w.player.swallowT ?? 0) > 0 ? "You're inside. Hold on: your party is breaking the Craw" : 'Break the Craw on his side to get them out');
+          else if (ev.name === 'Swallow') {
+            const say = inside(w) ? SWALLOW_BANNER.inside : SWALLOW_BANNER.outside;
+            this.hud.warn(say.title, say.sub);
+          }
           else if (ev.name === 'Last Meal') this.hud.warn('Last Meal!', "It can't be stopped. Finish him now");
           break;
         case 'interrupt':
@@ -2639,8 +2645,10 @@ export class GameScene extends Phaser.Scene {
         case 'digested': {
           const q = w.hero(ev.hero).player;
           const msg = ev.type === 'swallowed' ? 'Swallowed! Break the Craw' : ev.type === 'spatOut' ? 'Spat out' : 'Digested';
-          this.floatText(q.x, q.y - 50, msg, ev.type === 'spatOut' ? '#9fffc8' : '#ff9a4a', 16);
+          // Batch 17 step 11l: swallowed yourself, the banner says to wait; "Break the Craw" is for the others.
+          if (ev.type !== 'swallowed' || ev.hero !== w.acting) this.floatText(q.x, q.y - 50, msg, ev.type === 'spatOut' ? '#9fffc8' : '#ff9a4a', 16);
           if (ev.type === 'swallowed') this.shakeBy(0.1);
+          else this.hud.endSwallow();
           break;
         }
         case 'emberEaten':
