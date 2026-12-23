@@ -88,7 +88,8 @@ describe('OSKELV2: the running press bed', () => {
     h.x = w.arenaR - 20; h.y = 0;
     q.oskelClock(0.05);
     // 35% of max health before damage reduction (it goes through hurtPlayer, as a second Downstroke's crush does).
-    expect(h.hp).toBeLessThan(h.maxHp * 0.85);
+    // The tier's softer boss hits (ENTRY_BOSS.hit) and the Bulwark's 20% armor take their share of it.
+    expect(h.hp).toBeCloseTo(h.maxHp * (1 - OSKELV2.crush * w.entryBoss!.hit * 0.8), 4);
     expect(h.hp).toBeGreaterThanOrEqual(h.maxHp * (1 - OSKELV2.crush) - 1e-6);
     expect(h.x).toBeLessThan(w.arenaR - 20 - OSKELV2.push + 10);
     expect(w.osCrushHits).toBe(1);

@@ -1260,7 +1260,13 @@ export class Hud {
     const row = $('fxRow');
     row.classList.remove('tight');
     if (!mapUp) return;
-    const cut = () => ([...$('buffs').children] as HTMLElement[]).filter((c) => c.scrollWidth > c.clientWidth + 1);
+    // The words' own box, not scrollWidth: that counts a chip's tap area (::before, 2 px past its sides) as cut words, so
+    // every chip was left off between fights.
+    const words = document.createRange();
+    const cut = () => ([...$('buffs').children] as HTMLElement[]).filter((c) => {
+      words.selectNodeContents(c);
+      return words.getBoundingClientRect().right > c.getBoundingClientRect().right + 1;
+    });
     if (!cut().length) return;
     row.classList.add('tight');
     cut().forEach((c) => c.remove());
@@ -1315,7 +1321,14 @@ export class Hud {
     const box = $('toasts');
     box.prepend(el);
     while (box.children.length > 4) box.lastChild!.remove();
-    setTimeout(() => el.remove(), 4500);
+    // Batch 17 step 7: it is hidden while a Spark pick is up (index.html), so that time doesn't count: a drop that came
+    // with the pick was gone before anyone could read it.
+    let left = 4500;
+    const step = (): void => {
+      if ($('draft').hidden) left -= 500;
+      if (left > 0) setTimeout(step, 500); else el.remove();
+    };
+    setTimeout(step, 500);
   }
 
   /** Batch 16 step 5zs part 2: the line a party-row tap shows (hero `k`, or -1 for the aim taken off). */

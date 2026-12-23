@@ -96,7 +96,11 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     const table = HARDER.early.foundry!;
     const e = table[2];
     const on = hp('foundry', 2);
-    expect(on.w.harderHit).toBeCloseTo(HARDER.hit.bulwark * e.hit);
+    expect(on.w.harderHit).toBeCloseTo(HARDER.hit.bulwark * e.hit * (e.cls?.bulwark ?? 1));
+    // Batch 17 step 1: a class with its own share takes it on top of `hit`, one without takes `hit` alone.
+    expect(e.cls?.bulwark).toBeLessThan(1);
+    expect(e.cls?.lumen).toBeUndefined();
+    expect(inFight({ seed: 2, dungeon: 'foundry', tier: 2, cls: 'lumen', runsDone: 5 }).w.harderHit).toBeCloseTo(HARDER.hit.lumen * e.hit);
     delete HARDER.early.foundry;
     const off = hp('foundry', 2);
     expect(off.w.harderHit).toBe(HARDER.hit.bulwark);

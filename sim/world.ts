@@ -158,10 +158,12 @@ export const REVIVE_RULES = { seconds: 3, bossSeconds: 4, bossCap: 3 };
  * turns: each plate is one hero's turn (the non-tank hero, down or up, who took one longest ago; never taken first, then
  * the nearest), fixed when it appears (Telegraph.turn). Bots never take another hero's turn, so an idle or fallen hero's
  * turn is a missed plate. With `owed` the next plate is that hero's turn again ("Final notice"), and each miss in a row
- * by them doubles (`owedMult`, at most 4 times) what that plate does to everyone if it is missed again. `downed` 0
+ * by them multiplies (`owedMult`, at most 4 times) what that plate does to everyone if it is missed again. `downed` 0
  * skips a downed hero when the turn is handed out; `on` 0 is the old nearest-hero rule (both for measuring only).
+ * Batch 17 step 2 (22 Dec 2026): `owedMult` 2 -> 1.3. Doubling ended most casual runs that reached Cousin Stamp; at 1.3 a
+ * lead who skips every turn still loses 20 of 32 (batch 6's bar: at least half).
  */
-export const DOWN_TURNS = { on: 1, downed: 1, owed: 1, owedMult: 2 };
+export const DOWN_TURNS = { on: 1, downed: 1, owed: 1, owedMult: 1.3 };
 /** Share of every hit the Bulwark's armor stops. */
 const BULWARK_ARMOR = 0.2;
 /** Shield Block: share of each hit stopped from the foe the Bulwark is sweeping. */
@@ -226,8 +228,10 @@ export const HARDER = {
    *   Ashvents t7: wins 46/50 -> 42/50, Cousin Fork 64 -> 77 s, trash 73% -> 55%, boss 33% -> 20%.
    *   Pressworks t10: wins 50/50 -> 50/50, Cousin Stamp 65 -> 79 s, trash 72% -> 54%, boss 27% -> 16%.
    * Probe: /mnt/project-files/horders/classes/harder/grp.ts.
+   * Batch 17 step 2 (22 Dec 2026): Pressworks 1.6 -> 1.2, the Hand Press's Ground Pound and the Press Weight's Weight Drop
+   * felled a casual player in its rooms (docs/design/fight-danger.md "Batch 17 step 2").
    */
-  group: { hammerdeep: 1.8, ashvents: 1.6, pressworks: 1.6 } as Partial<Record<DungeonId, number>>,
+  group: { hammerdeep: 1.8, ashvents: 1.6, pressworks: 1.2 } as Partial<Record<DungeonId, number>>,
   /**
    * Places past the Kiln at the tiers a new hero meets them (roadmap batch 3 step 3, 14 Dec 2026: "hard enough for a kid
    * past the Kiln"). `hit` and FOE_PACE already reach every solo place; this adds, on the tiers listed only, `foes` (trash
@@ -235,13 +239,17 @@ export const HARDER = {
    * 2-5 (#1186) while the foes keep their growth anchored at the old door, so the entry tier was the easiest tier of each
    * place and the next two much harder; this flattens that toward one band (average-skill wins 85-95%, the hero's lowest
    * health in a delve 30-70%). Grid and reasons: docs/design/variety.md "Built: hard enough past the Kiln".
+   * 22 Dec 2026 (batch 17 step 1): the two doors a new player opens second and third were sized on the average bot, which
+   * won all 80 Foundry t2 runs while the casual (roomfeel PLAYER=casual) won 30. `hit` 1.4 -> 1.15 there and 1.5 -> 1.2 at
+   * Glarewell t3, and `cls` is one class's own share of the hits on that tier: melee stand in every blow and take
+   * HARDER.hit 2.2, so the Cutwick and the Bulwark fell most. Table: docs/design/fight-danger.md "Batch 17 step 1".
    */
   early: {
-    foundry: { 2: { foes: 1.3, hit: 1.4 }, 3: { foes: 1.2, hit: 1.3 } },
-    glarewell: { 3: { foes: 1.3, hit: 1.5 } },
+    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.3 } },
+    glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } } },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
     wrackline: { 5: { foes: 1.1, hit: 1.25 } },
-  } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number }>>>,
+  } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>>,
   /**
    * One class in one solo place: every hit on that hero there is multiplied by this too (after `hit`, `place`, `early`).
    * 14 Dec 2026 (follow-up to #1197): after the strict plant the Emberwright still lost trash rooms one or two tiers into
@@ -3375,11 +3383,11 @@ export class World {
     if (this.stress || this.rush || this.dungeonDef.raid) return 1;
     if (this.dungeonDef.style === 'group') return this.encounterDef.id === this.dungeonDef.boss ? 1 : HARDER.group[this.dungeonId] ?? 1;
     if (this.heroes.length > 1) return 1;
-    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1);
+    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (this.harderEarly?.cls?.[this.cls] ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1);
   }
 
   /** HARDER.early: this place's share at this tier (solo, past the opening and the ease-in; not Boss Rush or a stress run). */
-  get harderEarly(): { foes: number; hit: number } | undefined {
+  get harderEarly(): { foes: number; hit: number; cls?: Partial<Record<ClassId, number>> } | undefined {
     if (this.firstDelve || this.easeIn || this.stress || this.rush || this.heroes.length > 1 || this.dungeonDef.style === 'group' || this.dungeonDef.raid) return undefined;
     return HARDER.early[this.dungeonId]?.[this.tier];
   }
@@ -15500,7 +15508,9 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // 63/90 (main 74) on seeds 1-6 at t10/13/16; x0.9 at t13-16 39/60 there (x0.8 50/60); x0.8 everywhere 76/90.
   // Group bosses 60-90 s (22 Dec 2026): t13 x1.12 health, hits 1 -> 0.7 (Oskel ran 40-57 s; seeds 1-12 now 52-69 s, wins
   // 36 -> 44 of 60).
-  pressworks: { 10: { hp: 0.8 / 1.3, hit: 0.72, party: { emberwright: 1.3 } }, 11: { hp: 0.6 / 1.3, hit: 0.75, party: { emberwright: 1.3 } }, 12: { hp: 0.576 / 1.3, hit: 0.68, party: { emberwright: 1.3 } }, 13: { hp: 1.12 * 0.68 / 1.3, hit: 0.7, party: { emberwright: 1.3 } }, 14: { hp: 0.6, hit: 0.92 }, 15: { hp: 0.6, hit: 0.8 }, 16: { hp: 0.6, hit: 0.8 } },
+  // Batch 17 step 2 (22 Dec 2026): hits 0.72 / 0.75 / 0.68 -> 0.5 / 0.52 / 0.5 at t10-12 (an all-average party won 10 of 24
+  // at t10, now 22), and t11 x1.1 health (its fights ran 51-52 s for two leads). fight-danger.md "Batch 17 step 2".
+  pressworks: { 10: { hp: 0.8 / 1.3, hit: 0.5, party: { emberwright: 1.3 } }, 11: { hp: 1.1 * 0.6 / 1.3, hit: 0.52, party: { emberwright: 1.3 } }, 12: { hp: 0.576 / 1.3, hit: 0.5, party: { emberwright: 1.3 } }, 13: { hp: 1.12 * 0.68 / 1.3, hit: 0.7, party: { emberwright: 1.3 } }, 14: { hp: 0.6, hit: 0.92 }, 15: { hp: 0.6, hit: 0.8 }, 16: { hp: 0.6, hit: 0.8 } },
   // Batch 5 step 3 (15 Dec 2026, bots fill every raid and the Pressworks): these doors open by level (openLevel 12-18),
   // when a hero holds tier 15 (batch 4 step 6d's 5-hour run). There a bot-filled raid boss died in 16-46 s and the
   // Strongroom/Crucible won 39/40 and 31/40; the Pressworks' Cousin Stamp wiped the party (7/40 wins). Average-skill

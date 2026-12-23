@@ -521,3 +521,14 @@ Checks: `npm run build && node tools/smallthings5zzza.cjs <out>` (`KINDS=ward,pa
 | Your green rim round the red mark you must leave read as safe (casual) | On purpose since batch 6, to tell your mark from three others | (call) Yours has a solid line in the danger colour; friends' marks have only the dashed rim. Green is left for you, friends and safe ground. The Glarewell's gold Brand, which you carry, keeps the green |
 | "1 copy of Treasures you hold" (small phone) | One phrase for one and many | "1 copy of a Treasure you already have" / "3 copies of Treasures you already have" |
 | "Needs 30 Heat" doesn't say what builds Heat (small phone) | The coach's line on it waits for the fight's end | For 2.5 s after such a tap the bar's own small words read "hits build it" (every class's basic attack feeds its bar). The coach's line now says so for every class, not only the Emberwright |
+
+## Batch 17 step 7 (22 Dec 2026): the last four small leftovers in a run on a phone
+
+Checks: `npm run build && node tools/leftovers17s7.cjs <out>` (`KINDS=doors,arrow,foe,loot`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS) and `tests/underbar.test.ts`. Drawing only. The design calls marked (call) are open to Steve's veto.
+
+| Finding | Cause, replayed on main | Change |
+|---|---|---|
+| Door labels half under the Roll button at 320 (small phone, 5zzr) | Not while you choose: walking on through one door, both signs fall behind you into the buttons' corner, and the other door's sign is slid in from the screen's edge onto them | (call) A sign that would print under the buttons or off the screen's bottom is left off. In the room before the doors nothing changes |
+| The way-on arrow over the Omens icons (casual, 5zzr) | The arrow kept below the buff chips and the Map button, not the Omens icons beside them | It keeps below those too |
+| A foe behind the buttons that is neither in the foe frame nor casting (5zzt) | The camera watches only the frame's foe, a Dimhorn's call and a gold circle; edge marks count a foe behind the buttons as on screen | (call) The camera also keeps the nearest other tough foe clear, after all of those; your hero's own room comes first, so on a 320 phone in 2D one 250 or more away can still go behind. Any foe behind the buttons gets the red edge mark at the buttons' edge, pointing in at it (one a side, gold rim for a tough one; client/underbar.ts) |
+| A loot line cut behind a Spark pick at 320 (small phone) | No longer cut: since 5zzd it hides while the pick is up. But its 4.5 s ran on, so a drop that came with the pick was gone unread | The time the pick is up doesn't count: the line shows once you have picked |

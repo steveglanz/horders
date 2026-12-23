@@ -718,6 +718,101 @@ named median over the 45 s line (baseline 33, main today 41). On 48 seeds it is 
 main and 43.5 s here, wins 15 vs 12 of 48. Its baseline cell and the Ashvents' are refreshed. That 25-31% win rate for an
 average Pressworks t10 party is on main too, and is worth its own look.
 
+## Batch 17 step 1 (22 Dec 2026): the Foundry and the Glarewell for a player's hands
+
+`tools/roomfeel.ts` MODE=solo, client Omens and Heat, week 2972, hero-t2 / hero-t3 files. The casual (reaction 0.5 s,
+forgets 90% of marks) is a model, not a person. Main re-measured first: the plan's 30 and 41 of 80 came back exactly
+(seeds 1-16). A retry with 1 Grit stack (new `GRIT=1`) adds little: 35 and 47.
+
+**Tries**, casual wins of 80, seeds 1-16:
+
+| Change | Foundry t2 | Glarewell t3 |
+|---|---|---|
+| main | 30 | 41 |
+| door guard brings no escort | 34 | |
+| 60% health back after a room | 34 | |
+| 2 entrance Sparks | 37 | (has them) |
+| softer Glass Heir only (`ENTRY_BOSS` hit 0.35 -> 0.25) | | 47 |
+| `HARDER.early` hit 1 | 51 | 60 |
+
+Fewer foes was the answer at the Ashvents (5zzi), not here: the Foundry's escort is a trash pair, and the door guard
+itself (the Twin Jugs and the Warden, 23 of 46 ended there) is what hurts. The extra hits put on these two doors on
+14 Dec were sized on the average bot. They were also the same for every class, on top of melee's x2.2, and with them
+off the Cutwick still won only 3 and 5 of 16.
+
+**Design call (Steve may veto):** `HARDER.early` hit 1.4 -> 1.15 at Foundry t2 and 1.5 -> 1.2 at Glarewell t3, and a new
+class share `cls` there: Cutwick 0.6 in both, Bulwark 0.8 at the Foundry. Foe health, foe counts and every other tier
+are unchanged. Steve's 12 Dec "harder" ask stays for the classes it was about: with everything multiplied the Cutwick
+still takes x1.5 a hit at both doors and the Bulwark x2.0 at the Foundry (x3.1 before; 1 = before that ask).
+
+**After**, casual wins of 32 (seeds 1-16, then 17-32, which no number was picked on for the Foundry; the Glarewell
+Cutwick went 0.7 -> 0.6 after both sets):
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| Foundry t2, main | 10 | 4 | 24 | 17 | 16 | 71 of 160 (44%) |
+| Foundry t2, now | 19 | 21 | 27 | 22 | 24 | **113 (71%)** |
+| Glarewell t3, main | 17 | 8 | 23 | 15 | 24 | 87 of 160 (54%) |
+| Glarewell t3, now | 19 | 17 | 27 | 21 | 31 | **115 (72%)** |
+
+- **Average bot:** wins 80 -> 80 and 76 -> 78 of 80 (the 78 with the Cutwick at 0.7; at 0.6 it wins 32 of 32). It is hurt
+  less: its median lowest health by class goes from 52-74% to 65-79% at the Foundry, over the 30-70% band for two of five.
+- **Bosses**, average bot, matrix sweep on seeds 1-12 with #1563 in: 60-77 s in nine of ten cells (main 53-88). The
+  Emberwright's Dowager Bellows is 53 s, as on main. Both places' gates pass on the old baseline.
+
+**Still true:** one tier up is still steep for the casual, unchanged here: Foundry t3 14 of 40 (Cutwick 0 of 8), Glarewell
+t4 17 of 40 (Cutwick and Slagbinder 1 of 8). Seeds 1-8, hero-t3 and hero-t4. Roadmap row 1b.
+
+Logs and probe: project files horders/classes/batch17-step1/.
+
+## Batch 17 step 2 (22 Dec 2026): the Pressworks for a player's hands
+
+`tools/roomfeel.ts` MODE=group with Fill bots, hero-t10 files, five classes. Casual rows: client Omens, week 2972. The
+"all-average party" is the gate's cell (`tools/matrix.ts`, Lumen lead, every hero at average skill, Omens rotated).
+
+**What felled the casual on main**, t10, seeds 1-16: 70 of 80 runs lost, 48 in room 2 (the door guard with the whole first
+pack), 5 in room 1, 17 at Cousin Stamp. Room 2's last blows were the Hand Press's Ground Pound and the Press Weight's Weight Drop.
+
+**Tries**, casual wins of 80 and runs ended in room 2:
+
+| Change (each on top of the last) | wins | room 2 |
+|---|---|---|
+| main | 10 | 48 |
+| the door guard brings one foe (`escortLast` 1, as the Ashvents) | 16 | 16 |
+| room hits x1.6 -> x1.2 (`HARDER.group`), Cousin Stamp's hits x0.72 -> x0.5 | 32 | 1 |
+| a second missed turn hits x1.3, not x2 (`DOWN_TURNS.owedMult`) | **46** | 1 |
+
+With only one foe and softer rooms the all-average party still won 11 of 24 (main 10): it lost at Cousin Stamp. His hits
+at x0.62 gave 12, x0.55 17, x0.48 20.
+
+**Design calls (Steve may veto):** the four changes above, and at t11-12 the same softer hits (0.75 / 0.68 -> 0.52 / 0.5)
+with 10% more health at t11, where his fight ran short. The row scales everything he does, so the
+crush line and a second Downstroke are softer at t10-12 too. `owedMult` changes a batch 6 rule, so its own bar was re-run: an
+average lead who skips every turn must still lose at least half. Lumen and Cutwick, 16 seeds each: main wins 3 of 32,
+now **12 of 32**. Skipping still loses the fight, but no longer nearly always.
+
+**After:**
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| casual t10, main (of 32) | 11 | 2 | 0 | 3 | 9 | 25 of 160 (16%) |
+| casual t10, now | 29 | 11 | 6 | 11 | 25 | **82 (51%)** |
+| casual t11, main -> now (of 8) | 1 -> 8 | 0 -> 2 | 0 -> 2 | 0 -> 1 | 3 -> 7 | 4 -> 20 of 40 |
+| casual t12, main -> now (of 8) | 5 -> 8 | 0 -> 2 | 0 -> 0 | 2 -> 5 | 1 -> 5 | 8 -> 20 of 40 |
+
+- Seeds 1-16 chose the numbers. Seeds 17-32 are fresh: 15 -> 36 of 80, lower than the 46 on the first set. Room 2 ended
+  1 run on each set (main 48 and 31).
+- **All-average party**, t10: 10 -> 22 of 24 on seeds 1-24, 8 -> 24 of 24 on fresh seeds 25-48. At 46 of 48 it is a little over
+  the 85-95% band for average skill (variety.md); taking hits back up to x0.57 cost the casual 5 of 46 wins, so it stays.
+- **Cousin Stamp**, all-average parties of all five leads, seeds 1-6, t10-12: median 60-82 s in all 15 cells (main 32-87 s).
+- Tiers 13 and 15 (room hits and `escortLast` only, 4 seeds a lead, before the `owedMult` change): 16 -> 15 and 11 -> 10 of 20.
+
+**Still true:** the Emberwright, Cutwick and Lumen win only 19-34% by the casual's hands. About half of those losses are plates on
+the player's own turn, which the model forgets 9 times in 10, as it does any mark, though the game calls it out by name. Whether a
+person misses that often is not measured. Roadmap row 2b.
+
+Logs and probes: project files horders/classes/batch17-step2/.
+
 ## A tester who can fight (batch 17 step 9, 22 Dec 2026)
 
 The play driver ran one blind order at a time, so testers lost Keys the slow player model wins. `node tools/playdriver.cjs

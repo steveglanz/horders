@@ -14,11 +14,12 @@
 //   npx vite build && node tools/chiptaps.cjs [hero.json]
 // Prints ok/FAIL lines; exits 1 on any FAIL. 2D (hd2d=0), god mode, backend blocked.
 const { chromium } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
 const HERO_FILE = process.argv[2] || '/mnt/project-files/horders/playtesters/reports/2026-12-19-batch16/heroes/casual-bulwark-l10.json';
 const HERO = fs.readFileSync(HERO_FILE, 'utf8');
-const dist = path.resolve('dist');
+const dist = path.resolve(process.env.DIST || 'dist');
 const srv = http.createServer((q, r) => {
   const p = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname));
   const f = p.endsWith(path.sep) || p === dist ? path.join(dist, 'index.html') : p;
@@ -53,7 +54,7 @@ const PLACES = (process.env.PLACES || 'kiln,coldmarrow,ashvents').split(',');
           hb.dungeon = pl; hb.tier = pl === 'kiln' ? 3 : pl === 'coldmarrow' ? 7 : 9; hb.fillBots = pl === 'ashvents';
           hb.render(); document.getElementById('startBtn').click();
         }, place);
-        await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running' && window.__ember.scene().world.tick > 20, null, { timeout: 120000 });
+        await runStarted(page, { timeout: 120000 });
         const run = await page.evaluate(() => { const w = window.__ember.scene().world; return { place: w.dungeonId, tier: w.tier, bots: w.heroes.length - 1, halls: !!w.hallsOn }; });
         console.log(`     delve: ${run.place} tier ${run.tier}, ${run.bots} bot(s), halls ${run.halls}`);
 
