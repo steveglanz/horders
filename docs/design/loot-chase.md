@@ -769,6 +769,36 @@ So the new roll is no worse, and probably a little better: the rule was right fo
 
 Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `ROLL=1` or `ALSO=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>`, each also with `WEAR=1` and `FX=1` (three phone sizes, two with Large text).
 
+### Step 5zzzzj (23 Dec 2026): gear that swaps itself and lowers something
+
+The 5zzzzg panel: a small-phone tester's max health went 259 to 238 beside a green "▲ +5", the chest then printed that fall under another piece's name, and a veteran's amulet "took a better copy: iLvl 53 to 54" while crit went from 127.9% to 111.0%.
+
+**Measured first** (`tools/swapworth.ts`). It finds the swaps, then plays the same delves (same seeds and bot, gear held fixed) in the gear before and after each one.
+
+| | Swaps found | Lower max health | Fought | Wins before | Wins after |
+|---|---|---|---|---|---|
+| Put on mid-run, five classes, tiers 2-4, casual bot | 338 | 60 (18%) | 44 swaps, 10 seeds each | 272 of 440 | 274 of 440 |
+| A Treasure copy one level higher, tier 13 and Keys, average bot | 9,200 made up | 1,502 (16%); 4,076 (44%) lower some stat that works | 58 (14 of them at two places), 8-10 seeds each | 421 of 548 | 431 of 548 |
+
+- A mid-run swap that lowers health takes 1-9% of it at the median, by save, and 11% at worst. 21 of the 60 came in the boss's room.
+- Health lost a minute and the length of a delve barely moved either way.
+- **The third way**, always keeping the held roll and raising it to the copy's level: 421 of 548. No better than today's rule, which keeps whichever scores higher.
+- These counts can't tell a gap of a few points from none. They do rule out a swap that clearly hurts. Lumen had few or no falling swaps to test, and all Key rows are Emberwrights.
+
+**Built (design call, open to Steve's veto):** no rule moves; a fall is said where the rise is.
+
+1. The pick-up line: "Bed Warmer ▲ +5 -21 health" (the event carries `hpLoss`).
+2. A higher copy that lowers a stat: "iLvl 54 to 55 (+20.0% move speed, -10.0% attack speed)" on the chest (biggest rise, every fall), all of it under "More". A copy that lowers nothing says only the item level, as before (`copyWords`).
+3. The chest names the piece first: "Bed Warmer, put on mid-run: max health 259 to 240".
+
+On short and landscape phones those lines take the room of the run's numbers and, at their fullest, of the other pieces; both wait under "More".
+
+**Turned down:** no swap when health falls (it would refuse 1 swap in 6 that fights as well), and always keeping the held roll.
+
+**Left as it was:** crit past 100% is still not named, so the veteran's own line would not change: that amulet cost no working crit. A rarer copy at the same or a lower item level still changes a Treasure without a line about its stats.
+
+Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `COPY=1` and/or `HP=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>` (also with `WEAR=1`, `FX=1`, `ALSO=1`), and `KINDS=toast TOAST_LOSS=154 node tools/smallthings5zp.cjs <out>`. Data: project files horders/design/batch16-step5zzzzj/.
+
 ## 33. Step 5zzzu (23 Dec 2026): Equip best leaves out wasted crit too
 
 After section 32 the chest judged a Treasure's roll for its hero, while Equip best still counted crit past 100%, so the button could put on a piece the chest had called weaker.
@@ -1014,33 +1044,3 @@ Boss fights run a little longer there: most cells' medians are 70-95 s, with a f
 - A casual player, and a fresh two-hour run.
 
 Checks: the gate passes for the five solo places and the Hammerdeep; tiers 11-14 of the sweep on seeds 1-6 are inside its 50-100 s band in all five. Files: project files horders/design/batch17-step12d/.
-
-## 39. Gear that swaps itself and lowers something (batch 16 step 5zzzzj, 23 Dec 2026)
-
-The 5zzzzg panel: a small-phone tester's max health went 259 to 238 beside a green "▲ +5", the chest then printed that fall under another piece's name, and a veteran's amulet "took a better copy: iLvl 53 to 54" while crit went from 127.9% to 111.0%.
-
-**Measured first** (`tools/swapworth.ts`). It finds the swaps, then plays the same delves (same seeds and bot, gear held fixed) in the gear before and after each one.
-
-| | Swaps found | Lower max health | Fought | Wins before | Wins after |
-|---|---|---|---|---|---|
-| Put on mid-run, five classes, tiers 2-4, casual bot | 338 | 60 (18%) | 44 swaps, 10 seeds each | 272 of 440 | 274 of 440 |
-| A Treasure copy one level higher, tier 13 and Keys, average bot | 9,200 made up | 1,502 (16%); 4,076 (44%) lower some stat that works | 58 (14 of them at two places), 8-10 seeds each | 421 of 548 | 431 of 548 |
-
-- A mid-run swap that lowers health takes 1-9% of it at the median, by save, and 11% at worst. 21 of the 60 came in the boss's room.
-- Health lost a minute and the length of a delve barely moved either way.
-- **The third way**, always keeping the held roll and raising it to the copy's level: 421 of 548. No better than today's rule, which keeps whichever scores higher.
-- These counts can't tell a gap of a few points from none. They do rule out a swap that clearly hurts. Lumen had few or no falling swaps to test, and all Key rows are Emberwrights.
-
-**Built (design call, open to Steve's veto):** no rule moves; a fall is said where the rise is.
-
-1. The pick-up line: "Bed Warmer ▲ +5 -21 health" (the event carries `hpLoss`).
-2. A higher copy that lowers a stat: "iLvl 54 to 55 (+20.0% move speed, -10.0% attack speed)" on the chest (biggest rise, every fall), all of it under "More". A copy that lowers nothing says only the item level, as before (`copyWords`).
-3. The chest names the piece first: "Bed Warmer, put on mid-run: max health 259 to 240".
-
-On short and landscape phones those lines take the room of the run's numbers and, at their fullest, of the other pieces; both wait under "More".
-
-**Turned down:** no swap when health falls (it would refuse 1 swap in 6 that fights as well), and always keeping the held roll.
-
-**Left as it was:** crit past 100% is still not named, so the veteran's own line would not change: that amulet cost no working crit. A rarer copy at the same or a lower item level still changes a Treasure without a line about its stats.
-
-Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `COPY=1` and/or `HP=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>` (also with `WEAR=1`, `FX=1`, `ALSO=1`), and `KINDS=toast TOAST_LOSS=154 node tools/smallthings5zp.cjs <out>`. Data: project files horders/design/batch16-step5zzzzj/.
