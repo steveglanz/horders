@@ -9,7 +9,7 @@
  * the renderer flares its mouth by `mouthK`.
  */
 import * as THREE from 'three';
-import { themeProp } from './hallsthemes';
+import { fightBellows } from './hallsthemes';
 
 /** The fields engineering's sim sets on World for a v2 fight (kmStage 0 = not one). Read loosely until they're typed. */
 export interface KmWorld {
@@ -193,21 +193,21 @@ export function buildKm3d(o: { S: number; floor: number; arena: number; bad: THR
 }
 
 /**
- * A great bellows for the fight, 3D, standing where the sim's 'kilnBellows' enemy is: the Bellows hall's prop (one
- * merged mesh, so three of them cost 3 draw calls and 3 shadow draws), breathing slower and sagging darker as it is hurt.
+ * A great bellows for the fight, 3D, standing where the sim's 'kilnBellows' enemy is: the Bellows hall's prop in a
+ * dark line (one merged mesh, so one draw call and one shadow draw), breathing slower and sagging darker as it is hurt.
  */
 export function makeKmBellows(): { g: THREE.Group; set(hpK: number, t: number, flash: number): void } {
   const g = new THREE.Group();
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: '#ffd0a0', emissiveIntensity: 0.12 });
-  const body = new THREE.Mesh(themeProp('bellows'), mat); body.castShadow = true; body.receiveShadow = true;
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, emissive: '#ffd0a0', emissiveIntensity: 0 });
+  const body = new THREE.Mesh(fightBellows(), mat); body.castShadow = true; body.receiveShadow = true;
   g.add(body);
   return {
     g,
     set(hpK, t, flash) {
-      // No new colour: its red ring and outline say "hit this", as on any foe.
+      // No glow but its hit flash: a steady 0.12 lifted its darkest parts to a pale pink, so it looked see-through (5zzzzi).
       body.scale.y = (0.55 + 0.45 * hpK) * (1 + 0.12 * hpK * Math.sin(t * 2.2));
-      mat.color.setScalar(0.85 + 0.6 * hpK);
-      mat.emissiveIntensity = flash > 0 ? 0.4 : 0.12;
+      mat.color.setScalar(1 + 0.8 * hpK);
+      mat.emissiveIntensity = flash > 0 ? 0.4 : 0;
     },
   };
 }
