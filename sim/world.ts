@@ -48,8 +48,13 @@ export const SPAWN_RADIUS = 700;
 export const RARE_AT = 150;
 /** Radius of the dungeon arena; everything stays inside it. */
 export const ARENA = 560;
-/** Batch 16 step 5zzzk: Sparks a hero takes from one deal of three cards when that many are waiting. */
-export const DEAL_TAKES = 2;
+/**
+ * Batch 16 step 5zzzk: Sparks a hero takes from one deal of three cards when that many are waiting. Three since step 5zzzr
+ * (a group place's first room pays its own, its chest's and the door guard's); the opening's rematch keeps two and one,
+ * which its lose-then-rematch beat is tuned on.
+ */
+export const DEAL_TAKES = 3;
+const OPENING_TAKES = 2;
 /** Seconds between a cleared fight (after the draft) and the next one. */
 export const INTRO_TIME = 2.5;
 
@@ -2084,6 +2089,12 @@ export class World {
   encounter = 0;
   /** Batch 16 step 5zzzk: this fight's first tough-foe chest has paid its Spark (the next ones raise one, chestSpark). */
   private chestPaid = false;
+  /**
+   * Batch 16 step 5zzzr (casual, veteran and small phone, 5zzzm: a Spark screen, then the delve power straight behind it):
+   * the door guard pays the Relic alone. Its clear's level and Spark are paid earlier in the run: at the entrance where the
+   * run opens on one Spark, else with the first main room's clear. True once they are.
+   */
+  private guardAhead = false;
   /** 'cleared' is the Halls map between fights: walking the rooms, nothing awake (drafts open then, as after a clear). */
   phase: 'intro' | 'fight' | 'cleared' | 'choose' = 'intro';
   /** Phase 18 Halls H1: this run's map (sim/halls.ts), or null for an arena run. Not synced (H1 is local play only). */
@@ -2314,9 +2325,12 @@ export class World {
       // KILN_RUN.startSparks Sparks at the entrance (the first room is the fork, a job room or a named foe, for a level 1 hero).
       // Batch F: a TWO_FIGHTS place's map (two fights before the boss) too.
       if (twoFightMap(this.halls) && !this.firstDelve && !this.rematch && !this.rush && this.bounty === undefined) {
+        const own = TWO_FIGHT_TUNE[this.dungeonId]?.sparks ?? KILN_RUN.startSparks;
+        this.guardAhead = own < 2 && this.relicsOn && this.halls.packs.some((pk) => pk.guard);
+        const n = own + (this.guardAhead ? 1 : 0);
         for (let h = 0; h < this.heroes.length; h++) {
           const q = this.heroPlayer(h);
-          const n = TWO_FIGHT_TUNE[this.dungeonId]?.sparks ?? KILN_RUN.startSparks; q.level += n; q.pendingLevels += n; q.xpToNext = xpFor(q.level);
+          q.level += n; q.pendingLevels += n; q.xpToNext = xpFor(q.level);
         }
       }
       // Top ten step 5: the Sealed Jar, solo delves past the ease-in only (no opening, Quick Delve or party run).
@@ -3052,7 +3066,7 @@ export class World {
   /** The acting hero's next cards: Sparks while levels wait, then the Relic pick. */
   private nextCards(): DraftOption[] {
     this.player.dealTook = undefined;
-    this.player.dealTakes = !this.rush ? Math.min(DEAL_TAKES, this.player.pendingLevels) : 1;
+    this.player.dealTakes = !this.rush ? Math.min(this.firstDelve || this.rematch ? OPENING_TAKES : DEAL_TAKES, this.player.pendingLevels) : 1;
     if (this.player.pendingLevels > 0) return this.rollDraft();
     return this.player.relicPick ? this.relicCards() : [];
   }
@@ -3993,12 +4007,14 @@ export class World {
     this.afterClear(def);
   }
 
-  private clearEncounterFor(def: (typeof ENCOUNTERS)[EncounterId]): void {
+  private clearEncounterFor(def: (typeof ENCOUNTERS)[EncounterId], levels = 1): void {
     const p = this.player;
-    // Every clear is a level: a talent draft, some healing, and a loot bag.
-    p.level++;
-    p.pendingLevels++;
-    this.events.push({ type: 'levelUp', level: p.level, hero: this.acting });
+    // Every clear is a level: a talent draft, some healing, and a loot bag. (The door guard's level may be paid ahead: guardAhead.)
+    if (levels > 0) {
+      p.level += levels;
+      p.pendingLevels += levels;
+      this.events.push({ type: 'levelUp', level: p.level, hero: this.acting });
+    }
     // Lean Clears (a tier rule): half the heal.
     // Batch F: a TWO_FIGHTS place may give back more on a clear (TWO_FIGHT_TUNE heal; no room between B and the door guard).
     p.hp = Math.min(p.maxHp, p.hp + p.maxHp * (this.halls && twoFightMap(this.halls) ? TWO_FIGHT_TUNE[this.dungeonId]?.heal ?? 0.3 : 0.3) * (this.hasRule('leanClears') ? TIER_RULE_TUNING.clearHeal : 1));
@@ -4740,8 +4756,12 @@ export class World {
     this.encounter = pk.slot;
     this.namedFight = pk.gate === 'named';
     this.events.push({ type: 'encounterClear', index: pk.slot, id: def.id });
+    // Batch 16 step 5zzzr: the door guard's level comes with the first main room's, if the entrance didn't pay it (guardAhead).
+    const ahead = !this.guardAhead && !!pk.main && !pk.guard && this.relicsOn && twoFightMap(m) && m.packs.some((q) => q.guard);
+    const levels = ahead ? 2 : pk.guard && this.guardAhead ? 0 : 1;
+    if (ahead) this.guardAhead = true;
     const clear = () => {
-      this.clearEncounterFor(def);
+      this.clearEncounterFor(def, levels);
       if (def.id === 'shrine') return;
       const src: LootSource = this.namedFight ? 'elite' : 'trash';
       for (let b = 1; b < pk.bags; b++) this.dropLoot(this.player.x, this.player.y + 40 * b, src);
@@ -4754,7 +4774,7 @@ export class World {
       if (pk.guard && !pk.fork && TWO_FIGHT_TUNE[this.dungeonId]?.guardRare && twoFightMap(m)) this.dropLoot(this.player.x, this.player.y - 40, 'rare');
       if (pk.fork === 'easy') this.player.pendingLevels++;
     };
-    // 1.0 CP2: the door guard falls, and each hero picks 1 of 2 Relics (after this clear's Spark).
+    // 1.0 CP2: the door guard falls, and each hero picks 1 of 2 Relics (this clear's Spark was paid ahead: guardAhead).
     const relic = () => { if (pk.guard && this.relicsOn) this.player.relicPick = true; };
     if (this.heroes.length === 1) { clear(); forkPay(); relic(); }
     else { this.eachHero(clear, true); this.eachHero(forkPay, true); this.eachHero(relic, true); }
@@ -10733,7 +10753,9 @@ export class World {
     }
     if (backstab && !silent) this.events.push({ type: 'backstab', x: e.x, y: e.y, hero: this.acting });
     this.hitSrc = src;
-    if (e.hp <= 0) {
+    // Still standing: a Glass Warden's Mirror Ward (above) hits back mid-blow, and a Bulwark's own block can strike it dead there.
+    // Killed twice, it paid twice and left aliveEnemies one short, so the boss's fight read as cleared as she walked in.
+    if (e.hp <= 0 && e.alive) {
       // Backstab: a killing blow from behind readies Rending Dash (not an option swapped onto Q).
       if (backstab && !this.isAlt(0)) this.player.cds[0] = 0;
       // Second Firing (a ring, L3): each kill mends the hero who made it.
@@ -11003,7 +11025,8 @@ export class World {
       this.events.push({ type: 'chest', x: e.x, y: e.y });
       // Batch 16 step 5zzzk: the fight's first chest only. Another raises a Spark they hold on the spot, with no card, so a
       // fight never leaves more than one deal of Sparks (the chest's and the clear's) and the Relic.
-      if (this.chestPaid) {
+      // Step 5zzzr: and never one beside the Relic, so every chest in the door guard's room raises one.
+      if (this.chestPaid || (this.guardAhead && this.halls?.packs.some((pk) => pk.guard && pk.state === 'awake'))) {
         const at = this.acting;
         this.eachHero(() => this.chestSpark(), true);
         this.use(at);
@@ -15824,9 +15847,11 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; c
   // Emberwright starts each fight from the doorway with the grates at its back. Its trash fights on the gate seeds 1-6
   // read 35 s Foundry (was 31), 32 s Glarewell (28), 32 s Coldmarrow (29); the other classes moved under 2 s. Foe health
   // pays for it here (foundry 1 -> 0.88, glarewell 0.55 -> 0.48, coldmarrow 0.75 -> 0.7); bosses unchanged.
-  foundry: { foes: 0.88, boss: 1 },
+  // Batch 16 step 5zzzr (23 Dec 2026): two deals of Sparks before the boss, not three, so a hero sees three cards fewer and
+  // these two bosses ran 9-12% longer (seeds 1-32, five classes); boss 1 -> 0.9 here and 0.92 at the Coldmarrow.
+  foundry: { foes: 0.88, boss: 0.9 },
   glarewell: { foes: 0.48, boss: 0.8 },
-  coldmarrow: { foes: 0.7, boss: 1 },
+  coldmarrow: { foes: 0.7, boss: 0.92 },
   // 28 Nov (no touch damage, PR #925): 0.65 -> 0.55. Lumen's Wrackline 13 named fights sat on the 45 s ceiling and went
   // to 46-49 s with the swing; at 0.55 the median is 41 s.
   // 29 Nov (12 Relics, PR #934): boss 1 -> 0.92. With 4 Relics the bot took Loose Lid in about half its runs; with 12 it

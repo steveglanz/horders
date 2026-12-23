@@ -34,7 +34,8 @@ describe('The Deeper Door (top ten step 6)', () => {
   it('plays one hard fight at the next tier, then ends as a win with a Rare or better item', () => {
     // Seed 4 (was 3): batch 16 step 5za planted the Kiln Mother's solo Hot Mark, and seed 3's bot then lost the hard room
     // (seeds 1-16: 11 of 12 hard rooms won, 13 of 13 before). This tests the door, not the balance.
-    const w = new World({ seed: 4, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [] });
+    // Seed 10 (step 5zzzr: the cards come in another order; seeds 1-14 win 10 as on main, and all 10 hard rooms).
+    const w = new World({ seed: 10, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [] });
     play(w);
     const g = w.tierGrowth.hp, drops = w.runDrops.length;
     expect(w.goDeeper()).toBe(true);
@@ -55,7 +56,8 @@ describe('The Deeper Door (top ten step 6)', () => {
   });
 
   it('its heat rolls through the room from DEEPER.heat.at, so a hero who stands still falls', () => {
-    const w = new World({ seed: 3, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [] });
+    // Seed 10 (step 5zzzr): on a few seeds the Sparks alone clear the room before the heat (seed 4 on main, 3 since).
+    const w = new World({ seed: 10, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [] });
     play(w);
     // A hero no foe could fell in time: only the heat (a share of max health) brings them down.
     w.player.maxHp = 1e6;
