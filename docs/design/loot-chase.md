@@ -1222,3 +1222,35 @@ Key wins are 144 of 203 together, 71%. The row's bar (none late on seeds 7 and 8
 **Not measured:** other classes, a casual player, and #1657 (fewer words on the loss screen), which merged after the build; the Forge line is still chosen there.
 
 Files: project files horders/design/batch17-step12c/ (logs, reports, hour-20 heroes, four saves from the shut window; `ledger.py` lists every stretch with its embers).
+
+## 43. Refire from the first tier 15 win (batch 17 step 12g, 23 Dec 2026)
+
+**The call (design, Steve may veto): Refire opens with the first tier 15 win, at any level.** It waited for level 20 as well, 3 to 4 hours later, while every worn piece sat at the Forge cap. Nothing else moves with it. These still wait for level 20 (`pastCaps`, sim/forge.ts):
+
+- **The sure Key piece and the Key effects.** Levels, new Treasures and Blueprints still come in those hours, so they keep something for later.
+- **A plain win's Forge pay.** Embers were what there was too much of.
+
+Prices are unchanged (`REFIRE.step`). A level lifts the Forge cap by one, so each level makes the next Refire cheaper again: about 115 embers for a Mythic just over the cap at level 12, about what a delve there pays. The win screen's Forge line and the Forge plate's "Refire ready" now show from the same win.
+
+Same three runs as section 42, before and after (average bot, Emberwright, 20 hours, before = main f59facc):
+
+| | Bar | Seed 7 | Seed 8 | Seed 1007 |
+|---|---|---|---|---|
+| Three delves with nothing better, hours 2-6 | 0 | 0 -> **0** | 3 -> **0** | 0 -> **0** |
+| Most embers held, hours 1.4-5.5 | | 248 -> 136 | 1,663 -> 119 | 772 -> 208 |
+| Delves with nothing better, same hours | | 12 of 88 -> 3 of 84 | 28 of 82 -> 7 of 86 | 18 of 91 -> 8 of 92 |
+| Key wins, hours 14-20 | 55-75% together | 69% -> 60 of 79, 76% | 74% -> 50 of 68, 74% | 70% -> 63 of 85, 74% |
+| A first in every hour to 10 | all | yes -> yes | none in hour 9 -> **yes** | none in hour 10 -> **yes** |
+| Three delves with nothing better, after hour 6 | few | 0 -> 0 | 0 -> **3** (hours 13.6, 14.1, 19.4) | 2 -> 0 |
+| Top Key won | | +57 -> +84 | +66 -> +59 | +57 -> +91 |
+
+**Met:** the row's bar, and row 12h's (a first in every hour to 10) on the same runs.
+
+**Watch:**
+- **Late Keys are at the top of the band:** 173 of 232 together, 74.6% (was 71%, 144 of 203). That is within the spread between runs, but the next thing that adds power past the caps needs Key foes re-checked.
+- **Two of the three heroes climbed further.** Not shown to be this change: seed 8 climbed less, older runs of the same length ended anywhere from +49 to +99, and at level 20 a hero who had saved the embers could spend them all at once.
+- **Seed 8 has three late stretches**, more than section 42's "now and then". Its Refires cost about 700 embers while a plain win pays about 240 and a lost Key about 190. Row 12i.
+
+**Not measured:** other classes, a casual player.
+
+Files: project files horders/design/batch17-step12g/ (logs, reports, hour-20 heroes; `window.py` compares the two sets of runs).
