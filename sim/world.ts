@@ -1359,7 +1359,7 @@ export type SimEvent =
   | { type: 'hallsGrateDrop'; room: number }
   | { type: 'hallsGrateLift'; room: number }
   | { type: 'hallsLeash'; room: number }
-  | { type: 'encounterClear'; index: number; id: EncounterId }
+  | { type: 'encounterClear'; index: number; id: EncounterId; /** Health each hero got back for it, by hero index (batch 16 step 5zzzzs). */ healed?: number[] }
   | { type: 'end'; victory: boolean };
 
 export type SimState = 'running' | 'draft' | 'ended';
@@ -4869,9 +4869,11 @@ export class World {
     if (this.hearthJob?.pack === k) this.hearthJob = null;
     if (this.sealJob?.pack === k) this.sealJob = null;
     const at = this.encounter;
+    const hpWas = this.heroes.map((_, i) => this.heroPlayer(i).hp);
     this.encounter = pk.slot;
     this.namedFight = pk.gate === 'named';
-    this.events.push({ type: 'encounterClear', index: pk.slot, id: def.id });
+    const cleared: Extract<SimEvent, { type: 'encounterClear' }> = { type: 'encounterClear', index: pk.slot, id: def.id };
+    this.events.push(cleared);
     // Batch 16 step 5zzzr: the door guard's level comes with the first main room's, if the entrance didn't pay it (guardAhead).
     const ahead = !this.guardAhead && !!pk.main && !pk.guard && this.relicsOn && twoFightMap(m) && m.packs.some((q) => q.guard);
     const levels = ahead ? 2 : pk.guard && this.guardAhead ? 0 : 1;
@@ -4897,6 +4899,7 @@ export class World {
     this.chestPaid = false;
     this.trashClear = false;
     if (this.heroes.length > 1) for (let i = 0; i < this.heroes.length; i++) { const hp = this.heroPlayer(i); if (hp.hp <= 0) hp.hp = hp.maxHp * 0.3; }
+    cleared.healed = hpWas.map((was, i) => Math.max(0, Math.round(this.heroPlayer(i).hp - was)));
     this.namedFight = false;
     if (pk.gate) this.paths.push(pk.gate);
     if (pk.main) this.hallsMain++;

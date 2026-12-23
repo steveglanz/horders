@@ -536,7 +536,10 @@ export class Hub {
     if (b === 'forge') {
       // The plate's Upgrade pointer (home hub, design ruling 30 Nov; in Wick too since batch 4 step 6a): open that item's
       // card with its Upgrade button. A "+N" (better gear to wear) opens the bags on Equip best instead.
-      const buy = this.forgeBadge === 'Upgrade' || this.forgeBadge === 'Refire' ? homeForgeBuy(h) : undefined;
+      // Batch 16 step 5zzzzs (5zzzzm panel, three of six: Forge opened "straight onto one piece's sheet, not the bag"): only
+      // the first buy, on the home hub, goes to the card. After it a phone's Forge opens on the bags, whose own gold
+      // button (forgeHere) names the same piece.
+      const buy = (homeHub(h) || !this.tabs?.matches) && (this.forgeBadge === 'Upgrade' || this.forgeBadge === 'Refire') ? homeForgeBuy(h) : undefined;
       this.openBag();
       if (buy) this.openItem(buy.item.id);
     } else if (b === 'trade') this.go('hero');

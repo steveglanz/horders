@@ -18,3 +18,26 @@ export function kilnFrameLine(order: boolean): string {
 export function treasureRankHow(rank: number): string {
   return rank < TREASURE_MAX_RANK ? 'Find another copy to rank it up.' : 'Top rank: more copies turn into embers.';
 }
+
+/** Batch 16 step 5zzzzs: on a deal that gives as many Sparks as it has cards. */
+export const SAME_AGAIN = 'Take each one, or the same card again for its next rank. Hold a card for details.';
+
+/**
+ * Batch 16 step 5zzzzs (casual, 5zzzzm panel: "More" is "a wall of small gold text"): a note on that screen has its name in
+ * gold and what follows in plain words. It splits a bold note at its first sentence or bracket; a short one stays as it is.
+ */
+export function endNote(html: string): string {
+  const m = /^<b>([^<]*)<\/b>$/.exec(html);
+  const at = m ? /\. |(?<=\w) \(|(?<!^Hero level \d+)! /.exec(m[1]) : null;
+  if (!m || !at) return html;
+  return `<b>${m[1].slice(0, at.index)}</b><span class="nd">${m[1].slice(at.index + (at[0] === ' (' ? 1 : at[0].length))}</span>`;
+}
+
+/**
+ * Batch 16 step 5zzzzs (two of six, 5zzzzm panel: "Your delve struck Uncle Glut" after killing Cousin Fork. "Who is Uncle
+ * Glut?"): who it is, and why a delve that never met him hit him. The boss's
+ * health isn't said here: the card shows your own share of it (docs/design/world-boss.md).
+ */
+export const worldStrikeLine = (name: string, triple?: number) =>
+  `<b>${name}</b> is this week's world boss. Every player's delves wear it down.`
+  + (triple ? ` Of your hit, ${triple.toLocaleString()} came from your own boss, counted triple.` : '');

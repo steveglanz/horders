@@ -25,6 +25,7 @@ import { BOSS_SHARE, bossShare, altsOn, firstClearHere, applyDeeper, applyRun, p
 import { steerKeyFx } from '../sim/keyfx';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
+import { worldStrikeLine } from '../sim/content/words5e';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { botNames, standInGear } from '../sim/content/botfill';
@@ -464,7 +465,7 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
       ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b>${r.id !== undefined && hero.bossPaid?.includes(r.id) ? '' : ' Claim your reward from the world boss in town.'}`)
       // Batch 15 step 13e (small phone): a red "−4,000" read as something you lost. It is the boss's health your delve
       // took, so it says so, in gold.
-      : card(`You hit ${(r.dealt ?? 0).toLocaleString()}`, `<div>Your delve struck <b>${worldBossLabel(r.name ?? '')}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}.</div>`
+      : card(`You hit ${(r.dealt ?? 0).toLocaleString()}`, `<div>${worldStrikeLine(worldBossLabel(r.name ?? ''), r.shadow)}</div>`
         + bossShareLine(r.id)
         + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
           : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''), 'hit');
