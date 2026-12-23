@@ -522,6 +522,29 @@ Checks: `npm run build && node tools/smallthings5zzza.cjs <out>` (`KINDS=ward,pa
 | "1 copy of Treasures you hold" (small phone) | One phrase for one and many | "1 copy of a Treasure you already have" / "3 copies of Treasures you already have" |
 | "Needs 30 Heat" doesn't say what builds Heat (small phone) | The coach's line on it waits for the fight's end | For 2.5 s after such a tap the bar's own small words read "hits build it" (every class's basic attack feeds its bar). The coach's line now says so for every class, not only the Emberwright |
 
+## Batch 17 step 11e (23 Dec 2026): words for this hero, now
+
+Checks: `npx vite build && node tools/herowords17s11e.cjs <out>` (`KINDS=call,ebb,mirror,armor`, `CLS=`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS), `node tools/shorttips.cjs`, `node tools/tauntfit.cjs` and `tests/herowords-11e.test.ts`. Words only: no number or rule changed. **Every word here is open to Steve's veto.**
+
+| Where | Was | Now |
+|---|---|---|
+| Anvilfall, Stamp and Ladle Pour, on you | "Tanks: Anvil Skin or Cooling Shell now. Healers: heal them" (every class) | "It's on you: Anvil Skin now" (the skill on your own bar that softens it, only while it is ready: Anvil Skin, Cooling Shell, Muster, Canopy or Gather). None ready: "It's on you: stay near your healer", or "It's on you: a huge hit" with no healer up |
+| The same, on a friend | the same | Healer: "It's on Bulwark: heal them" (Ladle Pour: "heal the burn off them"). A cover skill ready: "It's on Bulwark: Cooling Shell beside them". A tank who can take the boss back: "take him back". Everyone else: "keep hitting him" |
+| Choir of Iron | "The whole party is hit. Healers: get ready" | Healer: "It hits everyone: heal the party". Others: "It hits everyone: stay near your healer" |
+| The Iron Uncle's brief, to a tank | "Stay behind your tank." | "Turn him away from your party." |
+| Grandmother Slag's brief | "Heal the tank's burn first." (still the healer's) | Tank: "Hold her, and dodge the red lanes." Damage: "Hit her, and dodge the red lanes." |
+| The Colossus's brief, to a tank | "Hit his back, not his plate." | "Keep his plated front on you." |
+| Stage lines in the Hammerdeep, Crucible and Smeltery | "Healers, ...", "Tank: take him back" to everyone | Each hero gets only its own part |
+| Mirror Ward, a room's line | "Quench Mirror Ward." | "Quench, or hits bounce back." The full tip: "or your own hits hurt you" |
+| Mirror Ward up, on the foe's frame | "Mirrored" | "Returns your hits" |
+| Your own hit comes back | "Mirror Ward!" | "Your hits came back!" A loss to it says "Mirror Ward sends your own hits back. Quench it, or step away until it ends." |
+| Dowager Bellows | "Kite her over the vents", "Temper x3", "Temper boiled off!" | "Lead her over the vents", "Armor x3" (a tap says each stack makes your hits 15% weaker and steam boils it off), "Armor boiled off!" The Forge's Temper keeps its name |
+| Blue rings (Crawler, Smoker, Skim Pot) | "Drag the ring away." | "Lead foes out of blue rings." A ring never moves: it drops where you stand and heals foes inside, so the old order could not be done |
+| The Ebb | "Get on a raft: the water keeps them off until it stops." | "Get on a raft: the water hurts you. Foes can't climb on" |
+| Wrackline room lines | "Stand mid-raft.", "Wait on a raft." | "Water hurts: stand mid-raft.", "Water hurts: wait on a raft." |
+
+Shorter fight names on the smallest phones, so the lines fit: "Warden, Hounds", "Warden and Kettle", "Warden, Ballast", "Screen, Clinkers", "The Bollards".
+
 ## Batch 17 step 7 (22 Dec 2026): the last four small leftovers in a run on a phone
 
 Checks: `npm run build && node tools/leftovers17s7.cjs <out>` (`KINDS=doors,arrow,foe,loot`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS) and `tests/underbar.test.ts`. Drawing only. The design calls marked (call) are open to Steve's veto.
