@@ -57,7 +57,8 @@ import { deviceRateAsk } from './rateask';
 import { bossesFelled } from '../sim/journal';
 import { installSoundControls } from './audio/controls';
 import { quickPostNote } from './quickpost';
-import { showWinFlow } from './winflow';
+import { reopenWinFlow, showWinFlow } from './winflow';
+import { reopenLossFlow } from './lossflow';
 import { keyButton } from './endbrief';
 
 const el = (id: string) => document.getElementById(id)!;
@@ -1070,6 +1071,8 @@ el('endMore').addEventListener('click', () => {
   el('endMore').textContent = more ? 'Show less' : 'More about this delve';
   el('endMore').dataset.short = more ? 'Less' : 'More';
   el('endMore').setAttribute('aria-label', el('endMore').textContent!);
+  // Batch 16 step 5zzzzf: opened from the win or loss screen, Show less goes back to it.
+  if (!more && (reopenWinFlow() || reopenLossFlow())) return;
   // The button sits in the sticky button row, so bring the first row it opened into view.
   if (more) [...el('end').querySelectorAll<HTMLElement>('#stats, #endBoss, #endShape, #endTalents')].find((e) => e.offsetHeight)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
