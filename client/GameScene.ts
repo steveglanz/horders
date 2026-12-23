@@ -3056,7 +3056,12 @@ export class GameScene extends Phaser.Scene {
           // once no other room is awake: nothing it warned of is coming any more.
           if (!w.halls?.packs.some((p) => p.state === 'awake')) this.hud.endWarning();
           // Batch 16 step 5zzk (5zze casual: a side room's fight didn't move "1 room to the boss", and nothing said it was extra).
-          this.hud.ding(ev.index + 1 >= w.route.length ? 'Victory!' : w.halls?.packs.some((p) => !p.main && p.state === 'cleared' && !p.skipped && p.slot === ev.index && p.enc === ev.id) ? 'Bonus cleared!' : 'Cleared!');
+          {
+            const word = ev.index + 1 >= w.route.length ? 'Victory!' : w.halls?.packs.some((p) => !p.main && p.state === 'cleared' && !p.skipped && p.slot === ev.index && p.enc === ev.id) ? 'Bonus cleared!' : 'Cleared!';
+            // Batch 16 step 5zzzzs (small phone, 5zzzzm panel: 77 health to 211 as a room cleared, "with no word why").
+            const healed = ev.healed?.[w.acting] ?? 0;
+            this.hud.ding(healed > 0 ? `${word} +${healed} health` : word);
+          }
           break;
         case 'bossSay':
           // CP3 Kiln Mother remake: her taunts (sim/content/kilnmother.ts), in the one-line banner, in her name.

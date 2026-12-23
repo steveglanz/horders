@@ -536,7 +536,10 @@ export class Hub {
     if (b === 'forge') {
       // The plate's Upgrade pointer (home hub, design ruling 30 Nov; in Wick too since batch 4 step 6a): open that item's
       // card with its Upgrade button. A "+N" (better gear to wear) opens the bags on Equip best instead.
-      const buy = this.forgeBadge === 'Upgrade' || this.forgeBadge === 'Refire' ? homeForgeBuy(h) : undefined;
+      // Batch 16 step 5zzzzs (5zzzzm panel, three of six: Forge opened "straight onto one piece's sheet, not the bag"): only
+      // the first buy, on the home hub, goes to the card. After it a phone's Forge opens on the bags, whose own gold
+      // button (forgeHere) names the same piece.
+      const buy = (homeHub(h) || !this.tabs?.matches) && (this.forgeBadge === 'Upgrade' || this.forgeBadge === 'Refire') ? homeForgeBuy(h) : undefined;
       this.openBag();
       if (buy) this.openItem(buy.item.id);
     } else if (b === 'trade') this.go('hero');
@@ -1034,7 +1037,7 @@ export class Hub {
     // Batch 6 fix step 6c: the one solo place whose fire has built up (grownPlace), named on its door at the best tier.
     const grown = grownPlace(h);
     const fireNow = !!grown && this.tier >= keyTier(h.maxTier);
-    // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
+    // A place with a showTier (none now) isn't drawn before it, unless it is the picked one (a party chose it).
     // Batch 10 step 3: a place behind the First Seal isn't drawn (the Seal row under the places stands for them all).
     const shown = DUNGEON_IDS.filter((id) => id === this.dungeon || (h.maxTier >= (DUNGEONS[id].showTier ?? 0) && !sealed(h, { place: id })));
     const been = journalPlaces(h);

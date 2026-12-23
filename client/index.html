@@ -1056,8 +1056,14 @@
   #endXp .top span { color: var(--xp); font-weight: 700; }
   #endXp .note { margin-top: 6px; font-size: 12px; color: var(--muted); }
   #endXp .note b { color: var(--gold); }
-  /* Phones: one reward per line instead of a run-on paragraph. */
-  @media (max-width: 560px), (max-height: 520px) { #endXp .note .sep { display: none; } #endXp .note .n { display: block; } #endXp .note .n + .n { margin-top: 4px; } }
+  /* One reward per line instead of a run-on paragraph; batch 16 step 5zzzzs ("a wall of small gold text"): its name in
+     gold, what it does in plain words under it, a thin rule between two, and the "iLvl is..." line plain too. */
+  #endXp .note .sep { display: none; }
+  #endXp .note .n, #endXp .note .nd { display: block; }
+  #endXp .note .n { font-size: 13px; line-height: 1.35; }
+  #endXp .note .n ~ .n { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--card-line); }
+  #endXp .note .nd { color: var(--ink); }
+  #rewards .firstSight { color: var(--ink); font-size: 13px; font-weight: 400; }
   #rewards .top span { font-size: 12px; color: var(--muted); }
   #rewards .item { background: rgba(0,0,0,0.22); }
   #rewards .item + .item { margin-top: 6px; }
@@ -2403,6 +2409,7 @@
   <div class="wake-retry" hidden><h2 class="wr-title"></h2><p class="wr-line"></p><span class="wr-btn"></span></div>
   <p class="wake-credit" id="wakeCredit"></p>
 </div>
+<div id="classPick" role="dialog" aria-modal="true" aria-labelledby="cpTitle" tabindex="-1" hidden></div>
 <div id="draft" class="overlay" hidden>
   <div class="panel">
     <div class="eyebrow" id="draftLevel">Level up</div>

@@ -47,6 +47,23 @@ export function fillLootShare(bots: number): number {
   return 1 - (1 - BOT_FILL.lootShare) * (b / (BOT_FILL.partySize - 1));
 }
 
+/**
+ * The Wick folk who fill a party (docs/design/world.md "People of Wick"), two to a trade: the same class is always the
+ * same person, and the second name is for a party that needs two of one. Batch 18 step 6; open to Steve's veto.
+ */
+export const BOT_NAMES: Record<ClassId, readonly [string, string]> = {
+  emberwright: ['Tam', 'Ruth'],
+  bulwark: ['Brenna', 'Abe'],
+  lumen: ['Edda', 'Wyn'],
+  duskblade: ['Pell', 'Nell'],
+  slagbinder: ['Ossie', 'Mags'],
+};
+
+/** Names for a party's bots, in order. "(bot)" stays in the name so nobody takes one for a person; the client swaps it for the bot mark (client/icons.ts botName). */
+export function botNames(classes: readonly ClassId[]): string[] {
+  return classes.map((cls, i) => `${BOT_NAMES[cls][classes.slice(0, i).filter((c) => c === cls).length % 2]} (bot)`);
+}
+
 /** Why bots can't fill this dungeon, or '' if they can. */
 export function botFillBlocker(d: DungeonId): string {
   const def = DUNGEONS[d];

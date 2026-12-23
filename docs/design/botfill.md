@@ -141,3 +141,6 @@ A bot shows a small badge when it does a party job, so a solo player can read th
 | Low health | under 30% health, alive (stays and pulses until healed) | red cracked heart |
 
 One ping per bot at a time, 1.4 s; an interrupt beats a taunt beats a heal. The same bot shows a taunt at most every 4 s and a heal every 5 s (Charge taunts every foe it hits, and a Lumen heals every second or two). Only Fill with bots stand-ins get pings, never real heroes. 2D: an image over the bot's name. 3D: drawn on the label overlay canvas beside the bot's shoulder, sized off the hero's height on screen (no three.js draws, renderer.ts untouched). Measured over 3 Hammerdeep t4 bot runs (160-206 s each): taunts 9-21, heals 7-16, kicks 7-10 per run, about one ping every 4 s for the party.
+
+## Bots have names (batch 18 step 6, 23 Dec 2026)
+A bot is one of the Wick folk (world.md), the same person for a class every time: Brenna (Bulwark), Edda (Lumen), Pell (Cutwick), Tam (Emberwright), Ossie (Slagbinder); Abe, Nell, Ruth, Wyn and Mags stand in when a party needs two of a class. `BOT_NAMES` / `botNames` in sim/content/botfill.ts. The bot mark stays on the class tile and by the name over the hero, the Group tab's seat says "Bot · Bulwark, tank", and the sheet after a delve says Bot. The name itself still ends in "(bot)" in the sim. Open to Steve's veto.

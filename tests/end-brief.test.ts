@@ -30,40 +30,40 @@ describe('Key time against par', () => {
     expect(KEYS.fast).toBe(0.8);
   });
   it('+2: a fast win climbing back to a Key already won', () => {
-    expect(line(111, 5, true)).toEqual({ short: '1:51 · par 8:00 · Key +2 to +7', full: "Delver's Key up to +7 (fast clear!) · 1:51, par 8:00" });
+    expect(line(111, 5, true)).toEqual({ short: 'Key up 2 to +7. 1:51, par 8:00', full: "Delver's Key up to +7 (fast clear!). Your time 1:51, par 8:00." });
   });
   it('+1: inside par, or a fast win on new ground', () => {
-    expect(line(420, 5, true).short).toBe('7:00 · par 8:00 · Key +1 to +6');
-    expect(line(111, 5, true, 5).short).toBe('1:51 · par 8:00 · Key +1 to +6');
-    expect(line(480, 5, true).full).toBe("Delver's Key up to +6 · 8:00, par 8:00");
+    expect(line(420, 5, true).short).toBe('Key up 1 to +6. 7:00, par 8:00');
+    expect(line(111, 5, true, 5).short).toBe('Key up 1 to +6. 1:51, par 8:00');
+    expect(line(480, 5, true).full).toBe("Delver's Key up to +6. Your time 8:00, par 8:00.");
   });
   it('0: a win slower than par', () => {
-    expect(line(552, 4, true)).toEqual({ short: '9:12 · par 8:00 · Key stays +4', full: "Delver's Key kept at +4 (win inside par to climb) · 9:12, par 8:00" });
+    expect(line(552, 4, true)).toEqual({ short: 'Key stays +4. 9:12, par 8:00', full: "Delver's Key kept at +4 (win inside par to climb). Your time 9:12, par 8:00." });
   });
   it('-1: a loss, and a loss at +1 that cannot drop', () => {
-    expect(line(310, 5, false)).toEqual({ short: 'Fell at 5:10 · Key -1 to +4', full: "Delver's Key down to +4 · fell at 5:10" });
-    expect(line(95, 1, false).short).toBe('Fell at 1:35 · Key stays +1');
+    expect(line(310, 5, false)).toEqual({ short: 'Fell at 5:10. Key down 1 to +4', full: "Delver's Key down to +4. You fell at 5:10." });
+    expect(line(95, 1, false).short).toBe('Fell at 1:35. Key stays +1');
   });
   it('fits a 320 px line (#endBrief cuts past ~33 characters) up to Key +99', () => {
     for (const l of [keyParLine(599, 97, 99, true), keyParLine(599, 98, 97, false), keyParLine(1199, 99, 99, true)]) expect(l.short.length).toBeLessThanOrEqual(33);
   });
   it('ranks on the short screen right after a level and the past-caps line', () => {
     const key = { from: 5, to: 7, time: 111 };
-    expect(endBrief({ victory: true, progress: 'Best Key here yet: +5', key, blueprint: { name: 'Cinder Tide', relic: false } })).toEqual(['Best Key here yet: +5', '1:51 · par 8:00 · Key +2 to +7']);
-    expect(endBrief({ victory: true, key, deeds: ['Twice-Burned'], carried: 40 })).toEqual(['1:51 · par 8:00 · Key +2 to +7', 'Deed done: Twice-Burned']);
+    expect(endBrief({ victory: true, progress: 'Best Key here yet: +5', key, blueprint: { name: 'Cinder Tide', relic: false } })).toEqual(['Best Key here yet: +5', 'Key up 2 to +7. 1:51, par 8:00']);
+    expect(endBrief({ victory: true, key, deeds: ['Twice-Burned'], carried: 40 })).toEqual(['Key up 2 to +7. 1:51, par 8:00', 'Deed done: Twice-Burned']);
     // Without a time (no caller today) the old words stay, in their old place.
     expect(endBrief({ victory: true, key: { from: 2, to: 3 }, deeds: ['Twice-Burned'] })).toEqual(['Deed done: Twice-Burned', 'Key up to +3']);
   });
   // Batch 12 fix 9a (17 Dec panel): "Felled by Hound / Your closest try here yet" left the Key's drop to More.
   it('a lost Key says so right after what felled you, ahead of best and progress', () => {
     const key = { from: 12, to: 11, time: 74, par: keyPar('kiln') };
-    expect(endBrief({ victory: false, blow: 'Felled by Hound', best: 'Your closest try here yet', key, carried: 6 })).toEqual(['Felled by Hound', 'Fell at 1:14 · Key -1 to +11']);
-    expect(endBrief({ victory: false, blow: 'Felled by Hound', progress: 'Refire helm: 438 of 636 embers', key })).toEqual(['Felled by Hound', 'Fell at 1:14 · Key -1 to +11']);
+    expect(endBrief({ victory: false, blow: 'Felled by Hound', best: 'Your closest try here yet', key, carried: 6 })).toEqual(['Felled by Hound', 'Fell at 1:14. Key down 1 to +11']);
+    expect(endBrief({ victory: false, blow: 'Felled by Hound', progress: 'Refire helm: 438 of 636 embers', key })).toEqual(['Felled by Hound', 'Fell at 1:14. Key down 1 to +11']);
   });
   // Batch 12 fix 9b: par per place.
   it("shows the place's par", () => {
-    expect(endBrief({ victory: true, key: { from: 10, to: 11, time: 198, par: keyPar('kiln') } })).toEqual(['3:18 · par 4:45 · Key +1 to +11']);
-    expect(keyParLine(310, 10, 10, true, keyPar('wrackline')).short).toBe('5:10 · par 5:00 · Key stays +10');
+    expect(endBrief({ victory: true, key: { from: 10, to: 11, time: 198, par: keyPar('kiln') } })).toEqual(['Key up 1 to +11. 3:18, par 4:45']);
+    expect(keyParLine(310, 10, 10, true, keyPar('wrackline')).short).toBe('Key stays +10. 5:10, par 5:00');
   });
 });
 
@@ -259,7 +259,7 @@ describe('every new skill named, and a tall phone fills its front', () => {
     expect(END_BRIEF_TALL).toBeGreaterThan(END_BRIEF_LINES);
     const tall = endBrief(loss, END_BRIEF_TALL);
     expect(tall.slice(0, END_BRIEF_LINES)).toEqual(endBrief(loss));
-    expect(tall).toEqual(['Felled by Chimney Pot', 'Fell at 4:01 · Key stays +1', 'Kept 6 embers for the Forge', 'No loot this time']);
+    expect(tall).toEqual(['Felled by Chimney Pot', 'Fell at 4:01. Key stays +1', 'Kept 6 embers for the Forge', 'No loot this time']);
   });
 });
 

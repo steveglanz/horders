@@ -19,11 +19,11 @@ import { chestPick, hideWinFlow } from './winflow';
 import { hideLossFlow, showEndCard, showLossFlow, type LossArt } from './lossflow';
 import { deeperView, openingView, rushView } from './endcards';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
-import { BLUEPRINT_WORD, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
+import { BLUEPRINT_WORD, SAME_AGAIN, endNote, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
-import { castLine, quenchReady } from './abnote';
+import { castJob, castLine, quenchReady } from './abnote';
 import { JAR_BANNER } from '../sim/content/sealedjar';
 import { effectText, setBonusText, setShare } from '../sim/content/ruletext';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
@@ -113,6 +113,8 @@ export function setsWorn(h: HeroProfile): Partial<Record<string, number>> {
  * names the skill ("Rim Smash (Q) is ready 8% sooner"). Set wherever a hero's items are shown (hub render, end screens).
  */
 let amuletSkills: string[] | undefined;
+/** No keyboard to name keys of. */
+const touchScreen = () => matchMedia('(pointer: coarse)').matches;
 export function setAmuletSkills(h: HeroProfile): void {
   const cls = h.cls ?? 'emberwright';
   const alts = altsOn(cls, h).map((id) => ALT_BY_ID[id]);
@@ -138,7 +140,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   const keyFx = it.keyFx ? `<div class="st key-fx"><b>${keyFxLine(it.keyFx).replace(': ', ':</b> ')}</div>` : '';
   // Batch L step L4: an amulet's skill buff.
   const ab = amuletBuff(it);
-  const amulet = ab ? `<div class="st amulet" style="color:${c}">${amuletLine(ab, amuletSkills?.[ab.slot])}</div>` : '';
+  const amulet = ab ? `<div class="st amulet" style="color:${c}">${amuletLine(ab, amuletSkills?.[ab.slot], touchScreen())}</div>` : '';
   const set = it.set ? SETS[it.set] : undefined;
   // A set Treasure (CP6) lights its bonuses by rank, worn or not: rank 1 the 2-piece, rank 2 and up both.
   const have = set && it.treasure ? Math.max(setPieces(it), worn?.[set.id] ?? 0) : set && worn ? worn[set.id] ?? 0 : 0;
@@ -741,6 +743,8 @@ export class Hud {
     // Batch 16 step 5n (kid, 20 Dec panel: "Cleared!" at 0:00 in delve 2's first room): the last run's ding kept its
     // .show class while the HUD was hidden, and a CSS animation starts over when its element is shown again.
     $('ding').classList.remove('show');
+    this.dingLog = [];
+    this.dingHeld = [];
     this.bannerLog = [];
     $('perf').hidden = !this.showPerf;
     this.buildBar(w.cls, w);
@@ -1251,7 +1255,7 @@ export class Hud {
     $('tTitle').textContent = e.named >= 0 ? (e.ward > 0 && AFFIXES[e.affix] === 'Warded' ? 'Named' : `Named · ${AFFIXES[e.affix]}`) : inKiln ? '' : kmVer ? (this.versionMet ? kmVer.name : '') 
       // Batch 15 step 13e: a job word ("CHARGER") says what the foe does and the answer instead (JOB_LINE).
       // One order at a time (step 5zzza): with its shield up the state word is the order, unless it is casting.
-      : this.teach && !(e.ward > 0 && !e.castId) && e.def.title ? jobLine(e.def.title)! : (e.def.stationary ? 'Objective' : '');
+      : this.teach && !(e.ward > 0 && !e.castId) && e.def.title ? castJob(w, e) ?? jobLine(e.def.title)! : (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
     // (Step 5zzzzp: that is one line, #tNext below.)
@@ -1595,6 +1599,8 @@ export class Hud {
    * behind a banner or an order there, up to DING_WAIT.
    */
   ding(text: string): void {
+    const at = performance.now();
+    this.dingLog = [...this.dingLog.filter((d) => at - d.at < DING_READ && d.text !== text), { text, at }];
     this.dingNext = undefined;
     if (this.headSlot(true) && this.headBusy()) { this.dingNext = { text, until: performance.now() + DING_WAIT }; return; }
     this.dingAt = performance.now();
@@ -1637,6 +1643,9 @@ export class Hud {
 
   /** The word waiting its turn in the top HUD, and when the one on screen came up. */
   private dingNext?: { text: string; until: number };
+  /** The words of the last few moments, and those the Spark cards covered: they are said once the cards are gone (step 5zzzzs). */
+  private dingLog: { text: string; at: number }[] = [];
+  private dingHeld: string[] = [];
   private dingAt = -Infinity;
 
   /** Something more pressing than a big word speaks: a banner, a warning or an order. */
@@ -1647,6 +1656,22 @@ export class Hud {
   /** Every tick: the waiting word comes up when it is free to, and one a banner cuts off in its first moment waits again. */
   private tickDing(): void {
     const d = $('ding'), now = performance.now();
+    if (!$('draft').hidden) {
+      // Batch 16 step 5zzzzs (casual, 5zzzzm panel: a chest's Spark "came with no card"; its "Chest: ..." line ran out under
+      // the next cards): what was said as the cards came up waits for them to go.
+      this.dingHeld.push(...this.dingLog.filter((q) => now - q.at < DING_READ).map((q) => q.text));
+      this.dingLog = [];
+      if (this.dingHeld.length) d.classList.remove('show');
+      return;
+    }
+    if (this.dingHeld.length && this.world?.state === 'ended') this.dingHeld = [];
+    // (Not over a mid-screen order such as "Two doors: pick one".)
+    if (this.dingHeld.length && !this.dingNext && now - this.dingAt > DING_LIFE && document.getElementById('ipop')?.hidden !== false) {
+      const text = this.dingHeld.shift()!;
+      this.ding(text);
+      this.dingLog = [];
+      return;
+    }
     if (!this.headSlot(true)) { this.dingNext = undefined; return; }
     if (this.headBusy()) {
       if (now - this.dingAt < DING_READ && d.classList.contains('show') && $('banner').classList.contains('show')) this.dingNext ??= { text: d.textContent ?? '', until: now + DING_WAIT };
@@ -1838,6 +1863,12 @@ export class Hud {
     if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) this.markTip('sparkWord');
     else this.blueprintWord(w.choices.map((c) => c.id));
     const takes = w.player.dealTakes ?? 1;
+    // Batch 16 step 5zzzzs (casual, 5zzzzm panel: "Catch three Sparks" with three cards, "no choice"): a card with ranks left
+    // can be taken again (World.leftOfDeal), which nothing said before the first tap.
+    if (this.fresh && !same && !firstPick && takes > 1 && takes >= w.choices.length && w.choices.some((c) => !c.relic && TALENTS[c.id].maxRank > c.nextRank)) {
+      $('draftHint').textContent = SAME_AGAIN;
+      $('draftHint').classList.add('lit');
+    }
     $('draftTitle').textContent = same ? (takes > 1 ? 'Now two more' : 'Now one more') : takes > 2 ? 'Catch three Sparks' : takes > 1 ? 'Catch two Sparks' : 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
@@ -2564,7 +2595,7 @@ export class Hud {
         // The opening's Forge upgrade (hero.openingFire) was lit before its level, so it isn't new then.
         const early = hero.openingFire ? FIRST_DELVE.upgrade.slot : -1;
         const freshAt = [0, 1, 2, 3].filter((i) => i !== early && slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained));
-        const fresh = freshAt.map((i) => w.classDef.abilities[i]).map((a) => `${a.name} (${a.key})`);
+        const fresh = freshAt.map((i) => w.classDef.abilities[i]).map((a) => (touchScreen() ? a.name : `${a.name} (${a.key})`));
         this.markNewSkills(w.cls, freshAt);
         notes.unshift(`<b>Hero level ${hero.level}!${fresh.length ? ` New ability: ${fresh.join(', ')}` : ''}</b>`);
         // Batch 15 step 13c: every skill this level opened is named on the short screen, not only a lone one.
@@ -2650,7 +2681,7 @@ export class Hud {
       }
       // Batch 12 step 6 (batch 10 panel issue 7): at the level cap the XP bar only ever read "Max level", so it goes and
       // the notes stay (#endXp.capped hides the empty box on the short phone screen, where the notes wait behind More).
-      const noteHtml = `<div class="note">${notes.map((t) => `<span class="n">${t}</span>`).join('<span class="sep"> · </span>')}</div>`;
+      const noteHtml = `<div class="note">${notes.map((t) => `<span class="n">${endNote(t)}</span>`).join('<span class="sep"> · </span>')}</div>`;
       xp = atCap ? noteHtml
         : `<div class="top"><b>Hero XP</b><span>+${rewards.heroXp.toLocaleString()}</span></div>`
         // The bar fills from where this run started (from empty after a level up).
@@ -2790,7 +2821,7 @@ export class Hud {
     $('endShape').querySelectorAll<HTMLElement>('.shape').forEach((el, k) => setTip(el, () => shape[k].tip + (isNew(shape[k]) ? (hero && journalOpen(hero) ? ' (new in your Journal)' : ' (new)') : '')));
     // Clarity pass 4 (kid + casual panel, 12 Dec): the row of card names had no label, so it read as more run tags.
     const picked = Object.keys(s.talents) as TalentId[];
-    $('endTalents').innerHTML = (picked.length ? '<span class="lbl">Sparks you picked:</span>' : '') + picked
+    $('endTalents').innerHTML = (picked.length ? '<span class="lbl">Your Sparks:</span>' : '') + picked
       .map((id) => {
         const def = TALENTS[id];
         return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;
@@ -3000,7 +3031,8 @@ export class Hud {
   /**
    * CP3 opening, PR 4 (docs/design/opening.md beat 3:50, "Home"): a won opening ends on its own card, standing on the
    * end screen until the Wick diorama lands. It shows the embers carried home, her one item, the two answers learned
-   * (Rolled N, Quenched N), the Hearthkeeper's "Bring more." and one button, Home to the Forge (main.ts: it opens the Delve-and-Forge hub, homeHub). Everything else on the end
+   * (Rolled N, Quenched N), the Hearthkeeper's "Bring more." and one button, Back to Wick (main.ts:
+   * it opens the class pick, then the Delve-and-Forge hub, homeHub). Everything else on the end
    * screen (XP, stats, run chips, Sparks, the world boss, Main menu) is hidden by #end.home (rule 4, rule 5).
    */
   private homeCard(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
@@ -3011,7 +3043,7 @@ export class Hud {
     if (loss) { this.openingLossCard(w); return; }
     if (!home) return;
     // The Forge card may have set the button before the rematch (main.ts coopButton leaves it alone only on that card).
-    $('againBtn').textContent = 'Home to the Forge';
+    $('againBtn').textContent = 'Back to Wick';
     const n = rewards?.embersGained ?? 0;
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
     const tiles = answerTiles(w);
