@@ -832,12 +832,12 @@ stand at any of these doors, and its Fill bots wear the same low gear. New heroe
 | t12, level 13 and gear 27.2 for both, main | **5 / 15** | 14 / 16 | 8 / 12 | 12 / 15 |
 | same, now | **10 / 15** | 14 / 16 | 8 / 12 | 12 / 15 |
 
-The Bulwark is now at 62-100% of the Emberwright's wins in every cell (asked: 60%). On 32 seeds the Crucible's Bulwark
+The Bulwark is now at 62% or more of the Emberwright's wins in every cell (asked: 60%). On 32 seeds the Crucible's Bulwark
 went 15 -> 24 at t8 and 10 -> 18 at t12 (gear 27.2). At t12 with level 15 heroes: 12 -> 14 of 16, Emberwright 16 of 16.
 
 **3. The cause: Grandmother Slag asked for two opposite things at once.** In her last phase Cinder Marks (spread out, 2.5 s)
 could start while the Full Ladle's gold ring (gather, 4 s) was still up. Whoever had gathered burst on each other: over 64
-Bulwark runs, 19 of 78 Marks casts overlapped the ring and felled 41 heroes; the other 59 felled 3. Bots at full health
+Bulwark runs, 19 of 78 Marks casts overlapped the ring and felled 41 heroes; the other 59 felled 3 (counted with the bot change below already in). Bots at full health
 died at once. It could hit any class. The Bulwark met it more because its fights run longer (64 s against 33-38 s).
 
 **Not the cause:** the Ladle Pour. It is the tank's biggest hit (65-84% of health a fight), but with no Seared bonus (t8 15
