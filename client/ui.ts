@@ -42,7 +42,7 @@ import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, keyFxFindLine, pastCapsLine } from '../sim/progressline';
-import { refireOpen } from '../sim/forge';
+import { asWorn, refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
@@ -119,7 +119,7 @@ export function setAmuletSkills(h: HeroProfile): void {
 const SLOT_WORD: Partial<Record<Item['slot'], string>> = { trinket: 'Amulet' };
 
 /** `worn`: the hero's set piece counts, so the card can light the bonuses already active. */
-export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, number>>): string {
+export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, number>>, onYou = it.ilvl): string {
   const c = RARITY[it.rarity].color;
   // Each stat in its own span so the Forge can light the one it changed.
   const stats = it.stats.map((s) => `<span class="sv">${STATS[s.stat].format(s.value)}</span>`).join(' · ');
@@ -142,6 +142,9 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
       + '</div>'
     : '';
   const slot = SLOT_WORD[it.slot] ?? it.slot[0].toUpperCase() + it.slot.slice(1);
+  // Batch 17 step 11p (Smeltery tester: "the same iLvl 33" on the chest card, iLvl 32 in the list under it): `onYou` is the
+  // level it goes on at, with the slot's Forge levels carried over (asWorn), the level the chest card names.
+  const up = onYou > it.ilvl;
   const line = ITEM_LINES[it.name] ? `<div class="st"><i>${ITEM_LINES[it.name]}</i></div>` : '';
   // CP6 (treasures.md build step 1): "Treasure · rank 1 of 3", and what this rank does to the rule's main number.
   const t = it.treasure ? TREASURES[it.treasure] : undefined;
@@ -149,7 +152,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div><div class="st">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${setHtml}</div>`;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}${up ? ` (${onYou} on you)` : ''}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div>${up ? `<div class="st">Your Forge levels carry over to it: iLvl ${it.ilvl} to ${onYou}</div>` : ''}<div class="st">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -1283,15 +1286,17 @@ export class Hud {
   }
 
   private drawBuffs(html: string): void {
-    // The Map button coming or going changes the row's room, so the chips are laid out again.
+    // The Map button or the Omen chip coming or going changes the row's room, so the chips are laid out again.
     const map = document.getElementById('hallsMapBtn');
     const mapUp = this.narrow.matches && !!map && !map.hidden;
-    const key = `${mapUp ? map!.textContent : ''}|${html}`;
+    const key = `${mapUp ? map!.textContent : ''}|${$('omenChips').hidden ? '' : 'o'}|${html}`;
     if (key !== this.buffsHtml) {
       this.buffsHtml = key;
       $('buffs').innerHTML = html;
       this.wholeChips(mapUp);
       this.fitBuffs();
+      // Batch 17 step 11p: the "+1 more" the fold adds is a chip too: whole, or left off.
+      if (mapUp) this.cutChips().forEach((c) => c.remove());
     }
   }
 
@@ -1305,18 +1310,24 @@ export class Hud {
     const row = $('fxRow');
     row.classList.remove('tight');
     if (!mapUp) return;
-    // The words' own box, not scrollWidth: that counts a chip's tap area (::before, 2 px past its sides) as cut words, so
-    // every chip was left off between fights.
-    const words = document.createRange();
-    const cut = () => ([...$('buffs').children] as HTMLElement[]).filter((c) => {
-      words.selectNodeContents(c);
-      // The chip's inner edge: words lose their end to "..." there, not at its border (batch 16 step 5zzzl, "Phoe... Feather").
-      const cs = getComputedStyle(c), z = c.offsetWidth ? c.getBoundingClientRect().width / c.offsetWidth : 1;
-      return words.getBoundingClientRect().right > c.getBoundingClientRect().right - (parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth)) * z + 0.5;
-    });
-    if (!cut().length) return;
+    if (!this.cutChips().length) return;
     row.classList.add('tight');
-    cut().forEach((c) => c.remove());
+    this.cutChips().forEach((c) => c.remove());
+  }
+
+  /**
+   * The chips whose words run past them. The words' own box, not scrollWidth: that counts a chip's tap area (::before,
+   * 2 px past its sides) as cut words, so every chip was left off between fights. Beside the Map button index.html turns
+   * the "..." off: with it on, this box ends at the dots, and "Wa... 55" measured as whole (batch 17 step 11p).
+   */
+  private cutChips(): HTMLElement[] {
+    const words = document.createRange();
+    return ([...$('buffs').children] as HTMLElement[]).filter((c) => {
+      words.selectNodeContents(c);
+      // Inside its border, where the browser clips with the dots off (with them on it cut at the padding: batch 16 step 5zzzl, "Phoe... Feather").
+      const cs = getComputedStyle(c), z = c.offsetWidth ? c.getBoundingClientRect().width / c.offsetWidth : 1;
+      return words.getBoundingClientRect().right > c.getBoundingClientRect().right - parseFloat(cs.borderRightWidth) * z + 0.5;
+    });
   }
 
   /**
@@ -1404,14 +1415,36 @@ export class Hud {
     this.placeDing();
   }
 
-  /** Keeps "Cleared!" clear of the encounter banner when both show at once. */
+  /**
+   * Batch 17 step 11p (Smeltery tester, 320 wide: "Echo: Plate Shift" printed across the party's names): where the word
+   * would run over the party frames on a portrait phone, it stands right of them instead, smaller and on two lines.
+   */
   private placeDing(): void {
+    const d = $('ding');
+    d.classList.remove('beside');
+    d.style.left = '';
+    this.dingTop();
+    const party = $('party');
+    if (!this.narrow.matches || party.hidden) return;
+    const pr = party.getBoundingClientRect();
+    // Offsets, not the drawn box: the word is scaled while it pops in.
+    d.style.right = 'auto';
+    const wide = d.offsetWidth;
+    d.style.right = '';
+    if (!pr.height || (window.innerWidth - wide) / 2 >= pr.right || d.offsetTop >= pr.bottom || d.offsetTop + d.offsetHeight <= pr.top) return;
+    d.classList.add('beside');
+    d.style.left = `${Math.round(pr.right + 6)}px`;
+    this.dingTop(pr.top);
+  }
+
+  /** The word's height on the screen: keeps "Cleared!" clear of the encounter banner when both show at once. `beside`: the top of the party frames it stands beside. */
+  private dingTop(beside?: number): void {
     const d = $('ding');
     const b = $('banner');
     d.style.visibility = '';
-    if (!b.classList.contains('show')) { d.style.top = ''; return; }
+    if (!b.classList.contains('show')) { d.style.top = beside === undefined ? '' : `${Math.round(beside)}px`; return; }
     const br = b.getBoundingClientRect();
-    let top = br.bottom + 16;
+    let top = br.bottom + (beside === undefined ? 16 : 6);
     // Phones: the banner can sit just above the action bar (portrait with party frames, or a 4-line banner
     // in landscape), and "Cleared!" below it landed on the Heat bar and ability buttons. Tuck it into the
     // gap if there is one, otherwise put it above the banner. With no room either side the banner already
@@ -2375,9 +2408,12 @@ export class Hud {
       // Batch 16 step 5zzv (casual, 5zzr panel: a lost delve's list doesn't say if a piece beats yours): the better pieces
       // carry a tag and the head counts them, in the one gear verdict (gearUpgrades, statUpgrades).
       const better = new Set(gearUpgrades(hero, rewards.items).map((u) => u.item.id));
-      const stronger = statUpgrades(hero, rewards.items).length;
+      const strongerIds = new Set(statUpgrades(hero, rewards.items).map((u) => u.item.id));
+      const stronger = strongerIds.size;
       const tagOf = (it: Item) => equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : better.has(it.id) ? '<span class="tagE tagB">Better</span>' : '';
-      const rows = rewards.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, tagOf(it), setsWorn(hero))}</div>`).join('');
+      // Only the pieces worth wearing name the level they'd have on you, as the chest card does (client/winflow.ts fromItem).
+      const onYou = (it: Item) => better.has(it.id) || strongerIds.has(it.id) ? asWorn(hero, it).ilvl : it.ilvl;
+      const rows = rewards.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, tagOf(it), setsWorn(hero), onYou(it))}</div>`).join('');
       // Batch 12 step 6: past the caps (refireOpen: level 20 and every tier beaten) the loot is iLvl 38-40 pieces that
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
@@ -2416,7 +2452,8 @@ export class Hud {
       const worn = setsWorn(hero);
       $('rewards').querySelectorAll<HTMLElement>('.item').forEach((el, k) => {
         const it = rewards.items[k];
-        if (it) setTip(el, () => itemHtml(it, new Set(Object.values(hero.equipped)).has(it.id) ? '<span class="tagE">Equipped</span>' : '', worn));
+        // Once it is on, the piece itself has the level (equip raises it), so the tip works it out as it opens.
+        if (it) setTip(el, () => itemHtml(it, new Set(Object.values(hero.equipped)).has(it.id) ? '<span class="tagE">Equipped</span>' : '', worn, [...gearUpgrades(hero, rewards.items), ...statUpgrades(hero, rewards.items)].some((u) => u.item.id === it.id) ? asWorn(hero, it).ilvl : undefined));
       });
       this.upgradeButton(rewards, hero);
     }
