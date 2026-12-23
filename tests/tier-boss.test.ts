@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENTRY_BOSS, KILN_BOSS_HP, SOLO_TIER_SHARE, TIER_BOSS, TIER_BOSS_HIT, World, soloTierHit, tierBoss } from '../sim/world';
+import { ENTRY_BOSS, FIRST_TOP, HARDER, KILN_BOSS_HP, SOLO_TIER_SHARE, TIER_BOSS, TIER_BOSS_HIT, World, soloTierHit, tierBoss } from '../sim/world';
 import { DUNGEONS, DungeonId, SOLO_DUNGEON_IDS } from '../sim/content/dungeon';
 import { MAX_TIER } from '../sim/content/scaling';
 import { KEYS } from '../sim/content/keys';
@@ -114,6 +114,33 @@ describe('SOLO_TIER_SHARE: a solo class share at one tier', () => {
       expect(v).toBeGreaterThanOrEqual(0.5);
       expect(v).toBeLessThanOrEqual(2.6);
       expect(Number(t)).toBeGreaterThanOrEqual(DUNGEONS[p as DungeonId].unlockTier);
+    }
+  });
+});
+
+// Batch 17 step 12f: a climbing hero's first visit to tier 15 meets a boss their size; everyone else's tier 15 is as it was.
+describe('FIRST_TOP: a first visit to tier 15', () => {
+  const at = (extra = {}, dungeon: DungeonId = 'wrackline') => new World({ seed: 1, dungeon, tier: 15, cls: 'bulwark', heroLevel: 11, firstClear: true, ...extra } as never);
+  it('shares out her health and never touches her hits', () => {
+    for (const d of SOLO_DUNGEON_IDS) for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as const) {
+      const now = at({ cls }, d).entryBoss!, plain = at({ cls, firstClear: false }, d).entryBoss!;
+      expect(now.hp, `${d} ${cls}`).toBeCloseTo(plain.hp * (FIRST_TOP.boss[d]?.[cls] ?? 1));
+      expect(now.hit, `${d} ${cls}`).toBeCloseTo(plain.hit);
+    }
+    for (const byCls of Object.values(FIRST_TOP.boss)) for (const v of Object.values(byCls!)) {
+      expect(v).toBeGreaterThanOrEqual(0.5);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  });
+  it("takes tier 14's softer hits", () => {
+    expect(at().harderEarly).toEqual(HARDER.early.wrackline![14]);
+    expect(at({ firstClear: false }).harderEarly).toBeUndefined();
+  });
+  it('is off after the first win, for a stronger hero, a Key, a party, a daily and lower tiers', () => {
+    expect(at().firstTop).toBe(true);
+    expect(at({ heroLevel: FIRST_TOP.level }).firstTop).toBe(true);
+    for (const off of [{ firstClear: false }, { heroLevel: FIRST_TOP.level + 1 }, { heroLevel: undefined }, { keyLevel: 3 }, { party: [{ cls: 'lumen' }] }, { bounty: 5 }, { tier: 14 }]) {
+      expect(at(off).firstTop, JSON.stringify(off)).toBe(false);
     }
   });
 });

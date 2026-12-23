@@ -1,7 +1,7 @@
 // Batch 13 step 4: the nightly tier sweep's fail band (tools/matrix.ts sweepMisses), on made-up cells.
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'fs';
-import { CLASSES, Cell, PLACES, SWEEP_BAND, sweepCells, sweepMisses, sweepReport } from '../tools/matrix';
+import { CLASSES, Cell, PLACES, SWEEP_BAND, firstTopCells, sweepCells, sweepMisses, sweepReport } from '../tools/matrix';
 
 const cell = (cls: Cell['cls'], tier: number, wins: number, boss: number | null): Cell => ({
   place: 'foundry', tier, cls, seeds: 2, wins,
@@ -43,6 +43,15 @@ describe('nightly tier sweep', () => {
       const h = JSON.parse(readFileSync(f, 'utf8'));
       expect(h.maxTier).toBe(t);
       expect(h.level).toBeLessThanOrEqual(10);
+    }
+  });
+  // Batch 17 step 12f: FIRST=1 plays a first visit to tier 15 with a hero who has just opened it.
+  it('plays a first visit to tier 15 with climb-t15', () => {
+    expect(firstTopCells().map((c) => [c.place, c.tier, c.hero])).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'].map((p) => [p, 15, 'climb-t15']));
+    for (const cls of CLASSES) {
+      const h = JSON.parse(readFileSync(`tools/heroes/matrix/${cls}/climb-t15.json`, 'utf8'));
+      expect(h.maxTier).toBe(15);
+      expect(h.level).toBeLessThanOrEqual(12);
     }
   });
 });
