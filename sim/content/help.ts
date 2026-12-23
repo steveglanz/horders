@@ -19,7 +19,7 @@ export const FIRST_SIGHT = {
   /** Batch 15 step 13e: lit under the Bags' Equipped row the first time a hero opens the Bags (phones), until it closes. */
   bags: 'Gear score is the average iLvl of what you wear: the higher, the stronger.',
   /** Added to `bags` when a tile carries a set mark (the small icon in its bottom corner). */
-  bagsSet: 'The small mark in a tile\'s corner is a set: wear 2 or 3 pieces of one set for its bonus.',
+  bagsSet: 'The small mark in a tile\'s corner is a set: wear 2 or 3 pieces of one set for its bonus. A set Treasure alone counts as 2, or 3 from rank 2.',
   /** On the Delve sheet's Difficulty row (no first-time gate: it is the row's own line). */
   tier: 'Tier is how hard a place is: higher tiers, tougher foes and better loot.',
   /**

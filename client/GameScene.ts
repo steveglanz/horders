@@ -12,6 +12,7 @@ const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'H
 import { OMENS } from '../sim/content/omens';
 import { JAR_TEXT, SEALED_JAR, jarSign } from '../sim/content/sealedjar';
 import { inside, INSIDE_NOTE, SWALLOW_BANNER } from './inside';
+import { asShown } from './cbwords';
 import { AB_NOTES, deniedNote, missNote, quenchMissed } from './abnote';
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import { RELICS } from '../sim/content/relics';
@@ -67,7 +68,7 @@ import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
 import { barMarks, isUnderBar, type UnderBar } from './underbar';
-import { BESIDE, besideHero, sideOf, stepAside, type Box, clearSpot, clearY, offButtons, overlaps } from './besidehero';
+import { BESIDE, besideHero, sideOf, stepAside, type Box, clearSpot, clearY, offButtons, overlaps, signLift } from './besidehero';
 import { longNightLine, NEAR_HERO, oneWord, takesName } from './heroline';
 
 /** Relic names, to tell a Relic's max-health cost from a worn piece's (step 5zu). */
@@ -1025,6 +1026,41 @@ export class GameScene extends Phaser.Scene {
     if (v.width > 2 * half) t.x = Math.min(Math.max(t.x, v.x + half), v.right - half);
   }
 
+  /** Where the jar's sign went last frame to stand clear (signLift), page px. */
+  private jarLift = 0;
+  /** When it last had nowhere clear to stand (scene clock). */
+  private jarHidAt = -Infinity;
+
+  /** signLift for the jar's sign; once left off it waits for half a second of clear room, so it never blinks as the arrow bobs. */
+  private jarSignLift(m: Box, taken: Box[], hero: Box | undefined, top: number, bottom: number): number | undefined {
+    const d = signLift(m, taken, hero, top, bottom, this.jarLift);
+    this.jarLift = d ?? 0;
+    if (d === undefined) this.jarHidAt = this.time.now;
+    return this.time.now - this.jarHidAt < 500 ? undefined : d;
+  }
+
+  /** What a sign keeps off (page px): the buttons, the way-on arrow, a banner, a tip and the party frames. */
+  private signTaken(): Box[] {
+    this.clearView(); // (reads the HUD's boxes, every 500 ms)
+    const q = this.hudCover, c = this.canvasBox.rect, a = this.halls?.arrowAt;
+    const out: Box[] = [q.banner, q.coach, q.party, this.hud.popBox].filter((r) => !!r).map((r) => ({ l: r!.left, r: r!.right, t: r!.top, b: r!.bottom }));
+    if (q.bar) out.push({ l: q.barL - 4, r: q.barR + 4, t: q.bar - 2, b: Infinity });
+    if (a) out.push({ l: c.left + a.l, r: c.left + a.r, t: c.top + a.t, b: c.top + a.b });
+    return out;
+  }
+
+  /** 2D: the jar's sign steps clear of the HUD, or is left off (3D does it where it draws, drawLabels3d). */
+  private jarSignClear(): void {
+    const cam = this.cameras.main, t = this.jarText, c = this.canvasBox.rect, vw = cam.worldView.width;
+    if (!vw || !c.width) return;
+    // Where the camera looks this frame (its worldView is still the last frame's until it draws).
+    const k = c.width / vw, x0 = cam.scrollX + (cam.width - vw) / 2, y0 = cam.scrollY + (cam.height - cam.worldView.height) / 2;
+    const page = (b: Box): Box => ({ l: c.left + (b.l - x0) * k, r: c.left + (b.r - x0) * k, t: c.top + (b.t - y0) * k, b: c.top + (b.b - y0) * k });
+    const hero = this.heroBox();
+    const d = this.jarSignLift(page({ l: t.x - t.displayWidth / 2, r: t.x + t.displayWidth / 2, t: t.y - t.displayHeight, b: t.y }), this.signTaken(), hero && page(hero), Math.max(this.hudCover.px, this.hudCover.row, this.hudCover.fx?.bottom ?? 0), c.bottom);
+    if (d === undefined) t.setVisible(false); else t.y += d / k;
+  }
+
   private sealedJarDraw(g: Phaser.GameObjects.Graphics, now: number): void {
     const j = this.world.jar;
     const show = !!j && j.state === 'sealed' && !this.world.halls?.done;
@@ -1043,6 +1079,7 @@ export class GameScene extends Phaser.Scene {
       // Playtest 11 Dec (phone): a jar near the room's edge pushed its sign off the screen. In 2D the sign slides back
       // in (3D clamps it where it draws, drawLabels3d).
       this.intoView(this.jarText);
+      if (!this.bridge) this.jarSignClear();
     } else if (this.jarText.visible) this.jarText.setVisible(false);
     if (j?.state === 'broken' && !this.world.halls?.done) this.prop('paJar', 1, j.x, j.y + 20, { up: true });
   }
@@ -1582,6 +1619,14 @@ export class GameScene extends Phaser.Scene {
     this.plateCall.box = { l: txt.x - txt.displayWidth / 2, r: txt.x + txt.displayWidth / 2, t: txt.y - txt.displayHeight / 2, b: txt.y + txt.displayHeight / 2 };
     if (at.arrow) this.plateCall.arrow = { x: ox + at.arrow.x / z, y: oy + at.arrow.y / z, a: at.arrow.a };
     return true;
+  }
+
+  /** The gold circle "Stand here" belongs to. */
+  private soakMark?: World['telegraphs'][number];
+  /** Some of that circle is on the screen (else the gold edge arrow points to it, and its words stay with it). */
+  private soakSeen(): boolean {
+    const t = this.soakMark, v = this.cameras.main.worldView;
+    return !!t && t.x + t.r > v.x && t.x - t.r < v.right;
   }
 
   /** Batch 16 step 5zk: true when the "Stand here" label, its top at world y, would print over a showing banner. */
@@ -2261,6 +2306,8 @@ export class GameScene extends Phaser.Scene {
           this.shake = Math.max(this.shake, FEEL[ev.amount >= 20 ? 'hurtBig' : 'hurt'].shake);
           this.pulseVignette(ev.amount >= 20 ? 'hurt big' : 'hurt');
           if (ev.name) this.forkWords.hit(ev.name);
+          // ("Crock's red mark!" is drawn on the canvas, which the page's colour-blind pass can't reach.)
+          const hitName = ev.name && asShown(ev.name);
           // Batch 16 step 5k: a big hit names its attack over your hero as it lands ("Ground Pound!"); one name at a time,
           // so a beam's ticks or a pack's swings don't stack it.
           // Step 5p: damage that adds up names itself too ("Lob ×3!").
@@ -2268,22 +2315,22 @@ export class GameScene extends Phaser.Scene {
           // that float's place (retold, popped again).
           // Step 5zzzh (5zzzb small phone: three names on the hero at once): there is only ever one. Another hit's name
           // takes the place of the one up, unless that was a worse hit a moment ago (takesName).
-          if (ev.name && (ev.name !== this.bigHitName || w.time - this.bigHitAt > 1.2)) {
+          if (hitName && (hitName !== this.bigHitName || w.time - this.bigHitAt > 1.2)) {
             const prev = this.bigHitFloat;
             const up = prev && prev.name && prev.life > 0 && prev.txt.text === this.bigHitName ? prev : undefined;
-            const same = !!up && hitSource(up.txt.text) === hitSource(ev.name);
+            const same = !!up && hitSource(up.txt.text) === hitSource(hitName);
             const hit = { amount: ev.amount, at: w.time };
             if (!same && !takesName(up && this.bigHitWas, hit, w.player.hp <= 0)) break;
-            this.bigHitName = ev.name;
+            this.bigHitName = hitName;
             this.bigHitAt = w.time;
             this.bigHitWas = same ? { amount: Math.max(this.bigHitWas.amount, ev.amount), at: w.time } : hit;
             if (up && same) {
-              up.txt.setText(ev.name);
+              up.txt.setText(hitName);
               up.age = 0;
               up.life = 1.6;
             } else {
               if (up) { up.life = 0; up.txt.setVisible(false); }
-              this.bigHitFloat = this.floatText(w.player.x, w.player.y - 72, ev.name, '#ff8a6a', 17, false, 1.6);
+              this.bigHitFloat = this.floatText(w.player.x, w.player.y - 72, hitName, '#ff8a6a', 17, false, 1.6);
               this.bigHitFloat.name = true;
               this.hudCover.at = -1; // where the banner is now, not up to half a second ago
             }
@@ -2556,17 +2603,19 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'castStart': {
           // Batch 16 step 5zzzq: Cousin Fork's moves say their answer once a fight.
+          // The cast itself, for a line that asks for Quench: it goes when the cast does (Hud.castOver).
+          const cast = { index: ev.index, id: ev.id };
           const fork = w.enemies[ev.index]?.kind === 'ysmeret' ? this.forkWords.line(w, ev.name) : undefined;
           if (fork !== undefined) { if (fork) this.hud.warn(`${ev.name}!`, fork); break; }
-          if (ev.name === 'Glare') this.hud.warn('Glare!', `Hide behind a pillar${w.dungeonId === 'glarewell' && w.enemies.some((o) => o.alive && o.castId === 'glare' && o.kind === 'lensbearer') ? `, or ${w.abilities[3].name} it` : ''}`);
+          if (ev.name === 'Glare') this.hud.warn('Glare!', `Hide behind a pillar${w.dungeonId === 'glarewell' && w.enemies.some((o) => o.alive && o.castId === 'glare' && o.kind === 'lensbearer') ? `, or ${w.abilities[3].name} it` : ''}`, undefined, cast);
           else if (ev.name === 'Brand' || ev.name === 'Twin Brand') this.hud.warn(ev.name === 'Twin Brand' ? 'Twin Brand!' : 'Branded!', 'Get clear of pillars and enemies before it bursts');
           else if (ev.name === 'Fire Rings' && ev.id === 'kmRipple') this.hud.warn('Fire Rings', 'Rings of fire roll out. Stand in a gap, or roll through');
           // The opening (opening.md rule 5): no words it hasn't taught.
           // Batch 16 step 5zzv (CI, #1547): "Combustion is lit!" comes back after it too, when both land on one tick.
-          else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother') || t.endsWith(' is lit!'));
+          else if (ev.name === 'Fire Rings' && w.kmOpen) this.hud.warnFirst('Fire Rings', `Tap ${w.abilities[3].name}, the blue button, to stop it`, (t) => t.startsWith('The Kiln Mother') || t.endsWith(' is lit!'), cast);
           // (Step 5zzo: on a phone the cast bar says "Fire Rings · tap Quench!"; a line saying it again is left off.)
           else if (ev.name === 'Fire Rings' && this.hud.compact && this.hud.onCastBar(ev.name)) { /* said */ }
-          else if (ev.name === 'Fire Rings') this.hud.warn('Fire Rings', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);
+          else if (ev.name === 'Fire Rings') this.hud.warn('Fire Rings', `Interrupt it with ${w.abilities[3].name}, or brace for impact`, undefined, cast);
           else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', tankHitLine(w, w.anvilfallTarget, 'him'));
           else if (ev.name === 'Choir of Iron') this.hud.warn('Choir of Iron!', partyHitLine(w));
           else if (ev.name === 'Downstroke') {
@@ -2577,7 +2626,7 @@ export class GameScene extends Phaser.Scene {
             if (plate) this.hud.warn('Downstroke!', (w.player.pressedT ?? 0) > 0 ? "You're Pressed: stay out of this one" : turn === w.acting ? 'Your turn: stand under the plate' : turn >= 0 ? `${botName(w.heroes[turn].name)}'s turn: stay out` : 'One hero who is not Pressed stands under the plate. Take turns');
           }
           else if (ev.name === 'Stamp') this.hud.warn('Stamp!', tankHitLine(w, w.stampOn, 'him'));
-          else if (ev.name === 'Snuff') this.hud.warn('Snuff!', w.heroes.length > 1 ? `${w.abilities[3].name} it, or every Hearthcoal dims` : `${w.abilities[3].name} it, or the light round you shrinks`);
+          else if (ev.name === 'Snuff') this.hud.warn('Snuff!', w.heroes.length > 1 ? `${w.abilities[3].name} it, or every Hearthcoal dims` : `${w.abilities[3].name} it, or the light round you shrinks`, undefined, cast);
           // Batch 16 step 5zu (5zr small phone: "the brightest light" not findable at 320): solo there is no spot to find. The
           // only light is your own coal, which walks with you (World.warmthAt reads heroes' coals only), so say what counts.
           else if (ev.name === 'Long Night') this.hud.warn('The Long Night!', w.heroes.length > 1 ? "It can't be stopped. Huddle up in the brightest light: every ally close by takes some of the cold" : longNightLine(w));
@@ -2587,11 +2636,11 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Frost Lace' && !this.laceShown) {
             // Once a fight: the Weaver casts it every few seconds, and its cast bar says the rest.
             this.laceShown = true;
-            this.hud.warn('Frost Lace!', `Step out of the ring, or ${w.abilities[3].name} the Weaver`);
+            this.hud.warn('Frost Lace!', `Step out of the ring, or ${w.abilities[3].name} the Weaver`, undefined, cast);
           }
           // The Wrackline.
           else if (ev.name === 'The Ebb') this.hud.warn('The Ebb!', w.hallsOn ? "Get on a raft: the water hurts you. Foes can't climb on" : 'Get on a raft: the water drags and hurts you');
-          else if (ev.name === 'Sink') this.hud.warn('Sink!', `${w.abilities[3].name} it, or the marked raft goes under`);
+          else if (ev.name === 'Sink') this.hud.warn('Sink!', `${w.abilities[3].name} it, or the marked raft goes under`, undefined, cast);
           else if (ev.name === 'Call the Shoal') this.hud.warn('Call the Shoal!', "Lurkers swim in. They can't climb onto a raft");
           // The raid: Grandmother Slag.
           else if (ev.name === 'Ladle Pour') this.hud.warn('Ladle Pour!', tankHitLine(w, w.ladlePourTarget, 'her', true));
@@ -4139,6 +4188,9 @@ export class GameScene extends Phaser.Scene {
           // Batch 16 step 5zk (small phone, 320 Large text: "Stand here 2.6" printed over the "Snuff!" warning,
           // sp-boss-snuff.png): while a banner shows where the label would go, it goes over the circle's rim instead.
           if (this.soakUnderBanner(t.y + t.r + 4)) this.soakText.setOrigin(0.5, 1).setPosition(t.x, t.y - t.r - 4);
+          // Batch 16 step 5zzzzf ("d here 3.4" at the screen's left edge): whole on the screen while its circle shows there.
+          this.soakMark = t;
+          if (this.soakSeen()) this.intoView(this.soakText);
         }
       } else {
         const a0 = t.angle - t.arc / 2;
@@ -6520,9 +6572,15 @@ export class GameScene extends Phaser.Scene {
       const lines = t.text.split('\n');
       const lh = size * 1.15;
       // A sign (the Sealed Jar's) stays whole on screen: slid in from the edge it would run off (playtest 11 Dec).
-      if (t === this.jarText || t === this.reviveText || this.gateTexts.includes(t)) {
+      if (t === this.jarText || t === this.reviveText || (t === this.soakText && !this.plateCall && this.soakSeen()) || this.gateTexts.includes(t)) {
         const half = Math.max(...lines.map((l) => g.measureText(l).width)) / 2 + 6;
         if (W > 2 * half) p = { x: Math.min(Math.max(p.x, half), W - half), y: p.y };
+        if (t === this.jarText) {
+          // Step 5zzzzf: clear of the buttons, the way-on arrow and the banner, or left off, as in 2D.
+          const d = this.jarSignLift({ l: p.x - half + 6, r: p.x + half - 6, t: p.y - lines.length * lh, b: p.y }, this.signTaken().map((q) => ({ l: q.l - cr.left, r: q.r - cr.left, t: q.t - cr.top, b: q.b - cr.top })), me ?? undefined, Math.max(top, (this.hudCover.fx?.bottom ?? 0) - cr.top), H);
+          if (d === undefined) continue;
+          p = { x: p.x, y: p.y + d };
+        }
         if (t === this.jarText) nums.push({ l: p.x - half + 6, r: p.x + half - 6, t: p.y - lines.length * lh, b: p.y });
         // Batch 16 step 5ze: the two fork signs slid to one edge stand side by side, not over each other.
         if (this.gateTexts.includes(t)) {

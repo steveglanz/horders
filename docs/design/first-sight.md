@@ -894,3 +894,20 @@ Checks: `npm run build && node tools/smallthings5zzzza.cjs <out>` (`KINDS=doors,
 | Large text hardly changes the town (small phone) | Signs grew by 4 px | The signs' words are over a quarter bigger (24-25 px letters, were 21 against 19 at normal size). Her line, the place strip and Delve grow too, less at 320, where the town needs the room to keep its scale |
 | The Heat tip doesn't say what builds Heat (small phone) | It explained the number instead | "Heat is fuel for your skills: more is better. Your hits build it, up to 100." |
 | The locked Journal looks like an unnamed building (casual) | Signs hung only on open buildings | (call) After the first delves a shut building wears a grey sign with its name and "Not open yet" (the name alone at 320); a tap says when it opens |
+
+## Batch 16 step 5zzzzf (23 Dec 2026): small things from the 5zzzzb panel
+
+Checks: `npm run build && node tools/smallthings5zzzzf.cjs <out>` (`KINDS=quench,jar,stand,less,x`, `VIEWS=2d,3d`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 90 s) and `tests/smallthings-5zzzzf.test.ts`. Words and drawing only: no number in the sim changed (`tools/hashcheck.ts` gives the same 24 runs as main). The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzb panel) | Cause | Change |
+|---|---|---|
+| "Quench it, or the light round you shrinks" stays up after the Snuff, and Quench answers "No cast to stop" (small phone) | A warning stayed its full time whatever became of the cast | A warning that tells you to stop a cast leaves with that cast: Snuff, Glare, Fire Rings, Frost Lace and Sink |
+| The Sealed Jar's odds under the Heat bar at 320 Large and under the arrow at 430 (small phone, veteran) | The sign hung over the jar whatever stood there | It moves up or down to the nearest clear spot, off the buttons, the arrow, a banner and the big words. (call) With no clear spot within 110 px it is left off until there is one |
+| "Show less" lands on another Victory screen (casual) | It opened a short end screen the player had never seen | Back to the win or loss screen "More about this delve" was tapped on, as it stood |
+| Bags doesn't say a set Treasure counts as 2 or 3 pieces | Only the set's count showed it | On its card: "This Treasure alone counts as 2 pieces". The Bags' set hint: "A set Treasure alone counts as 2, or 3 from rank 2." |
+| Deep Pocket's "carry home none" beside "The Key paid +76 embers" | It only ever took what fights pay | "Win, and your fights pay 50% more embers. Fall, and they pay none."; a loss with it says "Deep Pocket: your fights paid no embers" |
+| Hits named only "Crock!" or "Cousin Fork!" | Lunges, boss rushes and marks drawn with no cast carried no attack name, nor did some boss clocks | "Crock's lunge!", the rush by its name, "Crock's red mark!" for a mark with no cast, and names such as "Meltdown!", "Tithe!" and "Decree!" for the raid bosses' clocks. The end screen's "Felled by" gains the same names |
+| "Stand here" cut at the left edge | Its words are centred on the circle | They slide in until whole while the circle shows; past the edge the gold arrow points to it, as before |
+| The X in Settings off-centre at 320 | 10 px of padding pushed it left | Centred, as in the Bags |
+| A tank's end screen says nothing of what it soaked | Only damage and healing were counted | (call) A tank's share in a party says what part of the damage aimed at the party was aimed at them: "You 20%, 61% soaked · Party" |
+| Two lettering styles | Hand-made pixel screens beside older plain ones | No change here, on purpose: #1613 (tutorial win card) and #1616 (Trade Hall, Long Hall, Settings) already carry the new look and wait on Steve. Restyling more before the choice could be work thrown away |

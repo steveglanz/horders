@@ -615,15 +615,8 @@ class WinFlow {
     setShakeOff(!!input.still);
     this.pick = chestPick(input.rewards, input.hero);
     this.bossArt = input.boss ? cooled(input.boss) : null;
-    const end = document.getElementById('end');
-    end?.classList.add('flowing');
-    document.body.classList.add('wf-on');
-    // Whatever leaves the end screen (Delve again, Back to town, Android's back) takes this layer with it.
-    this.watch?.disconnect();
-    if (end) {
-      this.watch = new MutationObserver(() => { if (end.hidden) this.close(); });
-      this.watch.observe(end, { attributes: true, attributeFilter: ['hidden'] });
-    }
+    this.lifted = false;
+    this.cover(document.getElementById('end'));
     const w = input.world;
     const boss = ENCOUNTERS[w.dungeonDef.boss]?.name.split(',')[0] ?? 'The boss';
     this.q('.wf-voice').textContent = `${boss} is broken.`;
@@ -651,6 +644,7 @@ class WinFlow {
    * end screen closing, or drawn again for another result (Hud.showEnd), just takes the layer away.
    */
   close(expand = false): void {
+    this.lifted = expand && !this.root.hidden;
     if (this.root.hidden) return;
     this.root.hidden = true;
     cancelAnimationFrame(this.raf);
@@ -664,6 +658,46 @@ class WinFlow {
     if (expand && end && !end.hidden && !end.classList.contains('more')) (document.getElementById('endMore') as HTMLButtonElement | null)?.click();
   }
 
+  /** More about this delve lifted this layer: Show less puts it back (reopen). */
+  private lifted = false;
+
+  /**
+   * Batch 16 step 5zzzzf (5zzzzb casual: "Show less" landed on another Victory screen than the one they left): back to the
+   * opened chest as it stood, with nothing played again. False when More didn't open the end screen from here.
+   */
+  reopen(): boolean {
+    const end = document.getElementById('end');
+    if (!this.lifted || !end || end.hidden || !this.pick) return false;
+    this.lifted = false;
+    this.cover(end);
+    this.waysOn();
+    // Put on from the full list meanwhile: nothing is left to wear.
+    if (!this.q('.wf-wear').hidden && !document.querySelector('#rewards .eqUp:not(:disabled)')) this.worn();
+    this.openAt = performance.now() - this.tease - SETTLE_MS;
+    this.root.hidden = false;
+    this.fit();
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+    this.q('.wf-more').focus({ preventScroll: true });
+    return true;
+  }
+
+  /** Lays this layer over the end screen; whatever leaves that (Delve again, Back to town, Android's back) takes it along. */
+  private cover(end: HTMLElement | null): void {
+    end?.classList.add('flowing');
+    document.body.classList.add('wf-on');
+    this.watch?.disconnect();
+    if (!end) return;
+    this.watch = new MutationObserver(() => { if (end.hidden) this.close(); });
+    this.watch.observe(end, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  /** The words on the ways on, as the end screen's own buttons have them. */
+  private waysOn(): void {
+    this.q('.wf-go').textContent = document.getElementById('againBtn')?.textContent?.trim() || 'Delve again';
+    // The Deeper Door's card waits on the end screen; its button there is the way in.
+    this.q('.wf-more').textContent = document.getElementById('endDeeper')?.hidden === false ? 'Go deeper, or see more' : 'More about this delve';
+  }
+
   private q<T extends HTMLElement = HTMLElement>(sel: string): T { return this.root.querySelector<T>(sel)!; }
 
   private press(sel: string): void {
@@ -675,6 +709,10 @@ class WinFlow {
   private wear(): void {
     const eq = document.querySelector<HTMLButtonElement>('#rewards .eqUp');
     eq?.click();
+    this.worn();
+  }
+
+  private worn(): void {
     const b = this.q<HTMLButtonElement>('.wf-wear');
     b.disabled = true;
     b.textContent = 'Wearing it now';
@@ -763,10 +801,7 @@ class WinFlow {
     if (r?.heroXp) bits.push(`+${r.heroXp.toLocaleString()} XP`);
     if (r?.levelsGained && this.input.hero) bits.push(`Hero level ${this.input.hero.level}!`);
     this.q('.wf-embers').textContent = bits.join('   ');
-    const again = document.getElementById('againBtn');
-    this.q('.wf-go').textContent = again?.textContent?.trim() || 'Delve again';
-    // The Deeper Door's card waits on the end screen; its button there is the way in.
-    this.q('.wf-more').textContent = document.getElementById('endDeeper')?.hidden === false ? 'Go deeper, or see more' : 'More about this delve';
+    this.waysOn();
     // The rising piece's icon, on its own little canvas (drawn squeezed while it turns).
     const ic = ICONS[p.icon] ?? ICONS.ring;
     const art = document.createElement('canvas');
@@ -1021,6 +1056,11 @@ export function showWinFlow(input: WinFlowInput): void {
 /** Takes the win screen away (a new run, or the end screen left by any way). */
 export function hideWinFlow(): void {
   flow?.close();
+}
+
+/** Show less on the end screen: back to the chest More was tapped on (false: it wasn't opened from there). */
+export function reopenWinFlow(): boolean {
+  return flow?.reopen() ?? false;
 }
 
 export function winFlowShowing(): boolean {
