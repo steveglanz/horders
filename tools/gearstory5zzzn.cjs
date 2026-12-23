@@ -2,8 +2,8 @@
 //  - every worn Treasure's card in Bags & Forge says one number for its effect (the rank's), not rank 1's;
 //  - the chest of that Key +20 win leads with the weapon that went up and names the new ring under it, on the smallest
 //    phones too, with nothing cut or scrolled.
-// Batch 16 step 5zzzo: ROLL=1 plays the same win with only a better roll in it, and wants the chest to name the stat that
-// rose most and every one that fell (step 5zzzze). ALSO=1 has another worn piece lead, so the roll is told on the smaller
+// Batch 16 step 5zzzo: ROLL=1 plays the same win with only a better roll in it, and wants the chest to name every
+// stat that fell and one more that rose (steps 5zzzze and 5zzzzr). ALSO=1 has another worn piece lead, so the roll is told on the smaller
 // "Also up" line, as the 5zzzzb veteran saw it.
 // With either, WEAR=1 adds a better helm to put on and FX=1 a Key's effect on the ring: the chest at its fullest
 // (with both, short phones leave the "Also up" line to More, as before).
@@ -62,6 +62,8 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
     }, JSON.parse(hero));
     if (tag === '390x844') for (const c of cards) console.log('  ', c.text);
     const r = await page.evaluate(([h, only, also, wear, fx, copy, hp]) => {
+      // Batch 16 step 5zzzzr: the longest line a roll can make: three stats up and two down (it always raises more than it lowers).
+      const MOVES = [{ stat: 'swiftness', by: 12.5 }, { stat: 'vitality', by: 45 }, { stat: 'power', by: 7.8 }, { stat: 'haste', by: -10.3 }, { stat: 'reach', by: -48.9 }];
       const { showWinFlow } = window.__kit;
       const wid = h.equipped.weapon;
       const w = h.inventory.find((i) => i.id === wid);
@@ -70,7 +72,7 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
       h.inventory = h.inventory.filter((i) => i.treasure !== 'tastersRing' || i.id === h.equipped.ring);
       h.inventory.push(ring);
       const note = (x) => ({ treasure: w.treasure, rank: 3, ...x });
-      const rewards = { heroXp: 0, levelsGained: 0, embersGained: 412, items: [ring], chest: { kind: 'hoard', items: [ring] }, treasures: !w.treasure ? [] : only ? [note({ roll: 11, moves: [{ stat: 'swiftness', by: 12.5 }, { stat: 'power', by: 1 }, { stat: 'haste', by: -10.3 }, { stat: 'vitality', by: -13 }, { stat: 'reach', by: -48.9 }] }), ...(also && am?.treasure ? [{ treasure: am.treasure, rank: 3, ilvl: [am.ilvl - 1, am.ilvl] }] : [])] : [note({ embers: 35 }), note({ ilvl: [w.ilvl, w.ilvl + 1], ...(copy ? { moves: [{ stat: 'swiftness', by: 12.5 }, { stat: 'haste', by: -10.3 }, { stat: 'vitality', by: -48 }] } : {}) }), ...(copy ? [] : [note({ roll: 11 })])] };
+      const rewards = { heroXp: 0, levelsGained: 0, embersGained: 412, items: [ring], chest: { kind: 'hoard', items: [ring] }, treasures: !w.treasure ? [] : only ? [note({ roll: 11, moves: MOVES }), ...(also && am?.treasure ? [{ treasure: am.treasure, rank: 3, ilvl: [am.ilvl - 1, am.ilvl] }] : [])] : [note({ embers: 35 }), note({ ilvl: [w.ilvl, w.ilvl + 1], ...(copy ? { moves: MOVES } : {}) }), ...(copy ? [] : [note({ roll: 11 })])] };
       if (hp) {
         const coat = { id: 'new3', slot: 'chest', rarity: 'rare', ilvl: 40, name: 'Bed Warmer', stats: [] };
         h.inventory.push(coat); h.equipped.chest = coat.id; rewards.items.push(coat);
@@ -102,8 +104,8 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
     });
     await page.screenshot({ path: `${out}/${tag}-chest.png` });
     console.log(tag, JSON.stringify(C));
-    if (ALSO) check(`${tag} the roll beside it names every loss`, C.name === r && /^Also up: your weapon, better roll \(\+12\.5% move speed, -10\.3% attack speed, -13 health, -48\.9% pickup range\)/.test(C.also) && (C.alsoSeen || (FX && WEAR && H < 700) || (HP && large && (FX || WEAR))));
-    else check(`${tag} the weapon that went up leads`, C.name === r && (ROLL ? /^Better roll: \+12\.5% move speed, -10\.3% attack speed, -13 health, -48\.9% pickup range$/ : COPY ? /^Your weapon goes up: iLvl \d+ to \d+ \(\+12\.5% move speed, -10\.3% attack speed, -48 health\)$/ : /^Your weapon goes up: iLvl \d+ to \d+$/).test(C.up));
+    if (ALSO) check(`${tag} the roll beside it names every loss`, C.name === r && /^Also up: your weapon, better roll \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)/.test(C.also) && (C.alsoSeen || (FX && WEAR && H < 700) || (HP && large && (FX || WEAR))));
+    else check(`${tag} the weapon that went up leads`, C.name === r && (ROLL ? /^Better roll: \+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range$/ : COPY ? /^Your weapon goes up: iLvl \d+ to \d+ \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)$/ : /^Your weapon goes up: iLvl \d+ to \d+$/).test(C.up));
     if (HP) check(`${tag} the fall in health names its piece first`, /^Bed Warmer, put on mid-run: max health \d+ to \d+$/.test(C.hp));
     check(`${tag} the new ring is named`, /^Also in the chest: The Taster's Ring \(new Treasure\)/.test(C.more) || ((ROLL || COPY || HP) && (W > H || large || WEAR || (HP && (COPY || ALSO) && H < 700))));
     check(`${tag} nothing cut or scrolled`, C.scroll <= 1 && !C.off.length);

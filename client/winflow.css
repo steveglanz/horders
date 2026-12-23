@@ -139,10 +139,10 @@ body.text-large #winflow :is(.wf-also, .wf-hp, .wf-fx) { font-size: 22px; }
   #winflow .wf-stage { margin-top: 0; }
   #winflow .wf-name { font-size: 30px; }
   #winflow .wf-up { font-size: 20px; }
-  #winflow.full .wf-line { display: none; }
+  #winflow:is(.full, .long-roll) .wf-line { display: none; }
   body.text-large #winflow:is(.packed, .long-roll) .wf-ledger, #winflow.found-fx .wf-ledger { display: none; }
   #winflow.found-fx.packed .wf-also { display: none; }
-  /* Batch 16 step 5zzzze: a roll that names two losses or more takes the room of the numbers and of the chest's other
+  /* Batch 16 step 5zzzze: a roll that names what it lowers takes the room of the numbers and of the chest's other
      pieces (both wait under More) when a Wear button is up, or a Key's effect with Large text. */
   #winflow.long-roll.packed :is(.wf-ledger, .wf-moreitems), body.text-large #winflow.long-roll.found-fx .wf-moreitems { display: none; }
   /* Batch 16 step 5zzzzj: so does another piece's fall in health; with Large text or a long line the chest's others wait too. */
@@ -169,10 +169,12 @@ body.text-large #winflow :is(.wf-also, .wf-hp, .wf-fx) { font-size: 22px; }
   /* Batch 16 step 5zzzn: a new Treasure under a worn piece that went up is named here too, while nothing else needs the room. */
   #winflow.new-treasure:not(.full) .wf-moreitems { display: block; }
   #winflow :is(.wf-also, .wf-hp, .wf-fx) { font-size: 17px; }
-  #winflow:is(.packed, .found-fx) .wf-ledger, body.text-large #winflow.long-roll .wf-ledger { display: none; }
+  #winflow:is(.packed, .found-fx, .long-roll) .wf-ledger { display: none; }
+  #winflow.long-roll.packed :is(.wf-up, .wf-also) { font-size: 16px; }
   #winflow.hp-other :is(.wf-ledger, .wf-moreitems), body.text-large #winflow.hp-other:is(.packed, .found-fx) .wf-also { display: none; }
   body.text-large #winflow:is(.long-roll, .hp-other) :is(.wf-also, .wf-hp, .wf-fx) { font-size: 19px; }
-  body.text-large #winflow.long-roll.packed .wf-also, body.text-large #winflow.hp-other :is(.wf-also, .wf-hp) { font-size: 17px; }
+  body.text-large #winflow.long-roll.packed :is(.wf-up, .wf-also, .wf-fx) { font-size: 16px; }
+  body.text-large #winflow.hp-other :is(.wf-also, .wf-hp) { font-size: 17px; }
   #winflow.found-fx.packed .wf-also { display: none; }
   #winflow .wf-name::after { display: none; }
   #winflow .wf-item { gap: 1px; margin-top: 0; }

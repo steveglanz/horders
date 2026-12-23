@@ -2014,17 +2014,40 @@ export interface StatMove { stat: Stat; by: number }
 /**
  * Batch 16 step 5zzzo (5zzzm veteran: "better roll: stats +11%" on a weapon that lowered health, attack speed and pickup
  * range): what a better roll changed, in the item card's words. All of it ("+12.5% move speed, -13 health, -48.9% pickup
- * range"), or with `short` (the chest, a line or two on a phone) the biggest rise and every fall.
+ * range"), or with `short` (the chest, a line or two on a phone) every fall and the biggest rises.
  *
  * Batch 16 step 5zzzze (veteran: the chest said "+11.0% move speed, -6.1% attack speed" and left -48.9% pickup range to
  * "More"): what a roll takes is never left out, only what else it gives.
+ *
+ * Batch 16 step 5zzzzr: the short line names one more rise than falls, so it never lists more losses than gains for a
+ * roll that has more gains (readsBetter).
  */
 export function rollWords(n: Pick<TreasureNote, 'roll' | 'moves'>, short = false): string {
-  const word = (m: StatMove): string => (m.by > 0 ? STATS[m.stat].format(m.by) : STATS[m.stat].format(-m.by).replace('+', '-'));
-  const said = (n.moves ?? []).filter((m) => !/^[+-]0(\.0)?%? /.test(word(m)));
-  const best = said.find((m) => m.by > 0);
-  const shown = short ? said.filter((m) => m.by < 0 || m === best) : said;
-  return shown.length ? shown.map(word).join(', ') : `stats +${n.roll ?? 0}%`;
+  const said = saidMoves(n.moves);
+  const ups = said.filter((m) => m.by > 0), falls = said.filter((m) => m.by < 0);
+  const shown = short ? [...ups.slice(0, falls.length + 1), ...falls] : said;
+  return shown.length ? shown.map(moveWord).join(', ') : `stats +${n.roll ?? 0}%`;
+}
+
+/** One stat's change in the item card's words: "+12.5% move speed", "-13 health". */
+function moveWord(m: StatMove): string {
+  return m.by > 0 ? STATS[m.stat].format(m.by) : STATS[m.stat].format(-m.by).replace('+', '-');
+}
+
+/** The changes that are more than nothing in words ("+0 health" is not said). */
+function saidMoves(moves: readonly StatMove[] = []): StatMove[] {
+  return moves.filter((m) => !/^[+-]0(\.0)?%? /.test(moveWord(m)));
+}
+
+/**
+ * Batch 16 step 5zzzzr (three panels' veterans: "better roll (+12.4% move speed, -9.0% attack speed, -13 health, -48.9%
+ * pickup range)" reads as a downgrade): whether a roll raises more stats than it lowers, as its line will say. A copy's
+ * roll is taken only when it does and also scores higher. The ones this turns down won no more delves than the roll they
+ * would have replaced (tools/swapworth.ts MODE=roll, docs/design/loot-chase.md section 32).
+ */
+export function readsBetter(moves: readonly StatMove[]): boolean {
+  const said = saidMoves(moves);
+  return said.filter((m) => m.by > 0).length > said.filter((m) => m.by < 0).length;
 }
 
 /**
@@ -2126,6 +2149,8 @@ function fillSlot(bag: Bag & Partial<Wearer>, slot: Slot): void {
  * Batch 16 step 5zzzo: judged for the hero who holds it: crit past 100% counts for nothing on either side (critRoom).
  * Counted in full, 42-49% of the copies it took were weaker for two of the Key saves (tools/rollworth.ts,
  * docs/design/loot-chase.md section 32).
+ *
+ * Batch 16 step 5zzzzr: and only when it raises more stats than it lowers (readsBetter).
  */
 export function betterRoll(copy: Item, held: Item, hero: Partial<Wearer>): { stats: Item['stats']; gain: number; moves: StatMove[] } | undefined {
   if (RARITY[copy.rarity].bonusStats < RARITY[held.rarity].bonusStats || copy.slot !== held.slot) return undefined;
@@ -2139,8 +2164,9 @@ export function betterRoll(copy: Item, held: Item, hero: Partial<Wearer>): { sta
   const room = critRoom(hero, held);
   const before = statScore(held.stats, room);
   const after = statScore(stats, room);
-  return before > 0 && after >= before * (1 + TREASURE_ROLL.min)
-    ? { stats, gain: Math.round((after / before - 1) * 100), moves: rollMoves(held.stats, stats, room) } : undefined;
+  if (before <= 0 || after < before * (1 + TREASURE_ROLL.min)) return undefined;
+  const moves = rollMoves(held.stats, stats, room);
+  return readsBetter(moves) ? { stats, gain: Math.round((after / before - 1) * 100), moves } : undefined;
 }
 
 /** What critRoom reads of a hero. */
@@ -2240,7 +2266,8 @@ function takeCopy(bag: Bag & Partial<Wearer>, held: Item, copy: Item): void {
     while (up.ilvl < copy.ilvl) { up.stats = raisedStats(up); up.ilvl++; }
     // Batch 16 step 5zzzo: better for this hero, so crit past 100% never wins it.
     const room = critRoom(bag, held);
-    if (statScore(up.stats, room) > statScore(copy.stats, room)) stats = up.stats;
+    // Batch 16 step 5zzzzr: and the copy's own roll must read as better than what was held (readsBetter), as betterRoll's.
+    if (statScore(up.stats, room) > statScore(copy.stats, room) || !readsBetter(rollMoves(held.stats, copy.stats, room))) stats = up.stats;
   }
   held.rarity = copy.rarity;
   held.ilvl = copy.ilvl;
