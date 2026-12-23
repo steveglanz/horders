@@ -5,7 +5,8 @@
 import { KilnHint, KILN_HINT } from './kilnhint';
 import { zoomCap } from './camera';
 import { warmPhaserShaders } from './warmshaders';
-import { HALLS_CHEST, corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
+import { HALLS_CHEST, corridorAt, corridorEnds, type HallsPack, type JobKind } from '../sim/halls';
+import { forkLine } from './forkline';
 /** The easy door's sign for each job room (top ten idea 6). */
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
 import { OMENS } from '../sim/content/omens';
@@ -733,6 +734,7 @@ export class GameScene extends Phaser.Scene {
     this.punch = 0;
     this.bossFlash = 0;
     this.bossFell = false;
+    this.hud.bossFell = false;
     this.dropBorn = [];
     this.floats = [];
     this.floatClock = -1;
@@ -3038,6 +3040,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'encounterStart': {
           this.bossFell = false;
+          this.hud.bossFell = false;
           const def = ENCOUNTERS[ev.id];
           // The first fight also names the run's Omens, so the player knows the twist.
           const omens = ev.index === 0 && w.omens.length
@@ -4028,7 +4031,11 @@ export class GameScene extends Phaser.Scene {
     if (forkSigns.length === 2 && forkSigns[0].quiet && this.forkSaidFor !== w && !document.body.classList.contains('hallsMapOpen') && forkSigns.some((f) => Math.hypot(f.x - w.player.x, f.y - w.player.y) < 380)) {
       this.forkSaidFor = w;
       const easy = w.halls?.packs.find((p) => p.fork === 'easy');
-      this.hud.midPop(w, 'Two doors: pick one', `Hard: extra rare loot · Easy: ${easy?.job ? JOB_NAME[easy.job.kind] : 'lighter foes'} + a Spark`, 2.8, 'gold');
+      // Batch 16 step 5zzzza: it says which door is which, from where the hero stands (forkline.ts).
+      const c = w.halls ? w.halls.corridors[corridorAt(w.halls, w.player.x, w.player.y)] : undefined;
+      const at = c && w.halls!.packs.find((p) => p.fork && p.room === c.b)?.fork;
+      const line = forkLine(forkSigns[0].x, forkSigns[1].x, at, easy?.job ? JOB_NAME[easy.job.kind] : 'lighter foes');
+      this.hud.midPop(w, line.title, line.sub, 2.8, 'gold');
       this.forkPopUntil = w.time + 2.8;
       this.forkPopFor = w;
     }
@@ -4431,7 +4438,9 @@ export class GameScene extends Phaser.Scene {
     const names: { x: number; y: number; text: string; color: string }[] = [];
     const bars: World['enemies'] = [];
     const trash: World['enemies'] = [];
-    for (let ei = 0; ei < eEnd; ei++) {
+    // Batch 16 step 5zzzza (small phone, 5zzzt panel: the Snuffers' names under "Max health 259 → 241" after the Queen fell):
+    // the fight is over once the boss has fallen, so her last helpers wear no names or bars.
+    for (let ei = 0; ei < (this.bossFell ? 0 : eEnd); ei++) {
       const e = w.enemies[ei];
       if (!e.alive || e.def.rank === 'boss') continue;
       const small = e.def.rank === 'normal' && !e.def.stationary; // no bar, no name
@@ -9511,6 +9520,7 @@ export class GameScene extends Phaser.Scene {
    */
   private bossDeath(kind: string, x: number, y: number): void {
     this.bossFell = true;
+    this.hud.bossFell = true;
     this.stop(0.2);
     this.shakeBy(0.7);
     this.punch = 0.12;

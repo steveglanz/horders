@@ -738,18 +738,27 @@ export class HallsView {
     }
     // Batch 16 step 5d: the opened map says what its three marks are, in words beside them: you, the door guard (until
     // it falls) and the boss door. tools/waycheck.cjs reads data-marks.
-    const marks: { x: number; y: number; half: number; text: string; col: string; left?: boolean }[] = [];
+    const marks: { x: number; y: number; half: number; text: string; col: string; left?: boolean; mid?: boolean }[] = [];
     if (big) {
       const me = this.world.heroData(this.world.acting).player;
       if (me.hp > 0) marks.push({ x: X(me.x), y: Y(me.y), half: 6 * px, text: 'You', col: '#5fe07a', left: true });
       if (guardUp) marks.push({ x: X(guard.x), y: Y(guard.y), half: Math.max(3 * px, 60 * sc) + 2 * px, text: 'Door guard', col: GOLD });
       marks.push({ x: X(m.door.x), y: Y(m.door.y), half: 9 * px, text: guard?.state === 'cleared' ? 'Boss door: open' : 'Boss door', col: guard?.state === 'cleared' ? GOLD : MAP_GLAZE.doorLip });
+      // Batch 16 step 5zzzza (veteran: "the doors and the map don't say which is which"): the fork's two rooms, by name.
+      const forks = m.packs.filter((p) => p.fork && p.state === 'asleep' && !p.skipped);
+      if (forks.length === 2) for (const p of forks) marks.push({ x: X(p.x), y: Y(p.y) - Math.max(3 * px, 60 * sc) - 9 * px, half: 0, text: p.fork === 'hard' ? 'Hard' : 'Easy', col: p.fork === 'hard' ? GOLD : MAP_GLAZE.doorLip, mid: true });
       ctx.font = `700 ${12 * px}px ${getComputedStyle(this.mapBox).fontFamily || 'sans-serif'}`;
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       const placed: { y: number; left: boolean }[] = [];
       for (const k of marks) {
         const tw = ctx.measureText(k.text).width, gap = 5 * px;
+        if (k.mid) {
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = ink; ctx.lineWidth = 3 * px; ctx.strokeText(k.text, k.x, k.y);
+          ctx.fillStyle = k.col; ctx.fillText(k.text, k.x, k.y);
+          continue;
+        }
         // Its own side (you on the left, so you and the guard don't share a line), the other side when a word already
         // sits there at its height (a short map puts the guard just under the door), else the side with room.
         let left = !!k.left;

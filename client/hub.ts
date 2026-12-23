@@ -625,7 +625,12 @@ export class Hub {
       const does = b === 'forge' && badge.forge === 'Equip' ? 'Better gear to wear' : b === 'forge' && refire ? 'Refire ready' : BUILDING_DOES[b];
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${plateTop(b, s)}px">`
         + `<span class="tn">${BUILDING_NAME[b]}<small${does !== BUILDING_DOES[b] ? ' class="ready"' : ''}>${does}</small></span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
-    }).join('') + (home ? '' : `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
+    }).join('') + (home ? '' : BUILDINGS.filter((b) => !st.lit[b]).map((b) => {
+      // Batch 16 step 5zzzza (casual, 5zzzt panel: the shut Journal is "a dark, unlabeled building"): past the home hub a
+      // building still shut wears its name on a grey sign. A tap says when it opens, as a tap on the house does.
+      const sp = TOWN_SPOTS[b];
+      return `<button class="town-plate shut" data-dark="${b}" style="left:${sp.px * s}px;top:${plateTop(b, s)}px"><span class="tn">${BUILDING_NAME[b]}<small>Not open yet</small></span></button>`;
+    }).join('') + `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
       + `<span class="tn">${HEARTH_PLATE.name}<small>${HEARTH_PLATE.does}</small></span></button>`);
     $('townPlates').classList.toggle('tight', s < 3);
     // Batch 6 step 2 (15 Dec panel, casual B2): with the Delve sheet up on a phone the plates sit dimmed behind it, and a
@@ -633,6 +638,8 @@ export class Hub {
     $('townPlates').inert = !this.wide() && this.tab !== 'town';
     $('townPlates').querySelectorAll<HTMLButtonElement>('[data-b]').forEach((el) =>
       el.addEventListener('click', () => this.openBuilding(el.dataset.b as Building)));
+    $('townPlates').querySelectorAll<HTMLButtonElement>('[data-dark]').forEach((el) =>
+      el.addEventListener('click', () => this.keeperSays(darkLine(el.dataset.dark as Building, this.hero()))));
     $('townPlates').querySelector<HTMLButtonElement>('[data-spot="hearth"]')?.addEventListener('click', () => this.go('delve'));
     // The bubble points at the Hearthkeeper by the Hearth.
     $('townSay').style.setProperty('--kx', `${KEEPER_AT.x / TOWN_W * 100}%`);
@@ -656,9 +663,9 @@ export class Hub {
     if (s !== this.townScaleNow) {
       this.townScaleNow = s;
       $('townPlates').classList.toggle('tight', s < 3); // x2 (320-375 px wide): no room for the plates' second line
-      $('townPlates').querySelectorAll<HTMLElement>('[data-b]').forEach((el) => {
-        const sp = TOWN_SPOTS[el.dataset.b as Building];
-        el.style.left = `${sp.px * s}px`; el.style.top = `${plateTop(el.dataset.b as Building, s)}px`;
+      $('townPlates').querySelectorAll<HTMLElement>('[data-b], [data-dark]').forEach((el) => {
+        const b = (el.dataset.b ?? el.dataset.dark) as Building, sp = TOWN_SPOTS[b];
+        el.style.left = `${sp.px * s}px`; el.style.top = `${plateTop(b, s)}px`;
       });
       const hp = $('townPlates').querySelector<HTMLElement>('[data-spot="hearth"]');
       if (hp) { hp.style.left = `${HEARTH_PLATE.px * s}px`; hp.style.top = `${HEARTH_PLATE.py * s}px`; }

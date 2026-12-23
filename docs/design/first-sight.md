@@ -880,3 +880,17 @@ How much of the Queen the top HUD covers at 320 Large in 3D while an order is up
 | Now | 28% | 42% | 55% |
 
 **Left.** A 320 phone has too little room between its bars for your hero and a whole boss straight above. With no order up nothing changes there: over a 25 s bot fight in 2D a boss is over a third covered in about 31% of frames, on main and now. A hit's name ("Snuffer Hunt!") still prints across a boss who stands close above you: at 320 it is about half the screen wide, with the buttons right under your hero.
+
+## Batch 16 step 5zzzza (23 Dec 2026): small things from the 5zzzt panel
+
+Checks: `npm run build && node tools/smallthings5zzzza.cjs <out>` (`KINDS=doors,fade,fell,heat,town`, `VIEWS=2d,3d`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 90 s), `tools/bestfind5zzn.cjs` for the chest line's fit, and `tests/smallthings-5zzzza.test.ts`. Words and drawing only: the sim is untouched. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzt panel) | Cause | Change |
+|---|---|---|
+| "Two doors: pick one" doesn't say which door is which, nor does the map (veteran) | Every Kiln run starts inside the hard door's corridor (step 5zw's shorter first walk, then the fork became the first room), with both door signs behind you | The line says where you are: "Two doors: this is Hard" / "Extra rare loot · Easy is back and left: Hold the hearth + a Spark". The open Map names the two rooms Hard and Easy. Moving the start is row 5zzzzc |
+| A boss's opening line fades over her name (casual) | The banner stands on the name's row and faded in and out over 0.35 s | A banner on that row comes and goes at once |
+| A 63% bar under the fallen Queen's words, and "Max health" across the Snuffers' names (small phone) | The frame passed to the nearest helper she left behind | Once the run's boss has fallen no helper takes the frame, and none wears a name or bar |
+| "New Treasure: The Burning Glass. From the chest: 1 more. Also: 1 copy of a Treasure you already have" reads like a log (veteran) | Three sentences | One list: "Also in the chest: The Burning Glass (new Treasure), 1 more and 1 Treasure copy" |
+| Large text hardly changes the town (small phone) | Signs grew by 4 px | The signs' words are over a quarter bigger (24-25 px letters, were 21 against 19 at normal size). Her line, the place strip and Delve grow too, less at 320, where the town needs the room to keep its scale |
+| The Heat tip doesn't say what builds Heat (small phone) | It explained the number instead | "Heat is fuel for your skills: more is better. Your hits build it, up to 100." |
+| The locked Journal looks like an unnamed building (casual) | Signs hung only on open buildings | (call) After the first delves a shut building wears a grey sign with its name and "Not open yet" (the name alone at 320); a tap says when it opens |
