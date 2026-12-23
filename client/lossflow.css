@@ -36,10 +36,26 @@ body.lf-on #game { filter: blur(3px) saturate(0.45); }
   clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
 }
 #lossflow .lf-line { display: flex; align-items: center; gap: 10px; font-size: 22px; line-height: 1; }
+#lossflow .lf-line > em { margin-left: auto; font-style: normal; color: #ffd870; white-space: nowrap; }
+/* A Rush's bosses: the ones felled, the one that stopped you, the ones not reached. */
+#lossflow .lf-num { flex: none; width: 20px; font-weight: 400; text-align: center; color: #ddb255; }
+#lossflow .lf-line.stopped, #lossflow .lf-line.stopped > * { color: #ffb59c; }
+#lossflow .lf-line.unseen, #lossflow .lf-line.unseen > * { color: #9b8f8c; }
+#lossflow .lf-line.new { color: #ffd870; }
 #lossflow .lf-icon { flex: none; width: 20px; height: 24px; image-rendering: pixelated; }
 #lossflow .lf-xp { display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 5px; font-size: 20px; line-height: 1; color: #c9bcb2; }
 #lossflow .lf-xp b { font-weight: 400; color: #ffd870; }
 #lossflow .lf-xp i { grid-column: 1 / -1; height: 9px; border: 2px solid #140f12; background: linear-gradient(#f6e19a 0 2px, #ddb255 2px) 0 0 / var(--w) 100% no-repeat #120c0e; }
+
+#lossflow .lf-foe { color: #efe5d6; }
+#lossflow .lf-foe b { color: #ffb59c; }
+#lossflow .lf-foe i { background-image: linear-gradient(#ffb59c 0 2px, #e0502a 2px); }
+#lossflow .lf-voice { margin-top: 10px; color: #ddb255; text-wrap: balance; }
+#lossflow .lf-voice:empty { display: none; }
+
+/* Won (a finished Boss Rush, the Deeper Door): the win screen's dark and its gold; a piece's name in its rarity. */
+#lossflow.won { background: linear-gradient(rgba(30, 10, 10, 0.7), rgba(18, 12, 14, 0.94) 38%, #120c0e 60%); }
+#lossflow.won .lf-lead { color: var(--rc, #f6e19a); text-shadow: 0 3px 0 #140f12; }
 
 #lossflow .lf-wear, #lossflow .lf-lower {
   min-height: 44px; padding: 0 16px; font: 400 21px 'Jersey 10', monospace; color: #efe5d6; cursor: pointer; border: 3px solid #140f12;
@@ -67,9 +83,11 @@ body.lf-on #game { filter: blur(3px) saturate(0.45); }
 }
 #lossflow .lf-back { color: #efe5d6; text-align: left; }
 #lossflow .lf-more { text-align: right; }
+/* One quiet way on stands in the middle. */
+#lossflow .lf-row:not(:has(> :not([hidden]) ~ :not([hidden]))) { justify-content: center; }
 
 @keyframes lfIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-#lossflow.tight .lf-xp { display: none; }
+#lossflow.tight .lf-xp:not(.lf-foe) { display: none; }
 #lossflow.tighter .lf-head, #lossflow.tighter:has(.lf-wear:not([hidden])) .lf-line.pieces { display: none; }
 #lossflow.still .lf-body { animation: none; }
 @media (prefers-reduced-motion: reduce) { #lossflow .lf-body { animation: none; } }
@@ -113,6 +131,8 @@ body.text-large #lossflow :is(.lf-back, .lf-more) { font-size: 19px; }
   #lossflow .lf-kept { margin-top: 6px; padding: 6px 10px 5px; gap: 3px; }
   #lossflow .lf-line { font-size: 19px; }
   #lossflow .lf-icon { width: 15px; height: 18px; }
+  #lossflow .lf-num { width: 15px; }
+  #lossflow.tighter .lf-lead { font-size: 20px; }
   #lossflow .lf-after { padding-top: 4px; }
   #lossflow .lf-go { min-height: 46px; font-size: 27px; }
   #lossflow .lf-row { margin-top: 0; gap: 4px; }
