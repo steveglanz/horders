@@ -170,7 +170,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // The Kiln, round 4 (kilnroom.ts): pixel flagstones on the heroes' texel, crisp (nearest), one repeat per 8 tiles.
   // Step 6 (11 Dec art direction): the other places get the same pixel floors and textured walls in their own ramps.
   const look = o.kiln ? undefined : o.place ? PLACE_LOOK[o.place] : undefined, grid = !!o.kiln || !!look;
-  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked, KILN_FLOOR) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift) : tileCanvas(c));
+  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked, KILN_FLOOR) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift, look.pattern) : tileCanvas(c));
   const pixel = (t: THREE.Texture) => { if (grid) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } };
   const uvAt = (g: THREE.BufferGeometry) => worldUv(g, grid ? FLOOR_REPEAT : 2 * TILE);
   // Variety V4: this delve's Heat marks the floors (client/heatlook.ts), in the textures themselves: no extra draw.
