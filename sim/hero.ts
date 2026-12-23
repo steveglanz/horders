@@ -152,6 +152,8 @@ export interface HeroProfile {
   openingLosses?: number;
   /** Top ten step 13: the Omens this account dares on its solo delves (sim/content/dares.ts), shared by every class. */
   dares?: OmenId[];
+  /** World bosses (server ids) whose Epic this account has had, for its own share or for the boss falling: one a boss. */
+  bossPaid?: number[];
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
   /** Batch 7 step 6: the save epoch (sim/savewipe.ts; none = 0). A newer epoch always wins in newerHero; the launch build wipes older saves once. */
@@ -246,6 +248,7 @@ export function resetCharacter(h: HeroProfile, cls: ClassId): void {
 /** Start the whole account over: a brand new hero, keeping only the reset count (see newerHero). */
 export function resetProgress(h: HeroProfile): HeroProfile {
   const fresh: HeroProfile = { ...newHero(), resets: (h.resets ?? 0) + 1 };
+  if (h.bossPaid) fresh.bossPaid = h.bossPaid; // the server still holds this account's damage, so a paid boss stays paid
   if (h.epoch) fresh.epoch = h.epoch; // keep the save epoch, so the launch wipe (sim/savewipe.ts) never runs on it again
   if (h.sealBroken) fresh.sealBroken = true; // the purchase is not progress: starting over never re-seals (free-part.md)
   return fresh;
@@ -2508,12 +2511,32 @@ export interface BossReward {
  * above the hero's level, plus embers that grow with the damage dealt.
  * Deterministic for a boss id and hero state, so it can be re-checked.
  */
+/**
+ * One hero's share of a world boss (23 Dec 2026): deal this much and its Epic is yours, whoever else is playing, so the
+ * boss is worth fighting with one player or thousands. The server sizes a boss at the same 250,000 a fighter
+ * (spawn_world_boss). An early delve deals about 25,000 with its boss hits tripled, so about ten.
+ */
+export const BOSS_SHARE = 250_000;
+
+/** Where a hero stands on the living world boss: still working on the share, ready to claim it, or paid. */
+export function bossShare(hero: Pick<HeroProfile, 'bossPaid'>, boss: { id: number; my_damage: number }): 'open' | 'ready' | 'paid' {
+  if (hero.bossPaid?.includes(boss.id)) return 'paid';
+  return boss.my_damage >= BOSS_SHARE ? 'ready' : 'open';
+}
+
+/** The world boss rewards waiting on this hero: fallen bosses not paid yet, and the living one's when the share is done. */
+export function bossRewards<T extends { boss_id: number }>(hero: Pick<HeroProfile, 'bossPaid'>, boss: { id: number; my_damage: number; unclaimed: T[] } | null | undefined): { fallen: T[]; share: boolean } {
+  if (!boss) return { fallen: [], share: false };
+  return { fallen: boss.unclaimed.filter((u) => !hero.bossPaid?.includes(u.boss_id)), share: bossShare(hero, boss) === 'ready' };
+}
+
 export function grantBossReward(hero: HeroProfile, bossId: number, damage: number): BossReward {
   const rng = new Rng((bossId * 2654435761) ^ hero.nextItemId);
   const item = rollDrop(rng, `i${hero.nextItemId}`, hero.level + 3, 2, 'epic', hero.cls ?? 'emberwright', MYTHIC_FROM_TIER, 'boss');
   hero.nextItemId++;
   hero.inventory.push(item);
   const embers = 50 + Math.floor(Math.max(0, damage) / 1000);
+  if (!hero.bossPaid?.includes(bossId)) hero.bossPaid = [...(hero.bossPaid ?? []), bossId];
   hero.embers += embers;
   return { item, embers };
 }
