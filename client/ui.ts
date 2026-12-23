@@ -29,7 +29,7 @@ import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
 import { quenchedWord } from './herowords';
 import { inside, insideChip, SWALLOW_BANNER } from './inside';
-import { BANNER_WAIT, speaker, type Voice, emberLine, hearthLine } from './onemsg';
+import { BANNER_WAIT, DING_READ, DING_WAIT, speaker, type Voice, emberLine, hearthLine } from './onemsg';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
@@ -860,6 +860,7 @@ export class Hud {
     this.oneMessage();
     this.stackTop();
     this.placeBanner();
+    this.tickDing();
     this.placePop();
 
     if (this.showPerf) {
@@ -974,6 +975,7 @@ export class Hud {
   private placeBanner(): void {
     const b = $('banner');
     if (!b.classList.contains('show')) return; // keep its place while it fades out
+    if (this.placeHead(b)) return;
     const target = $('target');
     let top = '', bottom = '', left = '';
     const landscape = !this.narrow.matches;
@@ -1028,6 +1030,46 @@ export class Hud {
     this.placeDing();
   }
 
+  /**
+   * Batch 16 step 5zzzp: the space the top HUD already takes in a fight on a portrait phone, from the chip row down to the
+   * foe frame's cast bar. `soft`: down to its health bar (chips and the foe's name); `hard`: down to where its cast bar
+   * stands, which always stays in sight. Undefined when there is no fight, or no foe frame and `bare` isn't set.
+   */
+  private headSlot(bare = false): { top: number; left: number; width: number; soft: number; hard: number } | undefined {
+    if (!this.narrow.matches || window.innerWidth > window.innerHeight || this.world?.phase !== 'fight') return undefined;
+    const target = $('target'), top = Math.round($('pauseBtn').getBoundingClientRect().bottom + 4);
+    if (target.hidden) return bare ? { top, left: 8, width: window.innerWidth - 16, soft: 30, hard: 30 } : undefined;
+    const q = target.getBoundingClientRect(), hp = $('tFill').parentElement!.getBoundingClientRect(), cast = $('tCast');
+    const end = cast.hidden ? q.bottom : cast.getBoundingClientRect().top - 2;
+    return { top, left: q.left, width: q.width, soft: Math.floor(hp.top - 1 - top), hard: Math.floor(end - top) };
+  }
+
+  /**
+   * Batch 16 step 5zzzp (small phone, 5zzzm panel: "The Long Night!" covered the boss and the hero): while a foe's frame is
+   * up, a banner speaks from the frame's own place, over the chips and the foe's name, never over the fight below it. False
+   * when it doesn't fit there (the first delve's long coach lines), and it takes its old place.
+   */
+  private placeHead(b: HTMLElement): boolean {
+    const slot = this.headSlot(), was = b.classList.contains('head');
+    if (slot) {
+      b.classList.add('head');
+      b.classList.remove('beside');
+      const key = `head|${slot.top}|${slot.left}|${slot.width}|${slot.soft}`;
+      if (key !== this.bannerTop) {
+        this.bannerTop = key;
+        Object.assign(b.style, { top: `${slot.top}px`, bottom: 'auto', left: `${slot.left}px`, right: 'auto', width: `${slot.width}px`, maxWidth: 'none', minHeight: `${slot.soft}px` });
+        if (this.fittedLeft !== b.style.left && !this.fitting && !b.classList.contains('brief')) this.fitBanner();
+      }
+      if (b.offsetHeight <= Math.max(slot.soft, slot.hard)) { this.placeDing(); return true; }
+    }
+    if (was || slot) {
+      b.classList.remove('head');
+      b.style.width = b.style.minHeight = '';
+      this.bannerTop = '';
+    }
+    return false;
+  }
+
   /** The left edge (beside the party frames, '' for the whole width) the banner's words were last fitted for. */
   private fittedLeft = '';
   private fitting = false;
@@ -1069,6 +1111,19 @@ export class Hud {
     }
     return best;
   }
+
+  /**
+   * Batch 16 step 5zzzp (three of three testers didn't know what "Shared Pain +15%" over a foe meant): when a death heals
+   * the foe in the frame, the frame says so beside the bar that jumped. The Omen's own name is on its chip, with its words.
+   */
+  foeHealed(w: World, i: number, share: number): void {
+    this.healedFoe = i;
+    this.healedUntil = w.time + 2;
+    this.healedWord = `Healed ${Math.max(1, Math.round(share * 100))}%`;
+  }
+  private healedFoe = -1;
+  private healedUntil = -1;
+  private healedWord = '';
 
   private updateTarget(w: World): void {
     const i = this.targetIndex(w);
@@ -1116,8 +1171,9 @@ export class Hud {
     const showNext = !!plan?.next && !clock;
     const phaseLine = showNext || phases <= 1 ? '' : `Phase ${w.bossPhase} of ${phases}`;
     const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phaseLine))  : e.stunT > 0 ? 'Stunned' : '';
+    const healed = i === this.healedFoe && w.time < this.healedUntil ? this.healedWord : '';
     // Join with a dot ("Stunned · Break its shield", "Phase 2 of 3 · Armor ×3").
-    $('tPhase').textContent = state && extra ? `${state} · ${extra}` : state + extra;
+    $('tPhase').textContent = healed ? healed : state && extra ? `${state} · ${extra}` : state + extra;
     // Batch 16 step 5l: the frame's live state word answers a tap (Break its shield, Returns your hits, Armor).
     const stateTip = extra === WARD_WORD ? CHIP_TIPS.warded : extra === MIRROR_WORD ? CHIP_TIPS.mirrored : e.kind === 'maelra' && w.temper > 0 ? CHIP_TIPS.armor : '';
     if (($('tPhase').getAttribute('data-tip') ?? '') !== stateTip) {
@@ -1420,7 +1476,15 @@ export class Hud {
     r.el.classList.add('missed');
   }
 
+  /**
+   * A big word ("Cleared!"). Batch 16 step 5zzzp (small phone: "Tinderback falls!" and "Ember set · 2 left" printed over a
+   * hit's name on the hero): in a fight on a portrait phone it speaks from the top HUD too (headSlot), and waits its turn
+   * behind a banner or an order there, up to DING_WAIT.
+   */
   ding(text: string): void {
+    this.dingNext = undefined;
+    if (this.headSlot(true) && this.headBusy()) { this.dingNext = { text, until: performance.now() + DING_WAIT }; return; }
+    this.dingAt = performance.now();
     const d = $('ding');
     d.textContent = text;
     d.classList.remove('show');
@@ -1436,7 +1500,13 @@ export class Hud {
   private placeDing(): void {
     const d = $('ding');
     d.classList.remove('beside');
-    d.style.left = '';
+    const slot = this.headSlot(true);
+    d.classList.toggle('head', !!slot);
+    d.style.left = d.style.width = d.style.minHeight = '';
+    if (slot) {
+      Object.assign(d.style, { visibility: '', top: `${slot.top}px`, left: `${slot.left}px`, width: `${slot.width}px`, minHeight: `${slot.soft}px` });
+      return;
+    }
     this.dingTop();
     const party = $('party');
     if (!this.narrow.matches || party.hidden) return;
@@ -1449,6 +1519,29 @@ export class Hud {
     d.classList.add('beside');
     d.style.left = `${Math.round(pr.right + 6)}px`;
     this.dingTop(pr.top);
+  }
+
+  /** The word waiting its turn in the top HUD, and when the one on screen came up. */
+  private dingNext?: { text: string; until: number };
+  private dingAt = -Infinity;
+
+  /** Something more pressing than a big word speaks: a banner, a warning or an order. */
+  private headBusy(): boolean {
+    return $('banner').classList.contains('show') || (!!this.speaking && this.speaking !== 'coach');
+  }
+
+  /** Every tick: the waiting word comes up when it is free to, and one a banner cuts off in its first moment waits again. */
+  private tickDing(): void {
+    const d = $('ding'), now = performance.now();
+    if (!this.headSlot(true)) { this.dingNext = undefined; return; }
+    if (this.headBusy()) {
+      if (now - this.dingAt < DING_READ && d.classList.contains('show') && $('banner').classList.contains('show')) this.dingNext ??= { text: d.textContent ?? '', until: now + DING_WAIT };
+      if ($('banner').classList.contains('show')) d.classList.remove('show');
+    } else if (this.dingNext) {
+      const { text, until } = this.dingNext;
+      this.dingNext = undefined;
+      if (now < until) this.ding(text);
+    }
   }
 
   /** The word's height on the screen: keeps "Cleared!" clear of the encounter banner when both show at once. `beside`: the top of the party frames it stands beside. */
@@ -1946,6 +2039,7 @@ export class Hud {
     // (Since 13 Dec a short phone's banner is already one line, so only a warning-free non-line banner still shrinks.)
     this.bannerBriefAt = this.shortPhone() && !one && !mustRead && !warn && sub ? performance.now() + (long ? 2500 : 2000) : 0;
     this.placeDing();
+    this.tickDing();
     this.hushedMs = 0;
     this.oneMessage();
   }

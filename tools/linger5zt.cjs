@@ -5,7 +5,7 @@
 //   hint      the Heat line closes 3 s in once a skill has spent Heat (was its full 6 s), and still shows at 2 s. (It was
 //             the "Shielded" line; since batch 16 step 5zzj a line met in a fight is said after it, for its full time.)
 //   name      a hit name over your hero moves up past the door guard's gold chevron (and the way-on arrow) instead of sitting behind it
-//   banner    a room banner in a fight starts below the foe frame (the panel's faded "Visitors" was mid fade-out)
+//   banner    a room banner in a fight speaks from the foe frame's place, inside it (step 5zzzp; before, below it) (the panel's faded "Visitors" was mid fade-out)
 // Fails on a page error or a check below. Usage: npx vite build && node tools/linger5zt.cjs <outDir>
 //   (KINDS=leveltip,toast,...  SIZE=320x568  TEXT=large|normal)
 const { chromium } = require('playwright');
@@ -140,7 +140,7 @@ const hit = (a, b) => !!a && !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t <
       await page.waitForTimeout(600);
       const r = await page.evaluate(() => ({ target: document.getElementById('target').getBoundingClientRect().toJSON(), banner: document.getElementById('banner').getBoundingClientRect().toJSON(), op: getComputedStyle(document.getElementById('banner')).opacity }));
       await shot();
-      ok(+r.op === 1 && box(r.banner).t >= box(r.target).b, `(${tag}) the room banner shows whole, below the foe frame ${JSON.stringify({ target: box(r.target), banner: box(r.banner), opacity: r.op })}`);
+      ok(+r.op === 1 && box(r.banner).b <= box(r.target).b, `(${tag}) the room banner shows whole, inside the foe frame ${JSON.stringify({ target: box(r.target), banner: box(r.banner), opacity: r.op })}`);
     }
     ok(!errs.length, `(${tag}) no page errors ${errs.slice(0, 3).join(' | ')}`);
     await ctx.close();

@@ -59,3 +59,7 @@ export function emberLine(left: number, holding: boolean, up: number, how: boole
 }
 /** Up to this many foes are what a lull looks like: one new hunter comes every EMBER_JOB.huntEvery s. */
 export const EMBER_PACK_UP = EMBER_JOB.huntCap - 2;
+
+/** Batch 16 step 5zzzp: how long a big word waits for its turn in the top HUD before it is stale, and how long one must have shown to count as read (ms). */
+export const DING_WAIT = 3000;
+export const DING_READ = 600;

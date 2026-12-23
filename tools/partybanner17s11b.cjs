@@ -1,7 +1,7 @@
 // Batch 17 step 11b (Hammerdeep tester, 23 Dec 2026: "The Solder Pot  Br" ran off a 320 px screen): every banner a party
 // can meet, in the real build at 320, 375, 390 and 430 wide, normal and Large text, with the foe frame up, without it, and
 // with it coming up while the banner shows. Each one must be inside the screen and its own box, whole (no "…"), at 10 px or
-// more, and clear of the party frames, the foe frame and the action bar.
+// more, and clear of the party frames and the action bar, and inside the foe frame, off its cast bar (step 5zzzp).
 // Known and only printed ("seen"): at 320 with Large text a boss's two-line warning, which stands on the action bar, still
 // reaches up to 25 px into the last party frame. Same before this step.
 // Usage: npm run build && node tools/partybanner17s11b.cjs [outDir]   (DIST=<dir> SIZES=320x568,... TEXT=normal,large)
@@ -54,7 +54,7 @@ async function one(b, size, text) {
     const range = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
     const over = (a, q) => Math.min(a.right, q.right) - Math.max(a.left, q.left) > 1 && Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top) > 1;
     T.faults = () => {
-      const b = $('banner'), box = b.getBoundingClientRect(), bad = []; let seen = 0;
+      const b = $('banner'), box = b.getBoundingClientRect(), bad = []; let seen = 0, hp = 0;
       if (box.left < -0.5 || box.right > innerWidth + 0.5) bad.push(`box ${Math.round(box.left)}-${Math.round(box.right)}`);
       for (const e of [$('bannerTitle'), $('bannerSub')]) {
         if (!e.textContent || getComputedStyle(e).display === 'none') continue;
@@ -64,9 +64,15 @@ async function one(b, size, text) {
         if (parseFloat(getComputedStyle(e).fontSize) * z < 9.99) bad.push(`${e.id} tiny`);
       }
       for (const p of document.querySelectorAll('#party .pf')) if (over(box, p.getBoundingClientRect())) { if (b.classList.contains('warn')) seen = Math.max(seen, Math.round(p.getBoundingClientRect().bottom - box.top)); else { bad.push('over the party frames'); break; } }
-      if (!$('target').hidden && over(box, $('target').getBoundingClientRect())) bad.push('over the foe frame');
+      // Batch 16 step 5zzzp: with the frame up the banner speaks from its place, over the chips and the foe's name; it stays inside the frame, off a cast bar.
+      if (!$('target').hidden && over(box, $('target').getBoundingClientRect())) {
+        if (!b.classList.contains('head')) bad.push('over the foe frame');
+        else if (box.bottom > $('target').getBoundingClientRect().bottom + 1) bad.push('past the foe frame');
+        else if (!$('tCast').hidden && over(box, $('tCast').getBoundingClientRect())) bad.push('over the cast bar');
+        if (box.bottom > $('tFill').parentElement.getBoundingClientRect().top + 1) hp = 1;
+      }
       if (over(box, $('actionbar').getBoundingClientRect())) bad.push('over the action bar');
-      return { bad, seen, h: Math.round(box.height), t: Math.round(box.top) };
+      return { bad, seen, hp, out: +(!$('target').hidden && !b.classList.contains('head')), h: Math.round(box.height), t: Math.round(box.top) };
     };
   };
   await page.evaluate(setup);
@@ -91,6 +97,10 @@ async function one(b, size, text) {
   for (const r of bad.slice(0, +(process.env.SHOW || 6))) console.log(`         ${r.when}: ${r.it.kind} "${r.it.title} | ${r.it.short || r.it.sub}": ${r.bad.join('; ')}`);
   const lap = res.filter((r) => r.seen);
   if (lap.length) console.log(`         seen: ${lap.length} warnings reach up to ${Math.max(...lap.map((r) => r.seen))} px into the party frames`);
+  const old = res.filter((r) => r.out);
+  if (old.length) console.log(`         seen: ${old.length} of ${res.length} don't fit in the frame and stand in the fight: ${old.slice(0, 3).map((r) => r.it.title).join(', ')}`);
+  const hid = res.filter((r) => r.hp);
+  if (hid.length) console.log(`         seen: ${hid.length} of ${res.length} cover the foe's health bar while they show`);
   if (errs.length) console.log('         page errors', errs.slice(0, 3));
   return bad.length + errs.length;
 }
