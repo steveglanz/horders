@@ -43,6 +43,7 @@ export interface BossStatus {
   max_hp: number;
   /** OmenId the boss adds to every delve while it lives (null on old servers). */
   omen?: string | null;
+  /** Accounts that ever struck this boss. Never shown: it counted our own automated checks too (23 Dec 2026). */
   fighters: number;
   my_damage: number;
   unclaimed: { boss_id: number; name: string; damage: number; max_hp: number }[];
@@ -50,6 +51,7 @@ export interface BossStatus {
 
 export interface StrikeResult {
   ok: boolean;
+  id?: number;
   reason?: string;
   name?: string;
   dealt?: number;

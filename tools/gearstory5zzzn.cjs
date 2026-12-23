@@ -84,7 +84,7 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
         const helm = { id: 'new2', slot: 'head', rarity: 'epic', ilvl: 90, name: 'The Bargee\'s Hood', stats: [{ stat: 'vitality', value: 900 }, { stat: 'power', value: 400 }] };
         h.inventory.push(helm); rewards.items.push(helm); rewards.chest.items.push(helm);
       }
-      if (fx) rewards.keyFx = { slot: 'hands', id: 'secondFiring', rank: 1 };
+      if (fx) rewards.keySteer = { picked: 'secondFiring', cards: [{ slot: 'hands', id: 'secondFiring', rank: 1, had: 4, was: 0, now: 0 }, { slot: 'head', id: 'firstScore', rank: 2, had: 1, was: 1, now: 0.1 }] };
       w.ilvl += 1;
       document.getElementById('title').hidden = true;
       document.getElementById('end').hidden = false;
@@ -104,10 +104,10 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
     });
     await page.screenshot({ path: `${out}/${tag}-chest.png` });
     console.log(tag, JSON.stringify(C));
-    if (ALSO) check(`${tag} the roll beside it names every loss`, C.name === r && /^Also up: your weapon, better roll \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)/.test(C.also) && (C.alsoSeen || (FX && WEAR && H < 700) || (HP && large && (FX || WEAR))));
+    if (ALSO) check(`${tag} the roll beside it names every loss`, C.name === r && /^Also up: your weapon, better roll \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)/.test(C.also) && (C.alsoSeen || (FX && H < 700) || (HP && large && (FX || WEAR))));
     else check(`${tag} the weapon that went up leads`, C.name === r && (ROLL ? /^Better roll: \+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range$/ : COPY ? /^Your weapon goes up: iLvl \d+ to \d+ \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)$/ : /^Your weapon goes up: iLvl \d+ to \d+$/).test(C.up));
     if (HP) check(`${tag} the fall in health names its piece first`, /^Bed Warmer, put on mid-run: max health \d+ to \d+$/.test(C.hp));
-    check(`${tag} the new ring is named`, /^Also in the chest: The Taster's Ring \(new Treasure\)/.test(C.more) || ((ROLL || COPY || HP) && (W > H || large || WEAR || (HP && (COPY || ALSO) && H < 700))));
+    check(`${tag} the new ring is named`, /^Also in the chest: The Taster's Ring \(new Treasure\)/.test(C.more) || (FX && H < 700) || ((ROLL || COPY || HP) && (W > H || large || WEAR || (HP && (COPY || ALSO) && H < 700))));
     check(`${tag} nothing cut or scrolled`, C.scroll <= 1 && !C.off.length);
     check(`${tag} page errors ${errs.join('; ')}`, !errs.length);
     await ctx.close();

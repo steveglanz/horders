@@ -1,10 +1,11 @@
 /**
- * Batch 16 step 5zzp (Steve's pick, 22 Dec 2026: "Effects to collect"): a won Delver's Key past the caps sometimes adds a
- * named effect to a worn piece. The effects are the strong rings' (RING_FX), at a ring's Epic, Legendary and Mythic number
+ * Batch 16 step 5zzp (Steve's pick, 22 Dec 2026: "Effects to collect"): won Delver's Keys past the caps add
+ * named effects to worn pieces. Step 5zzzzl (his pick, 23 Dec: "Steer the effects"): each win offers two of them, the
+ * player picks which one it goes to, and KEYS.fxWins wins add it or raise it a rank. The effects are the strong rings' (RING_FX), at a ring's Epic, Legendary and Mythic number
  * for rank 1, 2 and 3. A hero has each effect once and a piece holds one, never a ring (it rolls its own). Effects don't
  * stack: the best number a hero wears counts (loadoutFrom), so one the ring already gives at full is not found.
  * An effect belongs to its slot: put another piece on and it moves over (homeFx), so it never makes new loot worse and
- * item scores leave it out. See docs/design/loot-chase.md section 29.
+ * item scores leave it out. See docs/design/loot-chase.md sections 29 and 39.
  */
 import { Rng } from './rng';
 import { equippedItems, keyLevelOf, type HeroProfile, type RunSummaryKey } from './hero';
@@ -36,23 +37,86 @@ export function keyFxOpen(h: HeroProfile): KeyFxFind[] {
   return out;
 }
 
-/** Of 100 wins at Key `level` in `place`, how many bring an effect (0 below the caps, or with every effect full). */
+/** Of 100 wins at Key `level` in `place`, how many offer effects to work on (0 below the caps, or with every effect full). */
 export function keyFxOdds(h: HeroProfile, place: Parameters<typeof keyLevelOf>[1], level: number): number {
-  if (!refireOpen(h) || !(KEYS.fxShare > 0) || !keyFxOpen(h).length) return 0;
-  return Math.max(1, Math.round(100 * KEYS.fxShare * keyPieceShare(level, keyLevelOf(h, place))));
+  if (!refireOpen(h) || !(KEYS.fxWins > 0) || !keyFxOpen(h).length) return 0;
+  return Math.max(1, Math.round(100 * keyPieceShare(level, keyLevelOf(h, place))));
 }
 
-/** Rolls a won Key's effect onto a worn piece. Its own stream, so every other roll is as before. `own`: the hero's own Key before the run moved it. */
-export function applyKeyFx(h: HeroProfile, seed: number, s: RunSummaryKey, own: number): KeyFxFind | undefined {
-  if (!s.victory || !s.keyLevel || !refireOpen(h)) return undefined;
+/** One effect a won Key offers: what it would become (`rank`, in `slot`), and where it stood before this win. */
+export interface KeyFxCard extends KeyFxFind {
+  /** Wins already spent on this rank. */
+  had: number;
+  /** The rank a won Key had put on a piece (0 = none yet). */
+  was: number;
+  /** The effect's number for the hero now, the ring's included (0 = none). */
+  now: number;
+}
+
+/** What a won Key offered, and the one this win went to. */
+export interface KeyFxSteer { cards: KeyFxCard[]; picked: RingFxId }
+
+/** Whether this win finishes the card's rank. */
+export const cardDone = (c: KeyFxCard): boolean => c.had + 1 >= KEYS.fxWins;
+
+/** The card this win went to. */
+export const steered = (st: KeyFxSteer): KeyFxCard => st.cards.find((c) => c.id === st.picked)!;
+
+function setWork(h: HeroProfile, id: RingFxId, wins: number): void {
+  const { [id]: _old, ...rest } = h.fxWork ?? {};
+  const next = wins > 0 ? { ...rest, [id]: wins } : rest;
+  if (Object.keys(next).length) h.fxWork = next;
+  else delete h.fxWork;
+}
+
+function putStep(h: HeroProfile, c: KeyFxCard): void {
+  if (!cardDone(c)) return setWork(h, c.id, c.had + 1);
+  const worn = equippedItems(h);
+  const it = worn.find((i) => i.keyFx?.id === c.id) ?? worn.find((i) => i.slot === KEY_FX_SLOTS.find((s) => worn.some((w) => w.slot === s && !w.keyFx)));
+  if (!it) return;
+  setWork(h, c.id, 0);
+  it.keyFx = { id: c.id, rank: c.rank };
+  c.slot = it.slot;
+}
+
+function takeStep(h: HeroProfile, c: KeyFxCard): void {
+  setWork(h, c.id, c.had);
+  const it = cardDone(c) ? h.inventory.find((i) => i.keyFx?.id === c.id) : undefined;
+  if (it && c.was) it.keyFx = { id: c.id, rank: c.was };
+  else if (it) delete it.keyFx;
+}
+
+/**
+ * A won Key's offer: up to two of the open effects, drawn on its own stream, so every other roll is as before. The win
+ * goes to the one nearest its next rank straight away (that card is marked), so leaving without a tap loses nothing;
+ * steerKeyFx moves it. `own`: the hero's own Key before the run moved it.
+ */
+export function offerKeyFx(h: HeroProfile, seed: number, s: RunSummaryKey, own: number): KeyFxSteer | undefined {
+  if (!s.victory || !s.keyLevel || !refireOpen(h) || !(KEYS.fxWins > 0)) return undefined;
   const rng = new Rng(seed ^ 0x3c6ef372);
-  if (rng.next() >= KEYS.fxShare * keyPieceShare(s.keyLevel, own)) return undefined;
+  if (rng.next() >= keyPieceShare(s.keyLevel, own)) return undefined;
   const open = keyFxOpen(h);
+  while (open.length > 2) open.splice(rng.int(open.length), 1);
   if (!open.length) return undefined;
-  const find = open[rng.int(open.length)];
-  const it = equippedItems(h).find((i) => i.slot === find.slot)!;
-  it.keyFx = { id: find.id, rank: find.rank };
-  return find;
+  const worn = equippedItems(h);
+  const cards = open.map((f): KeyFxCard => {
+    const was = worn.find((i) => i.keyFx?.id === f.id)?.keyFx?.rank ?? 0;
+    const now = Math.max(was ? keyFxValue({ id: f.id, rank: was }) : 0, ...worn.filter((i) => i.ringFx === f.id).map((i) => ringFxValue(f.id, i.rarity)));
+    return { ...f, had: Math.min(KEYS.fxWins - 1, h.fxWork?.[f.id] ?? 0), was, now };
+  });
+  const mark = cards.reduce((a, c) => (c.had > a.had ? c : a));
+  putStep(h, mark);
+  return { cards, picked: mark.id };
+}
+
+/** Moves this win from the marked effect to `id`, another one it offered. False when there is nothing to move. */
+export function steerKeyFx(h: HeroProfile, st: KeyFxSteer, id: RingFxId): boolean {
+  const to = st.cards.find((c) => c.id === id);
+  if (!to || id === st.picked) return false;
+  takeStep(h, steered(st));
+  putStep(h, to);
+  st.picked = id;
+  return true;
 }
 
 /** The effects in a hero's bags, worn pieces' first, with the slot each sits in. */

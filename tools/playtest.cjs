@@ -4,6 +4,8 @@ const path = require('path');
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await page.route('https://*.supabase.co/**', (r) => r.abort());
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });

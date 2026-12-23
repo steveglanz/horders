@@ -18,6 +18,8 @@ const TRIES = 3;
     for (const [tag, vp, dsf] of [['phone 390x844', { width: 390, height: 844 }, 1], ['phone 390x844 @2x', { width: 390, height: 844 }, 2], ['desktop 1280x720', { width: 1280, height: 720 }, 1]]) {
       for (let n = 1; n <= TRIES; n++) {
         const page = await browser.newPage({ viewport: vp, deviceScaleFactor: dsf });
+        // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+        await page.route('https://*.supabase.co/**', (r) => r.abort());
         const errs = []; page.on('pageerror', (e) => errs.push(e.message));
         const cdp = await page.context().newCDPSession(page);
         await page.goto('file://' + path.resolve('dist/index.html') + '?stress=1&seed=3');

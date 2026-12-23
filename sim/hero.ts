@@ -12,7 +12,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyEmbers, keyIlvl, keyPar, keyPieceShare, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
-import { applyKeyFx, fxHeld, homeFx, withSlotFx, type KeyFxFind } from './keyfx';
+import { fxHeld, homeFx, offerKeyFx, withSlotFx, type KeyFxSteer } from './keyfx';
 import { asWorn, carryForge, keyForgeLead, raisedStats, refireOpen } from './forge';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
@@ -100,6 +100,8 @@ export interface HeroProfile {
   keyBest?: Partial<Record<DungeonId, number>>;
   /** Batch 16 step 5zzb: the lower Key picked per solo place (pickKey); none = the hero's own Key there. */
   keyPick?: Partial<Record<DungeonId, number>>;
+  /** Batch 16 step 5zzzzl: won Keys spent on each effect's next rank (sim/keyfx.ts). */
+  fxWork?: Partial<Record<RingFxId, number>>;
   /** Batch 6 fix step 6c: per solo place, this character's `runs` count at its last win there that took the fire (grownPlace). */
   fireTaken?: Partial<Record<DungeonId, number>>;
   /** Batch 7 fix step 5c: per group place or raid, this character's `runs` count at the last sure Treasure from there (SURE_TREASURE). */
@@ -152,6 +154,8 @@ export interface HeroProfile {
   openingLosses?: number;
   /** Top ten step 13: the Omens this account dares on its solo delves (sim/content/dares.ts), shared by every class. */
   dares?: OmenId[];
+  /** World bosses (server ids) whose Epic this account has had, for its own share or for the boss falling: one a boss. */
+  bossPaid?: number[];
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
   /** Batch 7 step 6: the save epoch (sim/savewipe.ts; none = 0). A newer epoch always wins in newerHero; the launch build wipes older saves once. */
@@ -183,7 +187,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'keyPick', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'keyPick', 'fxWork', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -246,6 +250,7 @@ export function resetCharacter(h: HeroProfile, cls: ClassId): void {
 /** Start the whole account over: a brand new hero, keeping only the reset count (see newerHero). */
 export function resetProgress(h: HeroProfile): HeroProfile {
   const fresh: HeroProfile = { ...newHero(), resets: (h.resets ?? 0) + 1 };
+  if (h.bossPaid) fresh.bossPaid = h.bossPaid; // the server still holds this account's damage, so a paid boss stays paid
   if (h.epoch) fresh.epoch = h.epoch; // keep the save epoch, so the launch wipe (sim/savewipe.ts) never runs on it again
   if (h.sealBroken) fresh.sealBroken = true; // the purchase is not progress: starting over never re-seals (free-part.md)
   return fresh;
@@ -423,12 +428,12 @@ export function gearDelta(before: number, after: number): string {
 
 // ------------------------------------------------------------------ loot
 
-/** What a won Key's effect roll reads of a run. */
+/** What a won Key's effects read of a run. */
 export type RunSummaryKey = Pick<RunSummary, 'victory' | 'keyLevel'>;
 
 export interface RunRewards {
-  /** Batch 16 step 5zzp: the effect this won Key added to, or raised on, a worn piece (sim/keyfx.ts). */
-  keyFx?: KeyFxFind;
+  /** Batch 16 step 5zzzzl: the effects this won Key offered, and the one it went to (sim/keyfx.ts). */
+  keySteer?: KeyFxSteer;
   heroXp: number;
   /** Batch L step L1: the chest a won delve opened (loot-chase.md section 6); its items are also in `items`. */
   chest?: RunChest;
@@ -1293,7 +1298,7 @@ export function applyRun(
   const treasures = rankUpTreasures(hero, fresh);
   convertBag(hero);
   homeFx(hero, fxBefore);
-  const keyFx = applyKeyFx(hero, seed, s, ownKey);
+  const keySteer = offerKeyFx(hero, seed, s, ownKey);
   const stillOn = put.worn.filter((w) => hero.equipped[w.slot] === w.id).map(({ id, from }) => ({ id, ...(from !== undefined ? { from } : {}) }));
   const collection = applyCollection(hero, known);
   // Seasons are off at launch (roadmap "Next batch" step 5, decided 27 Nov): no marks, levels or season rewards.
@@ -1309,7 +1314,7 @@ export function applyRun(
   }
   // The chest lists everything that came out of it, even a Treasure copy that ranked up the held one (then in `treasures`, not in the bags).
   const chest = loot.chest;
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(keyFx ? { keyFx } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(keySteer ? { keySteer } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**
@@ -2497,12 +2502,32 @@ export interface BossReward {
  * above the hero's level, plus embers that grow with the damage dealt.
  * Deterministic for a boss id and hero state, so it can be re-checked.
  */
+/**
+ * One hero's share of a world boss (23 Dec 2026): deal this much and its Epic is yours, whoever else is playing, so the
+ * boss is worth fighting with one player or thousands. The server sizes a boss at the same 250,000 a fighter
+ * (spawn_world_boss). An early delve deals about 25,000 with its boss hits tripled, so about ten.
+ */
+export const BOSS_SHARE = 250_000;
+
+/** Where a hero stands on the living world boss: still working on the share, ready to claim it, or paid. */
+export function bossShare(hero: Pick<HeroProfile, 'bossPaid'>, boss: { id: number; my_damage: number }): 'open' | 'ready' | 'paid' {
+  if (hero.bossPaid?.includes(boss.id)) return 'paid';
+  return boss.my_damage >= BOSS_SHARE ? 'ready' : 'open';
+}
+
+/** The world boss rewards waiting on this hero: fallen bosses not paid yet, and the living one's when the share is done. */
+export function bossRewards<T extends { boss_id: number }>(hero: Pick<HeroProfile, 'bossPaid'>, boss: { id: number; my_damage: number; unclaimed: T[] } | null | undefined): { fallen: T[]; share: boolean } {
+  if (!boss) return { fallen: [], share: false };
+  return { fallen: boss.unclaimed.filter((u) => !hero.bossPaid?.includes(u.boss_id)), share: bossShare(hero, boss) === 'ready' };
+}
+
 export function grantBossReward(hero: HeroProfile, bossId: number, damage: number): BossReward {
   const rng = new Rng((bossId * 2654435761) ^ hero.nextItemId);
   const item = rollDrop(rng, `i${hero.nextItemId}`, hero.level + 3, 2, 'epic', hero.cls ?? 'emberwright', MYTHIC_FROM_TIER, 'boss');
   hero.nextItemId++;
   hero.inventory.push(item);
   const embers = 50 + Math.floor(Math.max(0, damage) / 1000);
+  if (!hero.bossPaid?.includes(bossId)) hero.bossPaid = [...(hero.bossPaid ?? []), bossId];
   hero.embers += embers;
   return { item, embers };
 }
