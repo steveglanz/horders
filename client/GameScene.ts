@@ -2392,6 +2392,11 @@ export class GameScene extends Phaser.Scene {
         case 'mote':
           this.addShape({ kind: 'line', x: ev.x1, y: ev.y1, x2: ev.x2, y2: ev.y2, r: 0, angle: 0, color: 0xfff2b0, life: 0.12 });
           break;
+        case 'rally':
+          // Batch 16 step 5zzzzq: a job done in a bot party. Each bot answers with a pale ring at its feet (gold means "stand here").
+          for (let j = 0; j < w.heroes.length; j++) { const q = w.heroData(j).player; if (isBotAlly(w, j) && q.hp > 0) this.ring(q.x, q.y, 34, 0xfff0d8, 0.5); }
+          this.hud.rallied(w);
+          break;
         case 'aimMiss':
           if (ev.by === w.acting) this.hud.aimMiss(ev.hero, ev.full);
           break;
