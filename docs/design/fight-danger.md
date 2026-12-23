@@ -813,6 +813,50 @@ person misses that often is not measured. Roadmap row 2b.
 
 Logs and probes: project files horders/classes/batch17-step2/.
 
+## Batch 17 step 3 (23 Dec 2026): a Bulwark at the raid bosses
+
+`tools/roomfeel.ts` MODE=group with Fill bots, PLAYER=casual, client Omens, week 2972, seeds 1-16 unless said.
+
+**1. Most of the gap was the test hero.** The batch 17 table played `hero-t13.json` for both classes. The Bulwark's is
+level 13 with gear score 21.7; the Emberwright's is level 19 with 28.2. Raids open at levels 15-18, so that Bulwark can't
+stand at any of these doors, and its Fill bots wear the same low gear. New heroes, both classes from the same tool
+(`tools/progression.ts` as it is, saved by level): level 13 (gear 27.2 both) and levels 15-18 (gear 30-34).
+
+**2. With matched heroes only the Crucible failed.** Casual wins of 16, Bulwark / Emberwright:
+
+| | Crucible | Strongroom | Smeltery | Flue |
+|---|---|---|---|---|
+| Table's files, t12, main | 4 / 14 | 11 / 15 | 6 / 15 | 12 / 16 |
+| Door tier (8, 9, 10, 11), hero at the door's level (15, 16, 17, 18), main | **7 / 16** | 16 / 16 | 16 / 15 | 16 / 16 |
+| same, now | **10 / 16** | 16 / 16 | 16 / 15 | 16 / 16 |
+| t12, level 13 and gear 27.2 for both, main | **5 / 15** | 14 / 16 | 8 / 12 | 12 / 15 |
+| same, now | **10 / 15** | 14 / 16 | 8 / 12 | 12 / 15 |
+
+The Bulwark is now at 62-100% of the Emberwright's wins in every cell (asked: 60%). On 32 seeds the Crucible's Bulwark
+went 15 -> 24 at t8 and 10 -> 18 at t12 (gear 27.2). At t12 with level 15 heroes: 12 -> 14 of 16, Emberwright 16 of 16.
+
+**3. The cause: Grandmother Slag asked for two opposite things at once.** In her last phase Cinder Marks (spread out, 2.5 s)
+could start while the Full Ladle's gold ring (gather, 4 s) was still up. Whoever had gathered burst on each other: over 64
+Bulwark runs, 19 of 78 Marks casts overlapped the ring and felled 41 heroes; the other 59 felled 3. Bots at full health
+died at once. It could hit any class. The Bulwark met it more because its fights run longer (64 s against 33-38 s).
+
+**Not the cause:** the Ladle Pour. It is the tank's biggest hit (65-84% of health a fight), but with no Seared bonus (t8 15
+-> 15, t12 10 -> 11 of 32) or 25% softer on top (16 and 15) the wins hardly moved. The healer stands 94-98% of the fight.
+
+**Changes:**
+- sim/world.ts: her Crucible Vents and Cinder Marks wait until no gold circle is up. Held moves come as soon as it lands.
+- sim/bot.ts `soakFor`: Fill bots no longer count on a person who tanks to fill one of two gold circles while enough bots
+  stand to fill them. An empty circle blasts the whole party. Measured apart on 32 seeds: the first change alone gives
+  21 (t8) and 12 (t12), both together 24 and 18. The Ashvents' casual Bulwark is unchanged (3 of 16 before and after).
+
+No health or hit number changed. The gate passes at all four raids, the Ashvents and the Pressworks on the old baseline.
+
+**Still true:** the casual Bulwark wins 3 of 16 at Ashvents t9 (hero-t10); Cousin Fork's Bellow Slam is the most common last
+blow. With the under-levelled `hero-t13` Bulwark the Crucible at t12 is now 8 of 16. A raid at its door tier on level 6-9
+files (`hero-t8` to `hero-t10`) is lost by everyone, but no such hero can open the door.
+
+Logs, probes and the matched heroes: project files horders/classes/batch17-step3/.
+
 ## A tester who can fight (batch 17 step 9, 22 Dec 2026)
 
 The play driver ran one blind order at a time, so testers lost Keys the slow player model wins. `node tools/playdriver.cjs
