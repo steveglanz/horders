@@ -48,7 +48,7 @@ import { clock, mastery } from '../sim/mastery';
 import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightSoon, fightWord, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, steerLine, pastCapsLine } from '../sim/progressline';
 import { cardDone, steered, type KeyFxSteer } from '../sim/keyfx';
-import { asWorn, refireOpen } from '../sim/forge';
+import { asWorn, pastCaps } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
 import { cacheLine } from '../sim/content/cache';
@@ -2704,10 +2704,10 @@ export class Hud {
       // Only the pieces worth wearing name the level they'd have on you, as the chest card does (client/winflow.ts fromItem).
       const onYou = (it: Item) => better.has(it.id) || strongerIds.has(it.id) ? asWorn(hero, it).ilvl : it.ilvl;
       const rows = rewards.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, tagOf(it), setsWorn(hero), onYou(it))}</div>`).join('');
-      // Batch 12 step 6: past the caps (refireOpen: level 20 and every tier beaten) the loot is iLvl 38-40 pieces that
+      // Batch 12 step 6: past the caps (pastCaps: level 20 and every tier beaten) the loot is iLvl 38-40 pieces that
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
-      const fold = n > 0 && refireOpen(hero);
+      const fold = n > 0 && pastCaps(hero);
       // Batch L step L7b: worn Treasures a copy raised this run (their copies are not in rewards.items).
       const raisedWorn = (rewards.treasures ?? []).filter((t) => t.ilvl && equippedItems(hero).some((i) => i.treasure === t.treasure)).length;
       const head = `<div class="top"><b>Loot</b><span>${n} ${n === 1 ? 'item' : 'items'}${fold ? (worn ? ` · ${worn} equipped` : '') : lootVerdict(n, better.size, worn, stronger)}</span></div>`;

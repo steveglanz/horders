@@ -13,7 +13,7 @@ import { KEYS, keyEmbers, keyIlvl, keyPar, keyPieceShare, keyStep, keyTier } fro
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
 import { fxHeld, homeFx, offerKeyFx, withSlotFx, type KeyFxSteer } from './keyfx';
-import { asWorn, carryForge, keyForgeLead, raisedStats, refireOpen } from './forge';
+import { asWorn, carryForge, keyForgeLead, raisedStats, pastCaps } from './forge';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
 import { BLUEPRINTS, ClassId, TALENTS, TalentId } from './content/emberwright';
@@ -985,7 +985,7 @@ export function rollLoot(
     // Batch 16 step 5zzb: a lower picked Key gives that piece in only a share of its wins (keyPieceShare). Rolled on its
     // own stream, so every other roll, and every run at the hero's own Key, is the same as before.
     const share = s.keyLevel ? keyPieceShare(s.keyLevel, keyLevelOf(hero, s.dungeon ?? 'kiln')) : 0;
-    const keyMade = !!s.keyLevel && KEYS.lootOver >= 0 && refireOpen(hero) && (share >= 1 || new Rng(seed ^ 0x5b2e6d17).next() < share);
+    const keyMade = !!s.keyLevel && KEYS.lootOver >= 0 && pastCaps(hero) && (share >= 1 || new Rng(seed ^ 0x5b2e6d17).next() < share);
     for (let k = 0; k < chestPieces(roll.kind, tier); k++) {
       if (k === 0) (keyMade ? keyPiece : aimedPiece)();
       else {
@@ -1585,7 +1585,7 @@ function fireFor(hero: HeroProfile, s: RunSummary): { takes: boolean; embers: nu
 export function plainForgeEmbers(hero: HeroProfile, s: RunSummary): number {
   const d = s.dungeon;
   if (!(KEYS.plainShare > 0) || !d || !s.victory || s.keyLevel || s.bounty !== undefined || s.rush) return 0;
-  if (DUNGEONS[d]?.style !== 'solo' || !refireOpen(hero) || (s.tier ?? 1) < keyTier(hero.maxTier)) return 0;
+  if (DUNGEONS[d]?.style !== 'solo' || !pastCaps(hero) || (s.tier ?? 1) < keyTier(hero.maxTier)) return 0;
   return Math.floor(keyEmbers(keyLevelOf(hero, d), true) * KEYS.plainShare);
 }
 

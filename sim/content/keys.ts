@@ -74,7 +74,7 @@ export const KEYS = {
    */
   lossEmberShare: 0.5,
   /**
-   * Batch 9 fix 2b (17 Dec 2026): past the caps (refireOpen) a plain win at the best beaten tier in a solo place pays
+   * Batch 9 fix 2b (17 Dec 2026): past the caps (pastCaps) a plain win at the best beaten tier in a solo place pays
    * this share of a Key win at that place's Key level (keyLevelOf, with its floor), toward the Forge. The seed 8 20-hour
    * run went dry three times in hour 17 on the same loop: a plain Wrackline t15 win paid 30-60 embers against a Refire of
    * ~600-670. At 0.5 a plain win pays what a lost Key pays, so two plain wins and a lost Key fund a Refire, and a Key is
@@ -118,7 +118,7 @@ export const KEYS = {
    */
   floorGap: 3,
   /**
-   * Batch L step L7b (21 Dec 2026): past the caps (refireOpen) a Refire lifts worn pieces over every drop (hour-15 save:
+   * Batch L step L7b (21 Dec 2026): past the caps (pastCaps) a Refire lifts worn pieces over every drop (hour-15 save:
    * worn iLvl 76-77, Key +43 drops 54-56), so every Key win read "none better". A won Key run's first chest piece now
    * arrives this many item levels over the piece worn in the slot it lands in (when its own roll is lower), so it
    * competes: a Legendary or plain piece can beat a Refired Mythic Treasure, and a Treasure copy raises the held one

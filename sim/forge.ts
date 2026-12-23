@@ -47,8 +47,8 @@ export function keyForgeLead(h: Pick<HeroProfile, 'keyBest'>): number {
 
 /**
  * Batch 7 fix step 5b: Refire, the ember sink past the caps. The 20-hour run held 109,310 embers by hour 20: once the
- * Key ladder stops, the Forge cap stops and Key wins (8 embers a level) pay into nothing. A hero at the level cap who
- * has beaten tier 15 may Refire a worn or carried piece one item level past the Forge cap. Each level over the cap
+ * Key ladder stops, the Forge cap stops and Key wins (8 embers a level) pay into nothing. A hero who has beaten tier 15
+ * may Refire a worn or carried piece one item level past the Forge cap. Each level over the cap
  * costs a quarter Upgrade more than the last (1.25 Upgrades, then 1.5, 1.75, ...), so gear keeps climbing in sight
  * but slows as a piece goes further over (pastcaps at Key +99: about 2 gear an hour, embers held under ~1,100), and
  * a new best Key that lifts the cap makes the pieces over it cheap again. See docs/design/keys.md "Refire".
@@ -58,9 +58,22 @@ export const REFIRE: { step: number } = {
   step: 0.25,
 };
 
-/** Refire is open: level cap reached and tier 15 beaten (the same "past the caps" moment as the built-up fire). */
-export function refireOpen(h: Pick<HeroProfile, 'level' | 'maxTier'>): boolean {
-  return h.level >= heroMaxLevel() && h.maxTier > MAX_TIER;
+/**
+ * Refire is open: tier 15 beaten, at any level. Batch 17 step 12g (23 Dec 2026): it also waited for level 20, 3 to 4 hours
+ * after the first tier 15 win, so every worn piece sat at the cap and embers piled up (1,663 on one 20-hour run). A level
+ * still lifts the cap by one, which makes the pieces over it cheaper again. Design call, open to Steve's veto.
+ */
+export function refireOpen(h: Pick<HeroProfile, 'maxTier'>): boolean {
+  return h.maxTier > MAX_TIER;
+}
+
+/**
+ * Past the caps: level cap reached and tier 15 beaten. What a won Key adds there (the sure piece, KEYS.lootOver, and the
+ * effects) and a plain win's Forge pay (KEYS.plainShare) wait for this: until then levels still come, and embers do not
+ * run short.
+ */
+export function pastCaps(h: Pick<HeroProfile, 'level' | 'maxTier'>): boolean {
+  return h.level >= heroMaxLevel() && refireOpen(h);
 }
 
 /** Levels this item's next raise would sit over the Forge cap (0 below the cap: a plain Upgrade). */
@@ -85,7 +98,7 @@ export function canUpgrade(h: HeroProfile, it: Item): ForgeCheck {
   // Batch 16 step 5zzzd: while a spare piece would take over Forge levels from the worn one, a paid level only takes the
   // place of a free one: it goes on at the same item level either way. So Equip comes first, and no embers are lost.
   if (forgeCarry(h, it) > 0) return { ok: false, cost, equipFirst: true, reason: EQUIP_FIRST };
-  if (over > 0 && !refireOpen(h)) return { ok: false, cost: upgradeCost(it), reason: `Item level is capped at ${maxForgeLevel(h)}. Level up, open a higher tier or beat your best Delver's Key in any place to raise it` };
+  if (over > 0 && !refireOpen(h)) return { ok: false, cost: upgradeCost(it), reason: `Item level is capped at ${maxForgeLevel(h)}. Level up or open a higher tier to raise it` };
   if (over > 0) return h.embers < cost ? { ok: false, cost, refire: true, reason: `Refire needs ${cost} embers` } : { ok: true, cost, refire: true };
   if (h.embers < cost) return { ok: false, cost, reason: `Needs ${cost} embers` };
   return { ok: true, cost };
