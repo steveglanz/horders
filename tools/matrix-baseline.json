@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "4d1c1ca + uncommitted changes",
+  "commit": "dd518f1 + uncommitted changes",
   "date": "2026-12-23",
-  "command": "UPDATE=1 PLACES=foundry,hammerdeep,glarewell,coldmarrow,wrackline,crucible npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=coldmarrow npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -374,15 +374,15 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 28,
-    "boss": 62
+    "named": 27,
+    "boss": 56
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 122
+   "delve": 118
   },
   {
    "place": "coldmarrow",
@@ -393,14 +393,14 @@
    "median": {
     "trash": null,
     "named": 21,
-    "boss": 92
+    "boss": 68
    },
    "n": {
     "trash": 0,
     "named": 5,
     "boss": 5
    },
-   "delve": 154
+   "delve": 131
   },
   {
    "place": "coldmarrow",
@@ -410,7 +410,7 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 22,
+    "named": 23,
     "boss": 89
    },
    "n": {
@@ -418,25 +418,25 @@
     "named": 6,
     "boss": 6
    },
-   "delve": 152
+   "delve": 153
   },
   {
    "place": "coldmarrow",
    "tier": 10,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 6,
+   "wins": 5,
    "median": {
     "trash": null,
-    "named": 32,
-    "boss": 74
+    "named": 33,
+    "boss": 64
    },
    "n": {
     "trash": 0,
-    "named": 6,
-    "boss": 6
+    "named": 5,
+    "boss": 5
    },
-   "delve": 164
+   "delve": 155
   },
   {
    "place": "coldmarrow",
@@ -446,15 +446,15 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 21,
-    "boss": 76
+    "named": 23,
+    "boss": 77
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 144
+   "delve": 146
   },
   {
    "place": "wrackline",
