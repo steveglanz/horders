@@ -52,6 +52,7 @@ import { spreadLine } from './downline';
 import { PLATE_ARROW, platePlace, plateWord, type PlateHud } from './plateword';
 import { SHORT_TITLE } from './shorttips';
 import { bossBrief, myRole, partyHitLine, tankHitLine, wheelLine, wheelPhaseLine } from './herowords';
+import { ForkWords } from './forkwords';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput, reactBot } from '../sim/bot';
@@ -611,6 +612,8 @@ export class GameScene extends Phaser.Scene {
   private coalLights: Phaser.GameObjects.Image[] = [];
   private frost: HTMLElement | null = null;
   private laceShown = false;
+  /** Which of Cousin Fork's moves have said their answer this fight (batch 16 step 5zzzq). */
+  private forkWords = new ForkWords();
   private floats: FloatText[] = [];
   /** Batch 16 step 5v: the game time (with the frame's tick fraction) the floats last moved at; -1 outside a run. */
   private floatClock = -1;
@@ -797,6 +800,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.coalLights = [];
     this.laceShown = false;
+    this.forkWords = new ForkWords();
     // The Coldmarrow: Hearthcoal light is added onto the floor, under every sprite.
     if (w.dungeonId === 'coldmarrow') for (let k = 0; k < w.heroes.length; k++) this.coalLights.push(this.add.image(0, 0, 'coalLight').setDepth(1.2).setBlendMode(Phaser.BlendModes.ADD).setVisible(false));
     this.frost = document.getElementById('frost');
@@ -2254,6 +2258,7 @@ export class GameScene extends Phaser.Scene {
           if (ev.hero !== undefined && ev.hero !== w.acting) break;
           this.shake = Math.max(this.shake, FEEL[ev.amount >= 20 ? 'hurtBig' : 'hurt'].shake);
           this.pulseVignette(ev.amount >= 20 ? 'hurt big' : 'hurt');
+          if (ev.name) this.forkWords.hit(ev.name);
           // Batch 16 step 5k: a big hit names its attack over your hero as it lands ("Ground Pound!"); one name at a time,
           // so a beam's ticks or a pack's swings don't stack it.
           // Step 5p: damage that adds up names itself too ("Lob ×3!").
@@ -2441,7 +2446,9 @@ export class GameScene extends Phaser.Scene {
             // Panel 12 Dec (co-op): the last banner (Anvilfall's) stayed up while Red Iron was the live threat, and the
             // spread line was only a small chip. Its own warning replaces whatever banner is up.
             const party = w.heroes.length > 1;
-            this.hud.warn(`${ev.name}!`, stack ? (party ? 'Stand in the gold circle together' : 'Stand in the gold circle') : spreadLine(w.tgPlanted, party));
+            const say = stack ? (party ? 'Stand in the gold circle together' : 'Stand in the gold circle') : spreadLine(w.tgPlanted, party);
+            // Cousin Fork's says it once a fight; the chip under your health still counts it down every time.
+            if (this.forkWords.line(w, ev.name, say) !== '') this.hud.warn(`${ev.name}!`, say);
           } else if (ev.id === 'kmCrack') {
             // BOSS_FURY: she Cracks at a health step: shards, a hard shake, and the warning line.
             this.burst(ev.x, ev.y, 22);
@@ -2545,7 +2552,10 @@ export class GameScene extends Phaser.Scene {
             this.floatText(ev.x, ev.y - 56, 'Gorging: hit it!', '#7dffb0', 20);
           }
           break;
-        case 'castStart':
+        case 'castStart': {
+          // Batch 16 step 5zzzq: Cousin Fork's moves say their answer once a fight.
+          const fork = w.enemies[ev.index]?.kind === 'ysmeret' ? this.forkWords.line(w, ev.name) : undefined;
+          if (fork !== undefined) { if (fork) this.hud.warn(`${ev.name}!`, fork); break; }
           if (ev.name === 'Glare') this.hud.warn('Glare!', `Hide behind a pillar${w.dungeonId === 'glarewell' && w.enemies.some((o) => o.alive && o.castId === 'glare' && o.kind === 'lensbearer') ? `, or ${w.abilities[3].name} it` : ''}`);
           else if (ev.name === 'Brand' || ev.name === 'Twin Brand') this.hud.warn(ev.name === 'Twin Brand' ? 'Twin Brand!' : 'Branded!', 'Get clear of pillars and enemies before it bursts');
           else if (ev.name === 'Fire Rings' && ev.id === 'kmRipple') this.hud.warn('Fire Rings', 'Rings of fire roll out. Stand in a gap, or roll through');
@@ -2557,7 +2567,6 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Fire Rings') this.hud.warn('Fire Rings', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);
           else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', tankHitLine(w, w.anvilfallTarget, 'him'));
           else if (ev.name === 'Choir of Iron') this.hud.warn('Choir of Iron!', partyHitLine(w));
-          else if (ev.name === 'Twin Vents') this.hud.warn('Twin Vents!', 'Split up: someone in each gold vent');
           else if (ev.name === 'Downstroke') {
             // (Batch 17 step 11c: a tester was told "One hero stands under the plate" with no plate about: then say nothing.)
             const plate = w.telegraphs.find((t) => t.alive && t.kind === 'soak' && t.owner === -3);
@@ -2566,7 +2575,6 @@ export class GameScene extends Phaser.Scene {
             if (plate) this.hud.warn('Downstroke!', (w.player.pressedT ?? 0) > 0 ? "You're Pressed: stay out of this one" : turn === w.acting ? 'Your turn: stand under the plate' : turn >= 0 ? `${botName(w.heroes[turn].name)}'s turn: stay out` : 'One hero who is not Pressed stands under the plate. Take turns');
           }
           else if (ev.name === 'Stamp') this.hud.warn('Stamp!', tankHitLine(w, w.stampOn, 'him'));
-          else if (ev.name === 'Scatter Embers') this.hud.warn('Scatter Embers!', 'Spread out: keep your ring off everyone else');
           else if (ev.name === 'Snuff') this.hud.warn('Snuff!', w.heroes.length > 1 ? `${w.abilities[3].name} it, or every Hearthcoal dims` : `${w.abilities[3].name} it, or the light round you shrinks`);
           // Batch 16 step 5zu (5zr small phone: "the brightest light" not findable at 320): solo there is no spot to find. The
           // only light is your own coal, which walks with you (World.warmthAt reads heroes' coals only), so say what counts.
@@ -2601,6 +2609,7 @@ export class GameScene extends Phaser.Scene {
           }
           else if (ev.name === 'Last Meal') this.hud.warn('Last Meal!', "It can't be stopped. Finish him now");
           break;
+        }
         case 'interrupt':
           // Batch 14 fix 7g: no small "Interrupted!" float over the foe as well; the mid-screen pop says it once (two
           // stacked over the hero read as a glitch to the casual tester).
@@ -2630,7 +2639,9 @@ export class GameScene extends Phaser.Scene {
           // one-message rule, not a float. It is gone when the move lands, and the move's name floats over the boss.
           if (re && ev.stage === 'warn') this.hud.restless(`${re.def.name} grows restless`);
           if (ev.stage === 'go') this.hud.restless('');
-          if (re && ev.stage === 'go') this.floatText(re.x, re.y - re.def.radius - 30, `${ev.name}!`, '#ff6a5a', 20);
+          const leap = re?.kind === 'ysmeret' && ev.stage === 'go' ? this.forkWords.line(w, ev.name) : undefined;
+          if (leap) this.hud.warn(`${ev.name}!`, leap);
+          else if (re && ev.stage === 'go') this.floatText(re.x, re.y - re.def.radius - 30, `${ev.name}!`, '#ff6a5a', 20);
           break;
         }
         case 'staggered':
@@ -9234,7 +9245,7 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * YSMERETV2 stage 2, "Keep a hero on each flame": a gold ring (stand here, as her vents were) of the flare reach round
-   * each flame, centred on the flame itself since that is where the sim measures. Covered, it is a calm gold ring. Left
+   * each flame, centred on the flame itself since that is where the sim measures. Covered, it is a thin, faint gold ring. Left
    * alone, it turns red and beats, and a red-orange fire spreads out from the flame to the ring as ysAway runs to the
    * flare (away / flareAfter), so the build-up is plain from across the room. On the main graphics (depth 2), so the
    * floor bridge lays it on the 3D floor too, at no draw call. An uncovered flame off screen gets the empty-vent arrow.
@@ -9251,8 +9262,9 @@ export class GameScene extends Phaser.Scene {
         if (q.hp > 0 && (q.x - f.x) ** 2 + (q.y - f.y) ** 2 < R * R) covered = true;
       }
       if (covered) {
-        g.fillStyle(SOAK, 0.1).fillCircle(f.x, f.y, R);
-        g.lineStyle(5, SOAK, 0.9).strokeCircle(f.x, f.y, R);
+        // Batch 16 step 5zzzq: two big gold rings stood here all fight, as loud as a mark you must act on. Covered, there
+        // is nothing to do: a thin faint ring shows the reach.
+        g.lineStyle(2, SOAK, 0.3).strokeCircle(f.x, f.y, R);
         continue;
       }
       const k = Math.min(1, away / YSMERETV2.flareAfter);

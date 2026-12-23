@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOSS_FURY, World, YSMERET, YSMERETV2 } from '../sim/world';
+import { BOSS_FURY, FORK_FURY, World, YSMERET, YSMERETV2 } from '../sim/world';
 import { applySnapshot, snapshot } from '../sim/netsync';
 import { botInput } from '../sim/bot';
 
@@ -40,7 +40,7 @@ describe('YSMERETV2: the Twofold Flame', () => {
     expect(b.castId).toBe('');
     for (const t of w.telegraphs) if (t.owner === -2) t.alive = false;
     q.twinVentT = 99; q.rollLeft = 0; // (a Rolling Vents run would open its next one)
-    q.ysmeretClock(0.05);
+    for (let t = 0; t < FORK_FURY.breath + 0.1 && !b.castId; t += 0.05) q.ysmeretClock(0.05); // a breath between her moves
     expect(b.castId).toBe('bellowSlam');
   });
 

@@ -938,6 +938,8 @@ export interface Player {
   /** The loss screen's "what hurt most": health lost this fight by what took it (foe names, 'Lava', 'Burnout'...), and the last blow. */
   hurtBy?: Record<string, number>;
   lastHurtBy?: string;
+  /** Batch 16 step 5zzzq: the same loss by attack, where it had a name: by what took it, then the attack ("Cousin Fork": "Bellow Slam"). */
+  hurtMoves?: Record<string, Record<string, number>>;
   /**
    * Batch 16 step 5c: the attack's own name behind the last blow ("Ground Pound"), when it was a foe's named cast or a
    * mark that cast drew; '' or unset for a swing, a hazard or anything without a name. The down banner and the end
@@ -1755,8 +1757,8 @@ export class World {
   tgSpotY = 0;
   /** STAMP_FURY (epic bosses step 5, Cousin Stamp): s until his next Platen Drop, and how many he has dropped (its side turns). */
   private csClock = { platen: 0, n: 0, restUntil: 0 };
-  /** FORK_FURY (epic bosses step 5, Cousin Fork): s until her next Fork Fire, Flame Bridge and Tine Lash; Fork Fires thrown (in stage 2 the flames take turns). */
-  private cfClock = { fork: 0, bridge: 0, lash: 0, n: 0, leapAt: 0, leapLen: 0, leapFx: 0, leapFy: 0, leapX: 0, leapY: 0, restUntil: 0 };
+  /** FORK_FURY (epic bosses step 5, Cousin Fork): s until her next Fork Fire, Flame Bridge and Tine Lash; Fork Fires thrown (in stage 2 the flames take turns). `clk`, `quiet`, `wait`: whose turn it is (forkTurn). */
+  private cfClock = { fork: 0, bridge: 0, lash: 0, n: 0, leapAt: 0, leapLen: 0, leapFx: 0, leapFy: 0, leapX: 0, leapY: 0, restUntil: 0, clk: 0, quiet: 99, wait: {} as Record<string, [number, number]> };
   /** BOSSV2, for the bot: seconds until the kiln stage's safe quarter next steps, and the warning it then gets. */
   get kmStepIn(): { next: number; warn: number } { return { next: this.kmClock.heat, warn: this.kmShow(KILN_V2.heatWarn) }; }
   /** RESTLESS Fork Leap, for drawing only: how far through her leap Cousin Fork is (0 at take-off, 1 as she lands), or -1 when she isn't in the air. */
@@ -3583,7 +3585,7 @@ export class World {
   private fightSetup(def: EncounterDef): void {
     this.phase = 'fight';
     this.fightStartedAt = this.time;
-    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; q.lastSwing = undefined; }
+    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.hurtMoves = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; q.lastSwing = undefined; }
     if (this.dungeonId === 'coldmarrow') {
       // Every fight starts with a full Hearthcoal and no Chill.
       for (let k = 0; k < this.heroes.length; k++) {
@@ -3958,7 +3960,7 @@ export class World {
           this.ysStage = 1;
           this.ysF0 = this.ysF1 = -1;
           this.furyStart();
-          this.cfClock = { fork: 0, bridge: 0, lash: 0, n: 0, leapAt: 0, leapLen: 0, leapFx: 0, leapFy: 0, leapX: 0, leapY: 0, restUntil: 0 };
+          this.cfClock = { fork: 0, bridge: 0, lash: 0, n: 0, leapAt: 0, leapLen: 0, leapFx: 0, leapFy: 0, leapX: 0, leapY: 0, restUntil: 0, clk: 0, quiet: 99, wait: {} as Record<string, [number, number]> };
           this.events.push({ type: 'bossSpawn' });
         }
         if (sp.kind === 'oskel') {
@@ -5906,6 +5908,10 @@ export class World {
     if (!(amount > 0)) return;
     const by = p.hurtBy ?? (p.hurtBy = {});
     by[cause] = (by[cause] ?? 0) + amount;
+    if (blow && blow !== cause) {
+      const m = ((p.hurtMoves ??= {})[cause] ??= {});
+      m[blow] = (m[blow] ?? 0) + amount;
+    }
     p.lastHurtBy = cause;
     p.lastBlow = blow;
     p.lastSwing = this.swinging && !blow;
@@ -9064,8 +9070,7 @@ export class World {
   /** RESTLESS Fork Leap: true while something else is already the answer on screen (#1086), so her leap waits. */
   private forkLeapHeld(i: number): boolean {
     const e = this.enemies[i];
-    return !!e.castId || this.rollLeft > 0 || this.tgMarkT > 0 || this.cfClock.leapAt > 0
-      || this.telegraphs.some((t) => t.alive && (t.kind === 'soak' || t.owner === i));
+    return !!e.castId || this.telegraphs.some((t) => t.alive && t.kind === 'soak') || !this.forkTurn('leap');
   }
 
   /**
@@ -9093,7 +9098,7 @@ export class World {
     const spot = { x: q.x + (sp > 0 ? (v.x / sp) * lead : 0), y: q.y + (sp > 0 ? (v.y / sp) * lead : 0) };
     this.clampArena(spot, e.def.radius);
     const dmg = L.damage * (1 + L.grow * (Math.min(n, L.growCap) - 1));
-    this.artMark('flame', this.addTelegraph('circle', spot.x, spot.y, L.r, 0, 0, L.show, dmg, 'hit', i)); // scaled by tier as it lands
+    this.artMark('flame', this.addTelegraph('circle', spot.x, spot.y, L.r, 0, 0, L.show, dmg, 'hit', i), RESTLESS.moves.ysmeret); // scaled by tier as it lands
     c.leapAt = L.show;
     c.leapLen = L.show;
     c.leapFx = e.x; c.leapFy = e.y;
@@ -11131,9 +11136,10 @@ export class World {
     return false;
   }
 
-  /** Names the boss Fury move a mark belongs to (Telegraph.art), for its art. Drawn only. */
-  private artMark(art: string, t: Telegraph | undefined): void {
+  /** Names the boss Fury move a mark belongs to: `art` for its art (Telegraph.art, drawn only), `blow` for the hit it lands. */
+  private artMark(art: string, t: Telegraph | undefined, blow = ''): void {
     if (t) t.art = art;
+    if (t && blow) t.blow = blow;
   }
 
   /** Is the acting hero inside this telegraph's area right now? */
@@ -11867,7 +11873,7 @@ export class World {
     // Cousin Stamp: not while his Stamp Row (RESTLESS) is coming down.
     if (e.kind === 'oskel' && this.time < this.csClock.restUntil) return;
     // Cousin Fork: not while her Fork Leap (RESTLESS) is coming down.
-    if (e.kind === 'ysmeret' && this.time < this.cfClock.restUntil) return;
+    if (e.kind === 'ysmeret' && (this.time < this.cfClock.restUntil || !this.forkTurn('mark'))) return;
     // Her Flood covers half the room: no gold ring between its halves or just before one.
     if (e.kind === 'hessa' && this.furyStep >= 4 && (this.aeClock.floodAt > 0 || this.aeClock.flood < TOGETHER.stack.show + 1)) return;
     // Uncle Glut: not while a hero is swallowed or he breathes in (nobody can answer a mark from inside him or mid-pull).
@@ -12305,6 +12311,9 @@ export class World {
     const i = this.bossIndex;
     const e = this.enemies[i];
     if (!e || !e.alive || e.kind !== 'ysmeret') return;
+    const c = this.cfClock;
+    c.clk += dt;
+    c.quiet = this.forkBusy() ? 0 : c.quiet + dt;
     const late = this.time - e.spawnedAt > YSMERET.enrageAfter;
     if (late && !this.bossEnraged) {
       this.bossEnraged = true;
@@ -12323,7 +12332,7 @@ export class World {
     this.scatterT -= dt;
     this.bellowT -= dt;
     const ventsOpen = this.telegraphs.some((t) => t.alive && t.kind === 'soak' && t.owner === -2);
-    if (this.twinVentT <= 0 && !ventsOpen && this.rollLeft === 0) {
+    if (this.twinVentT <= 0 && !ventsOpen && this.rollLeft === 0 && this.forkTurn('vents')) {
       this.twinVentT = (late ? YSMERET.ventEnraged : YSMERET.ventEvery) * (this.furyOn(e) ? this.furyPace() : 1);
       const tgt = this.heroPlayer(this.targetOf(i, 0));
       const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
@@ -12373,15 +12382,40 @@ export class World {
     // YSMERETV2 stage 1: Bellow Slam waits while her vents are open (its timer runs on; it goes off once they close).
     // Looked at again here, so vents that opened above in this same tick count too (QA, 25 Nov).
     const ventsNow = this.telegraphs.some((t) => t.alive && t.kind === 'soak' && t.owner === -2);
-    if (this.bellowT <= 0 && !(this.ysStage === 1 && YSMERETV2.bellowWaits && (ventsNow || this.rollLeft > 0))) {
+    if (this.bellowT <= 0 && !(this.ysStage === 1 && YSMERETV2.bellowWaits && (ventsNow || this.rollLeft > 0)) && this.forkTurn('slam')) {
       this.bellowT = YSMERET.bellowEvery * (this.furyOn(e) ? this.furyPace() : 1);
       this.bellowTarget = this.targetOf(i, 0);
       this.startCast(i, 'bellowSlam', 'Bellow Slam', YSMERET.bellowCast, false);
-    } else if (this.scatterT <= 0 && ((!ventsOpen && this.rollLeft === 0) || (this.ventMove === 'roll' && ROLLING.scatterDuring)) && this.twinVentT > YSMERET.scatterCast + 0.5) {
+    } else if (this.scatterT <= 0 && !ventsOpen && this.rollLeft === 0 && this.twinVentT > YSMERET.scatterCast + 0.5 && this.forkTurn('scatter')) {
       this.scatterT = YSMERET.scatterEvery * (this.furyOn(e) ? this.furyPace() : 1);
       this.startCast(i, 'scatter', 'Scatter Embers', YSMERET.scatterCast, false);
     }
   }
+  /**
+   * Batch 16 step 5zzzq (5zzzm panel, casual at Ashvents t9: "one instruction at a time"; design call, open to Steve's
+   * veto): Cousin Fork asks for one thing at a time. While any move of hers is up (her vents, Scatter Embers, Bellow
+   * Slam, Split Flame, her leap, or fire on the floor) no other starts, nor for FORK_FURY.breath s after. Moves that
+   * come due meanwhile wait, and the one that has waited longest goes next. A flame nobody stands by still flares: that is
+   * where you stand, not a new order. Before: two or more at once for 23% of her fight, up to five (tools/forkasks.ts).
+   */
+  private forkBusy(): boolean {
+    return this.tgMarkT > 0 || this.cfClock.leapAt > 0 || this.rollLeft > 0
+      || this.enemies.some((e) => e.alive && e.kind === 'ysmeret' && !!e.castId)
+      || this.telegraphs.some((t) => t.alive && ((t.kind === 'soak' && t.owner === -2) || (t.owner >= 0 && this.enemies[t.owner]?.kind === 'ysmeret')));
+  }
+
+  /** Asked every tick by each of her moves that is due: true when it may start now (forkBusy). */
+  private forkTurn(move: string): boolean {
+    const c = this.cfClock, mine = (c.wait[move] ??= [c.clk, c.clk]);
+    mine[1] = c.clk;
+    if (c.quiet < FORK_FURY.breath || this.forkBusy()) return false;
+    // (A move that stopped asking, its flame stunned or gone, doesn't hold the others up.)
+    for (const k in c.wait) if (k !== move && c.wait[k][0] < mine[0] && c.clk - c.wait[k][1] < 0.2) return false;
+    delete c.wait[move];
+    c.quiet = 0;
+    return true;
+  }
+
   /**
    * FORK_FURY (epic bosses step 5): at each of BOSS_FURY.at Cousin Fork Cracks (reels BOSS_FURY.crack s and takes double,
    * as the Kiln Mother does) and gets furious: 5% faster, her vents, Scatter Embers and Bellow Slam come 10% sooner, and one
@@ -12405,9 +12439,10 @@ export class World {
       this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
       this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: C.names[step - 1] });
       // (Her Fury clocks wait while she reels, so `after` counts from the end of the Crack.)
-      if (step === 1) this.cfClock.fork = C.after;
-      if (step === 3) this.cfClock.bridge = C.after;
-      if (step === 4) this.cfClock.lash = C.after;
+      // The move the step brings goes ahead of any that are waiting (forkTurn): its banner has just named it.
+      if (step === 1) { this.cfClock.fork = C.after; this.cfClock.wait.fork = [-1, -1]; }
+      if (step === 3) { this.cfClock.bridge = C.after; this.cfClock.wait.bridge = [-1, -1]; }
+      if (step === 4) { this.cfClock.lash = C.after; this.cfClock.wait.lash = [-1, -1]; }
     }
   }
 
@@ -12429,7 +12464,7 @@ export class World {
     if (c.fork <= 0) {
       const src = flames[c.n % flames.length];
       const f = this.enemies[src];
-      if (f.stunT <= 0) {
+      if (f.stunT <= 0 && this.forkTurn('fork')) {
         c.fork = C.forkEvery * pace;
         c.n++;
         let far = -1, best = -1;
@@ -12446,7 +12481,7 @@ export class World {
           const third = step >= 2;
           for (const off of third ? [-C.thirdOff, 0, C.thirdOff] : [-C.tineOff, C.tineOff]) {
             const dd = dhypot(d, off);
-            this.artMark('tine', this.addTelegraph('cone', f.x, f.y, dd + C.tinePast, a + datan(off / d), 2 * datan(C.tineW / dd), C.tineShow, C.tineDamage, 'hit', src));
+            this.artMark('tine', this.addTelegraph('cone', f.x, f.y, dd + C.tinePast, a + datan(off / d), 2 * datan(C.tineW / dd), C.tineShow, C.tineDamage, 'hit', src), third ? 'Third Tine' : 'Fork Fire');
           }
           this.events.push({ type: 'castStart', index: src, id: 'cfFork', name: third ? 'Third Tine' : 'Fork Fire' });
         }
@@ -12455,13 +12490,13 @@ export class World {
     // Flame Bridge (40%, stage 2): fire runs along the line between her two flames. Don't stand between them.
     if (step >= 3 && flames.length === 2) {
       c.bridge -= dt;
-      if (c.bridge <= 0) {
+      if (c.bridge <= 0 && this.forkTurn('bridge')) {
         c.bridge = C.bridgeEvery * pace;
         const f0 = this.enemies[flames[0]], f1 = this.enemies[flames[1]];
         const d = dhypot(f1.x - f0.x, f1.y - f0.y);
         const a = datan2(f1.y - f0.y, f1.x - f0.x);
         for (let s = f0.def.radius + C.bridgeR; s <= d - f1.def.radius - C.bridgeR * 0.5; s += C.bridgeStep) {
-          this.artMark('flame', this.addTelegraph('circle', f0.x + dcos(a) * s, f0.y + dsin(a) * s, C.bridgeR, 0, 0, C.bridgeShow, C.bridgeDamage, 'hit', flames[0]));
+          this.artMark('flame', this.addTelegraph('circle', f0.x + dcos(a) * s, f0.y + dsin(a) * s, C.bridgeR, 0, 0, C.bridgeShow, C.bridgeDamage, 'hit', flames[0]), 'Flame Bridge');
         }
         this.events.push({ type: 'castStart', index: flames[0], id: 'cfBridge', name: 'Flame Bridge' });
       }
@@ -12469,13 +12504,13 @@ export class World {
     // Tine Lash (20%): every hero guarding a flame (inside its flare reach) gets a mark at their feet; step, but stay near.
     if (step >= 4) {
       c.lash -= dt;
-      if (c.lash <= 0) {
+      if (c.lash <= 0 && this.forkTurn('lash')) {
         c.lash = C.lashEvery * pace;
         for (let k = 0; k < this.heroes.length; k++) {
           const q = this.heroPlayer(k);
           if (q.hp <= 0) continue;
           const by = flames.find((j) => dist2(q.x, q.y, this.enemies[j].x, this.enemies[j].y) < sq(YSMERETV2.flareR));
-          if (by !== undefined) this.artMark('flame', this.addTelegraph('circle', q.x, q.y, C.lashR, 0, 0, C.lashShow, C.lashDamage, 'hit', by));
+          if (by !== undefined) this.artMark('flame', this.addTelegraph('circle', q.x, q.y, C.lashR, 0, 0, C.lashShow, C.lashDamage, 'hit', by), 'Tine Lash');
         }
         this.events.push({ type: 'castStart', index: flames[0], id: 'cfLash', name: 'Tine Lash' });
       }
@@ -12493,6 +12528,7 @@ export class World {
     // Her open vents go with her stage 1.
     for (const t of this.telegraphs) if (t.alive && t.kind === 'soak' && t.owner === -2) t.alive = false;
     this.rollLeft = 0;
+    this.cfClock.wait = {};
     this.cfClock.leapAt = 0; // RESTLESS Fork Leap: she splits where she is (her ring still lands)
     this.ysSplitAt = e.hp / e.maxHp;
     const pool = e.hp * YSMERETV2.hpMult;
@@ -12570,14 +12606,14 @@ export class World {
       const bellows = YSMERETV2.bellowEvery > 0 && slot === tankSlot;
       if (bellows) this.ysBel0 -= dt;
       if (f.castId || f.stunT > 0) continue;
-      if (bellows && this.ysBel0 <= 0) {
+      if (bellows && this.ysBel0 <= 0 && this.forkTurn('slam')) {
         // Bellow Slam on the tank this flame is on.
         this.ysBel0 = YSMERETV2.bellowEvery * (this.furyOn(f) ? this.furyPace() : 1);
         this.bellowTarget = this.targetOf(j, 0);
         this.startCast(j, 'bellowSlam', 'Bellow Slam', YSMERET.bellowCast, false);
         continue;
       }
-      if (f.abilityT > 0) continue;
+      if (f.abilityT > 0 || !this.forkTurn(`scatter${slot}`)) continue;
       f.abilityT = YSMERET.scatterEvery * (this.furyOn(f) ? this.furyPace() : 1); // runAbilities counts it down
       this.startCast(j, 'scatter', 'Scatter Embers', YSMERET.scatterCast, false);
     }
@@ -15464,11 +15500,12 @@ export const STAMP_FURY = {
  * (40%, stage 2): every `bridgeEvery` s a row of circles (`bridgeR`, `bridgeStep` apart) from one flame to the other.
  * Tine Lash (20%): every `lashEvery` s a circle (`lashR`) at the feet of each hero inside a flame's YSMERETV2.flareR, and
  * a lone flame flares after YSMERETV2.flareAfter x `lashFlare`. A step's move first comes `after` s past the end of its
- * Crack. Timers shrink with BOSS_FURY.paceStep. Damage is before tierDamage.
+ * Crack. Timers shrink with BOSS_FURY.paceStep. Damage is before tierDamage. `breath`: s between any two of her moves, which
+ * take turns (World.forkTurn).
  */
 export const FORK_FURY = {
   names: ['Fork Fire', 'Third Tine', 'Flame Bridge', 'Tine Lash'],
-  after: 1,
+  after: 1, breath: 0.5,
   forkEvery: 8, tineOff: 55, thirdOff: 95, tineW: 22, tinePast: 120, tineShow: 1.4, tineDamage: 30,
   bridgeEvery: 10, bridgeR: 36, bridgeStep: 64, bridgeShow: 1.6, bridgeDamage: 34,
   lashEvery: 6, lashR: 60, lashShow: 1.2, lashDamage: 24, lashFlare: 0.5,
@@ -15668,10 +15705,14 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // parties lost 9 of 90 runs in her fight (t7/10/13, seeds 1-6), now 3 (main 1).
   // Group bosses 60-90 s (22 Dec 2026): t10 x1.1 health, hits 0.92 -> 0.8 (Emberwright/Duskblade/Lumen leads ran 42-61 s;
   // seeds 1-12 now 56-74 s, wins 35 -> 39 of 60).
+  // Batch 16 step 5zzzq (23 Dec 2026): her moves take turns (World.forkTurn), so parties live through longer fights; the
+  // parties with an Emberwright ran 80-99 s at t7-9 and t11, so their health there is about 8% less. With
+  // turns alone a player who stood still won 7 of 8 at t9 (main 1), so one blow at a time hits harder at t7-11 and t13.
+  // Table: docs/design/first-sight.md "Batch 16 step 5zzzq".
   ashvents: {
-    7: { hp: 0.85 * 2 / 1.56, hit: 0.93, party: { emberwright: 1.56 } }, 8: { hp: 0.85 * 1.75 / 1.5, hit: 0.89, party: { emberwright: 1.5 } }, 9: { hp: 0.85 * 1.55 / 1.46, hit: 0.85, party: { emberwright: 1.46 } },
-    10: { hp: 1.1 * 0.85 * 1.2 / 1.4, hit: 0.8, party: { emberwright: 1.4 } }, 11: { hp: 0.85 * 1.25 / 1.39, hit: 0.92, party: { emberwright: 1.39 } }, 12: { hp: 0.85 * 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.35 } },
-    13: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 14: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 16: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
+    7: { hp: 0.85 * 2 / 1.56, hit: 1.1, party: { emberwright: 1.42 } }, 8: { hp: 0.85 * 1.75 / 1.5, hit: 1.1, party: { emberwright: 1.36 } }, 9: { hp: 0.85 * 1.55 / 1.46, hit: 1.1, party: { emberwright: 1.34 } },
+    10: { hp: 1.1 * 0.85 * 1.2 / 1.4, hit: 1.04, party: { emberwright: 1.4 } }, 11: { hp: 0.85 * 1.25 / 1.39, hit: 1.05, party: { emberwright: 1.3 } }, 12: { hp: 0.85 * 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.35 } },
+    13: { hp: 0.85 * 1.35 / 1.31, hit: 1.1, party: { emberwright: 1.31 } }, 14: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 16: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
   },
   // Batch 13 step 3: the Slagbinder's party ran 115-117 s at t10/t12 (seeds 1-3), now 78-81 s; parties with an Emberwright
   // unchanged (hp x party). t14-15 measured 66-67 s for both parties, no change.
@@ -16402,7 +16443,7 @@ export const YSMERET_VARIANTS: YsmeretVariant[] = ['still', 'wander', 'roll'];
  * Phase 15 Y3 Rolling Vents: one vent at a time, `count` in a row. The first opens where Twin Vents would (on its usual fuse);
  * each next one opens `step` degrees further round her as the last one closes, on a shorter `fuse`. The way round flips every cast.
  */
-export const ROLLING = { count: 3, step: 120, fuse: 3.4, scatterDuring: 1 };
+export const ROLLING = { count: 3, step: 120, fuse: 3.4, };
 /** Wandering Vents: each circle moves `speed` px/s around Ysmeret (heroes run 128 to 152), about 70 degrees over a 4 s fuse. */
 export const WANDER = { speed: 70 };
 /** Phase 12 W2 and Phase 15 Y3: Ondrel's versions. `choir`: Choir of Iron hurts every hero. `load`: Ironload marks one, and the party shares it. `home`: the Homeward Hammer, thrown out and flying back. */

@@ -686,6 +686,31 @@ Checks: `npm run build && node tools/herowords5zzzp.cjs <out>` (`KINDS=words,ban
 
 Seen, not changed: at some sizes a long banner (2 to 46 of the 684 shown, in a party) also covers the foe's health bar while it shows, never its cast bar. At 430 with Large text 42 of 684 don't fit in the frame and stand under it, as on main.
 
+## Batch 16 step 5zzzq (23 Dec 2026): Cousin Fork, one thing to do at a time
+
+Checks: `npx tsx tools/forkasks.ts` (what is up at once, by bot parties; `CLASSES=`, `SEEDS=`, `TIER=`, `VERBOSE=1`), `npm run build && node tools/forkcalm5zzzq.cjs <out>` (the real build in 3D at 430x932, and 320x568 with Large text; about 1 min; main fails turns and words, branch ALL PASS), `tests/fork-turns-5zzzq.test.ts`, `tests/hurtrecap.test.ts`. The calls and words are open to Steve's veto.
+
+**Counted first.** Ashvents t9, bot parties at average skill. Main: 30 runs (five leads, seeds 1-6). Now: 20 runs (five leads, seeds 1-4). Looked at in 3D: the pile is as real there as in 2D (Third Tine's three lanes, Split Flame's circle and Flame Bridge in one picture).
+
+| | Main | Now |
+|---|---|---|
+| Two or more of her moves up at once | 23% of her fight | 2%, all of it a flame nobody stands by |
+| Most at once in a run | 3 to 5 | 1, or 2 with a flame left alone |
+| After she splits: nothing / one / two or more | 29 / 41 / 30% | 32 / 66 / 3% |
+| Won | 16 of 30 | 17 of 20 |
+| Her fight, median of wins | 73 s | 71 s |
+
+| Finding (5zzzm panel, casual) | Cause | Change |
+|---|---|---|
+| Two flames, gold rings, red circles, a fire trail and advice at once | Nine moves on nine clocks; only her leap waited for the others | (call) Her moves take turns (`World.forkTurn`): one at a time, half a second between, the longest-waiting next. A new Fury move goes first. Rolling Vents no longer lets Scatter Embers in |
+| Gold rings all fight | Each flame wore a loud "stand here" ring even with a hero by it | (call) With a hero there the ring is thin and faint. Left alone it still turns red and beats |
+| No answer known to Fork Leap, Fork Fire or Bellow Slam | Those three, Third Tine, Flame Bridge and Tine Lash never said one. Scatter Embers said its line every time | (call) Each move says its answer once a fight (`client/forkwords.ts`), and once more after it takes a big hit out of you (not Bellow Slam: it always lands on its tank) |
+| "Hurt most by Cousin Fork (82%)" names no attack | Health lost was kept by foe only, and her floor fire had no name | "Hurt most by Cousin Fork (82%, worst: Scatter Embers)", for every foe with named attacks, unless plain swings took more. The hit name and "Felled by" now say "Tine Lash", not "Cousin Fork" |
+
+**Numbers moved.** Turns alone made her too soft: a Bulwark who stood still won 7 of 8 at t9 (main 1 of 8). So a single blow hits harder at t7-11 and t13 (`ENTRY_BOSS.ashvents`; t9 0.85 -> 1.1), and parties with an Emberwright meet about 6-9% less of her health at t7-9 and t11, where fights had grown to 80-99 s. The merge gate passes on the old baseline (Lumen's party 4 of 6, 70 s).
+
+**Watch.** She is still easier than on main for a weak player: with a bot party at t9 (seeds 1-8) the casual wins 7 (main 2) and the one who stands still 6 (main 1), now with 9 downs in 8 fights. Raising hits further cost average parties their wins (1.2 at t9: 8 of 12). A few cells sit just outside 60-90 s on 4 to 6 seeds (t7 and t10 Cutwick 57 s, t10 Lumen 95 s).
+
 ## Batch 16 step 5zzzk (23 Dec 2026): fewer card stops
 
 Checks: `npx tsx tools/cardstops.ts` (screens and stops a run, by place and class), `npm run build && node tools/carddeal5zzzk.cjs <out>` (320x568 with Large text and 430x932) `node tools/coopdeal5zzzk.cjs <out>` (host and guest over a real party link) and `tests/card-deal-5zzzk.test.ts`. The calls and words are open to Steve's veto.
