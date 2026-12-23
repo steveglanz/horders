@@ -42,6 +42,8 @@ export const KEYS = {
    * score (#1558). Same runs, Key wins hours 14-20: 0.185 78% / 78%; 0.205 76% (one seed); 0.215 73% / 71% / 74% (seeds
    * 7, 8, 10), top Key +76 / +88 / +99, 5 / 1 / 0 dry stretches; 0.23 58% / 71% (7 / 2 dry); 0.255 67% / 61% (3 / 18 dry).
    * docs/design/loot-chase.md section 29.
+   * Batch 16 step 5zzzz (23 Dec 2026): 0.205/0.1025, because the boss is a real fight again (bossFull below) and carries
+   * part of what a level adds. Runs: docs/design/loot-chase.md section 35.
    */
   hpPerLevel: 0.205,
   dmgPerLevel: 0.1025,
@@ -57,6 +59,8 @@ export const KEYS = {
    * the shipped Key numbers (key-ladder-5e runD, batch8-fix9b run1 and run3): Kiln 159-182 s, Foundry 124-165,
    * Glarewell 133-140, Coldmarrow 139-164, Wrackline 171-198. So about one win in eight is over par (Key stays) and
    * about half of the climb-back wins are fast (+2).
+   * Batch 16 step 5zzzz (23 Dec 2026): 60 s more in every place (was 225/180/180/195/240), the time the longer boss fight
+   * takes. At the old par 13% of Wrackline wins ran over (0-4% anywhere before) and the Keys climbed too slowly.
    */
   parBy: { kiln: 285, foundry: 240, glarewell: 240, coldmarrow: 255, wrackline: 300 } as Partial<Record<DungeonId, number>>,
   fast: 0.8,
@@ -129,9 +133,9 @@ export const KEYS = {
   /**
    * Batch 16 step 5zzzz (23 Dec 2026): a Key boss past the tier cap is as big as the same place's tier-15 boss (TIER_BOSS
    * and SOLO_TIER_SHARE in sim/world.ts), and grows from there by `hpPerLevel`. Since #1374 (18 Dec) she had none of that
-   * share, and heroes with Key gear killed her in 4-25 s, less than one room (10-26 s): no fight at all. The share comes
-   * in over the first `bossFull` Key levels, so a hero's first Keys stay as they were; below tier 15 nothing changed (a
-   * hero there has tier gear, and the first Keys' bosses already run 21-66 s). `bossHit` softens her hits further, so the
+   * share, and Emberwrights with Key gear killed most of them in 4-25 s, less than one room (10-26 s). The share comes
+   * in over the first `bossFull` Key levels, so a hero's first Keys stay near what they were; below tier 15 nothing changed
+   * (a hero there has tier gear, and the first Keys' bosses already run 21-66 s). `bossHit` softens her hits further, so the
    * longer fight does not cost the Key, and `bossBy` is a class's own share, fitted on Key saves (tools/keyfights.ts).
    * Design call, open to Steve's veto. Table: docs/design/loot-chase.md section 35. bossFull 0 = off (main before).
    */

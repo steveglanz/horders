@@ -815,3 +815,42 @@ In the hour-15 and veteran rows every run came out identical, so no weapon pick 
 **Not covered:** the Treasure and Mythic effects of the other slots still count as a flat 25 to 37.5, and were not measured. "Stronger stats, lower iLvl" on the folded loot line can mean an effect.
 
 Checks: tests/equip-best-effect-5zzzw.test.ts; `npx vite build && node tools/equipbest5zzzw.cjs <out> <hero-key-3fx.json>` (430, and 320 with Large text; main fails).
+
+## 35. Step 5zzzz (23 Dec 2026): a Key's boss lasts longer than its rooms
+
+The 5zzzt veteran took 77 s over Crock's room at Kiln Key +19 and 36 s over the Kiln Mother. The aim is 15-45 s for a room and 60-90 s for a boss.
+
+**Measured first** (`tools/keyfights.ts`, average player, 8 seeds a cell; four Emberwright saves, their own Keys +19 to +77, and Keys +10 to +25). The rooms are fine: 7 to 26 s in the median. The tester's 77 s was that tester's orders. The bosses were the fault, and worse than the panel saw. Outside the Kiln they died in 3 to 26 s; the Kiln Mother in 19 to 32 s, held up only by her kiln stage. At a hero's own Key 2 of 160 runs were lost to a boss.
+
+**Why.** On 18 Dec (#1374) Keys were taken off the tier's boss health curve, because with it the ladder stalled at +2 to +3. That left a Key boss smaller than the plain tier-15 boss of the same place, while Key gear kept growing.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **A Key boss past the tier cap has the plain tier-15 boss's health share again**, and grows from there. It comes in over the first 20 Key levels (`KEYS.bossFull`), so a first Key is no wall. Keys below tier 15 are unchanged: heroes there wear tier gear and those bosses already ran 21 to 66 s.
+2. **Her hits are softer** (`KEYS.bossHit` 0.65, on top of the curve's own), so a longer fight costs about the same runs.
+3. **A share by class** (`KEYS.bossBy`) for the Emberwright, the Lumen and the Slagbinder.
+4. **Par is 60 s longer everywhere**, the time the fight takes. Without it wins ran over par and Keys stood still.
+5. **Foes grow 20.5% health and 10.25% damage a Key level** (were 21.5% and 10.75%), as the boss now carries part of the climb.
+
+**Boss seconds at a hero's own Key, before and after** (median of won runs; average player, seeds 1-8):
+
+| Hero | Keys | Kiln | Foundry | Glarewell | Coldmarrow | Wrackline | Wins of 40 |
+|---|---|---|---|---|---|---|---|
+| Emberwright, 178 delves | +19 to +23 | 22 → 61 | 12 → 55 | 10 → 49 | 10 → 64 | 15 → 78 | 37 → 35 |
+| Emberwright, hour 10 | +25 to +29 | 26 → 53 | 11 → 57 | 11 → 55 | 10 → 80 | 21 → 82 | 34 → 29 |
+| Emberwright, hour 15 | +46 to +49 | 23 → 55 | 13 → 59 | 9 → 72 | 11 → 79 | 17 → 81 | 30 → 30 |
+| Emberwright, hour 20 | +73 to +77 | 30 → 67 | 12 → 48 | 13 → 65 | 10 → 47 | 17 → 46 | 34 → 29 |
+| Bulwark | +21 to +24 | 44 → 75 | 37 → 51 | 39 → 53 | 24 → 63 | 38 → 60 | 39 → 39 |
+| Cutwick | +29 to +33 | 35 → 72 | 26 → 67 | 30 → 77 | 35 → 54 | 38 → 59 | 25 → 29 |
+| Lumen | +33 to +37 | 36 → 63 | 17 → 60 | 14 → 72 | 11 → 64 | 20 → 91 | 28 → 28 |
+| Slagbinder | +15 to +19 | 40 → 72 | 53 → 63 | 59 → 66 | 52 → 62 | 49 → 66 | 34 → 36 |
+
+Wins over those cells: 255 of 320 now, 261 before (Emberwright 135 → 123 of 160, the other classes 126 → 132). The Emberwright now loses 14 of 160 to a boss, 2 before. All 40 medians sit between 46 and 91 s, 36 of them at 50 s or more; rooms last 18 to 42 s. The four other classes' heroes are made by `tools/pastcaps.ts` (60 delves past the caps from a level 19 hero), not taken from played runs.
+
+**A slower player** (`WHO=casual`, two saves at Keys +10 and +20, 160 runs): 121 wins before, 122 after. A Key well under your own is still quick: on the hour-15 save the boss at +10 lasts 6 to 22 s.
+
+@@H20@@
+
+**Found on the way:** `tools/firsthour.cjs` had stopped counting Forge upgrades since #1615 changed the item sheet's words, so it reported dry stretches that were not there. Fixed.
+
+**Not covered:** Keys below tier 15 at +6 and up are hard for heroes in tier-10 gear (0 to 4 wins of 8, before and after). The 20-hour runs play only the Emberwright.
