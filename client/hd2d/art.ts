@@ -6,9 +6,10 @@
  * glow mask (e) that becomes the emissive map, so the eyes, flames and runes bloom.
  * Kept as the handoff's untyped drawing code on purpose: it is art data, and the spike may be thrown away.
  */
-import { kitAll, KIT_HERO_K, lazy } from './kit';
+import { kitAll, kitAdd, KIT_HERO_K, lazy } from './kit';
 export { lazy };
 import { BW_KIT, LU_KIT, EW_KIT, DB_KIT, SB_KIT } from './kitkiln';
+import { BW_MOVES, DB_MOVES, LU_MOVES, SB_MOVES } from './heromoves';
 /* ---------- pixel sprite authoring ---------- */
 const OUT = [26, 13, 10];
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -957,11 +958,11 @@ export function frames(v2 = true) {
     return f;
   };
   _frames = {
-    bw: kitAll(bulwark48(), BW_KIT, KIT_HERO_K),
-    lu: kitAll(lumen48(), LU_KIT, KIT_HERO_K),
+    bw: kitAdd(kitAll(bulwark48(), BW_KIT, KIT_HERO_K), BW_MOVES, KIT_HERO_K),
+    lu: kitAdd(kitAll(lumen48(), LU_KIT, KIT_HERO_K), LU_MOVES, KIT_HERO_K),
     ew: kitAll(emberwright48(), EW_KIT, KIT_HERO_K),
-    db: kitAll(cutwick48(), DB_KIT, KIT_HERO_K),
-    sb: kitAll(slagbinder48(), SB_KIT, KIT_HERO_K),
+    db: kitAdd(kitAll(cutwick48(), DB_KIT, KIT_HERO_K), DB_MOVES, KIT_HERO_K),
+    sb: kitAdd(kitAll(slagbinder48(), SB_KIT, KIT_HERO_K), SB_MOVES, KIT_HERO_K),
   };
   return _frames;
 }
