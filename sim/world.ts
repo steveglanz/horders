@@ -1652,6 +1652,8 @@ export class World {
   ysBel0 = 0;
   /** YSMERETV2 stage 2: the flames' one shared health (both show it). */
   ysPool = 0;
+  /** YSMERETV2 stage 2: how much of her whole health she had left as she split (0..1). Display only (bossShare). */
+  ysSplitAt = 0;
   /**
    * ONDRELV2 stage 2: the burning slag each Anvilfall leaves (design, 25 Nov: flat patches, no block). A patch burns a
    * hero standing in it until stage 3; then `glow` counts down to its burst (0 = still burning).
@@ -3194,8 +3196,26 @@ export class World {
     };
   }
 
+  /**
+   * Batch 16 step 5zzzj (casual, 5zzzb panel: Cousin Fork's bar fell to 59%, then read 81%, "she healed"): how full a foe's
+   * bar is drawn (0-1), for `hp` of its health. Her two flames start a new pool (ysSplit), so in stage 2 the bar carries on
+   * from where she split instead of filling up again. It meets each Fury step's notch exactly when forkFuryCheck fires
+   * the step, also when one hit took her past the split. Display only.
+   */
+  bossShare(e: Enemy, hp = e.hp): number {
+    const f = Math.max(0, hp) / e.maxHp;
+    if (e.kind !== 'ysmeret' || this.ysStage !== 2) return f;
+    const from = this.ysSplitAt || YSMERETV2.split;
+    const step = BOSS_FURY.at.find((a) => a < from) ?? 0;
+    const at = step / YSMERETV2.split; // the pool left when that step comes
+    return f <= at ? f * YSMERETV2.split : step + ((f - at) * (from - step)) / (1 - at);
+  }
+
   /** Batch 4 step 6b: the boss's health left now (0-1), every boss-rank foe of the fight together. */
   private bossLeft(): number {
+    // Step 5zzzj: two flames, one health: what is left is what her bar showed, not the new pool's share.
+    const flame = this.ysStage === 2 ? this.enemies.find((e) => e.alive && e.kind === 'ysmeret') : undefined;
+    if (flame) return Math.round(100 * this.bossShare(flame)) / 100;
     let hp = 0, max = 0;
     for (const e of this.enemies) {
       if (e.def.rank !== 'boss' || e.kind === 'worldShadow' || e.maxHp <= 0) continue;
@@ -12366,6 +12386,7 @@ export class World {
     for (const t of this.telegraphs) if (t.alive && t.kind === 'soak' && t.owner === -2) t.alive = false;
     this.rollLeft = 0;
     this.cfClock.leapAt = 0; // RESTLESS Fork Leap: she splits where she is (her ring still lands)
+    this.ysSplitAt = e.hp / e.maxHp;
     const pool = e.hp * YSMERETV2.hpMult;
     const tgt = this.heroPlayer(this.targetOf(i, 0));
     const a = datan2(tgt.y - e.y, tgt.x - e.x) + Math.PI / 2;
