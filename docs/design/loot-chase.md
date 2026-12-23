@@ -922,3 +922,40 @@ The other classes, a second character of level 8-10 (`tools/progression.ts`), 12
 - Not measured: a casual player, and a fresh two-hour run with the change in.
 
 Files: project files horders/design/batch17-step12b/ (`saves/`, `hour2.ts`, `run.sh`, results).
+
+## 37. Mirror Ward at late Foundry Keys (batch 17 step 12a, 23 Dec 2026)
+
+**Built (design call, open to Steve's veto): one Mirror Ward sends a hero back at most a fifth of their max health** (`FOUNDRY.mirrorCap` 0.2, sim/world.ts). The share of each hit that comes back is unchanged, the next Ward counts afresh, and a hero already under a fifth can still fall to it. It holds at every tier, for every class, and for the foes that share the Ward (Fire Screen, Crier).
+
+**What was wrong.** Not one big hit. The hour-20 Emberwrights of section 35 (seeds 7, 8, 10) at their own Foundry Key, +58 / +68 / +65, average bot: nine in ten reflected hits took 2% of their health or less, but one Ward's three seconds added up to 15-29% in the middle case and 65-74% in the worst tenth. So a cap on one reflection, the row's example, does nothing (10% a hit: 19 of 72 wins, was 18). Damage grows with gear past the caps and health barely does. No bot stops hitting: none of the models knows the Ward, so what a person who steps away loses is still not measured.
+
+| Same three heroes, own Key, 24 seeds each | Wins |
+|---|---|
+| Main | 18 of 72 |
+| Cap 35% of health a Ward | 29 of 72 |
+| Cap 25% | 34 of 72 |
+| **Cap 20% (built)** | **34 of 72** |
+| Cap 15% | 38 of 72 |
+| Ward sends nothing back | 49 of 72 |
+
+On 24 more seeds each the built cap wins 41 of 72 (main 27), so 75 of 144 together, 52%, against 45. Two of the heroes win 63% and 71%. The third (+68, 11 of 48) mostly falls to the Dowager herself, and even with no Ward at all it won 11 of 24. Below 20% there was little left to win and the Ward would hardly matter. The same heroes win 75-100% at the Kiln, Glarewell and Coldmarrow.
+
+Other classes, hero-t13 files at Key +5, 16 runs each: Slagbinder 6 -> 12 (one shot could return 64% of its health), Cutwick 7 -> 8, Lumen 11 -> 11, Bulwark 0 -> 0 (that file is too weak for this Key either way).
+
+**Twenty hours again**, as section 35 but with #1621 to #1627 in as well, so not all of the change is the cap. Seeds 7, 8 and 1007 (far from the others: seeds 7 and 8 share most dungeons):
+
+| | Bar | Seed 7 | Seed 8 | Seed 1007 |
+|---|---|---|---|---|
+| Foundry Keys won after hour 10 | 55% | 9 of 11 | 28 of 46 | 9 of 13 |
+| Key wins, hours 14-20 | 55-75% | **79 of 94, 84%** | 67 of 94, 71% | **72 of 95, 76%** |
+| Three delves with nothing visibly better | 0 | **2** | **2** | 0 |
+| A first in every hour | hours 1-10 | every hour to 20 | none in hour 16 | every hour to 20 |
+| Top Key won | | +90 | +82 | +96 |
+
+- **Foundry Keys: 46 of 70, 66% (was 12 of 40): met.** The Ward is named in 6 of the 24 losses (was 17 of 28). On seed 8 the Foundry was the top Key for part of the run, which it never was before.
+- **Key wins in hours 14-20: not met, now too easy.** 218 of 283, 77%, over the 75% ceiling (section 35: 65%). No Key number was changed here: step 5zzzz is changing rooms and bosses at Keys, so the Key foes should be set once after it (row 12e).
+- **Row 12c:** four stretches, at hours 5 (two), 12 and 13, and none after hour 13. The two late ones hold three lost Keys between them.
+
+These runs were on main 8fb88ff plus the cap. #1630 (Aunt Ebb at tiers 11-14) and later merges are not in them.
+
+Checks: tests/mirror-plant.test.ts ("Mirror Ward cap"); the fight gate passes for the Foundry, Ashvents and Hammerdeep, no baseline change. Files: project files horders/design/batch17-step12a/ (`ward.ts`, copy to tools/pt/, with `MCAP=99` for no cap; logs, reports and hour-20 heroes).
