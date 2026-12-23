@@ -203,6 +203,12 @@ export const GRIT_CUT = { perStack: 0.07, fromTier: 4 };
  * character levels get it, so it only reaches the first delve and the first tiers a new character plays.
  */
 /**
+ * Batch 17 step 12b (23 Dec 2026): HARDER.early's row for Wrackline tiers 11-14, the climb of hour two. The four other classes
+ * lost there in the rooms, not to Aunt Ebb (69 of 71 losses in 192 runs), so each takes a softer share of the hits. The
+ * Emberwright's rooms already held. docs/design/loot-chase.md section 36.
+ */
+const WRACK_CLIMB = { foes: 1, hit: 1, cls: { duskblade: 0.85, bulwark: 0.8, lumen: 0.75, slagbinder: 0.8 } as Partial<Record<ClassId, number>> };
+/**
  * HARDER (Steve's playtest, 12 Dec 2026: his son "just circled around things, didn't take enough damage, was too fast").
  * Measured on main 9f93eae (average skill, Kiln tiers 1-3, no gear, 8 seeds x 5 classes): 120/120 wins, and the hero never
  * fell under 48-92% health (median lowest point by class); melee cleared a trash room in ~4 s and bosses died in 40-60 s.
@@ -258,7 +264,7 @@ export const HARDER = {
     foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } }, 4: { foes: 1, hit: 0.9, cls: { duskblade: 0.55, bulwark: 0.7 } } },
     glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } } },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
-    wrackline: { 5: { foes: 1.1, hit: 1.25 } },
+    wrackline: { 5: { foes: 1.1, hit: 1.25 }, 11: WRACK_CLIMB, 12: WRACK_CLIMB, 13: WRACK_CLIMB, 14: WRACK_CLIMB },
   } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>>,
   /**
    * One class in one solo place: every hit on that hero there is multiplied by this too (after `hit`, `place`, `early`).
@@ -15682,7 +15688,9 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
   // Batch F4 (21 Dec 2026): on the two-fight Wrackline map Lumen's t13 Hessa fight ran 108 s on the fast gate at 0.8 (main 73). 0.74: gate 87 s, gwrun probe seeds 1-12 65 s (main 92).
-  wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 1.5, bulwark: 1.29, duskblade: 0.88, lumen: 0.74 }, clsHit: { emberwright: 0.65 } } },
+  // Batch 17 step 12b (23 Dec 2026): t13's class shares (1.5 / 1.29 / 0.88 / 0.74 / 1 before) re-fitted to a hero a player has
+  // there (level 9-11; hero-t13 is level 13-19), see SOLO_TIER_SHARE. A party's health and every hit are unchanged.
+  wrackline: { 5: { hp: 1.5, hit: 0.61, cls: { bulwark: 0.85, emberwright: 1.3 } }, 6: { hp: 1.45, hit: 0.64, cls: { emberwright: 1.2 } }, 7: { hp: 1.25, hit: 0.77, cls: { emberwright: 1.5 } }, 13: { hp: 2.3, hit: 0.4, cls: { emberwright: 0.68, bulwark: 0.54, duskblade: 0.7, lumen: 0.64, slagbinder: 0.68 }, clsHit: { emberwright: 0.65 } } },
   // Batch 13 step 3 (18 Dec 2026): t5-6 the same way as t4. The Slagbinder's Fill party (Bulwark, Lumen, Duskblade) ran
   // 106 s at t5 and 95-121 s at t6 (its long fights lost before; seeds 1-6); now 86 / 79 s, 6/6 wins each. The other four
   // leads all get the same party (Bulwark, Lumen, Duskblade, Emberwright): 75 / 69 s pooled (24 runs), wins 20 / 19 of 24.
@@ -15822,13 +15830,16 @@ export const TIER_BOSS_HIT = 0.9;
  * Table: docs/design/balance.md "Solo bosses after two fights before the boss".
  * Batch 17 step 11g (23 Dec 2026): Foundry Emberwright t4 1 -> 1.1. Named Hunt now keeps its promise, so the hero comes to her
  * with one more rare drop and she fell in 54 s on seeds 1-24 (62 before).
+ * Batch 17 step 12b (23 Dec 2026): Wrackline t11-14 re-fitted to a hero a player has there (tools/heroes/matrix climb-t11 to
+ * climb-t14, level 7-10). They were fitted on hero-t10/t13 (the Emberwright's t13 file is level 19), so in hour two Aunt Ebb ran
+ * 100-190 s and Spring Tide, a share of health every 21 s, felled the hero. Table: docs/design/loot-chase.md section 36.
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
   kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.78, 12: 0.6, 13: 0.74, 14: 0.7, 15: 0.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 12: 0.72 }, lumen: { 2: 1.4, 3: 1.19, 10: 1.15, 12: 0.62, 13: 0.99 }, slagbinder: { 2: 1.18, 3: 1.6, 12: 0.6, 15: 0.72 } },
   foundry: { emberwright: { 2: 0.97, 3: 0.92, 4: 1.1, 6: 0.81, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.6, 13: 0.86, 14: 0.8, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.83, 14: 1.17, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 12: 0.84, 13: 0.79, 14: 0.74, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 0.85, 14: 0.8, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.73, 12: 0.72, 15: 0.84 } },
   glarewell: { emberwright: { 3: 0.74, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2.3, 9: 2.15, 10: 1.43, 11: 1.2, 13: 1.1, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 9: 1.17, 10: 1.17, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.41, 9: 1.29, 10: 1.36, 11: 1.21 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 13: 1.16 }, slagbinder: { 3: 0.75, 8: 1.15, 12: 0.8, 13: 1.26, 14: 1.24 } },
   coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78 }, duskblade: { 8: 1.23, 9: 1.4, 13: 1.07 }, bulwark: { 8: 1.09, 12: 0.85, 13: 1.2, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 0.74, 12: 0.9, 13: 1.22 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.81, 15: 0.93 } },
-  wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 12: 1.2, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 13: 1.17, 14: 1.47, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.79, 13: 0.6, 14: 0.79, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 11: 0.86 }, slagbinder: { 6: 1.17, 7: 1.18, 8: 1.24, 14: 1.27, 15: 1.21 } },
+  wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.75, 14: 0.5, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 14: 0.8 }, slagbinder: { 6: 1.17, 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
 };
 /** A longer solo fight's hits (share over 1) soften by the square root; a shorter one keeps its hits. */
 export const soloTierHit = (share: number): number => (share > 1 ? 1 / Math.sqrt(share) : 1);
