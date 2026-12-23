@@ -16,7 +16,7 @@ function hero() {
   const hurt = inner.hurtPlayer;
   let mine = false;
   inner.hurtPlayer = function (this: World, ...a: Parameters<Inner['hurtPlayer']>) { if (mine) hurt.apply(this, a); };
-  const take = (share: number, cause: string, blow = '') => {
+  const take = (share: number, cause: string, blow?: string) => {
     w.events.length = 0;
     p.shieldT = 0;
     mine = true;

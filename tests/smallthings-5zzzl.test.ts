@@ -44,7 +44,7 @@ describe('small things from the 5zzzb panel', () => {
     const p = { found: true, chestHeld: 'Coat', more: 1, foes: 0 } as ChestPick;
     expect(moreLine(p)).toBe('From the chest: Coat');
     expect(moreLine({ ...p, more: 5, foes: 2 })).toBe('From the chest: Coat and 2 more. From foes: 2 more');
-    expect(moreLine({ ...p, copies: 1 })).toBe('From the chest: Coat. Also: 1 copy of a Treasure you already have');
+    expect(moreLine({ ...p, copies: 1 })).toBe('From the chest: Coat and 1 Treasure copy');
   });
 
   it('a party set says where it works, not that it does nothing', () => {

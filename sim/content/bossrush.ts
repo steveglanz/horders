@@ -2,8 +2,7 @@ import type { TalentId } from './emberwright';
 import type { HeroProfile } from '../hero';
 import type { HeroOptions, World, WorldOptions } from '../world';
 import { DUNGEONS, type DungeonId } from './dungeon';
-import { fillClasses, standInGear } from './botfill';
-import { CLASSES } from './classes';
+import { botNames, fillClasses, standInGear } from './botfill';
 import type { ClassId } from './emberwright';
 
 /**
@@ -145,8 +144,9 @@ export function rushOptions(base: RushBase, places: DungeonId[], leg: number, ca
 export function rushParty(base: RushBase, bot?: (cls: ClassId) => HeroOptions): Pick<WorldOptions, 'party' | 'partySize' | 'fillBots'> {
   const fill = fillClasses([{ cls: base.cls ?? 'emberwright', stance: base.stance }]);
   const gear = standInGear(base.gear ?? []);
+  const names = botNames(fill);
   return {
-    party: fill.map((cls) => ({ cls, name: `${CLASSES[cls].name} (bot)`, gear, ...(bot?.(cls) ?? {}) })),
+    party: fill.map((cls, i) => ({ cls, name: names[i], gear, ...(bot?.(cls) ?? {}) })),
     partySize: 1 + fill.length,
     fillBots: fill.length,
   };

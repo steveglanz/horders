@@ -39,13 +39,13 @@ describe('Key loot words (5zzp)', () => {
   });
   it('a lost lower Key says the own Key stays, on one 320 px line', () => {
     const l = keyParLine(32, 40, 39, false, 225, undefined, 46);
-    expect(l.short).toBe('Fell at 0:32 · own Key stays +46');
-    expect(l.full).toBe('Picked Key down to +39 · fell at 0:32');
+    expect(l.short).toBe('Fell at 0:32. Own Key stays +46');
+    expect(l.full).toBe('Picked Key down to +39. You fell at 0:32.');
     expect(keyParLine(1199, 98, 97, false, 225, undefined, 99).short.length).toBeLessThanOrEqual(33);
     expect(endBrief({ victory: false, blow: 'Felled by the Taster', key: { from: 40, to: 39, time: 32, par: 225, own: 46 } })[1]).toBe(l.short);
     expect(keyParLine(65, 25, 27, true, 225, undefined, 46).full).toContain('Picked Key up to +27');
     // The own Key's loss reads as before.
-    expect(keyParLine(32, 46, 45, false, 225).short).toBe('Fell at 0:32 · Key -1 to +45');
+    expect(keyParLine(32, 46, 45, false, 225).short).toBe('Fell at 0:32. Key down 1 to +45');
   });
   it('offers three quarters of the lost Key, always lower than the next one, none at +1', () => {
     expect([46, 40, 20, 4, 3, 2, 1].map(easierKey)).toEqual([34, 30, 15, 3, 2, 1, 0]);

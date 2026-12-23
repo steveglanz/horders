@@ -1,7 +1,7 @@
 // Batch 17 step 4 (22 Dec 2026): the loss screen (client/lossflow.ts). Plays a Kiln tier 2 delve (hero-t4 save) until the
 // first foes fell the hero, then draws harder cases on the same screen (a full one: Key, level, Grit, a better piece, a
-// long tip, Try tier; a hazard; the Foundry's two-line title), and on each checks:
-//  - it lies over the end screen, the picture is drawn, and what felled you, the tip and the kept embers are in words;
+// Try tier; a hazard; the Foundry's two-line title), and on each checks:
+//  - it lies over the end screen, the picture is drawn, and what felled you and the kept embers are in words;
 //  - every line endbrief.ts chose is there (a spare one may give way on a short phone), none cut or off screen;
 //  - Delve again, Back to town, Try tier and More are on screen, 44 px tall, with the end screen's own words; no scroll;
 //  - no font but the three pixel fonts, all loaded from the app; no text under 15 px;
@@ -38,7 +38,7 @@ const look = (page) => page.evaluate(() => {
   const btns = [...root.querySelectorAll('button')].filter(vis);
   return {
     shown: true, over: getComputedStyle(document.querySelector('#end .endwrap')).visibility === 'hidden',
-    inked, art: Math.round(cv.getBoundingClientRect().width), lead: text('.lf-lead'), head: text('.lf-head'), tip: text('.lf-tip span'),
+    inked, art: Math.round(cv.getBoundingClientRect().width), lead: text('.lf-lead'), head: text('.lf-head'),
     rows: [...root.querySelectorAll('.lf-line')].map((e) => ({ t: e.textContent, on: vis(e), spare: e.classList.contains('spare') })), xp: text('.lf-xp'),
     btns: btns.map((b) => b.textContent.trim()), btnsOn: btns.every(onScreen), small: btns.filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.className),
     off: all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1; }).map((e) => e.className),
@@ -51,7 +51,7 @@ const look = (page) => page.evaluate(() => {
   };
 });
 const judge = (tag, L) => {
-  console.log(tag, JSON.stringify({ art: L.art, head: L.head, lead: L.lead, tip: L.tip, rows: L.rows?.map((r) => (r.on ? '' : '(gone) ') + r.t), xp: L.xp, btns: L.btns }));
+  console.log(tag, JSON.stringify({ art: L.art, head: L.head, lead: L.lead, rows: L.rows?.map((r) => (r.on ? '' : '(gone) ') + r.t), xp: L.xp, btns: L.btns }));
   check(`${tag}: shows over the end screen`, L.shown && L.over);
   if (!L.shown) return;
   check(`${tag}: the picture is drawn (${L.inked} px)`, L.inked > 1500);

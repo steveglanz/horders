@@ -37,6 +37,6 @@ describe('batch 16 step 5zu', () => {
     const w = new World({ seed: 3, omens: [], cls: 'emberwright' });
     expect(WORD_LINES.heat(w)).toContain(`From ${OVERHEAT.from}`);
     expect(WORD_LINES.heat(w)).toContain('full, it burns you');
-    expect(WORD_LINES.overheat(w)).toBe(`Overheat: your Heat hit full and burned you. Tap ${w.abilities[0].name} to spend Heat before the bar fills.`);
+    expect(WORD_LINES.overheat(w)).toBe(`In that fight your Heat hit full and burned you: an Overheat. Next time, tap ${w.abilities[0].name} before the bar fills.`);
   });
 });

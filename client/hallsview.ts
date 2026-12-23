@@ -9,7 +9,9 @@ import { heatMarks2d } from './heatlook';
 import { roomZoom } from './camera';
 import Phaser from 'phaser';
 import type { World } from '../sim/world';
+import { atFork } from './forkline';
 import { HALLS, doorRoom, HallsMap, HallsRoom, corridorAt, arrowGoal, arrowWay, ArrowMemo, roomAt } from '../sim/halls';
+import type { Box } from './besidehero';
 import type { EnemyKind } from '../sim/content/enemies';
 import { GRATE_WARN, Grate, grateState, hallsGrates, liftedOf, lockOf } from './hallsgrates';
 import { corridorEnds, inLoop, inRoom, roomLoops } from './hallsshape';
@@ -45,6 +47,8 @@ export interface HallsFrame {
   compact: boolean;
   /** Where world point (x, y) shows on screen (CSS px from the game canvas's top left), or null off the view. */
   project: (x: number, y: number) => { x: number; y: number } | null;
+  /** Batch 16 step 5zzzzk: the box of foe `i`'s bar and name over its head (CSS px, as project), the foe standing at `at`, or undefined while no name shows. */
+  nameBox?: (i: number, at: { x: number; y: number }) => Box | undefined;
   /** The game canvas's CSS box. */
   rect: DOMRect;
   /** The 2D view's width in world units at today's zoom (GameScene viewFor), for the room fit. */
@@ -738,18 +742,27 @@ export class HallsView {
     }
     // Batch 16 step 5d: the opened map says what its three marks are, in words beside them: you, the door guard (until
     // it falls) and the boss door. tools/waycheck.cjs reads data-marks.
-    const marks: { x: number; y: number; half: number; text: string; col: string; left?: boolean }[] = [];
+    const marks: { x: number; y: number; half: number; text: string; col: string; left?: boolean; mid?: boolean }[] = [];
     if (big) {
       const me = this.world.heroData(this.world.acting).player;
       if (me.hp > 0) marks.push({ x: X(me.x), y: Y(me.y), half: 6 * px, text: 'You', col: '#5fe07a', left: true });
       if (guardUp) marks.push({ x: X(guard.x), y: Y(guard.y), half: Math.max(3 * px, 60 * sc) + 2 * px, text: 'Door guard', col: GOLD });
       marks.push({ x: X(m.door.x), y: Y(m.door.y), half: 9 * px, text: guard?.state === 'cleared' ? 'Boss door: open' : 'Boss door', col: guard?.state === 'cleared' ? GOLD : MAP_GLAZE.doorLip });
+      // Batch 16 step 5zzzza (veteran: "the doors and the map don't say which is which"): the fork's two rooms, by name.
+      const forks = m.packs.filter((p) => p.fork && p.state === 'asleep' && !p.skipped);
+      if (forks.length === 2) for (const p of forks) marks.push({ x: X(p.x), y: Y(p.y) - Math.max(3 * px, 60 * sc) - 9 * px, half: 0, text: p.fork === 'hard' ? 'Hard' : 'Easy', col: p.fork === 'hard' ? GOLD : MAP_GLAZE.doorLip, mid: true });
       ctx.font = `700 ${12 * px}px ${getComputedStyle(this.mapBox).fontFamily || 'sans-serif'}`;
       ctx.textBaseline = 'middle';
       ctx.lineJoin = 'round';
       const placed: { y: number; left: boolean }[] = [];
       for (const k of marks) {
         const tw = ctx.measureText(k.text).width, gap = 5 * px;
+        if (k.mid) {
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = ink; ctx.lineWidth = 3 * px; ctx.strokeText(k.text, k.x, k.y);
+          ctx.fillStyle = k.col; ctx.fillText(k.text, k.x, k.y);
+          continue;
+        }
         // Its own side (you on the left, so you and the guard don't share a line), the other side when a word already
         // sits there at its height (a short map puts the guard just under the door), else the side with room.
         let left = !!k.left;
@@ -783,7 +796,7 @@ export class HallsView {
     const job = this.world.emberJob, carry = !shut && !!job && this.world.carrying(this.world.acting);
     // Batch 16 step 5zzx: a job room's goal that is off screen is pointed at too, with its name on a tag (jobGoal).
     const named = shut || carry ? null : this.jobGoal(f);
-    const goal = shut ?? (carry ? { x: job!.bx, y: job!.by } : named ?? (this.world.phase === 'fight' ? null : arrowGoal(m, f.px, f.py)));
+    const goal = shut ?? (carry ? { x: job!.bx, y: job!.by } : named ?? (this.world.phase === 'fight' || atFork(m, f.px, f.py) ? null : arrowGoal(m, f.px, f.py)));
     // Grates let heroes in, never out (#731, co-op only): shut out of your party's room, the arrow and tag turn green
     // (green is good) and say "Walk in", since the red bars alone read as a wall (phone pass, Hammerdeep Halls, 25 Nov).
     const walkIn = !!shut && this.world.heroes.length > 1;
@@ -829,7 +842,9 @@ export class HallsView {
         return;
       }
     }
-    if (!named && atGoal && at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
+    // Batch 16 step 5zzzy (small phone, 5zzzt panel: the brazier's gold ring lay under the tip and the foe's frame, and no
+    // arrow said so): carrying an ember, the arrow goes only once the brazier can really be seen.
+    if (!named && atGoal && (!carry || this.inSight(f, goal)) && at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
     const me = f.project(f.px, f.py) ?? { x: W / 2, y: H / 2 };
     // Screen direction from your hero to the way point (a point behind the camera still gives the right side).
     let dx: number, dy: number;
@@ -875,23 +890,26 @@ export class HallsView {
     const el = this.guardMark;
     this.guardAt = null;
     if (!g || g.state === 'cleared' || g.skipped) { el.hidden = true; return; }
-    let lead: { x: number; y: number } | null = null;
+    let lead: { x: number; y: number } | null = null, slot = -1;
     if (g.state === 'asleep') {
       // The foe nearest the pack's middle: where the eye goes, and it stays put while the pack sleeps.
       let bd = Infinity;
       for (const q of g.foes) { const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { bd = d; lead = q; } }
     } else {
       let best = -1;
-      for (const e of this.world.enemies) {
+      for (const [i, e] of this.world.enemies.entries()) {
         if (!e.alive || e.pack !== k) continue;
         const score = (e.def.rank === 'normal' ? 0 : 1e6) + e.maxHp;
-        if (score > best) { best = score; lead = e; }
+        if (score > best) { best = score; lead = e; slot = i; }
       }
     }
     const at = lead ? f.project(lead.x, lead.y) : null;
     const W = f.rect.width, H = f.rect.height;
     // Above the foe's head (foes stand ~40-70 px tall on a phone), clear of the top panels; kept off the screen's edges.
-    const y = at ? at.y - 64 : -1;
+    let y = at ? at.y - 64 : -1;
+    // Batch 16 step 5zzzzk (casual, Ashvents: "Wickmother, Firebox" unread behind it): above the foe's own name and bar, not on them (with a gap: it trails a moving camera by a frame).
+    const nm = at ? f.nameBox?.(slot, at) : undefined;
+    if (at && nm && at.x + 18 > nm.l && at.x - 18 < nm.r && y + 14 > nm.t && y - 30 < nm.b) y = nm.t - 18;
     // Never over the top row, the target frame or the buff chips (a foe up there is under them): hide it instead.
     let top = 0;
     for (const sel of ['#hud > .row', '#target', '#buffs']) {
@@ -926,14 +944,14 @@ export class HallsView {
     return { x: s.x, y: s.y, name };
   }
 
-  /** Whether a spot on the floor can be seen: on screen, and not under the action bar the foe frame or a banner. */
+  /** Whether a spot on the floor can be seen: on screen, and not under the action bar, the foe frame, a banner or a chip. */
   private inSight(f: HallsFrame, s: { x: number; y: number }): boolean {
     const at = f.project(s.x, s.y);
     if (!at || at.x < 20 || at.x > f.rect.width - 20 || at.y < 60 || at.y > f.rect.height - 20) return false;
     const x = f.rect.left + at.x, y = f.rect.top + at.y;
-    for (const id of ['actionbar', 'target', 'banner']) {
-      const e = document.getElementById(id), q = e?.getBoundingClientRect();
-      if (!e || !q?.height || (id === 'banner' && !bannerUp(e))) continue;
+    for (const e of [...['actionbar', 'target', 'banner'].map((id) => document.getElementById(id)), ...document.querySelectorAll('#buffs > .buff')]) {
+      const q = e?.getBoundingClientRect();
+      if (!e || !q?.height || (e.id === 'banner' && !bannerUp(e as HTMLElement))) continue;
       // What stands on the spot rises about 30 px above it: all of it has to be clear.
       if (x > q.left && x < q.right && y > q.top && y - 30 < q.bottom) return false;
     }

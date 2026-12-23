@@ -275,3 +275,7 @@ body #bag .bag-foot .primary { min-height: 50px; font: 400 calc(28 * var(--z))/1
   body #sheet[data-hand="item"] .it-pic { width: 44px; height: 44px; }
   body #sheet[data-hand="item"] .it-pic svg { width: 32px; height: 32px; }
 }
+
+/* Batch 16 step 5zzzs: a worn piece's sheet says your gear score on one line. */
+body #sheet[data-hand] .gs-row { font-size: calc(19 * var(--z)); line-height: 1; color: var(--ash4); }
+body #sheet[data-hand] .gs-row .gold { font-size: calc(21 * var(--z)); color: var(--gold3); }

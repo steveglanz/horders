@@ -62,6 +62,7 @@ async function view(b, [w, hgt], large) {
     const a = stats(); q('[data-e="i1516"]').click(); const b = stats();
     return { ...said, ilvl: b.ilvl, dIlvl: b.ilvl - a.ilvl, power: Math.round((b.power - a.power) * 10) / 10 };
   });
+  // Step 5zzzw: the card itself says the level it goes on at (it said only 58 beside a gear score worked out at 85).
   ok(cmp.forge === `Your Forge levels carry over to it: iLvl 58 to ${cmp.ilvl}` && cmp.fits, `${tag}: "${cmp.forge}", and Equip puts it on at iLvl ${cmp.ilvl}`);
   ok(cmp.line.includes(`${cmp.power > 0 ? '+' : ''}${cmp.power.toFixed(1)}% damage`), `${tag}: "${cmp.line}", and Equip gives ${cmp.power}% damage`);
   ok(cmp.dIlvl === 0 && /same/.test(cmp.gear), `${tag}: "${cmp.gear}", and Equip moves the ring's iLvl by ${cmp.dIlvl}`);

@@ -7,6 +7,8 @@ const file = process.argv[2] || 'dist/index.html';
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await page.route('https://*.supabase.co/**', (r) => r.abort());
   await page.goto('file://' + path.resolve(file) + '?seed=3&god=1');
   await page.waitForTimeout(1500);
   const cdp = await page.context().newCDPSession(page);

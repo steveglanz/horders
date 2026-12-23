@@ -347,17 +347,21 @@ export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'w
  * killed a Duskblade most: the visitors joined its escort (11 foes; visitB moves them to B), an escort Lampeye's Searing
  * Look hit for ~200 from behind Lens and Shades while a melee hero can't reach it (escortSkip), and with no room between B
  * and the guard a melee hero walked in at ~50% health (heal 0.6).
+ * `guardHp` (by tier, solo) is the health share of everything in the door guard's room, and `guardHit` one class's share of
+ * the hits there on the tiers `guardHp` lists. Batch 16 step 5zzzzd (23 Dec 2026): at these places' first tiers the last room before
+ * the boss was the softest of the run (12-14 s, about half the casual's rooms cost it under 15% of its health; the
+ * Emberwright, who shoots the pack down on its way in, lost 3-6%). Table: docs/design/fight-danger.md "Step 5zzzzd".
  */
-export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean; escortLast?: number }>> = {
-  glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true },
+export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean; escortLast?: number; guardHp?: Partial<Record<number, number>>; guardHit?: Partial<Record<'emberwright' | 'duskblade' | 'bulwark' | 'lumen' | 'slagbinder', number>> }>> = {
+  glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true, guardHp: { 3: 1.25, 4: 1.5 }, guardHit: { emberwright: 2.5, slagbinder: 1.4 } },
   // F3 the Coldmarrow (21 Dec 2026, probe as F2, t4/10/13): with 1 Spark a hero met the Banked Queen at level 4 and 13 of 180
   // runs died in a room (main 17); a Dimhorn (the place's twist) in the escort killed 4 Lumen/Slagbinder runs at the guard.
   // Glarewell's set minus visitB (its visitors stay in the escort): wins 177/180 (main 160), gate bosses all 73-81 s.
-  coldmarrow: { sparks: 2, heal: 0.6, escortSkip: ['dimhorn'], guardRare: true },
+  coldmarrow: { sparks: 2, heal: 0.6, escortSkip: ['dimhorn'], guardRare: true, guardHp: { 4: 1.5, 5: 1.5 }, guardHit: { emberwright: 2.5 } },
   // F4 the Wrackline (21 Dec 2026, probe as F3, t5/10/13, seeds 1-8): the Coldmarrow's set with no Conchblower (its twist)
   // in the escort. With the visitors (Kettles/Spouts) in the escort, 3 runs died at the guard; visitB put them in B:
   // wins 112/120 (main 109), room deaths 6 (main 11), time to boss 25-90 s shorter.
-  wrackline: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['conchblower'], guardRare: true },
+  wrackline: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['conchblower'], guardRare: true, guardHp: { 5: 1 }, guardHit: { emberwright: 2.5 } },
   // F5 the Hammerdeep (group, 21 Dec 2026; probe as F2 with each lead's party as tools/matrix.ts plays it, t4/6/10, seeds
   // 1-6): it has no trash packs, so B is a full pack. With B a plain opener the party met the Iron Uncle 1-2 drafts short
   // (no Brute chests) and won 28/90 at 1 Spark, 46/90 at 2; `namedB` keeps the tier 4+ named gate on the path (B, as its full map),
@@ -823,6 +827,27 @@ export function inside(m: HallsGeo, x: number, y: number, pad = 0): boolean {
   return roomAt(m, x, y, pad) >= 0 || corridorAt(m, x, y, pad) >= 0;
 }
 
+/**
+ * Batch 16 step 5zzzzk: the floor within `reach` of (x, y) as closed outlines ([x0, y0, x1, y1, ...]: rooms without their islands,
+ * and corridors), all wound the same way, so that filled together (non-zero) they are its union.
+ */
+export function floorNear(m: HallsGeo, x: number, y: number, reach: number): number[][] {
+  const out: number[][] = [];
+  for (const rm of m.rooms) {
+    if (dhypot(rm.x - x, rm.y - y) > rm.r + reach) continue;
+    out.push(rm.edge?.[0] && rm.edge[0].length >= 6 ? rm.edge[0] : Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * Math.PI * 2; return [rm.x + dcos(a) * rm.r, rm.y + dsin(a) * rm.r]; }).flat());
+  }
+  const hw = HALLS.corridor / 2;
+  for (const c of m.corridors) {
+    const e = corridorEnds(m, c), q = segClosest(x, y, e.x1, e.y1, e.x2, e.y2);
+    if (dhypot(x - q.x, y - q.y) > hw + reach) continue;
+    const d = dhypot(e.x2 - e.x1, e.y2 - e.y1) || 1, nx = (-(e.y2 - e.y1) / d) * hw, ny = ((e.x2 - e.x1) / d) * hw;
+    out.push([e.x1 + nx, e.y1 + ny, e.x2 + nx, e.y2 + ny, e.x2 - nx, e.y2 - ny, e.x1 - nx, e.y1 - ny]);
+  }
+  const area = (l: number[]) => { let a = 0; for (let k = 0; k < l.length; k += 2) { const j = (k + 2) % l.length; a += l[k] * l[j + 1] - l[j] * l[k + 1]; } return a; };
+  return out.map((l) => (area(l) >= 0 ? l : l.reduce<number[]>((r, _, k) => (k % 2 ? r : [l[k], l[k + 1], ...r]), [])));
+}
+
 /** Keeps `o` (radius `r`) inside the map: outside every room and corridor, it moves to the nearest point inside one. */
 export function clampHalls(m: HallsGeo, o: { x: number; y: number }, r: number): void {
   if (inside(m, o.x, o.y, r)) return;
@@ -1103,13 +1128,22 @@ function wayPoint(m: HallsGeo, x: number, y: number, tx: number, ty: number, ste
  * this many world units of walking short of where its first room wakes (`lead`), on the walking line from the
  * entrance's middle to the first main-path room, so the first foe is up in about 2-2.5 s (it was 3.9-5.2 s). A map
  * whose first wake is closer than `lead` keeps the entrance's middle. The map itself doesn't change.
+ *
+ * Batch 16 step 5zzzzc: on a map whose first room is a fork (the Kiln run) that spot was inside the hard door's corridor,
+ * past the choice. Such a run starts in the entrance midway between the two doorways, `forkBack` short of their line, so
+ * both signs are ahead of the hero and the doors cost the same walk (the first foe is up in about 6 s).
  */
-export const HALLS_START = { lead: 400 };
+export const HALLS_START = { lead: 400, forkBack: 90 };
 
 /** Batch 16 step 5zw: where a run's party starts on map `m` (see HALLS_START). */
 export function hallsStart(m: HallsMap): { x: number; y: number } {
   const first = mainRooms(m)[1];
   if (first === undefined || first < 0) return { x: 0, y: 0 };
+  const doors = m.packs.filter((p) => p.fork).map((p) => m.corridors.find((c) => c.a === 0 && c.b === p.room));
+  if (doors.length === 2 && doors[0] && doors[1]) {
+    const a = corridorEnds(m, doors[0]), b = corridorEnds(m, doors[1]);
+    return { x: (a.x1 + b.x1) / 2, y: (a.y1 + b.y1) / 2 + HALLS_START.forkBack };
+  }
   const rm = m.rooms[first];
   const goal = m.packs.find((p) => p.room === first) ?? rm;
   const line = hallsWalkLine(m, 0, 0, goal.x, goal.y);

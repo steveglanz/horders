@@ -41,13 +41,17 @@ export const JAR_TEXT: Record<JarResult, { name: string; line: string }> = {
 
 /**
  * The sign over the jar: what it is, how to break it, and the odds. `narrow` (phones; playtest 11 Dec: the one-line
- * odds ran off a 430 px screen) puts two odds on each line.
+ * odds ran off a 430 px screen) puts two odds on each line. `said`: the jar's banner is up and says the first line, so
+ * the sign is the odds alone (batch 16 step 5zzzzp).
  */
-export function jarSign(narrow = false): string {
+export function jarSign(narrow = false, said = false): string {
   const odds = SEALED_JAR.odds.map(([r, p]) => `${JAR_TEXT[r].name} ${Math.round(p * 100)}%`);
   const rows = narrow ? [odds.slice(0, 2), odds.slice(2)].filter((r) => r.length) : [odds];
-  return `Sealed Jar · stand on it to break\n${rows.map((r) => r.join(' · ')).join('\n')}`;
+  return `${said ? '' : 'Sealed Jar · stand on it to break\n'}${rows.map((r) => r.join(' · ')).join('\n')}`;
 }
+
+/** The title of the jar's banner, as it shows. */
+export const JAR_BANNER = 'A Sealed Jar';
 
 /** The result for a roll `x` in [0, 1). */
 export function jarResult(x: number): JarResult {

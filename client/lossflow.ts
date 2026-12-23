@@ -4,12 +4,13 @@
  *
  *  1. The picture is what felled you: the foe (or the boss, or the fire or water) standing over your fallen hero, with
  *     YOU FELL in hand-drawn letters.
- *  2. What felled you in words, and the one tip for next time.
+ *  2. What felled you in words. What to do about it is the player's to work out (docs/design/mystery.md); the last lesson
+ *     line waits behind More.
  *  3. What you kept: the lines client/endbrief.ts chose, then embers, XP and pieces, each with its own pixel icon.
  *  4. One big Delve again, with Back to town, Try tier N (when it is offered) and More about this delve under it.
  *
  * It lies over the end screen like client/winflow.ts does: every button presses the end screen's own, so their rules
- * stay in one place, and More lifts this layer off. It chooses no words of its own beyond "Next time" and the kept
+ * stay in one place, and More lifts this layer off. It chooses no words of its own beyond the kept
  * embers, XP and pieces: Hud.showEnd hands it what the end screen says.
  *
  * The same layer draws the three small end screens (batch 17 step 6c, words in client/endcards.ts): the opening's lost
@@ -38,7 +39,6 @@ export interface LossFlowInput extends LossArt {
   blow?: string;
   /** endbrief.ts's lines, the blow among them, most important first. */
   lines: string[];
-  tip: string;
   embers: number;
   /** "2 pieces, 1 better than yours", or '' with none. */
   pieces: string;
@@ -72,8 +72,8 @@ export interface LossView {
 export interface EndCard extends LossArt {
   title: string;
   view: LossView;
+  /** What the prize does for you, under its kind (a won deep room's best piece). Never fight advice. */
   tip?: string;
-  /** The small word over the tip ("Next time"). */
   tipHead?: string;
   better?: number;
   /** The row that gives way to the Wear button on a phone on its side. */
@@ -215,7 +215,7 @@ class LossFlow {
       <div class="lf-stage"><canvas class="lf-art" width="${ART_W}" height="${FLOOR + UNDER}" aria-hidden="true"></canvas></div>
       <div class="lf-body">
         <p class="lf-head"></p><p class="lf-lead"></p>
-        <p class="lf-tip"><b>Next time</b><span></span></p>
+        <p class="lf-tip"><b></b><span></span></p>
         <div class="lf-kept"></div>
         <p class="lf-voice"></p>
         <button type="button" class="lf-wear" data-sfx="equip" hidden></button>
@@ -252,12 +252,35 @@ class LossFlow {
 
   private wear(): void {
     document.querySelector<HTMLButtonElement>('#rewards .eqUp')?.click();
+    this.worn();
+  }
+
+  private worn(): void {
     const b = this.q<HTMLButtonElement>('.lf-wear');
     b.disabled = true;
     b.textContent = (this.input?.better ?? 1) > 1 ? 'Wearing them now' : 'Wearing it now';
   }
 
+  /** More about this delve lifted this layer: Show less puts it back (reopen). */
+  private lifted = false;
+
+  /** Batch 16 step 5zzzzf: Show less comes back here when More was tapped here, as on the win screen (winflow.ts reopen). */
+  reopen(): boolean {
+    const end = document.getElementById('end');
+    if (!this.lifted || !end || end.hidden || !this.input) return false;
+    this.lifted = false;
+    this.cover(end);
+    this.names();
+    if (!this.q('.lf-wear').hidden && !document.querySelector('#rewards .eqUp:not(:disabled)')) this.worn();
+    this.root.hidden = false;
+    this.fit();
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+    this.q('.lf-more').focus({ preventScroll: true });
+    return true;
+  }
+
   show(input: EndCard): void {
+    this.lifted = false;
     this.input = input;
     setShakeOff(!!input.still);
     const v = input.view, won = !!input.won;
@@ -282,7 +305,7 @@ class LossFlow {
     this.q('.lf-head').textContent = v.head;
     this.q('.lf-lead').textContent = v.lead;
     this.q('.lf-tip').hidden = !input.tip;
-    this.q('.lf-tip b').textContent = input.tipHead ?? 'Next time';
+    this.q('.lf-tip b').textContent = input.tipHead ?? '';
     this.q('.lf-tip span').textContent = input.tip ?? '';
     this.q('.lf-voice').textContent = v.voice ?? '';
     const kept = this.q('.lf-kept');
@@ -304,7 +327,21 @@ class LossFlow {
     this.q('.lf-back').hidden = input.back === false;
     this.q('.lf-more').hidden = input.more === false;
 
-    const end = document.getElementById('end')!;
+    this.cover(document.getElementById('end')!);
+    this.names();
+    this.root.classList.toggle('still', reduced());
+    this.root.hidden = false;
+    this.root.scrollTop = 0;
+    this.t0 = performance.now();
+    this.fit();
+    cancelAnimationFrame(this.raf);
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+    this.root.tabIndex = -1;
+    this.root.focus({ preventScroll: true });
+  }
+
+  /** Lays this layer over the end screen, and keeps up with it. */
+  private cover(end: HTMLElement): void {
     this.watch?.disconnect();
     this.feet?.disconnect();
     end.classList.add('flowing');
@@ -316,16 +353,6 @@ class LossFlow {
     // and a co-op host can change them later: this screen's say the same at all times.
     this.feet = new MutationObserver(() => { this.names(); this.fit(); });
     this.feet.observe(end.querySelector('.end-foot')!, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled'] });
-    this.names();
-    this.root.classList.toggle('still', reduced());
-    this.root.hidden = false;
-    this.root.scrollTop = 0;
-    this.t0 = performance.now();
-    this.fit();
-    cancelAnimationFrame(this.raf);
-    this.raf = requestAnimationFrame((n) => this.frame(n));
-    this.root.tabIndex = -1;
-    this.root.focus({ preventScroll: true });
   }
 
   private names(): void {
@@ -344,6 +371,7 @@ class LossFlow {
 
   /** Lifts this layer off the end screen; `expand` opens that at its whole length (More about this delve). */
   close(expand = false): void {
+    this.lifted = expand && !this.root.hidden;
     if (this.root.hidden) return;
     this.root.hidden = true;
     cancelAnimationFrame(this.raf);
@@ -508,6 +536,11 @@ export function showLossFlow(input: LossFlowInput): void {
 export function showEndCard(card: EndCard): void {
   flow ??= new LossFlow();
   flow.show(card);
+}
+
+/** Show less on the end screen: back to the loss screen More was tapped on (false: it wasn't opened from there). */
+export function reopenLossFlow(): boolean {
+  return flow?.reopen() ?? false;
 }
 
 /** Takes it away (a new result, or the end screen left by any way). */

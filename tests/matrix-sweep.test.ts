@@ -1,6 +1,7 @@
 // Batch 13 step 4: the nightly tier sweep's fail band (tools/matrix.ts sweepMisses), on made-up cells.
 import { describe, expect, it } from 'vitest';
-import { Cell, SWEEP_BAND, sweepMisses, sweepReport } from '../tools/matrix';
+import { existsSync, readFileSync } from 'fs';
+import { CLASSES, Cell, PLACES, SWEEP_BAND, firstTopCells, sweepCells, sweepMisses, sweepReport } from '../tools/matrix';
 
 const cell = (cls: Cell['cls'], tier: number, wins: number, boss: number | null): Cell => ({
   place: 'foundry', tier, cls, seeds: 2, wins,
@@ -28,5 +29,29 @@ describe('nightly tier sweep', () => {
     expect(r).toMatch(/seeds 1-2/);
     expect(r).toMatch(/\| foundry \| 6 \| \*\*120\*\* ▲ \(2\/2\)/);
     expect(r).toMatch(/fail band: 1\n\n- foundry t6 emberwright: boss 120 s/);
+  });
+  // Batch 17 steps 12b and 12d: hero-t13 is level 13-19; a hero climbing in hour two is level 7-10 at tiers 11-14.
+  it('plays tiers 11-14 of the solo places, and the Wrackline gate row, with a hero a player has there', () => {
+    for (const p of ['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'] as const) {
+      const cells = sweepCells([10, 11, 12, 13, 14, 15], [p]);
+      expect(cells.map((c) => c.hero)).toEqual(['hero-t10', 'climb-t11', 'climb-t12', 'climb-t13', 'climb-t14', 'hero-t13']);
+    }
+    expect(PLACES.find((p) => p.place === 'wrackline')!.hero).toBe('climb-t13');
+    for (const cls of CLASSES) for (const t of [11, 12, 13, 14]) {
+      const f = `tools/heroes/matrix/${cls}/climb-t${t}.json`;
+      expect(existsSync(f)).toBe(true);
+      const h = JSON.parse(readFileSync(f, 'utf8'));
+      expect(h.maxTier).toBe(t);
+      expect(h.level).toBeLessThanOrEqual(10);
+    }
+  });
+  // Batch 17 step 12f: FIRST=1 plays a first visit to tier 15 with a hero who has just opened it.
+  it('plays a first visit to tier 15 with climb-t15', () => {
+    expect(firstTopCells().map((c) => [c.place, c.tier, c.hero])).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'].map((p) => [p, 15, 'climb-t15']));
+    for (const cls of CLASSES) {
+      const h = JSON.parse(readFileSync(`tools/heroes/matrix/${cls}/climb-t15.json`, 'utf8'));
+      expect(h.maxTier).toBe(15);
+      expect(h.level).toBeLessThanOrEqual(12);
+    }
   });
 });

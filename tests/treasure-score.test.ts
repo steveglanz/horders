@@ -51,6 +51,12 @@ describe('banned name words (world.md) are gone', () => {
     expect(h.titles).toEqual(['the Kilnstopper', 'Kiln-Opener', 'the Lock-Turner']);
     expect(h.wear!.title).toBe('Slag-Skimmer');
     expect(h.inventory.map((i) => i.name)).toEqual(['Furnace-Kept Greatshield', 'Kilnstopper Mitts', "Stoker's Hood"]);
+    // Batch 18 step 6: the "-proof" deeds, and the older names that led to one, all land on today's titles.
+    const old = { ...newHero(), titles: ['the Lightproof', 'the Winterproof', 'the Ebbproof', 'the Hammerproof', 'the Pressproof', 'the Crawproof', 'Anvilbreaker', 'Crawbreaker'], wear: { title: 'the Ebbproof' } };
+    toTree(old);
+    expect(old.titles).toEqual(['Seldom Seen', 'Still Warm', 'High and Dry', 'Slightly Dented', 'Unstamped', 'Spat Out']);
+    expect(old.wear.title).toBe('High and Dry');
+    for (const v of Object.values(TITLE_RENAMES)) expect(v in TITLE_RENAMES).toBe(false);
     for (const v of [...Object.values(TITLE_RENAMES), ...Object.values(ITEM_WORD_RENAMES)]) expect(v).not.toMatch(banned);
   });
 });

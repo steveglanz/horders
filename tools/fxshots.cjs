@@ -11,6 +11,8 @@ const phone = process.argv[3] === 'phone';
   const run = async (cls, shots) => {
     const ctx = phone ? await browser.newContext({ ...devices['iPhone 13'] }) : await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const page = await ctx.newPage();
+    // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+    await ctx.route('https://*.supabase.co/**', (r) => r.abort());
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript((c) => { localStorage.setItem('horders.fx.cls', c); }, cls);
     await page.goto('file://' + path.resolve('dist/index.html') + '?seed=5&god=1');
