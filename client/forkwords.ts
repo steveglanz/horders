@@ -5,7 +5,7 @@
  * No DOM here, so tests can read it. Words open to Steve's veto (docs/design/first-sight.md "Batch 16 step 5zzzq").
  */
 import type { World } from '../sim/world';
-import { tankHitLine } from './herowords';
+import { guardLit, tankHitLine } from './herowords';
 
 export const FORK_LINES: Record<string, string> = {
   'Twin Vents': 'Split up: someone in each gold vent',
@@ -28,7 +28,8 @@ export class ForkWords {
   /** What her move asks, the first time; '' once said; undefined when this isn't one of her moves. */
   line(w: World, move: string, given = ''): string | undefined {
     if (!(move in FORK_LINES)) return undefined;
-    if (this.said.has(move)) return '';
+    // Batch 16 step 5zzzv: Bellow Slam on you with your guard ready is a button to press now, so it says so each time.
+    if (this.said.has(move) && !(move === 'Bellow Slam' && w.bellowSlamTarget === w.acting && guardLit(w))) return '';
     this.said.add(move);
     return given || FORK_LINES[move] || tankHitLine(w, w.bellowSlamTarget, 'her');
   }

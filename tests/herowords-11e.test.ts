@@ -20,9 +20,9 @@ describe('words for this hero, now', () => {
       for (const full of [true, false]) {
         if (full) ready(w); else { w.player.heat = 0; w.player.cds = w.player.cds.map(() => 9); }
         for (let t = 0; t < w.heroes.length; t++) for (const line of [tankHitLine(w, t, 'him'), tankHitLine(w, t, 'her', true), partyHitLine(w)]) {
-          for (const s of SKILLS) if (line.includes(s)) { expect(mine, `${cls}: ${line}`).toContain(s); expect(full, `${cls}: ${line}`).toBe(true); }
+          for (const s of SKILLS) if (line.includes(s)) { expect(mine, `${cls}: ${line}`).toContain(s); expect(full || line.includes(`ave ${s} for these`), `${cls}: ${line}`).toBe(true); }
           expect(line).not.toMatch(/Tanks:|Healers:|\(bot\)/);
-          expect(line.length, line).toBeLessThanOrEqual(60);
+          expect(line.length, line).toBeLessThanOrEqual(66);
         }
       }
     }
@@ -32,14 +32,14 @@ describe('words for this hero, now', () => {
     ready(w);
     expect(tankHitLine(w, 0, 'him')).toBe("It's on you: Anvil Skin now");
     w.player.cds[2] = 9;
-    expect(tankHitLine(w, 0, 'him')).toBe("It's on you: stay near your healer");
+    expect(tankHitLine(w, 0, 'him')).toBe("It's on you: stay near your healer. Save Anvil Skin for these");
     w.heroData(1).player.hp = 0;
-    expect(tankHitLine(w, 0, 'him')).toBe("It's on you: a huge hit");
+    expect(tankHitLine(w, 0, 'him')).toBe("It's on you: save Anvil Skin for these");
   });
   it('a tank who can take the boss back is told to', () => {
     const w = party('bulwark', ['lumen']);
     Object.defineProperty(w, 'tauntCue', { value: true });
-    expect(tankHitLine(w, 1, 'him')).toMatch(/: take him back$/);
+    expect(tankHitLine(w, 1, 'him')).toMatch(/: (Shield Toss|Charge) takes him back$/);
   });
   it('the healer is told who to heal, the rest keep hitting or cover them', () => {
     const heal = party('lumen', ['bulwark']);

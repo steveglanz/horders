@@ -2,6 +2,8 @@
 // 430x932 and 320x568 with Large text, one class at a time in a bot party: the sim's own cast is started and the line
 // that shows is read off the banner.
 //   call    Anvilfall, Stamp and Ladle Pour on you and on a friend, and the Choir of Iron: names only this hero's skills
+//           (step 5zzzv: with your skills cooling it says which one to keep; Cousin Fork's Bellow Slam too)
+//   loss    felled by each of those blows, the loss screen's front says what to do about it, whole (step 5zzzv)
 //   ebb     the Wrackline's Ebb says the water hurts you
 //   mirror  a Glass Warden's frame says "Returns your hits" whole, and your own hit coming back says so
 //   armor   Dowager Bellows' frame says "Armor", not "Temper", and a tap explains it
@@ -20,7 +22,7 @@ const srv = http.createServer((q, r) => {
   const f = p.startsWith(dist) && fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html');
   r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
 }).listen(0);
-const KINDS = (process.env.KINDS || 'call,ebb,mirror,armor').split(',');
+const KINDS = (process.env.KINDS || 'call,loss,ebb,mirror,armor').split(',');
 const SIZES = (process.env.SIZES || '430x932,320x568').split(',');
 const CLS = (process.env.CLS || 'bulwark,lumen,emberwright,duskblade,slagbinder').split(',');
 const mates = (cls) => ['bulwark', 'lumen', 'emberwright', 'duskblade'].filter((c) => c !== cls).slice(0, 3).map((c) => ({ cls: c, name: `${{ bulwark: 'Bulwark', lumen: 'Lumen', emberwright: 'Emberwright', duskblade: 'Cutwick' }[c]} (bot)` }));
@@ -53,14 +55,15 @@ async function one(b, size) {
   };
   const shot = (n) => page.screenshot({ path: path.join(out, `${size}-${n}.png`) });
   if (KINDS.includes('call')) {
-    for (const cls of CLS) for (const [place, tier, boss, cast, name, field] of [['hammerdeep', 6, 'ondrel', 'anvilfall', 'Anvilfall', 'anvilTarget'], ['pressworks', 10, 'oskel', 'stamp', 'Stamp', 'stampTarget'], ['crucible', 8, 'grandmotherSlag', 'ladlePour', 'Ladle Pour', 'ladleTarget'], ['hammerdeep', 6, 'ondrel', 'choir', 'Choir of Iron', '']]) {
+    for (const cls of CLS) for (const [place, tier, boss, cast, name, field] of [['hammerdeep', 6, 'ondrel', 'anvilfall', 'Anvilfall', 'anvilTarget'], ['pressworks', 10, 'oskel', 'stamp', 'Stamp', 'stampTarget'], ['crucible', 8, 'grandmotherSlag', 'ladlePour', 'Ladle Pour', 'ladleTarget'], ['ashvents', 9, 'ysmeret', 'bellowSlam', 'Bellow Slam', 'bellowTarget'], ['hammerdeep', 6, 'ondrel', 'choir', 'Choir of Iron', '']]) {
       await start({ cls, dungeon: place, tier, route: [boss], fillBots: 3, party: mates(cls) });
       await page.waitForFunction(() => window.__ember.scene().world.bossIndex >= 0, null, { timeout: 30000 });
-      for (const on of field ? [0, 1] : [0]) {
+      // (2: on you with every skill cooling, batch 16 step 5zzzv: the guard to keep for the next one.)
+      for (const on of field ? [0, 1, 2] : [0]) {
         const mine = await page.evaluate(({ cast, name, field, on }) => {
           const w = window.__ember.scene().world, i = w.bossIndex;
-          w.cancelCast(i); w.player.heat = 100; w.player.cds = w.player.cds.map(() => 0); w.player.gcd = 0;
-          if (field) w[field] = on;
+          w.cancelCast(i); w.player.heat = 100; w.player.cds = w.player.cds.map(() => (on === 2 ? 30 : 0)); w.player.gcd = 0; window.__ember.scene().forkWords.said.clear();
+          if (field) w[field] = on % 2;
           // Started inside a step, so its event reaches the page like any other.
           const step = w.step.bind(w);
           w.step = (inp) => { step(inp); w.step = step; w.startCast(i, cast, name, 2.5, false); };
@@ -68,10 +71,30 @@ async function one(b, size) {
         }, { cast, name, field, on });
         const got = await banner(name);
         const named = ['Anvil Skin', 'Cooling Shell', 'Muster', 'Canopy', 'Gather'].filter((s) => got.sub.includes(s));
-        ok(got.title.startsWith(name) && got.sub && !/Tanks:|Healers:/.test(got.sub) && named.every((s) => mine.includes(s)) && !got.cut, `${cls} ${name}${field ? (on ? ' on a friend' : ' on you') : ''}: "${got.sub}"${got.cut ? ' CUT' : ''}`);
+        ok(got.title.startsWith(name) && got.sub && !/Tanks:|Healers:/.test(got.sub) && named.every((s) => mine.includes(s)) && !got.cut, `${cls} ${name}${field ? ['', ' on a friend', ' on you, skills cooling'][on] || (field ? ' on you' : '') : ''}: "${got.sub}"${got.cut ? ' CUT' : ''}`);
         if (cls === 'bulwark' || cls === 'emberwright') await shot(`${cls}-${cast}-${on}`);
         await page.waitForTimeout(300);
       }
+    }
+  }
+  if (KINDS.includes('loss')) {
+    for (const [place, tier, boss, cast, name, field] of [['ashvents', 9, 'ysmeret', 'bellowSlam', 'Bellow Slam', 'bellowTarget'], ['hammerdeep', 6, 'ondrel', 'anvilfall', 'Anvilfall', 'anvilTarget'], ['pressworks', 10, 'oskel', 'stamp', 'Stamp', 'stampTarget'], ['crucible', 8, 'grandmotherSlag', 'ladlePour', 'Ladle Pour', 'ladleTarget']]) {
+      await start({ cls: 'bulwark', dungeon: place, tier, route: [boss], fillBots: 3, party: mates('bulwark'), unlockLevel: 10 });
+      await page.waitForFunction(() => window.__ember.scene().world.bossIndex >= 0, null, { timeout: 30000 });
+      await page.evaluate(({ cast, name, field }) => {
+        const s = window.__ember.scene(), w = s.world, step = w.step.bind(w); let k = 0;
+        w.step = (inp) => {
+          step(inp);
+          if (k++ === 0) { w.invulnerable = false; w.cancelCast(w.bossIndex); w[field] = 0; w.player.tells = 9; w.player.dodges = 2; w.startCast(w.bossIndex, cast, name, 0.5, false); }
+          for (let i = 0; i < w.heroes.length; i++) w.heroData(i).player.hp = Math.min(w.heroData(i).player.hp, i ? 0 : 1);
+        };
+      }, { cast, name, field });
+      const done = await page.waitForFunction(() => window.__ember.scene().world.state === 'ended', null, { timeout: 20000 }).then(() => true, () => false);
+      await page.evaluate(() => { const s = window.__ember.scene(); s.hud.showEnd(s.world, { heroXp: 120, items: [], levelsGained: 0, carriedEmbers: 6 }, window.__ember.hero()); });
+      await page.waitForTimeout(1500);
+      const got = await page.evaluate(() => { const e = document.querySelector('#lossflow .lf-tip span'), r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return { tip: e.textContent, seen: q.height > 0, cut: q.left < -1 || q.right > innerWidth + 1 || q.bottom > innerHeight + 1 }; });
+      ok(done && got.seen && !got.cut && got.tip.startsWith(`You can't dodge ${name}.`) && /Save Anvil Skin/.test(got.tip), `felled by ${name}: "${got.tip}"${got.cut ? ' CUT' : ''}`);
+      await shot(`loss-${cast}`);
     }
   }
   if (KINDS.includes('ebb')) {
