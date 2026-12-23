@@ -2015,7 +2015,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const im = new THREE.InstancedMesh(geo, mat, MAX_HEROES); im.frustumCulled = false; im.renderOrder = 2; im.count = 0; scene.add(im); return im;
   };
   const heroRings = heroFlat(new THREE.RingGeometry(kilnLook ? KILN_RING.heroIn : 0.4, kilnLook ? KILN_RING.heroOut : 0.5, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-  const YOUR_RING = new THREE.Color('#5dff8a').multiplyScalar(1.3), YOUR_DISC = new THREE.Color('#5dff8a');
+  const YOUR_RING = new THREE.Color('#5dff8a').multiplyScalar(kilnLook ? 1.3 : 0.8), YOUR_DISC = new THREE.Color('#5dff8a');
   const heroDiscs = heroFlat(new THREE.CircleGeometry(0.4, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false }));
   // The colours are there before the first draw, so each shader compiles once.
   for (let k = 0; k < MAX_HEROES; k++) { heroRings.setColorAt(k, YOUR_RING); heroDiscs.setColorAt(k, YOUR_DISC); }
@@ -2042,13 +2042,14 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const youMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(youCanvas), depthTest: false, depthWrite: false, transparent: true }));
   youMark.scale.set(YOU_MARK.size, YOU_MARK.size, 1); youMark.renderOrder = 10; youMark.frustumCulled = false; youMark.visible = false; scene.add(youMark);
   // Planted glow (PLANT, plant to shoot, 13 Dec 2026): your ranged hero (SIM.plantClasses) has stood still long enough
-  // that its basic attack is at full power. A soft glow in the class colour with a white-hot core and a bright rim, which
+  // that its basic attack is at full power. A ring of light in the class colour round the feet ring, clear in the middle
+  // (batch 17 step 11o: its white-hot core and wide pale halo washed out the very hero it marked), which
   // pops in (shrinks onto the hero, flaring) the moment the hero plants and then breathes. Additive and with no hatch or
   // dashes, so it never reads as a gold soak circle. One mesh, drawn only while planted in a fight.
   const plantCanvas = (() => {
     const c = mk(128, 128), k = c.getContext('2d')!;
     const g = k.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.3, 'rgba(255,255,255,0.6)'); g.addColorStop(0.44, 'rgba(255,255,255,0.4)');
+g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.9)'); g.addColorStop(0.56, 'rgba(255,255,255,0.7)'); g.addColorStop(0.68, 'rgba(255,255,255,0.18)'); g.addColorStop(0.85, 'rgba(255,255,255,0)');
     g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(0.58, 'rgba(255,255,255,0.9)'); g.addColorStop(0.7, 'rgba(255,255,255,0.3)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     k.fillStyle = g; k.fillRect(0, 0, 128, 128); return c;
   })();
@@ -2594,17 +2595,17 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // completely (23 Nov). Your hero's green one (heroRims) is the same with GOOD.
   /** `back`: a dark line just outside the coloured one, so it holds on pale floors too. */
   const instRimMat = (a: Atlas, tint = BAD, xray = true, back = false) => new THREE.ShaderMaterial({
-    uniforms: { map: { value: a.tex }, opacity: { value: 0.9 }, tint: { value: tint.clone() }, /** How far across (frame uv from the middle) and up the line runs before it stops: past the frame unless set. */ reach: { value: 9 }, top: { value: 9 } },
+    uniforms: { map: { value: a.tex }, opacity: { value: 0.9 }, tint: { value: tint.clone() }, /** The line's colour: 0 dark ink, 1 `tint`. */ lit: { value: 1 }, /** How far across (frame uv from the middle) and up the line runs before it stops: past the frame unless set. */ reach: { value: 9 }, top: { value: 9 } },
     vertexShader: `attribute vec4 iRect; attribute vec4 iK; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
       void main() { vUv = uv; vRect = iRect; vK = iK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; uniform float opacity; uniform float reach; uniform float top; uniform vec3 tint; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
+    fragmentShader: `uniform sampler2D map; uniform float opacity; uniform float reach; uniform float top; uniform vec3 tint; uniform float lit; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
       float A(vec2 u) { if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return 0.0; return texture2D(map, vRect.xy + u * vRect.zw).a; }
       void main() {
         vec2 u = (vUv - vec2(0.5, 0.0)) * vK.xy + vec2(0.5, 0.0);
         vec2 dx = vec2(vK.z * 1.5, 0.0), dy = vec2(0.0, vK.w * 1.5);
         float n = max(max(max(A(u + dx), A(u - dx)), max(A(u + dy), A(u - dy))), max(max(A(u + dx + dy), A(u - dx - dy)), max(A(u + dx - dy), A(u - dx + dy))));
         float e = step(0.5, n) * (1.0 - step(0.5, A(u))) * (1.0 - smoothstep(reach, reach * 1.35, abs(u.x - 0.5))) * step(u.y, top);
-        vec3 col = tint;
+        vec3 col = mix(vec3(0.05, 0.03, 0.03), tint, lit);
         ${back ? `if (n < 0.5) {
           vec2 ex = dx * 1.8, ey = dy * 1.8;
           float o = max(max(max(A(u + ex), A(u - ex)), max(A(u + ey), A(u - ey))), max(max(A(u + (ex + ey) * 0.75), A(u - (ex + ey) * 0.75)), max(A(u + (ex - ey) * 0.75), A(u - (ex - ey) * 0.75))));
@@ -2703,7 +2704,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   heroCasts.frustumCulled = false; heroCasts.count = 0; scene.add(heroCasts);
   // Batch 16 step 5zzf: only your own hero is outlined, and only while other bodies cover its space (heroedge.ts): drawn on
   // top already (SELF_LIFT), it still melted into a boss of its own colours. No depth test, over the foes and smears.
+  // Batch 17 step 11o: the rest of the time the same line is dark ink, so a gold robe parts from the Strongroom's gold and
+  // from any floor's light, whatever the figure looks like. One draw, at most, either way.
   const heroRims = new THREE.InstancedMesh(hrGeo, instRimMat(heroAtlas, GOOD, true, true), MAX_HEROES);
+  (heroRims.material as THREE.ShaderMaterial).uniforms.opacity.value = 0.95;
   heroRims.renderOrder = 8; heroRims.frustumCulled = false; heroRims.count = 0; scene.add(heroRims);
   let nHeroCast = 0, nHeroRim = 0;
   const hbM = new THREE.Matrix4(), padM = new THREE.Matrix4(), rimPose = new THREE.Object3D();
@@ -3949,8 +3953,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       } else outline(f.rim, f.mesh, RIM_GROW * FOE_EDGE, ((f.mesh.material as THREE.MeshStandardMaterial).map?.userData as { pix?: boolean } | undefined)?.pix ? 0.7 : FOE_EDGE);
     }
     const edgeK = heroEdge.step(heroCover, dt);
-    if (edgeK > 0 && meBox) pushHeroRim(heroes[0]);
-    heroRims.count = nHeroRim; (heroRims.material as THREE.ShaderMaterial).uniforms.opacity.value = 0.95 * edgeK;
+    if (meBox) pushHeroRim(heroes[0]);
+    heroRims.count = nHeroRim; (heroRims.material as THREE.ShaderMaterial).uniforms.lit.value = edgeK;
     heroRims.instanceMatrix.needsUpdate = hrRect.needsUpdate = hrK.needsUpdate = true;
     foeBlobs.count = foeRings.count = feetN; foeBlobs.instanceMatrix.needsUpdate = foeRings.instanceMatrix.needsUpdate = true;
     for (let i = fi; i < foes.length; i++) { foes[i].mesh.visible = false; foes[i].rim.visible = false; if (foes[i].shield) foes[i].shield!.visible = false; if (foes[i].anchor) foes[i].anchor!.visible = false; if (foes[i].eye) { foes[i].eye!.g.visible = false; foes[i].eye!.beam.visible = false; } if (foes[i].horn) foes[i].horn!.g.visible = false; if (foes[i].conch) { foes[i].conch!.g.visible = false; foes[i].conch!.ripple.visible = false; } hideExtra(foes[i]); }
@@ -4132,7 +4136,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         ? (me.standT ?? 0) - SIM.plantSettle : -1;
       plantGlow.visible = age >= 0;
       if (age >= 0) {
-        if (plantCls !== cls) { plantCls = cls; plantMat.color.set(RING[cls] ?? '#ffffff').lerp(new THREE.Color('#ffffff'), 0.2).multiplyScalar(2.4); }
+        if (plantCls !== cls) { plantCls = cls; plantMat.color.set(RING[cls] ?? '#ffffff').multiplyScalar(1.3); }
         const pop = Math.max(0, 1 - age / 0.22);
         plantGlow.position.set(cx, FLOOR + 0.012, cz);
         plantGlow.scale.setScalar(1 + 0.9 * pop * pop);
