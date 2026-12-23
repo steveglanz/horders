@@ -10,7 +10,7 @@ import { HALLS_CHEST, corridorEnds, type HallsPack, type JobKind } from '../sim/
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
 import { OMENS } from '../sim/content/omens';
 import { JAR_TEXT, SEALED_JAR, jarSign } from '../sim/content/sealedjar';
-import { AB_NOTES, deniedNote, quenchMissed } from './abnote';
+import { AB_NOTES, deniedNote, missNote, quenchMissed } from './abnote';
 import { coachLine, FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 import { RELICS } from '../sim/content/relics';
 import { CoopSession, SNAP_SECONDS, cleanLooks } from './net/coop';
@@ -1858,7 +1858,7 @@ export class GameScene extends Phaser.Scene {
           if (!this.autopilot || this.queued?.held) this.queued = null;
           this.hud.flashAbility(slot);
           // Batch 16 step 5x (kid: "I wasted Quench twice with nothing to stop, nothing told me"): say so.
-          if (slot === INTERRUPT_SLOT && !this.autopilot && quenchMissed(w, w.events)) this.noteDenied(slot, AB_NOTES.noCast);
+          if (slot === INTERRUPT_SLOT && !this.autopilot && quenchMissed(w, w.events)) this.noteDenied(slot, missNote(w));
         }
         if (rolled && !w.rollReady && (!this.autopilot || this.queued?.held)) this.queued = null;
         this.acc -= TICK;

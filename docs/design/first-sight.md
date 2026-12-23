@@ -605,3 +605,19 @@ Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, 
 | "Stand here 3.0" reads the same on your turn and a friend's | One label for every gold circle | "Your turn! 3.0", larger and gold; "Cutwick's turn 3.0", smaller and pale, also while you are Pressed; "Stay out 3.0" when you are Pressed and nobody could be called. Other gold circles still say "Stand here" |
 | Twice the plate lay under the boss's bar or the party list | The arrow for it came only while nobody stood on it, and in 2D it didn't count the party list or the buttons | While the plate's middle is off screen or behind the boss's bar, party list or buttons, an arrow points at it with the words beside it: gold for you, pale for a friend. The words step clear of those and of the banner. (call) An ally's edge arrow that would print on them is left off |
 | "One hero who is not Pressed stands under the plate", and no plate in view | Not reproduced: in 114 simulated Downstrokes (6 seeds) every call had its plate and a name | The banner is left out if there is no plate |
+
+## Batch 16 step 5zzzl (23 Dec 2026): small things from the 5zzzb panel
+
+Checks: `npm run build && node tools/smallthings5zzzl.cjs <out>` (`KINDS=quench,pink,chip,key,word`, `VIEWS=2d,3d`, `DIST=` split it up; main fails each kind, branch ALL PASS), `node tools/bestfind5zzn.cjs <out>` and `tests/smallthings-5zzzl.test.ts`. Words are open to Steve's veto, and so is the design call marked (call). No number or rule changed.
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| Quench pressed early said "No cast to stop" with Ground Pound on screen (veteran, tier 10 up) | Hard Casts: a cast can't be stopped in its first half second, and that press got the same words as no cast at all | "Too soon: wait for blue" (the cast bar turns blue when it can be stopped). A cast out of reach, or one nobody can stop, still says "No cast to stop" |
+| "step aside on a pink li..." (small phone, 320, Large text, colour-blind colours) | The banner was fitted with the word "red" and only then turned to "pink", which is wider | Banners are fitted with the words they will show |
+| "Phoe... Feather" (small phone, 320, Large text) | The check for cut words measured to the chip's border; the browser cuts at its inner edge | It measures to the inner edge, so the Omen chip gives up its word and the name shows whole |
+| The chest leads with a piece "found on a foe", and its own is "1 from the chest" in small print (casual) | On purpose since 5zzn: three testers had missed a better find | (call) The better find still leads, one voice against three, but the chest's own piece is named first under it: "From the chest: Coat (Rare chest piece)", then the rest counted |
+| "On to Key +15" when your own is +19 (veteran) | The same words for new ground and for climbing after a lower pick | "Back up to Key +15", and "Back to your Key +19" when the climb gets there. "On to" is only for new ground |
+| A player whose best Key is +22 is told what a Key is (veteran) | The line shows once a save, whoever you are | Not to a hero who has won a Key |
+| "A group set: it does nothing solo" on a solo hero's helm (veteran) | The three group sets' first bonus really needs an ally | It says where it works: "Works in a party only: friends or bots." |
+
+Left: the Key sheet's Omens are icons with no names. That waits for the pixel icons (#1575).

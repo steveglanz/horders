@@ -85,6 +85,7 @@ describe('win screen chest (hand-crafted UI step 1)', () => {
     return hero;
   };
 
+  // Batch 16 step 5zzzl: the chest's own piece is named, not only counted.
   it('a better piece found on a foe leads over a chest piece you would not wear, and says where it came from', () => {
     const hero = geared();
     const hood = item('f1', 'head', 'epic', 45, { name: "Cousin Fork's Hood" });
@@ -96,7 +97,7 @@ describe('win screen chest (hand-crafted UI step 1)', () => {
     expect(p.up).toBe('Better than your worn helm: iLvl 40 to 45');
     expect(p.wear).toBe(1);
     expect(p.wearSlot).toBeUndefined();
-    expect(moreLine(p)).toBe('Also in your Bags: 1 from the chest');
+    expect(moreLine(p)).toBe('From the chest: Piece c1 (Rare chest piece)');
   });
 
   it('a find the run put on leads too, with what it replaced, and is never "in your Bags"', () => {
@@ -110,7 +111,7 @@ describe('win screen chest (hand-crafted UI step 1)', () => {
     expect(p.name).toBe('Piece f1');
     expect(p.up).toBe('You are wearing it: iLvl 40 to 45');
     expect(p.wear).toBeUndefined();
-    expect(moreLine(p)).toBe('Also in your Bags: 1 from the chest');
+    expect(moreLine(p)).toBe('From the chest: Piece c1 (Rare helm)');
     const up = (from: number) => chestPick(rewards([ring, cap], { chest, wornInRun: [{ id: 'f1', from }] }), hero).up;
     expect(up(47)).toBe('You are wearing it: stronger stats, iLvl 47 to 45');
     expect(up(45)).toBe('You are wearing it: stronger stats, same iLvl 45');

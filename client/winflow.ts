@@ -298,6 +298,11 @@ export interface ChestPick {
   hp?: string;
   /** Batch 16 step 5zzn: the piece shown was found on a foe, so none of the chest's pieces is "more". */
   found?: boolean;
+  /**
+   * Batch 16 step 5zzzl (5zzzb casual: "I expected the chest to show what was in the chest", under a Treasure from a foe
+   * and "1 from the chest"): when a foe's piece leads, the chest's own best waiting piece by name, "Coat (Rare chest piece)".
+   */
+  chestHeld?: string;
   /** Other pieces this run found, waiting in the Bags (not worn, and not named in `also`). */
   more: number;
   /** Of `more`, the pieces foes dropped during the delve (not from the chest). */
@@ -309,17 +314,21 @@ export interface ChestPick {
   copies?: number;
 }
 
-/** The line under the piece about the rest: "Also in your Bags: 1 more from the chest, 6 found on foes". */
+/**
+ * The line under the piece about the rest: "Also in your Bags: 1 more from the chest, 6 found on foes". Under a foe's
+ * piece the chest's own is named first: "From the chest: Coat (Rare chest piece). Also in your Bags: 6 found on foes".
+ */
 export function moreLine(p: ChestPick): string {
   const foes = p.foes ?? 0;
   const fromChest = p.more - foes;
   const copies = p.copies ?? 0;
   const bits: string[] = [];
-  if (fromChest > 0) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
+  if (fromChest > 0 && !p.chestHeld) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
   const copyLine = copies > 0 ? copies === 1 ? '1 copy of a Treasure you already have' : `${copies} copies of Treasures you already have` : '';
-  if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
-  return `Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
+  const held = p.chestHeld && fromChest > 0 ? `From the chest: ${p.chestHeld}${fromChest > 1 ? ` and ${fromChest - 1} more` : ''}` : '';
+  if (!bits.length) return [held, copyLine ? `Also: ${copyLine}` : ''].filter(Boolean).join('. ');
+  return `${held ? `${held}. ` : ''}Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
 }
 
 /** "is" or "are" for a slot's word (gloves are). */
@@ -360,6 +369,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const others = other && isWorn(other) ? forYou.filter((i) => i.id !== shown).length - 1 : 0;
     const bags = all.filter((i) => i.id !== shown && i.id !== other?.id && !isWorn(i));
     const up = ups.length === 1 ? ups[0].item : undefined;
+    const held = p.found ? bags.filter((i) => inChest.has(i.id)).sort(rarest)[0] : undefined;
     const h = rewards?.wornHp;
     const hpOf = h && hero ? classHp(hero.cls ?? 'emberwright') : 0;
     const lost = h ? `ax health ${Math.round(hpOf + h.from)} to ${Math.round(hpOf + h.to)}` : '';
@@ -368,6 +378,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const by = h && h.by !== shown ? all.find((i) => i.id === h.by)?.name : undefined;
     return {
       ...p, ...(rewards?.keyFx ? { effect: `${keyFxFindLine(rewards.keyFx)}. ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}` } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
+      chestHeld: held ? `${held.name} (${kindOf(held)})` : undefined,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : undefined,
       hp: h && !withOther ? `M${lost}${by ? `: ${by}` : ''}` : undefined,
