@@ -23,6 +23,7 @@ import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
+import { quenchedWord } from './herowords';
 import { BANNER_WAIT, speaker, type Voice, emberLine, hearthLine } from './onemsg';
 import { display } from './settings';
 import { audio } from './audio';
@@ -1678,10 +1679,12 @@ export class Hud {
    * the floating text over the foe is small and gone in a second). A big "Interrupted!" mid-screen with what was
    * stopped, held 1.4 s of game time so it lasts as long as the moment does (and a paused game keeps it up).
    */
-  interruptPop(w: World, castName: string, staggered: boolean): void {
+  interruptPop(w: World, castName: string, by: number, staggered: boolean): void {
+    // Batch 17 step 11n (Strongroom tester: "Quenched!" over their own "No cast to stop"): a friend's names them.
+    // In the big word, as that is all that shows beside a banner (oneMessage).
     const what = castName ? `${castName} stopped` : 'Cast stopped';
     // Batch 16 step 5q: the pop says the banners' verb ("Quench its Ground Pound" -> "Quenched!"), not a third word.
-    this.midPop(w, 'Quenched!', staggered ? `${what}. Staggered: double damage` : what, 1.4, '');
+    this.midPop(w, quenchedWord(w, by), staggered ? `${what}. Staggered: double damage` : what, 1.4, '');
   }
 
   /** A big mid-screen line with a small sub line under it, held `secs` of game time. `tone` '' is the interrupt blue, 'good' green, 'gold' the gold of a choice. */

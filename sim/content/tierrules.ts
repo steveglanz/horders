@@ -21,7 +21,7 @@ export interface TierRuleDef {
 /** In tier order. Tiers 3, 6, 9, 12 and 15 add an Omen instead. */
 export const TIER_RULES: TierRuleDef[] = [
   { id: 'namedHunt', tier: 4, name: 'Named Hunt', text: 'Every delve has a named foe.', tip: 'Read its mark.' },
-  { id: 'earlyBoil', tier: 5, name: 'Early Boil', text: 'Bosses boil over 15 seconds sooner.', tip: 'Save your burst for the boss.' },
+  { id: 'earlyBoil', tier: 5, name: 'Early Boil', text: 'Bosses start hitting harder 15 seconds sooner.', tip: 'Save your burst for the boss.' },
   { id: 'wideCircles', tier: 7, name: 'Wide Circles', text: 'Red circles cast by foes are wider.', tip: 'Step farther out.' },
   { id: 'restlessPacks', tier: 8, name: 'Restless Packs', text: 'Lunging foes lunge more often.', tip: 'Keep your roll ready.' },
   { id: 'hardCasts', tier: 10, name: 'Hard Casts', text: "A foe's cast can't be stopped in its first half second. Its bar turns blue when it can.", tip: 'Stop it a beat later.' },
