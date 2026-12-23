@@ -958,9 +958,10 @@ export function rollLoot(
         base ??= bags([]);
         if (wornScore(trial, slot) > wornScore(base, slot)) return true;
         const cur = base.inventory.find((i) => i.id === base!.equipped[slot]);
-        const was = cur ? itemScore(cur) : 0;
+        const was = cur ? heroScore(base, cur) : 0;
         // Batch 16 step 5zzy: a new ring has to beat the worn one's effect as well, or Equip best would leave it in the bags.
-        return loose && itemScore(asWorn(trial, it)) > was && !losesEffect(trial, asWorn(trial, it));
+        // Batch 16 step 5zzzu: and by the hero's own score, the one Equip best uses.
+        return loose && heroScore(trial, asWorn(trial, it)) > was && !losesEffect(trial, asWorn(trial, it));
       };
       const order = [first, ...[...SLOTS].filter((sl) => sl !== first).sort((a, b) => lv(a) - lv(b))];
       items.push(make(rng, order.find(beats) ?? first));
@@ -1750,14 +1751,17 @@ export function salvage(hero: HeroProfile, itemId: string): number {
 export function salvageAllPlan(hero: HeroProfile): { items: Item[]; embers: number; kept: number } {
   const worn = new Set(Object.values(hero.equipped));
   const wornScore = new Map<string, number>();
-  for (const it of equippedItems(hero)) wornScore.set(it.slot, itemScore(it));
+  const wornOwn = new Map<string, number>();
+  for (const it of equippedItems(hero)) { wornScore.set(it.slot, itemScore(it)); wornOwn.set(it.slot, heroScore(hero, it)); }
   const items: Item[] = [];
   let kept = 0;
   for (const it of hero.inventory) {
     if (worn.has(it.id)) continue;
     const cur = wornScore.get(it.slot);
     const keep = !!it.set || !!it.treasure || it.rarity === 'epic' || it.rarity === 'legendary' || it.rarity === 'mythic' || !!it.mythic || !!it.weaponFx
-      || cur === undefined || itemScore(it) > cur;
+      || cur === undefined || itemScore(it) > cur
+      // Batch 16 step 5zzzu: nor a piece Equip best would put on (crit past 100% left out, the Forge levels carried over).
+      || heroScore(hero, asWorn(hero, it)) > wornOwn.get(it.slot)!;
     if (keep) kept++;
     else items.push(it);
   }
@@ -1766,34 +1770,53 @@ export function salvageAllPlan(hero: HeroProfile): { items: Item[]; embers: numb
 
 /**
  * The end screen's "Equip upgrade" (design, 23 Nov: players who never open Bags left the run's chest item unworn and
- * lost more delves at tiers 3 and 4). Of `items` (a run's loot), the best one per slot that beats what you wear there
- * by the same gear score Bags shows (itemScore), or fills a slot you have empty. Items already worn are skipped, and so
- * is a piece that would cost you a ring effect worth more to this hero (losesEffect).
+ * lost more delves at tiers 3 and 4). Of `items` (a run's loot), the best one per slot that beats what you wear there,
+ * or fills a slot you have empty. Items already worn are skipped, and so is a piece that would cost you a ring effect
+ * worth more to this hero (losesEffect).
+ *
+ * Batch 16 step 5zzzu: scored for this hero (heroScore), so crit past 100% counts for nothing, as when a chest judges a
+ * Treasure's roll. Crit is shared by every slot, so the pieces are picked one at a time, biggest gain first, each judged
+ * beside the ones already picked: two pieces are never both taken for the same missing crit, nor both for shedding the
+ * same spare crit. Every pick raises the whole set's score, so it ends, at a set no single swap betters.
  */
 export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
+  const ids = new Set(items.map((i) => i.id));
+  // Batch L step L2: scored as it would be worn, with the slot's Forge levels carried over.
+  const trial: HeroProfile = { ...wornPreview(hero, items), equipped: { ...hero.equipped } };
+  // What you wear now stays in the running, so a slot can go back to it.
   const worn = new Set(Object.values(hero.equipped));
-  const best = new Map<string, { item: Item; gain: number }>();
-  for (const it of items) {
-    if (worn.has(it.id) || !hero.inventory.some((i) => i.id === it.id)) continue;
-    const curId = hero.equipped[it.slot];
-    const cur = curId ? hero.inventory.find((i) => i.id === curId) : undefined;
-    // Batch L step L2: scored as it would be worn, with the slot's Forge levels carried over.
-    const as = asWorn(hero, it);
-    const gain = itemScore(as) - (cur ? itemScore(cur) : 0);
-    if (gain <= 0 || losesEffect(hero, as)) continue;
-    const had = best.get(it.slot);
-    if (!had || gain > had.gain) best.set(it.slot, { item: it, gain });
+  const pool = trial.inventory.filter((i) => ids.has(i.id) || worn.has(i.id)).map((it) => ({ it, base: itemScore(it) }));
+  const gains = new Map<Slot, number>();
+  for (;;) {
+    const now = new Map<Slot, { room: number; score: number }>();
+    for (const slot of SLOTS) {
+      const cur = trial.inventory.find((i) => i.id === trial.equipped[slot]);
+      const room = critRoomIn(trial, slot);
+      now.set(slot, { room, score: cur ? itemScore(cur) - wastedScore(cur.stats, room) : 0 });
+    }
+    let best: { it: Item; gain: number } | undefined;
+    for (const { it, base } of pool) {
+      if (trial.equipped[it.slot] === it.id) continue;
+      const { room, score } = now.get(it.slot)!;
+      const gain = base - wastedScore(it.stats, room) - score;
+      // The margin keeps rounding from swapping two equal pieces for ever.
+      if (gain > Math.max(1e-6, best?.gain ?? 0) && !losesEffect(trial, it)) best = { it, gain };
+    }
+    if (!best) break;
+    trial.equipped[best.it.slot] = best.it.id;
+    gains.set(best.it.slot, (gains.get(best.it.slot) ?? 0) + best.gain);
   }
-  return [...best.values()];
+  return [...gains].filter(([slot]) => trial.equipped[slot] !== hero.equipped[slot])
+    .map(([slot, gain]) => ({ item: hero.inventory.find((i) => i.id === trial.equipped[slot])!, gain }));
 }
 
 /**
  * The end screen's "Equip upgrade" and its lines (batch 14 fix 7a, 18 Dec 2026). The button prints the gear-score change
- * (fix 5d), and gear score is the average item level of worn pieces, while lootUpgrades picks by itemScore: a lower-level
+ * (fix 5d), and gear score is the average item level of worn pieces, while lootUpgrades picks by heroScore: a lower-level
  * piece with better stats, or one that fills an empty slot below the average, made a win show "Equip upgrade: gear -0.3".
  * This keeps only the pieces of lootUpgrades that raise gear score as well: swaps to a higher item level first (biggest
  * rise first), then empty-slot fills above the average they would join. So the button, the "Equip: gear A to B" line and
- * the folded loot's "N better than yours" all name an upgrade by both numbers. The rest still show in Bags by itemScore.
+ * the folded loot's "N better than yours" all name an upgrade by both numbers. The rest still show in Bags by heroScore.
  */
 export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
   const wornIlvl = (u: { item: Item }): number | undefined => {
@@ -1810,6 +1833,10 @@ export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
   let score = gearScore(trial);
   for (const u of [...swaps, ...fills]) {
     const was = trial.equipped[u.item.slot];
+    // Batch 16 step 5zzzu: with a lower-level piece of lootUpgrades left out, one picked beside it may no longer be better.
+    const cur = trial.inventory.find((i) => i.id === was);
+    const as = trial.inventory.find((i) => i.id === u.item.id)!;
+    if (cur && heroScore(trial, as) <= heroScore(trial, cur)) continue;
     trial.equipped[u.item.slot] = u.item.id;
     const next = gearScore(trial);
     if (next > score) {
@@ -1824,9 +1851,9 @@ export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
 /**
  * Batch 16 step 5zz part 2 (5zv panel: the chest said "The ring you wear is better" while the compare card showed +14.3%
  * damage and the hub said "Better gear to wear"). One gear verdict, used by the chest, the end screen and the hub:
- * - "better" (gearUpgrades): stronger by item score AND it raises gear score. Only these are called better or upgrades,
+ * - "better" (gearUpgrades): stronger by the hero's own score AND it raises gear score. Only these are called better or upgrades,
  *   get the Equip upgrade / Wear it buttons and the hub's "Better gear to wear".
- * - "stronger stats" (this): stronger by item score as worn (the score Bags and Equip best use), but a lower item level,
+ * - "stronger stats" (this): stronger by the hero's own score as worn (heroScore, what Equip best uses), but a lower item level,
  *   so wearing it lowers gear score. Never called better and never "the one you wear is better": the words say both
  *   halves ("Stronger stats than your worn ring, but iLvl 47 to 45").
  * - anything else: the worn piece is better.
@@ -1845,15 +1872,15 @@ export function higherButWeaker(hero: HeroProfile, it: Item): string | undefined
   if (!cur || cur.id === it.id) return undefined;
   const as = asWorn(hero, it);
   if (as.ilvl <= cur.ilvl) return undefined;
-  if (itemScore(as) <= itemScore(cur)) return 'Higher iLvl, weaker stats';
+  if (heroScore(hero, as) <= heroScore(hero, cur)) return 'Higher iLvl, weaker stats';
   return losesEffect(hero, as) ? 'Higher iLvl, but you lose an effect' : undefined;
 }
 
 /**
  * Bags' "Equip best" (Steve, 25 Nov: "an auto equip or equip best button that puts on your highest gear score"): in
- * every slot, wears the bag's highest gear-score piece (itemScore, the score Bags shows and the end screen's Equip
- * upgrade uses) when it beats what is worn there or the slot is empty. Gear score only: it doesn't weigh set bonuses.
- * Returns the pieces put on and the gear score gained.
+ * every slot, wears the bag's strongest piece for this hero (heroScore, which the end screen's Equip upgrade uses too:
+ * crit past 100% counts for nothing) when it beats what is worn there or the slot is empty. It doesn't weigh set bonuses.
+ * Returns the pieces put on and the score gained.
  */
 export function equipBest(hero: HeroProfile): { items: Item[]; gain: number } {
   const ups = lootUpgrades(hero, hero.inventory);
@@ -2060,11 +2087,11 @@ function betterCopy(a: Item, b: Item): boolean {
   return ra > rb || (ra === rb && a.ilvl > b.ilvl);
 }
 
-/** Wears the best bag piece for `slot` (by item score) when nothing is worn there. */
-function fillSlot(bag: Bag, slot: Slot): void {
+/** Wears the best bag piece for `slot` (by the hero's own score) when nothing is worn there. */
+function fillSlot(bag: Bag & Partial<Wearer>, slot: Slot): void {
   if (bag.equipped[slot]) return;
   const worn = new Set(Object.values(bag.equipped));
-  const best = bag.inventory.filter((i) => i.slot === slot && !worn.has(i.id)).sort((x, y) => itemScore(y) - itemScore(x))[0];
+  const best = bag.inventory.filter((i) => i.slot === slot && !worn.has(i.id)).sort((x, y) => heroScore(bag, y) - heroScore(bag, x))[0];
   if (best) bag.equipped[slot] = best.id;
 }
 
@@ -2100,10 +2127,15 @@ type Wearer = Pick<HeroProfile, 'cls' | 'passives' | 'inventory' | 'equipped'>;
 
 /** How many points of crit `it` can add for this hero before every hit crits: 100% less what everything else gives. */
 export function critRoom(hero: Partial<Wearer>, it: Item): number {
+  return critRoomIn(hero, it.slot, it.id);
+}
+
+/** critRoom for any piece in `slot` (`id`: a piece left out of the count wherever it is worn). */
+function critRoomIn(hero: Partial<Wearer>, slot: Slot, id?: string): number {
   let have = 100 * (BASE_CRIT + treeCritOf(hero.cls ?? 'emberwright', hero.passives ?? {}));
-  for (const [slot, id] of Object.entries(hero.equipped ?? {})) {
-    if (slot === it.slot || id === it.id) continue;
-    for (const s of hero.inventory?.find((i) => i.id === id)?.stats ?? []) if (s.stat === 'crit') have += s.value;
+  for (const [sl, wornId] of Object.entries(hero.equipped ?? {})) {
+    if (sl === slot || wornId === id) continue;
+    for (const s of hero.inventory?.find((i) => i.id === wornId)?.stats ?? []) if (s.stat === 'crit') have += s.value;
   }
   return Math.max(0, 100 - have);
 }
@@ -2113,14 +2145,22 @@ function wastedCrit(stats: Item['stats'], room: number): number {
   return Math.max(0, stats.reduce((a, s) => a + (s.stat === 'crit' ? s.value : 0), 0) - room);
 }
 
-/** itemScore for the hero who wears `it`: crit past 100% counts for nothing. What says whether a worn Treasure went up. */
+/** Item score of the crit in `stats` past `room`. */
+function wastedScore(stats: Item['stats'], room: number): number {
+  return wastedCrit(stats, room) * STAT_SCORE.crit;
+}
+
+/**
+ * itemScore for the hero who wears `it`: crit past 100% counts for nothing. What every "is it better" is judged by: Equip
+ * best, the end screen, the chest, the run's own pick-ups, and whether a worn Treasure went up.
+ */
 export function heroScore(hero: Partial<Wearer>, it: Item): number {
-  return itemScore(it) - wastedCrit(it.stats, critRoom(hero, it)) * STAT_SCORE.crit;
+  return itemScore(it) - wastedScore(it.stats, critRoom(hero, it));
 }
 
 /** Item score of the stats alone, with crit past `room` left out. */
 function statScore(stats: Item['stats'], room: number): number {
-  return stats.reduce((a, s) => a + s.value * STAT_SCORE[s.stat], 0) - wastedCrit(stats, room) * STAT_SCORE.crit;
+  return stats.reduce((a, s) => a + s.value * STAT_SCORE[s.stat], 0) - wastedScore(stats, room);
 }
 
 /** What changes between two rolls for a hero with `room` for crit (crit that does nothing is not a change). */
@@ -2347,7 +2387,7 @@ export function effectScore(hero: HeroProfile, it: Item): number {
 
 /**
  * Whether wearing `it` would cost this hero a ring effect worth more than what it brings: it only scores higher
- * (itemScore) because every effect counts as the same EFFECT_SCORE there, and with each counted by what it does for this
+ * (heroScore) because every effect counts as the same EFFECT_SCORE there, and with each counted by what it does for this
  * hero (effectScore) the worn ring is ahead. Such a piece is never an upgrade: not for Equip best, the end screen, the
  * chest's verdict or a Key's aimed piece. The player can still put it on by hand; the compare line names the loss.
  *
@@ -2357,7 +2397,7 @@ export function effectScore(hero: HeroProfile, it: Item): number {
 export function losesEffect(hero: HeroProfile, it: Item): boolean {
   const cur = equippedItems(hero).find((i) => i.slot === it.slot);
   if (!cur?.ringFx || cur.id === it.id) return false;
-  const byUse = (x: Item) => itemScore(x) + (x.ringFx ? effectScore(hero, x) - EFFECT_SCORE : 0);
+  const byUse = (x: Item) => heroScore(hero, x) + (x.ringFx ? effectScore(hero, x) - EFFECT_SCORE : 0);
   return byUse(it) <= byUse(cur);
 }
 
