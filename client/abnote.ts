@@ -58,13 +58,18 @@ export function missNote(w: World): string {
   return early ? AB_NOTES.tooSoon : AB_NOTES.noCast;
 }
 
+/** A press of Quench would fire now. */
+export function quenchReady(w: World): boolean {
+  return (w.player.cds[INTERRUPT_SLOT] ?? 0) <= AB_NOTE_WAIT && w.player.heat >= w.abilityCost(INTERRUPT_SLOT);
+}
+
 /**
  * Batch 16 step 5zzzs (5zzzm casual: "tap Shield Toss!" with 10 s left on it): the foe frame's cast line for a cast your
  * Quench can stop. It asks for the button only when a press would fire; else it says what the button waits on.
  */
 export function castLine(w: World, castName: string, touch: boolean): string {
   const a = w.abilities[INTERRUPT_SLOT], cd = w.player.cds[INTERRUPT_SLOT] ?? 0, cost = w.abilityCost(INTERRUPT_SLOT);
+  if (quenchReady(w)) return `${castName} · ${touch ? `tap ${a.name}!` : `press F to ${a.name}!`}`;
   if (cd > AB_NOTE_WAIT) return `${castName} · ${a.name} in ${Math.ceil(cd)} s`;
-  if (w.player.heat < cost) return `${castName} · ${a.name} needs ${cost} ${w.classDef.resource}`;
-  return `${castName} · ${touch ? `tap ${a.name}!` : `press F to ${a.name}!`}`;
+  return `${castName} · ${a.name} needs ${cost} ${w.classDef.resource}`;
 }
