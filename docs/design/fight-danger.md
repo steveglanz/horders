@@ -1053,3 +1053,75 @@ with no skills, only dodging and kicking, won 15 of 20: at a Key this far under 
 Limits: other classes at Kiln tier 11 (hero-t13 saves, 20 seeds, `fight` / casual): Bulwark 16 / 15, Lumen 16 / 19,
 Cutwick 13 / 15, **Slagbinder 10 / 18**, so don't read a Slagbinder tester's losses as the game's fault without a check. Raid mechanics (the Decree, the
 Ebb's rafts, the Glare's shade) have no order; step there by `move` or `stay:x,y`. Party runs were only smoke-tested.
+
+## Step 5zzzx built: a bot that starts a pick-up finishes it (23 Dec 2026)
+
+The 5zzzt casual lay down 12 s at Cousin Fork while the bar said "Cutwick in 5 s". Measured with the new `tools/revivewait.ts` (casual-bulwark-l10, Fill Ashvents t9, `PLAYER=casual`): bots did come, but kept leaving before the 4 s were done, and leaving starts a pick-up over from nothing.
+
+| Seeds 1-80 | Before | After |
+|---|---|---|
+| Your downs that ended in a pick-up | 11 of 23 | 23 of 26 |
+| Your longest wait for a pick-up | 16.1 s | 8.2 s |
+| Pick-ups started and lost, all heroes | 123 | 9 |
+| Fights won | 71 of 80 | 76 of 80 |
+
+Before #1621 it was worse (seeds 1-40: 0 of 27 of your downs ended in a pick-up, 17 of 40 won), so #1621 did not cause it.
+
+**Why they left, before (pick-ups lost):**
+- A red mark near the body, 46. The bot read every mark as a full circle, so a cone pointing away counted.
+- Another hero lower in the list went down, 31.
+- A hurt bot walked off to a light mote and came back, over and over, 19. This is the likeliest match for what the casual saw; that run was not replayed.
+- The bot itself fell, 14. The Duskblade's own dash (Shadowstep or Sidestep), 11. Other, 2.
+
+**Now (`rescuers` and `rescue`, sim/bot.ts):** a bot on a body finishes that pick-up first, another free bot goes to the next body, marks count by their real shape, the rescuer holds on from the clear edge of the circle if there is one, and it neither dashes nor goes for a mote. The rules for a pick-up (4 s at a boss, 3 a fight, starting over when left) are the same.
+
+**On the screen while you are down:** with nobody on the way the bar says why ("Down · red mark on you", "Down · you're next"). Warnings are not shown, phase banners keep only their title, and Cousin Fork's once-a-fight answers wait until you are up. Words open to Steve's veto.
+
+**Other group bosses**, seeds 1-12, pick-ups lost before and after: Crucible t10 35 to 2, Strongroom t10 26 to 4, Flue t12 76 to 33, Smeltery t11 21 to 11, Pressworks t11 14 to 3; hardly anyone falls at Hammerdeep t6. Wins the same, but Flue 4 to 7 of 12 (few seeds). The Flue still loses the most: its own moves (the Summons, the Decree) come before a pick-up. The gate passes for all seven group places with no baseline change, and a player who stands still at Cousin Fork wins as often as before (12 of 16).
+
+## Step 5zzzzd built (batch 16, 23 Dec 2026): the rooms that asked nothing
+
+The 5zzzzb testers named four soft fights. One delve a tester proves little, so `tools/roomfeel.ts` now sorts rooms by their
+place on the walk (`ROOMS=1`, or `ROOMS=2` by fight too, `OUT=x.json`) and was run over many seeds: PLAYER=casual, client
+Omens and Heat, week 2972, five classes on the matrix heroes (hero-t3 at tier 3, else hero-t4).
+
+**What the testers named, over many seeds (main f7696c4):**
+
+| Fight | What the casual pays | Verdict |
+|---|---|---|
+| Ashvents t9, room 1 (their Bulwark, 24 seeds) | median 67% of its health lost, healed along the way; every one of 24 runs lost over 20% | Not soft. Tester 1 lost 112 of 379 (30%) by the action log; the healer kept the bar full |
+| Coldmarrow t4, door guard's room | 12 s, 13%; the Emberwright 5% | **Soft** |
+| The Banked Queen t4, standing still 4 s | free in half of all 4 s windows, for a still or a moving Emberwright; so is the Kiln Mother t3 (60%). Over the fight a still player loses a median 59% | Not soft. 4 s is too short a test |
+| Kiln Key +19, room 2 | not measured: Keys +10 to +25 are step 5zzzz's | Left |
+
+**Where else.** The last room before the boss was the softest of the run at Coldmarrow t4-5 and Glarewell t3-4, though it should
+be the harder of the two, and at Wrackline t5 for the Emberwright alone. The Kiln t3 (51%) and Foundry t4 (61%) door guards
+bite. From tier 7 every room measured costs a median 38% or more.
+
+**Why:** the room's foes died in 12-13 s, under pillar 3's 15-30 s, and a ranged hero shot most of them on the way in.
+
+**Design call (Steve may veto).** On those tiers, solo only, everything in the door guard's room has more health
+(`TWO_FIGHT_TUNE.guardHp`: x1.5, Glarewell t3 x1.25, Wrackline t5 unchanged), and hits there are harder for the classes that
+paid least (`guardHit`: Emberwright x2.5 at all three places, Slagbinder x1.4 at the Glarewell). No other room, tier or boss changes.
+
+**After**, casual, seeds 1-32, five classes (the size was picked on seeds 1-16; Glarewell's last trim used all 32):
+
+| Door guard's room | length | health lost, median | rooms costing under 15% | wins of 160 |
+|---|---|---|---|---|
+| Coldmarrow t4 | 12 -> 18 s | 13 -> 30% | 52 -> 23% | 147 -> 138 |
+| Coldmarrow t5 | 13 -> 17 s | 11 -> 24% | 58 -> 32% | 145 -> 147 |
+| Glarewell t3 | 13 -> 16 s | 18 -> 34% | 41 -> 34% | 125 -> 126 |
+| Glarewell t4 | 12 -> 19 s | 18 -> 34% | 48 -> 31% | 113 -> 118 |
+| Wrackline t5 | 16 s, same | 35 -> 37% | 28 -> 20% | 110 -> 109 |
+
+The Emberwright pays 14-40% there, was 4-16%. Wins in all: 640 -> 638 of 800. Tried and dropped: health x2 (Glarewell t4 57 -> 53 of 80
+wins), and hits x2 on the Slagbinder at the Coldmarrow (it fell in 6 of 16 rooms).
+
+**Average bot**, seeds 1-8: 196 of 200 wins before, 198 after.
+
+**Still true:** a player who dodges well still finds the room light (the average bot loses 1-6% there, was 0%, outside the
+Wrackline). Between a fifth and a third of a casual's runs there still get a cheap one. The first room at the Coldmarrow t4-5 is
+uneven too (a median 10-16%) and was left: Coldmarrow t4 already lost wins to this change. The casual is a model, not a person.
+
+**Gate:** passes on main's baseline at the five solo places, the Hammerdeep and the Ashvents; none of its cells is on a changed tier.
+Check: tests/guard-room-5zzzzd.test.ts. Data: project files horders/design/batch16-step5zzzzd/.

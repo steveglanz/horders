@@ -4,15 +4,15 @@ import { ART_W, IPAL, LETTERS, wordWidth } from '../client/winflow';
 
 const input = (more: Partial<LossFlowInput> = {}): LossFlowInput => ({
   title: 'You fell', sub: 'You fell in fight 2 of 3.', blow: 'Felled by Hound, a charging foe', lines: ['Felled by Hound, a charging foe'],
-  tip: '', embers: 0, pieces: '', better: 0, ...more,
+  embers: 0, pieces: '', better: 0, ...more,
 });
 
 describe('loss screen (batch 17 step 4)', () => {
   it('leads with what felled you, and says every other line once', () => {
-    const v = lossView(input({ lines: ['Felled by Hound, a charging foe', 'Fell at 5:10 · Key -1 to +4', 'Your closest try here yet', 'Kept 6 embers for the Forge'], embers: 6, pieces: '2 pieces, none better' }));
+    const v = lossView(input({ lines: ['Felled by Hound, a charging foe', 'Fell at 5:10. Key down 1 to +4', 'Your closest try here yet', 'Kept 6 embers for the Forge'], embers: 6, pieces: '2 pieces, none better' }));
     expect(v.lead).toBe('Felled by Hound, a charging foe');
     expect(v.head).toBe('You fell in fight 2 of 3.');
-    expect(v.rows.map((r) => r.text)).toEqual(['Fell at 5:10 · Key -1 to +4', 'Your closest try here yet', 'Kept 6 embers for the Forge', '2 pieces, none better']);
+    expect(v.rows.map((r) => r.text)).toEqual(['Fell at 5:10. Key down 1 to +4', 'Your closest try here yet', 'Kept 6 embers for the Forge', '2 pieces, none better']);
     // On a short phone the lines past two give way, as before, but never the embers a loss keeps.
     expect(v.rows.map((r) => !!r.spare)).toEqual([false, true, false, false]);
   });
@@ -41,7 +41,7 @@ describe('loss screen (batch 17 step 4)', () => {
       expect(rows, name).toHaveLength(12);
       for (const r of rows) { expect(r.length, `${name} "${r}"`).toBe(10); for (const ch of r) expect(ch === '.' || ch in IPAL, `${name} ${ch}`).toBe(true); }
     }
-    for (const l of ['Fell at 5:10 · Key -1 to +4', 'Level 5! New skill: Blink', 'Grit: next try here, 5% stronger', 'Your share: 57% of the damage', 'No loot this time', 'Deed done: X', '+40 embers: extra X']) expect(LOSS_ICONS[lineIcon(l)], l).toBeDefined();
+    for (const l of ['Fell at 5:10. Key down 1 to +4', 'Level 5! New skill: Blink', 'Grit: next try here, 5% stronger', 'Your share: 57% of the damage', 'No loot this time', 'Deed done: X', '+40 embers: extra X']) expect(LOSS_ICONS[lineIcon(l)], l).toBeDefined();
     expect(lineIcon('No loot this time')).toBe('piece');
   });
 });

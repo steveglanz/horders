@@ -67,6 +67,88 @@ const stone = (p: THREE.BufferGeometry): THREE.BufferGeometry => { (p.attributes
 /** Marks a part as timber (2): the Hammerdeep's oak, where its prop material carries a wood texture (stoneMasked). */
 const wood = (p: THREE.BufferGeometry): THREE.BufferGeometry => { (p.attributes.stone.array as Float32Array).fill(2); return p; };
 
+/** The forge bellows' plan: half its width at `u` (0 = the round back, 1 = the neck the nozzle leaves). A pear. */
+const BELLOWS_W: readonly [number, number][] = [[0, 0.16], [0.05, 0.29], [0.14, 0.4], [0.28, 0.45], [0.45, 0.41], [0.62, 0.31], [0.8, 0.19], [1, 0.1]];
+const BELLOWS_BACK = -0.52, BELLOWS_LONG = 0.92;
+/** How high its lower board's top is, and the wedge the leather fills: tall at the back, nearly shut at the neck. */
+const BELLOWS_LOW = 0.24;
+const bellowsGape = (u: number): number => 0.4 - 0.31 * u;
+
+/** A closed ring round the bellows' plan, `k` times as wide, at the height `y(u)`: x, y, z for each corner. */
+const bellowsRing = (k: number, y: (u: number) => number): [number, number, number][] => {
+  const side = (sx: number) => BELLOWS_W.map(([u, w]): [number, number, number] => [sx * w * k, y(u), BELLOWS_BACK + BELLOWS_LONG * (0.5 + (u - 0.5) * (1 + (k - 1) * 0.6))]);
+  return [...side(1), ...side(-1).reverse()];
+};
+
+/** A stack of those rings skinned with flat faces, closed top and bottom; `out` turns the faces inside out. */
+const bellowsSkin = (rings: [number, number, number][][], color: string, out = false): THREE.BufferGeometry => {
+  const pos: number[] = [], n = rings[0].length;
+  const tri = (a: number[], b: number[], c: number[]) => { if (out) pos.push(...a, ...c, ...b); else pos.push(...a, ...b, ...c); };
+  for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < n; i++) {
+    const a = rings[j][i], b = rings[j][(i + 1) % n], c = rings[j + 1][(i + 1) % n], d = rings[j + 1][i];
+    tri(a, c, b); tri(a, d, c);
+  }
+  // The plan is the same left and right, so each end is a strip across it (the ring runs up one side and back the other).
+  const lo = rings[0], hi = rings[rings.length - 1];
+  for (let i = 0; i + 1 < n / 2; i++) {
+    const p = i, q = i + 1, r = n - 1 - i, s = n - 2 - i;
+    tri(hi[p], hi[r], hi[s]); tri(hi[p], hi[s], hi[q]);
+    tri(lo[p], lo[s], lo[r]); tri(lo[p], lo[q], lo[s]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return part(g, color, 0, 0, 0);
+};
+
+/**
+ * A forge bellows, nozzle to +z: two pear-shaped oak boards, the top one lifted at the back, folded leather between them,
+ * brass studs, an iron nozzle and a pull handle, on a low timber stand (batch 16 step 5zzzzi: it was five plain blocks,
+ * and two testers took the Kiln Mother's for an unfinished box). One merged geometry, so it costs no more draws.
+ */
+function bellowsParts(): THREE.BufferGeometry[] {
+  const box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(0.5, 6, 4);
+  const low = () => BELLOWS_LOW, top = (u: number) => BELLOWS_LOW + bellowsGape(u);
+  const out: THREE.BufferGeometry[] = [];
+  // The stand: two sleepers and four short legs.
+  for (const x of [-0.27, 0.27]) {
+    out.push(part(box, '#3a2417', x, 0.03, -0.08, 0.1, 0.06, 0.74));
+    for (const z of [-0.32, 0.12]) out.push(part(box, '#4a2e1c', x * 0.9, 0.11, z, 0.08, 0.14, 0.08));
+  }
+  // The boards.
+  out.push(bellowsSkin([bellowsRing(1.04, () => BELLOWS_LOW - 0.07), bellowsRing(1.04, low)], '#7a4a28'));
+  out.push(bellowsSkin([bellowsRing(1.04, top), bellowsRing(1.04, (u) => top(u) + 0.07)], '#8a5630'));
+  // The leather: three folds, each a light ridge between two dark creases.
+  const FOLDS = 3, at = (k: number) => (u: number) => BELLOWS_LOW + bellowsGape(u) * k;
+  for (let f = 0; f < FOLDS; f++) {
+    const a = f / FOLDS, m = (f + 0.5) / FOLDS, b = (f + 1) / FOLDS;
+    out.push(bellowsSkin([bellowsRing(0.8, at(a)), bellowsRing(0.99, at(m))], '#7e3a20'));
+    out.push(bellowsSkin([bellowsRing(0.99, at(m)), bellowsRing(0.8, at(b))], '#b4683a'));
+  }
+  // Brass studs round the top board's edge, and an iron strap across it.
+  for (const [u, w] of BELLOWS_W.slice(1, 7)) for (const sx of [-1, 1]) out.push(part(ball, '#e0a94a', sx * w * 0.88, top(u) + 0.075, BELLOWS_BACK + BELLOWS_LONG * u, 0.06, 0.05, 0.06));
+  const strap = part(box, '#2e2a2a', 0, 0, 0, 0.8, 0.03, 0.07);
+  strap.rotateX(Math.atan(0.31 / BELLOWS_LONG)); strap.translate(0, top(0.3) + 0.085, BELLOWS_BACK + BELLOWS_LONG * 0.3);
+  out.push(strap);
+  // The nozzle: an iron collar and a long tapering snout.
+  const snout = new THREE.CylinderGeometry(0.055, 0.12, 0.34, 8); snout.rotateX(Math.PI / 2);
+  out.push(part(snout, '#3c3838', 0, BELLOWS_LOW + 0.02, 0.56));
+  const collar = new THREE.CylinderGeometry(0.14, 0.14, 0.08, 8); collar.rotateX(Math.PI / 2);
+  out.push(part(collar, '#5a5250', 0, BELLOWS_LOW + 0.02, 0.4));
+  // The pull handle: an arm off the back of the top board, with a crossbar.
+  const arm = part(box, '#5a3620', 0, 0, 0, 0.09, 0.07, 0.36);
+  arm.rotateX(0.5); arm.translate(0, top(0) + 0.14, BELLOWS_BACK - 0.08);
+  out.push(arm, part(box, '#6e4426', 0, top(0) + 0.24, BELLOWS_BACK - 0.23, 0.36, 0.08, 0.08));
+  return out;
+}
+
+/** The fight's bellows also wears a dark line: a shell a little bigger than it, inside out, so only its rim shows. */
+export function fightBellows(): THREE.BufferGeometry {
+  const rim = 1.13, ink = '#0a0504';
+  const shell = bellowsSkin([bellowsRing(rim, () => BELLOWS_LOW - 0.11), bellowsRing(rim, (u) => BELLOWS_LOW + bellowsGape(u) + 0.12)], ink, true);
+  return mergeGeometries([themeProp('bellows'), shell])!;
+}
+
 /**
  * Each theme's prop as one geometry with vertex colours, standing on y = 0 with its back to -z (the wall), in 3D units.
  * Only the shrine's candle flames are near-white; nothing else glows, since on the map glow and red mean danger.
@@ -81,12 +163,7 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     parts.push(part(ball, '#988c82', 0.4, 0.18, 0.12, 0.46, 0.38, 0.42));
     parts.push(part(ball, '#b0a498', -0.1, 0.56, -0.02, 0.42, 0.34, 0.38));
   } else if (id === 'bellows') {
-    // Leather bellows: two boards and the leather between (this part breathes), an iron nozzle and a handle.
-    parts.push(part(box, '#5a3424', 0, 0.08, 0, 0.9, 0.06, 0.62));
-    parts.push(part(box, '#a8683e', 0, 0.26, 0, 0.84, 0.3, 0.56));
-    parts.push(part(box, '#5a3424', 0, 0.44, 0, 0.9, 0.06, 0.62));
-    parts.push(part(box, '#2e2624', 0, 0.26, 0.42, 0.14, 0.14, 0.3));
-    parts.push(part(box, '#3a2a22', 0, 0.62, -0.28, 0.08, 0.36, 0.08));
+    parts.push(...bellowsParts());
   } else if (id === 'slag') {
     // A slag heap with a lighter, cooled crust on top, and a smaller one beside it (no glow: on the map, glow means lava).
     parts.push(part(cone, '#4a302a', 0, 0.28, 0, 0.9, 0.56, 0.9));

@@ -31,10 +31,10 @@ describe('Key loss the floor holds', () => {
   });
   it('the loss line says it stays, and why', () => {
     const l = keyParLine(9, 65, 65, false, 225, 68);
-    expect(l.short).toBe('Fell at 0:09 · Key stays +65');
+    expect(l.short).toBe('Fell at 0:09. Key stays +65');
     expect(l.full).toContain(`within ${KEYS.floorGap} of your best, +68`);
-    // A loss the floor doesn't hold still reads "Key -1".
-    expect(keyParLine(9, 40, 39, false, 225).short).toBe('Fell at 0:09 · Key -1 to +39');
+    // A loss the floor doesn't hold still reads "Key down 1".
+    expect(keyParLine(9, 40, 39, false, 225).short).toBe('Fell at 0:09. Key down 1 to +39');
   });
   it('the Key sheet knows a loss here keeps the Key (keyLossHeld)', () => {
     expect(keyLossHeld(hero(), 'kiln', 65)).toBe(true);

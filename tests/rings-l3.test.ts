@@ -80,7 +80,7 @@ describe('rings (batch L step L3)', () => {
     const held = { ...makeItem(new Rng(1), 'i1', 'ring', 'mythic', 40, 'lumen', 'kiln', TREASURES.tastersRing), rank: 3 };
     let hit = 0;
     for (let k = 2; k < 80; k++) {
-      const r = betterRoll(makeItem(new Rng(k), `i${k}`, 'ring', 'mythic', 40, 'lumen', 'kiln', TREASURES.tastersRing), held);
+      const r = betterRoll(makeItem(new Rng(k), `i${k}`, 'ring', 'mythic', 40, 'lumen', 'kiln', TREASURES.tastersRing), held, {});
       if (!r) continue;
       hit++;
       expect(r.stats[0].value).toBe(held.stats[0].value);

@@ -65,7 +65,7 @@ describe('KILNTRASH: Kiln opener packs as trash', () => {
     }
   });
 
-  it('every clear on the trash map gives one level, trash or not (design, 25 Nov: the XP step was dropped)', () => {
+  it('every clear on the trash map gives one level, trash or not (design, 25 Nov: the XP step was dropped); the door guard\'s comes at the entrance (batch 16 step 5zzzr)', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const w = kiln(seed, true);
       const m = w.halls!;
@@ -73,7 +73,7 @@ describe('KILNTRASH: Kiln opener packs as trash', () => {
       for (const k of (['C', 'F', 'E'] as const).map((r) => m.packs.findIndex((p) => p.role === r))) {
         const before = w.player.level;
         (w as unknown as Q).hallsClear(k);
-        expect(w.player.level - before, `seed ${seed} ${m.packs[k].role}`).toBe(1);
+        expect(w.player.level - before, `seed ${seed} ${m.packs[k].role}`).toBe(m.packs[k].guard ? 0 : 1);
       }
       expect(w.player.level).toBe(1 + KILN_RUN.startSparks + 3);
     }

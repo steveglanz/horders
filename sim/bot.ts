@@ -445,40 +445,74 @@ export function botGate(w: World): number {
  */
 export const BOT_PARTY = { revive: true, huddle: false };
 
+/** Batch 16 step 5zzzx, rescuers: a mark on the body counts once it lands within `lead` s. */
+const BOT_RESCUE = { lead: 0.8 };
+/** Each class's own buttons that move the hero (ability options aside): a rescuer doesn't press them. */
+const RESCUE_DASH: Partial<Record<ClassId, number[]>> = { duskblade: [0, 1], bulwark: [1], emberwright: [1], lumen: [1] };
+
 /**
- * Co-op: the downed ally this hero should go and pick up, or null. The rescuer is the living hero
- * closest to the first downed ally, leaving out the one the boss is on (unless nobody else is up), and a bot
- * when the party has fill bots (rescuerOf).
- * Nobody rescues into a telegraph that is about to land on the body.
+ * Who picks up whom right now: for each hero the downed ally they should go to, or -1.
+ * - A hero already standing on a downed ally finishes that pick-up first (leaving starts it over from nothing), even if
+ *   the boss turns to them or somebody else falls.
+ * - Then, first downed first, the nearest free living hero goes. The one the boss is on is left out (unless nobody else
+ *   is up), and with Fill with bots a bot goes, never waiting on the real hero(es) to walk over.
  */
-function rescue(w: World): { dx: number; dy: number; d: number } | null {
-  if (!BOT_PARTY.revive || w.heroes.length < 2 || w.revivesLeft <= 0) return null;
+function rescuers(w: World): number[] {
   const n = w.heroes.length;
+  const goes = w.heroes.map(() => -1);
+  const at = w.heroes.map((_, k) => w.hero(k).player);
+  const up: number[] = [];
+  for (let j = 0; j < n; j++) if (at[j].hp > 0) up.push(j);
+  const pool0 = up.length > 1 ? up.filter((j) => j !== w.bossTarget) : up;
+  const isBot = (j: number) => j >= n - w.fillBots;
+  const bots = w.fillBots ? pool0.filter(isBot) : [];
+  const pool = bots.length ? bots : pool0;
+  const far = (j: number, k: number) => dhypot(at[j].x - at[k].x, at[j].y - at[k].y);
+  const nearest = (from: number[], k: number) => {
+    let best = -1, bestD = Infinity;
+    for (const j of from) if (goes[j] < 0 && far(j, k) < bestD) { bestD = far(j, k); best = j; }
+    return { best, d: bestD };
+  };
+  const held = new Set<number>();
   for (let k = 0; k < n; k++) {
-    const down = w.hero(k).player;
-    if (down.hp > 0) continue;
-    if (w.telegraphs.some((t) => t.alive && t.kind !== 'soak' && t.t > t.dur - 0.8 && sq(t.x - down.x) + sq(t.y - down.y) < sq(t.r + 20))) continue;
-    const up: number[] = [];
-    for (let j = 0; j < n; j++) if (w.hero(j).player.hp > 0) up.push(j);
-    if (!up.length) return null;
-    const pool0 = up.length > 1 ? up.filter((j) => j !== w.bossTarget) : up;
-    // Batch 6 step 5: with Fill with bots a bot goes, never waiting on the real hero(es) to walk over.
-    const bots = w.fillBots ? pool0.filter((j) => j >= n - w.fillBots) : [];
-    const pool = bots.length ? bots : pool0;
-    let best = -1;
-    let bestD = Infinity;
-    for (const j of pool) {
-      const q = w.hero(j).player;
-      const d = dhypot(q.x - down.x, q.y - down.y);
-      if (d < bestD) { bestD = d; best = j; }
-    }
-    if (best !== w.acting) continue;
-    const p = w.player;
-    const dx = down.x - p.x;
-    const dy = down.y - p.y;
-    return { dx, dy, d: dhypot(dx, dy) || 1 };
+    if (at[k].hp > 0 || (at[k].reviveT ?? 0) <= 0) continue;
+    const { best, d } = nearest(w.fillBots ? up.filter(isBot) : up, k);
+    if (best >= 0 && d <= REVIVE_RADIUS) { goes[best] = k; held.add(k); }
   }
-  return null;
+  for (let k = 0; k < n; k++) {
+    if (at[k].hp > 0 || held.has(k)) continue;
+    const { best } = nearest(pool, k);
+    if (best >= 0) goes[best] = k;
+  }
+  return goes;
+}
+
+/**
+ * Co-op: the downed ally this hero should go and pick up (see rescuers), and where to stand for it, or null.
+ * With a mark about to land on the body, the rescuer keeps the pick-up going from the edge of the circle if any of it is
+ * clear; if the mark covers it all, nobody goes until it has landed.
+ */
+function rescue(w: World): { dx: number; dy: number; d: number; down: number } | null {
+  if (!BOT_PARTY.revive || w.heroes.length < 2 || w.revivesLeft <= 0) return null;
+  const k = rescuers(w)[w.acting];
+  if (k < 0) return null;
+  const body = w.hero(k).player;
+  const p = w.player;
+  let x = body.x, y = body.y;
+  if (w.landingAt(x, y, BOT_RESCUE.lead)) {
+    let bd = Infinity;
+    for (let a = 0; a < 12; a++) {
+      const ex = body.x + dcos((a * Math.PI) / 6) * REVIVE_RADIUS * 0.85, ey = body.y + dsin((a * Math.PI) / 6) * REVIVE_RADIUS * 0.85;
+      if (w.landingAt(ex, ey, BOT_RESCUE.lead)) continue;
+      const d = dhypot(ex - p.x, ey - p.y);
+      if (d < bd) { bd = d; x = ex; y = ey; }
+    }
+    if (bd === Infinity) return null;
+    return { dx: x - p.x, dy: y - p.y, d: bd || 1, down: k };
+  }
+  // On the body: anywhere inside half the circle will do.
+  const dx = x - p.x, dy = y - p.y, d = dhypot(dx, dy) || 1;
+  return d > REVIVE_RADIUS * 0.5 ? { dx, dy, d, down: k } : { dx: 0, dy: 0, d: 0, down: k };
 }
 
 /**
@@ -494,14 +528,7 @@ export function rescuerOf(w: World, down: number): { by: number; secs: number } 
   for (let j = 0; j < w.heroes.length; j++) {
     if (j === down || w.hero(j).player.hp <= 0) continue;
     w.use(j);
-    const r = rescue(w);
-    let hit = false;
-    if (r) {
-      // rescue() names the first downed ally this hero would pick up; check it is ours.
-      const p = w.player;
-      hit = Math.abs(p.x + r.dx - d0.x) < 1 && Math.abs(p.y + r.dy - d0.y) < 1;
-    }
-    if (hit) {
+    if (rescue(w)?.down === down) {
       const q = w.player;
       const walk = Math.max(0, dhypot(q.x - d0.x, q.y - d0.y) - REVIVE_RADIUS * 0.5) / Math.max(1, w.moveSpeed);
       const secs = walk + Math.max(0, w.reviveSeconds - (d0.reviveT ?? 0));
@@ -511,6 +538,15 @@ export function rescuerOf(w: World, down: number): { by: number; secs: number } 
   }
   w.use(at);
   return null;
+}
+
+/**
+ * Batch 16 step 5zzzx: why nobody is on their way to downed hero `down` (rescuerOf is null) though pick-ups are left:
+ * 'mark' = a red mark is about to land on them, 'busy' = the free allies are picking somebody else up first.
+ */
+export function noRescueWhy(w: World, down: number): 'mark' | 'busy' {
+  const q = w.hero(down).player;
+  return w.landingAt(q.x, q.y, BOT_RESCUE.lead) ? 'mark' : 'busy';
 }
 
 /** The nearest point the hero could stand in a standing pillar's shade, or null when every pillar is down. */
@@ -1100,8 +1136,9 @@ function botVerbs(w: World, inp: Input, skill: number): Input {
     }
     return inp;
   }
-  // Light motes: walk over one when hurt, if it is close and not inside a red mark.
-  if (w.cls !== 'bulwark' && p.hp < p.maxHp * BOT_VERBS.moteHp && w.lightMotes.length && attentive) {
+  // Light motes: walk over one when hurt, if it is close and not inside a red mark. Never off a downed ally: the pick-up
+  // starts over each time (batch 16 step 5zzzx: a hurt rescuer went back and forth between a mote and the body).
+  if (!rescue(w) && w.cls !== 'bulwark' && p.hp < p.maxHp * BOT_VERBS.moteHp && w.lightMotes.length && attentive) {
     let best = BOT_VERBS.moteReach * BOT_VERBS.moteReach, bx = 0, by = 0, found = false;
     for (const m of w.lightMotes) {
       const d2 = sq(m.x - p.x) + sq(m.y - p.y);
@@ -1233,8 +1270,10 @@ function botMove(w: World, skill = 1): Input {
   // Co-op: pick a downed ally back up (one rescuer per downed hero, not the one the boss is on).
   const save = rescue(w);
   if (save) {
-    const cast = botCast(w, skill);
-    return save.d > REVIVE_RADIUS * 0.5 ? { x: save.dx / save.d, y: save.dy / save.d, cast } : { x: 0, y: 0, cast };
+    // A dash would carry them off the body, and a pick-up left early starts over.
+    let cast = botCast(w, skill);
+    if (cast !== undefined && !w.isAlt(cast) && RESCUE_DASH[w.cls]?.includes(cast)) cast = undefined;
+    return save.d > 3 ? { x: save.dx / save.d, y: save.dy / save.d, cast } : { x: 0, y: 0, cast };
   }
   // V8 Emberdrift: a hero whose coal is running low walks to the nearest fallen ember.
   const drift = driftGrab(w, skill);

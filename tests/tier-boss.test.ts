@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { ENTRY_BOSS, KILN_BOSS_HP, SOLO_TIER_SHARE, TIER_BOSS, TIER_BOSS_HIT, World, soloTierHit, tierBoss } from '../sim/world';
-import { DUNGEONS, DungeonId } from '../sim/content/dungeon';
+import { ENTRY_BOSS, FIRST_TOP, HARDER, KILN_BOSS_HP, SOLO_TIER_SHARE, TIER_BOSS, TIER_BOSS_HIT, World, soloTierHit, tierBoss } from '../sim/world';
+import { DUNGEONS, DungeonId, SOLO_DUNGEON_IDS } from '../sim/content/dungeon';
 import { MAX_TIER } from '../sim/content/scaling';
+import { KEYS } from '../sim/content/keys';
 
 // Batch 13 step 2: every tier a solo door offers has a boss sizing (an ENTRY_BOSS row or the TIER_BOSS curve).
 describe('TIER_BOSS: bosses sized at every solo tier', () => {
@@ -51,13 +52,34 @@ describe('TIER_BOSS band: a class share per gear band', () => {
   });
 });
 
-// 18 Dec 2026: a Delver's Key run keeps its own growth (KEYS per level); the TIER_BOSS curve stays off it.
-describe('TIER_BOSS stays off Key runs', () => {
-  it('a Key run at a curve tier has no tier boss share; the plain run at that tier does', () => {
-    const plain = new World({ seed: 1, dungeon: 'kiln', tier: 15, cls: 'emberwright' });
-    expect(plain.entryBoss!.hp).toBeGreaterThan(1);
-    const key = new World({ seed: 1, dungeon: 'kiln', tier: 15, cls: 'emberwright', keyLevel: 20 });
-    expect(key.entryBoss).toBeUndefined();
+// 18 Dec 2026: a Delver's Key run kept its own growth (KEYS per level), with no TIER_BOSS share. Batch 16 step 5zzzz (23 Dec
+// 2026): past the tier cap it has the share again, brought in over the first KEYS.bossFull levels, with softer hits.
+describe('Key bosses past the tier cap', () => {
+  const at = (keyLevel: number, tier = 15, extra = {}) => new World({ seed: 1, dungeon: 'kiln', tier, cls: 'emberwright', ...(keyLevel ? { keyLevel } : {}), ...extra } as never).entryBoss;
+  it('a Key boss at full share is the plain tier-15 boss times the class share, and hits softer', () => {
+    const plain = at(0)!, key = at(KEYS.bossFull)!;
+    expect(key.hp).toBeCloseTo(plain.hp * KEYS.bossBy.emberwright!.kiln!);
+    expect(key.hit).toBeCloseTo(plain.hit * KEYS.bossHit);
+    // Past bossFull the share stays: only the Key's own growth (keyScale) goes on.
+    expect(at(KEYS.bossFull + 40)).toEqual(key);
+  });
+  it('comes in level by level, so a first Key is close to a boss with no share', () => {
+    const hp = Array.from({ length: KEYS.bossFull }, (_, i) => at(i + 1)!.hp);
+    for (let i = 1; i < hp.length; i++) expect(hp[i]).toBeGreaterThan(hp[i - 1]);
+    expect(hp[0]).toBeLessThan(1.5);
+  });
+  it('leaves Keys below the tier cap, and bossFull 0, as they were', () => {
+    expect(at(20, 14)).toBeUndefined();
+    const was = KEYS.bossFull;
+    KEYS.bossFull = 0;
+    try { expect(at(20)).toBeUndefined(); } finally { KEYS.bossFull = was; }
+  });
+  it('holds for every class in every solo place: bigger, never harder-hitting', () => {
+    for (const d of SOLO_DUNGEON_IDS) for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as const) {
+      const e = new World({ seed: 1, dungeon: d, tier: 15, cls, keyLevel: 20 }).entryBoss!;
+      expect(e.hp, `${d} ${cls}`).toBeGreaterThan(1);
+      expect(e.hit, `${d} ${cls}`).toBeLessThan(1);
+    }
   });
 });
 
@@ -92,6 +114,33 @@ describe('SOLO_TIER_SHARE: a solo class share at one tier', () => {
       expect(v).toBeGreaterThanOrEqual(0.5);
       expect(v).toBeLessThanOrEqual(2.6);
       expect(Number(t)).toBeGreaterThanOrEqual(DUNGEONS[p as DungeonId].unlockTier);
+    }
+  });
+});
+
+// Batch 17 step 12f: a climbing hero's first visit to tier 15 meets a boss their size; everyone else's tier 15 is as it was.
+describe('FIRST_TOP: a first visit to tier 15', () => {
+  const at = (extra = {}, dungeon: DungeonId = 'wrackline') => new World({ seed: 1, dungeon, tier: 15, cls: 'bulwark', heroLevel: 11, firstClear: true, ...extra } as never);
+  it('shares out her health and never touches her hits', () => {
+    for (const d of SOLO_DUNGEON_IDS) for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as const) {
+      const now = at({ cls }, d).entryBoss!, plain = at({ cls, firstClear: false }, d).entryBoss!;
+      expect(now.hp, `${d} ${cls}`).toBeCloseTo(plain.hp * (FIRST_TOP.boss[d]?.[cls] ?? 1));
+      expect(now.hit, `${d} ${cls}`).toBeCloseTo(plain.hit);
+    }
+    for (const byCls of Object.values(FIRST_TOP.boss)) for (const v of Object.values(byCls!)) {
+      expect(v).toBeGreaterThanOrEqual(0.5);
+      expect(v).toBeLessThanOrEqual(1);
+    }
+  });
+  it("takes tier 14's softer hits", () => {
+    expect(at().harderEarly).toEqual(HARDER.early.wrackline![14]);
+    expect(at({ firstClear: false }).harderEarly).toBeUndefined();
+  });
+  it('is off after the first win, for a stronger hero, a Key, a party, a daily and lower tiers', () => {
+    expect(at().firstTop).toBe(true);
+    expect(at({ heroLevel: FIRST_TOP.level }).firstTop).toBe(true);
+    for (const off of [{ firstClear: false }, { heroLevel: FIRST_TOP.level + 1 }, { heroLevel: undefined }, { keyLevel: 3 }, { party: [{ cls: 'lumen' }] }, { bounty: 5 }, { tier: 14 }]) {
+      expect(at(off).firstTop, JSON.stringify(off)).toBe(false);
     }
   });
 });

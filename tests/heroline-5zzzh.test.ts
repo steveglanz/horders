@@ -1,8 +1,7 @@
 // Batch 16 step 5zzzh: one set of words on your hero. The browser half is tools/bosswords5zzzh.cjs.
 import { describe, expect, it } from 'vitest';
 import { clearSpot, overlaps } from '../client/besidehero';
-import { longNightLine, nearestTo, takesName } from '../client/heroline';
-import type { World } from '../sim/world';
+import { NAME_HOLD, oneWord, takesName } from '../client/heroline';
 
 describe('one set of words on the hero', () => {
   it('names the newest hit, but a lighter one waits out a worse one', () => {
@@ -14,18 +13,12 @@ describe('one set of words on the hero', () => {
     expect(takesName(up, { amount: 3, at: 10.1 }, true), 'the blow that fells you always speaks').toBe(true);
   });
 
-  it('one death says Shared Pain over the nearest foe it healed', () => {
-    expect(nearestTo([{ x: 90, y: 0 }, { x: -20, y: 10 }, { x: 0, y: 60 }], 0, 0)).toEqual({ x: -20, y: 10 });
-    expect(nearestTo([], 0, 0)).toBeUndefined();
-  });
-
-  it('the Long Night line says what the coal is, and only what can widen it now', () => {
-    const w = (o: object) => ({ player: { coal: 0.5 }, driftEmbers: [], enemies: [], ...o }) as unknown as World;
-    const snuffers = [{ alive: true, kind: 'snuffer' }];
-    expect(longNightLine(w({ enemies: snuffers }))).toMatch(/light round you.*Kill Snuffers/);
-    expect(longNightLine(w({ enemies: snuffers, driftEmbers: [{ x: 0, y: 0 }] }))).toMatch(/Walk over embers/);
-    expect(longNightLine(w({ enemies: [{ alive: false, kind: 'snuffer' }] }))).not.toMatch(/Snuffers|embers/);
-    expect(longNightLine(w({ enemies: snuffers, player: { coal: 1 } }))).not.toMatch(/Snuffers/);
+  it('one word near your hero: the newest, but a hit\'s name is read first (5zzzp)', () => {
+    const name = { name: true, age: 0.3 }, call = { age: 0.1 };
+    expect(oneWord([name, call])).toBe(name);
+    expect(oneWord([{ ...name, age: NAME_HOLD }, call])).toBe(call);
+    expect(oneWord([{ age: 0.9 }, call])).toBe(call);
+    expect(oneWord([])).toBeUndefined();
   });
 });
 

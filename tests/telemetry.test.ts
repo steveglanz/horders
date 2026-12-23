@@ -256,8 +256,8 @@ describe('the event log sees the new systems', () => {
     JOB_ROLL.force = 'ember';
     try {
       const { tel, data, names } = setup();
-      // Seed 4: the bot takes the fork's easy door, the job room. The sim keeps the Dare (a solo delve).
-      const w = new World({ seed: 4, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [], dares: ['closeRanks'] });
+      // Seed 12 (an even one; 10 until step 5zzzzc moved the start and its bot lost): the bot takes the fork's easy door, the job room. The sim keeps the Dare (a solo delve).
+      const w = new World({ seed: 12, dungeon: 'kiln', tier: 3, cls: 'slagbinder', halls: true, omens: [], dares: ['closeRanks'] });
       tel.startRun(run);
       expect(names()).toEqual([]); // run_start waits for the first sim step
       play(w, tel, 1500);

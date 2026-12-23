@@ -51,7 +51,7 @@ export function journalPlaces(hero: Pick<HeroProfile, 'seen' | 'deeds' | 'bpBoss
 /**
  * Batch 6 step 2 (15 Dec 2026, roadmap "Every door found"): the open places to announce as new, oldest first. A place is
  * new when the hero can enter it, the account has never been in it (journalPlaces) and the town has not said so yet
- * (`told`, kept per browser by the hub). The Kiln is never new; a place with a showTier (the Hammerdeep) waits for it, as
+ * (`told`, kept per browser by the hub). The Kiln is never new; a place with a showTier (none now; it was the Hammerdeep) waits for it, as
  * the picker does. The hub preselects the last one once on the Delve button and marks them all told.
  */
 export function placesToTell(hero: Pick<HeroProfile, 'maxTier' | 'level' | 'seen' | 'deeds' | 'bpBosses'>, told: readonly DungeonId[]): DungeonId[] {

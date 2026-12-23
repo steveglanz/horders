@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEAL_TAKES, World } from '../sim/world';
+import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { TALENTS } from '../sim/content/emberwright';
 import { TWO_FIGHT_TUNE } from '../sim/halls';
@@ -15,7 +15,7 @@ const mk = (over: object = {}) => {
 describe('two Sparks from one deal', () => {
   it('the entrance: one deal of three, take two, and the second comes from the cards left', () => {
     const w = mk();
-    expect(TWO_FIGHT_TUNE.glarewell!.sparks).toBe(DEAL_TAKES);
+    expect(TWO_FIGHT_TUNE.glarewell!.sparks).toBe(2);
     expect(w.state).toBe('draft');
     const deal = w.choices.map((c) => c.id);
     expect(deal).toHaveLength(3);
@@ -46,15 +46,16 @@ describe('two Sparks from one deal', () => {
     expect(b.choices.some((c) => c.id === change)).toBe(false);
   });
 
-  it('one Spark waiting is one card, and a third comes from a new deal', () => {
+  it('one Spark waiting is one card, and a fourth comes from a new deal', () => {
     const w = mk();
     w.choose(0); w.choose(0);
     w.player.pendingLevels = 1;
     (w as unknown as Inner).openDraft();
     w.choose(0);
     expect(w.state).toBe('running');
-    w.player.pendingLevels = 3;
+    w.player.pendingLevels = 4;
     (w as unknown as Inner).openDraft();
+    w.choose(0);
     w.choose(0);
     expect(w.player.dealTook).toBeDefined();
     w.choose(0);
@@ -62,6 +63,13 @@ describe('two Sparks from one deal', () => {
     expect(w.choices).toHaveLength(3);
     w.choose(0);
     expect(w.state).toBe('running');
+  });
+
+  it("the opening's rematch keeps its two and one (its fight is tuned on them)", () => {
+    const w = new World({ seed: 7, tier: 1, halls: true, firstDelve: true, rematch: 1 });
+    for (let i = 0; i < 200 && w.state !== 'draft'; i++) w.step({ x: 0, y: 0 });
+    expect(w.player.pendingLevels).toBe(3);
+    expect(w.player.dealTakes).toBe(2);
   });
 
   it('the Relic after two Sparks is its own pick', () => {
@@ -94,7 +102,7 @@ describe('two Sparks from one deal', () => {
     for (const e of up) expect(TALENTS[e.id].capstone).toBeFalsy();
   });
 
-  it('a run never shows three card screens in a row, and one before the first fight', () => {
+  it('a run never shows two card screens in a row (step 5zzzr), and one before the first fight', () => {
     for (const [dungeon, tier] of [['kiln', 2], ['glarewell', 7], ['hammerdeep', 4]] as const) {
       const w = new World({ seed: 3, dungeon, tier, halls: true, runsDone: 5, invulnerable: true });
       let row = 0, last = -9, longest = 0, early = 0;
@@ -109,7 +117,7 @@ describe('two Sparks from one deal', () => {
         w.choose(botChoose(w));
       }
       expect(early, dungeon).toBe(1);
-      expect(longest, dungeon).toBe(2);
+      expect(longest, dungeon).toBe(1);
     }
   });
 });

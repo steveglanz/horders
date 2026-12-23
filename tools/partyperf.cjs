@@ -18,6 +18,7 @@ const base = `http://127.0.0.1:${srv.address().port}/`;
   console.log(`page: ${(html.length / 1024).toFixed(0)} KB, gzipped ${(gz.length / 1024).toFixed(0)} KB`);
   for (const run of [1, 2, 3]) {
     const page = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    await page.route('https://*.supabase.co/**', (r) => r.abort()); // never the live game server (tests/live-server.test.ts)
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
@@ -32,6 +33,7 @@ const base = `http://127.0.0.1:${srv.address().port}/`;
   }
   for (const throttle of [1, 4]) {
     const page = await b.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    await page.route('https://*.supabase.co/**', (r) => r.abort()); // never the live game server (tests/live-server.test.ts)
     const errs = []; page.on('pageerror', (e) => errs.push(e.message));
     const cdp = await page.context().newCDPSession(page);
     await page.goto(base + '?seed=3&god=1&botparty=bulwark,lumen,duskblade');

@@ -86,10 +86,12 @@ async function runMode(browser, mode) {
     const r = await play(page, `opening fight ${k + 1}`, k > 0);
     const btn = await page.evaluate(() => document.querySelector('#againBtn').textContent.trim());
     console.log(`opening fight ${k + 1}:`, JSON.stringify(r), `button "${btn}"`);
-    await page.click('#againBtn');
+    await page.click('#lossflow .lf-go');
     await page.waitForTimeout(1500);
     if (btn !== 'Take Combustion') break;
   }
+  // The class pick after the first win (client/classpick.ts).
+  await page.click('#classPick [data-pick="emberwright"]', { timeout: 5000 }).catch(() => fail(`${mode}: no class pick after the opening`));
   const hubShown = await page.evaluate(() => document.querySelector('#end').hidden && !document.querySelector('#title').hidden);
   if (!hubShown) fail(`${mode}: no hub after the opening`);
   await page.screenshot({ path: `${out}/${mode}-3-hub.png` });

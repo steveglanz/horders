@@ -23,6 +23,13 @@ describe('playtest: the loss screen says what hurt you most', () => {
     expect(hurtRecap({ hurtBy: { 'Smolderhusk, the Kiln Mother': 3, 'The Lensmother': 1 } })).toBe('Hurt most by Smolderhusk (75%) and the Lensmother (25%).');
   });
 
+  it("names the top cause's worst attack, unless its plain hits took more (batch 16 step 5zzzq)", () => {
+    const hurtBy = { 'Cousin Fork': 82, Clinker: 18 };
+    expect(hurtRecap({ hurtBy, hurtMoves: { 'Cousin Fork': { 'Bellow Slam': 30, 'Scatter Embers': 40 } }, lastHurtBy: 'Cousin Fork' })).toBe('Hurt most by Cousin Fork (82%, worst: Scatter Embers) and Clinker (18%).');
+    expect(hurtRecap({ hurtBy, hurtMoves: { 'Cousin Fork': { 'Bellow Slam': 30 } } })).toBe('Hurt most by Cousin Fork (82%) and Clinker (18%).');
+    expect(hurtRecap({ hurtBy: { 'Cousin Fork': 82 }, hurtMoves: { 'Cousin Fork': { 'Tine Lash': 60 } } })).toBe('Hurt only by Cousin Fork (worst: Tine Lash).');
+  });
+
   it('says nothing when nothing was recorded (an older guest snapshot, or no hits)', () => {
     // A name with its own bracket takes the share inside it; a sole cause gets no "(100%)".
     expect(hurtRecap({ hurtBy: { 'Burnout (the fight ran too long)': 60, Cinderhound: 40 } })).toBe('Hurt most by Burnout (the fight ran too long, 60%) and Cinderhound (40%).');

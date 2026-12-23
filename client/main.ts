@@ -21,18 +21,22 @@ import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { CHEST_A } from '../sim/content/chests';
 import { craftRank } from '../sim/content/craft';
-import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { BOSS_SHARE, bossShare, altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { steerKeyFx } from '../sim/keyfx';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
+import { worldStrikeLine } from '../sim/content/words5e';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
-import { standInGear } from '../sim/content/botfill';
+import { botNames, standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
 import { Lobby, LISTEN_MS, makeLobby, pickParty, roleOf, shouldMerge } from './net/lobby';
 import { MAX_PARTY } from './net/party';
 import { BOT_ICON, CLASS_ICON } from './icons';
 import { pix } from './pixicons';
 import { showFlatBadge } from './flatart';
+import { easeRuns } from '../sim/hero';
+import { asksPick, clearPick, pickDue, showClassPick } from './classpick';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dModule, hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { startTextures } from './textures';
@@ -57,7 +61,8 @@ import { deviceRateAsk } from './rateask';
 import { bossesFelled } from '../sim/journal';
 import { installSoundControls } from './audio/controls';
 import { quickPostNote } from './quickpost';
-import { showWinFlow } from './winflow';
+import { reopenWinFlow, showWinFlow } from './winflow';
+import { reopenLossFlow } from './lossflow';
 import { keyButton } from './endbrief';
 
 const el = (id: string) => document.getElementById(id)!;
@@ -356,6 +361,7 @@ function finishRun(w: World, quit = false) {
     ({ drops, equipped } = rekeyDrops(hero, drops, equipped));
     summary = { ...summary, tier: Math.min(summary.tier ?? 1, playTop(hero)) };
   }
+  if (summary.firstDelve) pickDue();
   const topBefore = hero.maxTier;
   const felledBefore = bossesFelled(hero).length;
   const wornBefore = wornScores(hero);
@@ -435,22 +441,35 @@ async function submitKey(dungeon: string, level: number, seconds: number): Promi
   if (r?.ok) hub.keyBoardStale(dungeon);
 }
 
+/** The end screen's line on this hero's own share of the world boss just struck (sim/hero.ts BOSS_SHARE). */
+function bossShareLine(id?: number): string {
+  const b = hub.boss;
+  if (!b || b.id !== id) return '';
+  const at = bossShare(hero, b);
+  if (at === 'paid') return '';
+  return `<div class="meter danger" style="margin-top:6px"><div style="width:${Math.min(100, (100 * b.my_damage) / BOSS_SHARE)}%"></div></div>`
+    + `<div style="margin-top:6px">${at === 'ready' ? '<b style="color:var(--gold)">Your Epic is ready.</b> Claim it from the world boss in town.'
+      : `${b.my_damage.toLocaleString()} of ${BOSS_SHARE.toLocaleString()} for its Epic.`}</div>`;
+}
+
 /** Sends a finished delve's damage to the shared world boss. */
 async function strikeBoss(damage: number, seconds: number, shadowDamage: number, shadowSeconds: number, offBoss?: string): Promise<void> {
   const out = el('endBoss');
   out.innerHTML = '';
   if (damage + shadowDamage <= 0) return;
   const r = await cloud.strike(damage, seconds, shadowDamage, shadowSeconds);
+  // First, so the card below counts this strike in this hero's own total.
+  if (r) await hub.refreshBoss();
   const card = (right: string, body: string, cls = '') => `<div class="top"><b>World boss</b><span${cls ? ` class="${cls}"` : ''}>${right}</span></div>${body}`;
   if (!r) {
     out.innerHTML = cloud.online === false ? card('Offline', 'This delve only counted locally.') : '';
   } else if (r.ok) {
     out.innerHTML = r.defeated
-      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b> Claim your reward from the main menu.`)
+      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b>${r.id !== undefined && hero.bossPaid?.includes(r.id) ? '' : ' Claim your reward from the world boss in town.'}`)
       // Batch 15 step 13e (small phone): a red "−4,000" read as something you lost. It is the boss's health your delve
       // took, so it says so, in gold.
-      : card(`You hit ${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
-        + `<div style="margin-top:6px">Your delve struck <b>${worldBossLabel(r.name ?? '')}</b>${r.shadow ? ` (${r.shadow.toLocaleString()} from hits on the boss, counted triple)` : ''}. It has ${r.hp.toLocaleString()} health left.</div>`
+      : card(`You hit ${(r.dealt ?? 0).toLocaleString()}`, `<div>${worldStrikeLine(worldBossLabel(r.name ?? ''), r.shadow)}</div>`
+        + bossShareLine(r.id)
         + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
           : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''), 'hit');
   } else if (r.reason === 'too_soon') {
@@ -459,7 +478,6 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
     // Security batch S step 7 (migration 0017): one hero's credit is capped per UTC day.
     out.innerHTML = card('Rested', "You've struck the world boss as hard as one hero can today. Strikes count again tomorrow.");
   }
-  await hub.refreshBoss();
 }
 
 function startRun(bounty = false, key = false): void {
@@ -497,7 +515,8 @@ function startRun(bounty = false, key = false): void {
     rematch: !stress && savedRuns(hero) === 0 ? hero.openingLosses ?? 0 : undefined,
     bonusSlots: bonusSlots(hero),
     // The ease-in (World.easeIn): a save's 2nd and 3rd delves get smaller Kiln tier 1 packs, no Court's Mood and no boss Omen.
-    runsDone: savedRuns(hero),
+    // Each class gets its own (easeRuns): a class first picked at delve 10 starts as gently as one picked at delve 2.
+    runsDone: easeRuns(hero),
     cls: hero.cls ?? 'emberwright',
     stance: hero.stance,
     alts: altsOn(hero.cls ?? 'emberwright', hero),
@@ -543,7 +562,8 @@ function startRun(bounty = false, key = false): void {
   const fill = !botParty?.length && !bounty && !stress && (hosting || !(coop && coop.roster.length > 1)) ? hub.fillParty() : [];
   if (fill.length) {
     const gear = standInGear(equippedItems(hero));
-    Object.assign(opts, { party: fill.map((cls) => ({ cls, name: `${CLASSES[cls].name} (bot)`, gear, passives: botTree(cls, hero.level - 1), unlockLevel: hero.level })), partySize: 1 + fill.length, fillBots: fill.length });
+    const names = botNames(fill);
+    Object.assign(opts, { party: fill.map((cls, i) => ({ cls, name: names[i], gear, passives: botTree(cls, hero.level - 1), unlockLevel: hero.level })), partySize: 1 + fill.length, fillBots: fill.length });
   }
   // Phase 18 Halls: every dungeon with a map (sim/halls.ts HALLS_ON) is played on it, solo, bot-filled and hosted online
   // co-op alike (the map reaches guests in netsync's Snapshot.halls). Its trash packs (TRASH_ON), and the staged Kiln
@@ -636,6 +656,8 @@ function runEnded(w: World): void {
       boss: key ? m?.standingFrame?.(key) ?? null : null,
       heroArt: m?.standingFrame?.(`hero:${w.cls}`) ?? null,
       onOpen: (p) => audio.chestOpened(p.rarity),
+      // Batch 16 step 5zzzzl: the won Key goes to another of the effects it offered.
+      onSteer: (id) => { if (rewards?.keySteer && steerKeyFx(hero, rewards.keySteer, id)) { save(); hub.render(); hud.steered(rewards.keySteer); } },
       still: display.shake === 'off',
       // The loot design's chest (sim/content/chests.ts, PR #1486): wooden, iron, gilded or hoard.
       look: rewards?.chest?.kind,
@@ -852,7 +874,7 @@ function warmOpts(): WorldOptions | null {
   if (DUNGEONS[dungeon]?.style !== 'solo' && !opening) return null;
   return {
     seed: 1, dungeon, tier: opening ? 1 : hub.tier, halls: true,
-    firstDelve: runs === 0, rematch: runs === 0 ? hero.openingLosses ?? 0 : undefined, runsDone: runs,
+    firstDelve: runs === 0, rematch: runs === 0 ? hero.openingLosses ?? 0 : undefined, runsDone: easeRuns(hero),
     cls: opening ? 'emberwright' : hero.cls ?? 'emberwright', stance: hero.stance,
     heroLevel: hero.level, unlockLevel: hero.level, gear: equippedItems(hero), passives: hero.passives, bonusSlots: bonusSlots(hero),
     week: weekOf(Date.now()), day: dayOf(Date.now()),
@@ -996,11 +1018,27 @@ el('deleteAcctBtn').addEventListener('click', async () => {
     localStorage.removeItem('horders.coach.v1');
     localStorage.removeItem('horders.tips.v1');
     localStorage.removeItem('horders.firstOpen.v1');
+    clearPick();
   } catch {
     // Nothing stored to clear.
   }
   location.reload();
 });
+/**
+ * Steve 23 Dec 2026: the class pick comes right after the first win, over the town, once (client/classpick.ts). Also on
+ * load, for an app closed on the opening's end card.
+ */
+function askClass(): void {
+  if (!asksPick(hero)) return;
+  showClassPick(el('classPick'), hero, (cls) => {
+    if (cls !== (hero.cls ?? 'emberwright')) switchClass(hero, cls);
+    hub.tier = startTier(hero);
+    save();
+    telemetry.tutorial(`pick_${cls}`);
+    hub.render();
+  });
+}
+askClass();
 // After the opening, its Home card's one button goes home to Wick: the hub of Delve and the Forge only (homeHub), so
 // the player sees the Forge light and can spend the embers before delve 2 (CP3 panel, 27 Nov: Delve again skipped it,
 // and that hub only showed after a reload). From there Delve starts delve 2.
@@ -1008,7 +1046,7 @@ el('againBtn').addEventListener('click', () => {
   // A lost opening's Forge card: its one button takes the upgrade (lit with the loss) and goes back to her door.
   if (el('end').classList.contains('openloss')) startRun();
   else if (el('end').classList.contains('rush')) startRush();
-  else if (homeHub(hero) && el('end').classList.contains('home')) toHub();
+  else if (homeHub(hero) && el('end').classList.contains('home')) { toHub(); askClass(); }
   else {
     // The place and tier just played, not the hub's pick of the moment (batch 16 steps 4a and 5zzg).
     backToLast();
@@ -1070,6 +1108,8 @@ el('endMore').addEventListener('click', () => {
   el('endMore').textContent = more ? 'Show less' : 'More about this delve';
   el('endMore').dataset.short = more ? 'Less' : 'More';
   el('endMore').setAttribute('aria-label', el('endMore').textContent!);
+  // Batch 16 step 5zzzzf: opened from the win or loss screen, Show less goes back to it.
+  if (!more && (reopenWinFlow() || reopenLossFlow())) return;
   // The button sits in the sticky button row, so bring the first row it opened into view.
   if (more) [...el('end').querySelectorAll<HTMLElement>('#stats, #endBoss, #endShape, #endTalents')].find((e) => e.offsetHeight)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
@@ -1092,7 +1132,8 @@ el('quitBtn').addEventListener('click', () => {
   reloadForLook();
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter') return;
+  // The class pick lies over the town: a focused row takes its own Enter, and nothing starts under it.
+  if (e.key !== 'Enter' || !el('classPick').hidden) return;
   if (!el('title').hidden && el('bag').hidden) startRun();
   // Enter on the end screen presses its big button, so it goes where the button does. A focused button takes its own Enter,
   // and the win's chest layer (client/winflow.ts) the one that opens the chest.
@@ -1609,14 +1650,16 @@ function syncCoopBots(): void {
   const count = document.getElementById('partyCount');
   if (count && coop) count.textContent = partyCountText(coop.roster.length, bots.filter(Boolean).length);
   if (!open) return;
+  const names = botNames(bots);
   open.innerHTML = Array.from({ length: Math.max(0, free) }, (_, k) => {
     const cls = bots[k];
     if (!cls) return `<div class="seat empty" aria-label="Free seat, for a friend who joins"><span>Free seat</span><span class="why">${coop?.role === 'guest' ? 'For a friend of the host' : 'For a friend: share the code'}</span></div>`;
     const ic = CLASS_ICON[cls];
     // Batch 16 step 5y (5t panel, co-op duo and survivors fan: "Bot Bulwark" read as a placeholder). Design call, Steve
-    // may veto: a bot keeps its class for a name (the party rows have no other class tag), but the seat reads like a
-    // player's: the class, then what it is and does ("Bot · Tank"), as the run's rows show the class beside the bot mark.
-    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot ${CLASSES[cls].name}, ${CLASSES[cls].role}, fills this seat"><span class="gtile">${pix(BOT_ICON, 24)}</span><span class="bn"><b>${CLASSES[cls].name}</b><span class="why">Bot · ${CLASSES[cls].role}</span></span></div>`;
+    // may veto: the seat reads like a player's. Batch 18 step 6: its Wick name, then what it is ("Bot · Bulwark, tank"), as
+    // the run's rows show the name beside the class tile and the bot mark.
+    const { role } = CLASSES[cls];
+    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot, ${names[k].replace(' (bot)', '')}, ${CLASSES[cls].name}, ${role}, fills this seat"><span class="gtile">${pix(BOT_ICON, 24)}</span><span class="bn"><b>${names[k].replace(' (bot)', '')}</b><span class="why">Bot · ${CLASSES[cls].name}${role === 'Tank' || role === 'Healer' ? `, ${role.toLowerCase()}` : ''}</span></span></div>`;
   }).join('');
 }
 /** The Delve button follows the party: guests wait, a host with company delves together. */
@@ -1633,7 +1676,7 @@ function coopButton(): void {
   // Batch 12 fix 9c (17 Dec panel): after a Key the button names the Key it starts ("Key +12 again"), the level the
   // result just moved it to (startRun asks keyPlayed the same way). Batch 16 step 5zzza: "again" only when it didn't move.
   const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? keyButton(lastKeyLevel, keyPlayed(hero, againPlace()), lastKeyOwn) : 'Delve again';
-  again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : keyAgain;
+  again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Back to Wick' : keyAgain;
 }
 const hubRender = hub.render.bind(hub);
 hub.render = () => {

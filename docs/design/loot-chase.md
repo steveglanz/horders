@@ -694,3 +694,503 @@ From the hour-10 save, 0 of 750 single wins made a new one, so it is a late-game
 **Not measured:** how many more fights the second Treasure wins. **Left as it is:** the Journal's Treasures page lists each Treasure under its usual slot, which is where its own drops land.
 
 Checks: tests/gear-verdict-5zz.test.ts (main fails). Probe: project files horders/design/batch16-step5zzzg/treasure-slot-chain.ts (copy into tools/, run with vite-node).
+
+## 31. Step 5zzzn (23 Dec 2026): gear tells one story
+
+**A Treasure says one number.** A ranked Treasure showed its rank's number and, below it, rank 1's text: the Heir's Prism "22% to a nearby foe" over "15% extra damage". The fight always used the rank's number. Now every place that prints an effect reads it at the worn rank (`sim/content/ruletext.ts`): item cards, the Journal's Treasures page, the gear chips under your health and their tips, and the one-time line about gear powers.
+
+- **Sets too.** A rank 3 set Treasure makes both bonuses 25% stronger, but its card and chips still said "+10%". They now say "+12.5%". Where a bonus also helps an ally, the ally's share follows their own rank, and the line says so.
+- **The Dowager's Shawl** says "Blink recovers 60% sooner" on both lines (it was "x0.4" and "twice as fast").
+- "both bonuses, x1.25" reads "both bonuses, 25% stronger".
+
+**The chest says what you wear went up.** Order on the chest now:
+
+1. A new Treasure that is for you (ready to wear, or put on already).
+2. A worn Treasure that a copy raised: "Your weapon goes up: iLvl 54 to 55", or "Your ring goes up: rank 1 to 2".
+3. A new Treasure that isn't better than yours, and the rest as before.
+
+When 2 leads, the new Treasure is named under it ("New Treasure: The Taster's Ring"). When 1 leads, or two worn pieces went up, the other rise is said under it ("Also up: your weapon, iLvl 54 to 55"). Two copies of one Treasure read as one rise.
+
+**More about this delve** no longer says "is at its best" about a Treasure the same run raised: "Another copy of your Stoker's Last Tongs: 35 embers instead."
+
+Words only: no loot rule, roll or number changes. The order is a design call, open to Steve's veto. Left for step 5zzzo: what "better roll: stats +11%" counts.
+
+Checks: tests/gear-story-5zzzn.test.ts (main fails); `npx vite build && node tools/gearstory5zzzn.cjs <out> <hero.json>` for the chest on three phone sizes and with Large text (about 25 s).
+
+## 32. Step 5zzzo (23 Dec 2026): a better roll is better for your hero
+
+**Measured first** (`tools/rollworth.ts`: six Emberwright Key saves, 2,000 copies of every worn Treasure at its own rarity and item level, no fights). "Weaker" is item score with crit past 100% left out, for the hero who wears it.
+
+| | Before | After |
+|---|---|---|
+| Copies called better, of 56,000 | 11,890 | 15,408 |
+| Weaker for the hero | 970 (8.2%; 42% and 49% on two of the six saves) | 0 |
+| Better for the hero, but turned down | 4,700 | 0 |
+| Some stat that works falls | 84% | 86% |
+| Less damage a second, for health or move speed | 39% | 45% |
+
+- In whole Key wins it came up far less: 339 better rolls in 4,320 wins (the same saves, all 12 places), 1 of them weaker. Most copies in a Key win raise a piece's item level instead.
+- The veteran's weapon (5zzzm) really was better for them, by about 10% of its stats' score with its wasted crit left out. The words were the fault: "stats +11%" over five stats, three of which fell.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **Crit past 100% counts for nothing** when a Treasure copy is judged (`betterRoll`), when a higher copy brings its own roll (`takeCopy`), and when a Key's piece picks its slot. Crit from everything else you wear and your talents fills the 100% first (`critRoom`).
+2. **The line names the stats.** "Took a better roll: +12.5% move speed, +1.0% damage, -6.3% attack speed, -13 health, -48.9% pickup range." The chest has one line, so it gives the biggest rise and the biggest fall; "More about this delve" gives all. Crit that did nothing is not listed. The "+11%" is gone.
+
+**Key wins hold:** `pastcaps` (AVG=1 MIX=1, 40 runs, seeds 1 and 101, hour-15 save from Key +61 and hour-10 save from +18) won 69 of 80 Keys, main 70 of 80. The 20-hour run was not repeated. `tools/keyups.ts` betters a worn slot on 99-100% of Key wins, as on main; it and the event log's "beat what you wore" now use the hero's own score (`heroScore`).
+
+**Not changed here (section 33 did it):** Equip best, the "better than yours" verdict and the gear a run puts on by itself still count crit in full (`itemScore`). They can call a piece better that isn't for a hero who always crits; changing them changes what the bots wear, so the fight baseline would need a refresh.
+
+Checks: tests/better-roll-5zzzo.test.ts; `npx vite build && ROLL=1 node tools/gearstory5zzzn.cjs <out> <hero.json>` (the chest line on three phone sizes and with Large text).
+
+### Step 5zzzze (23 Dec 2026): it names every stat it lowers
+
+The 5zzzzb veteran's chest said "better roll (+11.0% move speed, -6.1% attack speed)" and left -48.9% pickup range to "More about this delve".
+
+**Measured first** (`tools/weaponworth.ts`, average bot, the veteran's Key save, 40 seeds a row, the same seeds for both). Only the weapon's stats differ; both are the rank 3 Tongs at iLvl 54.
+
+| Tier 15, Key | Wins, old roll / new | Damage a second | Health lost a minute | Median win |
+|---|---|---|---|---|
+| Kiln +20 | 37 / 39 | +2% | 47% / 40% | 78 / 80 s |
+| Kiln +30 | 33 / 33 | +8% | 48% / 52% | 93 / 92 s |
+| Coldmarrow +25 | 36 / 38 | +13% | 56% / 45% | 61 / 59 s |
+| Wrackline +25 | 29 / 31 | 0% | 71% / 80% | 76 / 81 s |
+| All 160 | **135 / 141** | | | |
+
+So the new roll is no worse, and probably a little better: the rule was right for this weapon and the words were at fault. One save, one class, one pair of rolls.
+
+**Built (design call, open to Steve's veto):** the chest names the biggest rise and **every** fall: "better roll (+11.0% move speed, -6.1% attack speed, -48.9% pickup range)". "More" still lists all, the other rises too. Of 6,180 better rolls made up for two Key saves, 92% lower at least one stat and 49% two or more; none lowered over four. On short and landscape phones a line with two falls or more takes the room of the run's numbers (with Large text or a Wear button) and of the chest's other pieces (with a Wear button, or a Key's effect and Large text); both wait under "More".
+
+**Turned down:** a higher bar for a swap that lowers a stat (nearly all do, and this one did no harm), and a refuse button (one more choice after every such win, against a swap that fights as well or better).
+
+**Left as it was:** crit past 100% is still not named (the veteran's +8 did nothing for them). With both a Key's effect and a Wear button, short and landscape phones leave the whole "Also up" line to "More", as before.
+
+**Found, not changed:** a copy that raises the item level can bring its own roll too (`takeCopy`), and its line says only "iLvl 53 to 54". A stat that falls there is named nowhere.
+
+Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `ROLL=1` or `ALSO=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>`, each also with `WEAR=1` and `FX=1` (three phone sizes, two with Large text).
+
+### Step 5zzzzj (23 Dec 2026): gear that swaps itself and lowers something
+
+The 5zzzzg panel: a small-phone tester's max health went 259 to 238 beside a green "▲ +5", the chest then printed that fall under another piece's name, and a veteran's amulet "took a better copy: iLvl 53 to 54" while crit went from 127.9% to 111.0%.
+
+**Measured first** (`tools/swapworth.ts`). It finds the swaps, then plays the same delves (same seeds and bot, gear held fixed) in the gear before and after each one.
+
+| | Swaps found | Lower max health | Fought | Wins before | Wins after |
+|---|---|---|---|---|---|
+| Put on mid-run, five classes, tiers 2-4, casual bot | 338 | 60 (18%) | 44 swaps, 10 seeds each | 272 of 440 | 274 of 440 |
+| A Treasure copy one level higher, tier 13 and Keys, average bot | 9,200 made up | 1,502 (16%); 4,076 (44%) lower some stat that works | 58 (14 of them at two places), 8-10 seeds each | 421 of 548 | 431 of 548 |
+
+- A mid-run swap that lowers health takes 1-9% of it at the median, by save, and 11% at worst. 21 of the 60 came in the boss's room.
+- Health lost a minute and the length of a delve barely moved either way.
+- **The third way**, always keeping the held roll and raising it to the copy's level: 421 of 548. No better than today's rule, which keeps whichever scores higher.
+- These counts can't tell a gap of a few points from none. They do rule out a swap that clearly hurts. Lumen had few or no falling swaps to test, and all Key rows are Emberwrights.
+
+**Built (design call, open to Steve's veto):** no rule moves; a fall is said where the rise is.
+
+1. The pick-up line: "Bed Warmer ▲ +5 -21 health" (the event carries `hpLoss`).
+2. A higher copy that lowers a stat: "iLvl 54 to 55 (+20.0% move speed, -10.0% attack speed)" on the chest (biggest rise, every fall), all of it under "More". A copy that lowers nothing says only the item level, as before (`copyWords`).
+3. The chest names the piece first: "Bed Warmer, put on mid-run: max health 259 to 240".
+
+On short and landscape phones those lines take the room of the run's numbers and, at their fullest, of the other pieces; both wait under "More".
+
+**Turned down:** no swap when health falls (it would refuse 1 swap in 6 that fights as well), and always keeping the held roll.
+
+**Left as it was:** crit past 100% is still not named, so the veteran's own line would not change: that amulet cost no working crit. A rarer copy at the same or a lower item level still changes a Treasure without a line about its stats.
+
+Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `COPY=1` and/or `HP=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>` (also with `WEAR=1`, `FX=1`, `ALSO=1`), and `KINDS=toast TOAST_LOSS=154 node tools/smallthings5zp.cjs <out>`. Data: project files horders/design/batch16-step5zzzzj/.
+
+### Step 5zzzzr (23 Dec 2026): a better roll reads as better
+
+The 5zzzzm veteran, the third panel in a row: "+12.4% move speed, -9.0% attack speed, -13 health, -48.9% pickup range" is honest and still reads as a downgrade.
+
+**Measured first.** Of 636 better rolls made up for that save (1,000 copies of each worn Treasure), 327 lower more stats than they raise and 111 more lower as many. Then `MODE=roll tools/swapworth.ts`: the same delves in the held roll and in the new one (average bot, tier 15, 40 rolls, 12 seeds each).
+
+| The roll | Wins with the held roll | Wins with the new roll |
+|---|---|---|
+| lowers more stats than it raises | 229 of 324 | 219 |
+| lowers as many as it raises | 124 of 156 | 116 |
+| raises more than it lowers | 111 of 168 | 113 |
+
+Emberwright (Kiln +34, Coldmarrow +28), Bulwark (Kiln +32) and Slagbinder (Kiln +30) Key saves. The gaps are within noise. They show no gain from the first two kinds, not that those do harm.
+
+**Built (design call, open to Steve's veto):**
+
+1. A Treasure copy's roll is taken only when it scores higher **and** raises more stats than it lowers (`readsBetter`, sim/hero.ts). Crit past 100% counts as no change, as before. All three panels' rolls would now be turned down, and the weapon stays as it was.
+2. The same for the roll a higher copy brings (`takeCopy`): the held roll is raised to the new level instead.
+3. The chest's short line names every fall and one more rise than falls, so it never shows more losses than gains for such a roll: "Better roll: +11.0% move speed, +45 health, -48.9% pickup range". It named only one rise before.
+
+**What it costs.** Better rolls in won Keys at the save's own Key, 1,500 wins a save (`applyRun`, no fights): 38 to 18 (Emberwright), 51 to 7 (Bulwark), 21 to 10 (Slagbinder), 69 to 16 (hour-15 rings save). Embers a win are the same within 1, and a worn slot still gets better on 99-100% of Key wins (`tools/keyups.ts`). `pastcaps` (20 runs, two saves) ends on the same gear score and Key as main.
+
+**Turned down:** "+12.4% move speed outweighs ..." (the score says so, the fights don't); a keep-or-swap button (as in step 5zzzze); only rolls that lower nothing (43 of the 636, so the find would all but vanish).
+
+**Left as it was:** a **rarer** copy still brings its own stats whatever they lower (it has more of them). On these saves that is the only line left with as many losses as gains. Cutwick and Lumen saves had too few better rolls to test. No tester has seen the new lines.
+
+Checks: tests/better-roll-5zzzo.test.ts; `npx vite build`, then `ROLL=1`, `ALSO=1` or `COPY=1 node tools/gearstory5zzzn.cjs <out> <hero-key-3fx.json>` (with `WEAR=1`, `FX=1`, `HP=1`), now on the longest line, five stats. On short and landscape phones it takes the flavour line's and the run numbers' room. Data: project files horders/design/batch16-step5zzzzr/.
+
+## 33. Step 5zzzu (23 Dec 2026): Equip best leaves out wasted crit too
+
+After section 32 the chest judged a Treasure's roll for its hero, while Equip best still counted crit past 100%, so the button could put on a piece the chest had called weaker.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **One score for "is it better"** (`heroScore`: item score with crit past 100% left out). Equip best, the end screen's Equip upgrade, the chest's "better" and "stronger stats" lines, "Higher iLvl, weaker stats", the ring-effect check, a Key's aimed piece, the order of the Bags and the gear a run puts on by itself all use it.
+2. **Pieces are picked one at a time**, biggest gain first, each judged beside the ones already picked (`lootUpgrades`). Crit is shared by all six slots: judged apart, two pieces could both be taken for the same missing crit, or both for shedding the same spare crit, and leave the hero under 100%.
+3. **Salvage all keeps more, never less:** also any piece Equip best would put on.
+
+**Key wins** (`pastcaps`, AVG=1 MIX=1, 40 runs, seeds 1, 101, 201, 301, 401 and 501, each save from its own Keys; all three saves are Emberwrights, no other class was tried):
+
+| Save | Crit | Before | After |
+|---|---|---|---|
+| Hour 10 | 168% | 96 of 120 | 111 of 120 |
+| Hour 15 | 220% | 88 of 120 | 101 of 120 |
+| Hour 20 | 233% | 91 of 120 | 95 of 120 |
+| All | | 275 of 360 | 307 of 360 |
+
+"Before" is main with #1617 and #1618 in. The wins of one 40-run series lean on each other (each run wears what the last one paid), and 5 of the 18 series went the other way, so read it as "no worse, probably better". Keys may climb a little faster; the 20-hour run was not repeated. `tools/keyups.ts` still betters a worn slot in 500 of 500 Key wins on each of three saves.
+
+**The fight baseline did not move:** all 40 cells of the gate (seeds 1-6) came out identical to #1618's, so `tools/matrix-baseline.json` is unchanged. Its bots wear fixed gear files (5-87% crit) and only put on drops below tier 6 (`CHEST.bagEmbersFrom`), where nobody is near 100%.
+
+**Seen, unchanged:** when a higher-level piece goes on, the Forge levels it passes on can lift another spare a little further, so Equip best sometimes offers one more small swap after a press (0-3% of made-up four-piece chests).
+
+Checks: tests/equip-best-crit-5zzzu.test.ts. In the built page at 390x844 with the hour-15 save: "Equip best 4 upgrades", one tap, crit 220% to 158%, button gone.
+
+## 34. Step 5zzzw (23 Dec 2026): Equip best weighs a weapon's effect by what it does
+
+The 5zzzt veteran's Equip best took off The Stoker's Last Tongs (iLvl 54, rank 3: every 5th orb x3.75) for The Burning Glass (iLvl 52, rank 1: orbs pass one small foe).
+
+**Measured first** (`tools/weaponworth.ts`, average bot, same seeds). The two weapons on the veteran's save:
+
+| Key | Seeds | Wins, Tongs / Glass | Glass's damage a second |
+|---|---|---|---|
+| Kiln +19 | 20 | 19 / 19 | -16% |
+| Kiln +30 | 20 | 18 / 12 | -22% |
+| Coldmarrow +25 | 20 | 19 / 16 | -13% |
+| Wrackline +25 | 20 | 16 / 8 | -33% |
+| All | 80 | **72 / 55** | |
+
+So the button did make the hero weaker. **Cause:** item score counts every rank 1 effect as the same 25 and every rank 3 as 37.5. Each effect on the same weapon, against that weapon with no effect:
+
+| Effect | Rank 1 | Rank 3 | Runs |
+|---|---|---|---|
+| Banked Flame (Emberwright) | about +15% damage | about +25% damage | 20 seeds each: Kiln +18, +30 and +44, Coldmarrow +25, Wrackline +25, and Foundry t6 (rank 1 only); four saves |
+| Warding Sweep (Bulwark, the Sled Board) | 15 wins to 32 of 32 | 32 of 32 | Kiln and Coldmarrow t15, 16 seeds each |
+| Piercing Cinders, Cast-Cutter, Worrying Edge, Rallying Sweep, Tender Light, Rebuking Light, Clinging Slag, Tempered Lob | 0-5% damage, wins within 3 of no effect's | the same | 32-60 runs each |
+
+One Banked Flame row went the other way: rank 1 won 5 of 20 against 7 with no effect at Kiln +18 on the hour-10 save (rank 3 won 13). Tender Light helps allies, and solo runs can't show that.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **Banked Flame and Warding Sweep score what they do for this hero** (`weaponEdge` in `heroScore`, sim/hero.ts): Banked Flame as the Power that adds the same damage (94 more Power did about as much as rank 3), Warding Sweep as Vitality (60% of max health at a 1.5% shield; half to all of max health did about as much). They count on any weapon that carries them, not only a Treasure. The other eight keep the old number, and no weapon scores less than before.
+2. **It ranks weapons, not only holds one back** as section 24's ring rule does, so Equip best also puts the Tongs back on. The end screen, the chest, a Key's aimed piece, the Bags' order, Salvage all and a run's own pick-ups follow.
+3. **The words name the effect.** "Higher iLvl, but you lose an effect" and "Stronger effect than your worn weapon, but iLvl 60 to 54" where the stats alone would say the opposite.
+4. **One level on the card.** A spare piece's card says "iLvl 46 (52 on you)", as the end screen does, above the gear score change worked out at 52. The line about Forge levels moved up from under the compare.
+
+**On the other Key saves.** Hour 15, the Tongs against a made-up rank 3 Glass at the same item level and 26% move speed: 30 against 29 wins of 40, and 23-29% more damage. `pastcaps` (AVG=1 MIX=1, 40 runs, seeds 1, 101, 201 and 301, main and this branch):
+
+| Save | Keys won, main | Now |
+|---|---|---|
+| Hour 10 | 40 of 80 | 49 of 80 |
+| Hour 15 | 53 of 80 | 53 of 80 |
+| The veteran's | 70 of 80 | 70 of 80 |
+| All | 163 of 240 | 172 of 240 |
+
+In the hour-15 and veteran rows every run came out identical, so no weapon pick changed there. Read it as "no worse". The 20-hour run was not repeated, and no other class's Keys were tried.
+
+**Not covered:** the Treasure and Mythic effects of the other slots still count as a flat 25 to 37.5, and were not measured. "Stronger stats, lower iLvl" on the folded loot line can mean an effect.
+
+Checks: tests/equip-best-effect-5zzzw.test.ts; `npx vite build && node tools/equipbest5zzzw.cjs <out> <hero-key-3fx.json>` (430, and 320 with Large text; main fails).
+
+## 35. Twenty hours again (batch 17 step 12, 23 Dec 2026)
+
+`MINUTES=1200 DELVES=1200 WARP=60 node tools/firsthour.cjs`, average bot (Emberwright), seeds 7, 8 and 10, on main 072a5d9 (#1620 in; #1621 to #1626 landed while it ran and are not). None of section 29's runs could stand in: about 20 changes to the sim have merged since. **Bar not met**: no number was changed here; the rows are 12a-12c.
+
+| | Bar | Seed 7 | Seed 8 | Seed 10 | Section 29 (7 / 8 / 10) |
+|---|---|---|---|---|---|
+| Key wins, hours 14-20 | 55-75% | 59 of 89, 66% | **49 of 90, 54%** | 57 of 76, 75% | 73 / 71 / 74% |
+| Three delves with nothing visibly better | 0 | **4** | **1** | **1** | 5 / 1 / 0 |
+| A first in every hour | hours 1-10 | every hour to 20 | every hour to 20 | every hour to 20 | none in hour 14 on seed 7 |
+| Most new things on one screen | 2 | 2 | 2 | 2 | |
+| Empty loss screens, page errors | 0 | 0 | 0 | 0 | |
+| Top Key won | | +61 | +71 | +68 | +76 / +88 / +99 |
+| Gear score at hour 20 | | 100.5 | 99.5 | 98.7 | |
+| Delves (won) | | 515 (85%) | 509 (81%) | 468 (85%) | 541 (87%) / 541 (88%) / 524 (88%) |
+
+**Keys did not get easier.** #1617 and #1620 read as easier on a few saves (275 to 307 of 360 Key runs). Over a whole save the ladder takes that back: all three seeds together win 165 of 255 (65%, was 195 of 269, 72%), the middle of the band, and climb less high. Seed 8 is one win under the floor and one seed swings about 10 points, so this is no reason to change Key foes for everyone.
+
+**The Foundry is the hard Key.** After hour 10, at a Key below the save's best (the Foundry was never the top Key):
+
+| Key place | Wins now | Section 29 |
+|---|---|---|
+| Foundry | **12 of 40** | **19 of 44** |
+| Kiln | 42 of 60 | 38 of 46 |
+| Wrackline | 27 of 39 | 48 of 69 |
+| Coldmarrow | 41 of 56 | 34 of 36 |
+| Glarewell | 28 of 36 | 28 of 39 |
+
+17 of the 28 Foundry losses name the Glass Warden's Mirror Ward as the last blow (12 of 25 before), so it is older than today's changes. The Ward sends back a share of your own hit (`FOUNDRY.mirrorReflect`), so it probably grows with your gear faster than your health does; that was not measured, nor whether a person stops hitting in time. In hours 14-20 the Foundry won 7 of 27, and seed 8's share of that is 2 of 11.
+
+**The six stretches.** Each has a lost Key in it, and in none did the Forge have enough for a raise. A raise past the caps cost 620 to 1,190 embers there, and a plain win paid about 180 to 245 plus 30. Four of the six are in seed 7's last hour, when it won 8 of 16 Keys.
+
+**Hour 2 is a harder climb.** The three seeds won 16 of 39 delves in hour 2 (31 of 44 in section 29) and 2 of 14 at Wrackline tier 14, and tier 14 fell at hour 2.3 (about 1.5 before). The three runs share dungeon seeds (a delve's seed is the run's plus its number), so they are not three separate tries. Checked apart: the 31 saves those delves started from, 8 new seeds each, 248 runs a build, average bot:
+
+| Build | Wins of 248 |
+|---|---|
+| 7088d1f (section 29's step) | 155 |
+| 0cf26c5 (just before #1602) | 141 |
+| 7ca5d1f (#1602, two Sparks from one screen) | 121 |
+| 072a5d9 (this run's build) | 124 |
+
+The whole drop, 63% to 50%, is more than chance. No single step in the table is: #1602 is the biggest, not proven. The saves come from today's runs and lean to the tier they were stuck on. These are level 7-11 heroes at tiers 11-14, a place where stepping down a tier is a fair answer, so whether hour 2 should be this steep is a design call (12b).
+
+**Not measured:** casual hands, other classes, Cousin Fork as she is since #1621, and Equip best as it is since #1625 (section 34: Key wins 163 to 172 of 240), which should push Key wins up a little.
+
+**The driver needed a fix first.** Since #1615 a worn piece's sheet prints the bare gear score, and `tools/firsthour.cjs` looked for "Gear score 16.8", so no Forge raise counted as an upgrade. That would have shown as stretches that aren't there. It reads both now.
+
+Files: project files horders/design/batch17-step12/ (logs, reports, the hour-20 heroes, `sum.py`; `replay.ts` for the hour-2 table, copy to tools/pt/).
+
+## 36. The hour-two climb (batch 17 step 12b, 23 Dec 2026)
+
+**The call (design, Steve may veto).** A level 7-11 hero should not stand at one tier for most of an hour. On the climb the average bot should win about 60-85% at its own top tier, and a fight that is lost should be lost in a couple of minutes, not after five. Being sent up is fine: the hub keeps opening the next tier, and "Try tier N" stays the answer to two losses. What was wrong was the fight.
+
+**The cause.** Aunt Ebb's health at tiers 11-14 was fitted to test heroes nobody is at that point. The Emberwright's hero-t13 file is level 19 with gear score 28; the saves of three played runs at tier 13 are level 9-11 with gear score 17 to 18. So she lasted 100-190 s against the 60-90 s she should, and Spring Tide takes a share of health every 21 s (10% in the ring, 30% out of it), so a fight twice as long costs twice as much. Spring Tide was the biggest source of damage in 43 of the 59 losses to her. The same fault was fixed for tiers 7-9 on 22 Dec (balance.md).
+
+**The saves.** Section 35's 31 saves were not kept and the runs do not repeat exactly, so these are new ones: the same build (072a5d9), seeds 7, 8 and 10, 145 minutes. They gave 27 Wrackline saves at tiers 11-14. On main they win 120 of 216 (56%), against 124 of 248 (50%) in section 35.
+
+**The change.** Her health for a lone hero at Wrackline tiers 11-14 (`SOLO_TIER_SHARE`, and tier 13's class shares in `ENTRY_BOSS`). The four other classes lost in the rooms, not to her (68 of 71 losses), so they also take 15-25% softer hits there (`HARDER.early`). Parties, Keys (tier 15) and tiers 5-10 are unchanged.
+
+Emberwright, 27 played saves, 8 dungeons each, average bot (`tools/firsthour.cjs`'s player). FRESH = other dungeons:
+
+| Tier | Main | Now | Main, FRESH | Now, FRESH | Her fight in wins, main | now |
+|---|---|---|---|---|---|---|
+| 11 | 36 of 48 | 40 | 30 of 48 | 37 | 99 / 119 s | 77 / 84 s |
+| 12 | 30 of 48 | 35 | 37 of 48 | 40 | 140 / 129 s | 77 / 75 s |
+| 13 | 28 of 56 | 44 | 22 of 56 | 42 | 190 / 188 s | 98 / 128 s |
+| 14 | 26 of 64 | 38 | 19 of 64 | 43 | 166 / 144 s | 84 / 102 s |
+| All | **120 of 216, 56%** | **157, 73%** | **108 of 216, 50%** | **162, 75%** | | |
+
+Tier 14 alone is 81 of 128 (63%, was 45, 35%). Tier 13 still runs longer than 90 s on these saves. It is 63 s in the fight check, which plays without the hub's Heat and Grit; a lower share put the check under its 60 s floor and won no more runs.
+
+The other classes, a second character of level 8-10 (`tools/progression.ts`), 12 dungeons a cell: 121 -> 147 of 192 (63% -> 77%), no class under 7 of 12 at any tier. Her fight ran 65-271 s and now runs 61-102 s.
+
+**The fight checks.** The gate's Wrackline row and the tier sweep's Wrackline tiers 11-14 now play `climb-t11` to `climb-t14` (tools/heroes/matrix), a hero a player has there. The five Wrackline cells of `matrix-baseline.json` are re-made with them. Lumen's named fight reads 64 s there (54 with the old file); on main the new file reads 73, so that is the hero, not the change.
+
+**Not fixed.**
+- One named pack, "Bollards in the Shoals", still ends some of these runs early: 20 of the 37 room losses on main, and the Emberwright's rooms did not change.
+- The other four solo places are fitted to the same over-levelled heroes at tiers 11-14. With fair ones, all classes, 4 dungeons a cell, they win 223 of 320 (70%), but the Kiln at tiers 13-14 wins 17 of 40 and many bosses run 100-150 s. That is new row 12d.
+- Not measured: a casual player, and a fresh two-hour run with the change in.
+
+Files: project files horders/design/batch17-step12b/ (`saves/`, `hour2.ts`, `run.sh`, results).
+
+## 37. Mirror Ward at late Foundry Keys (batch 17 step 12a, 23 Dec 2026)
+
+**Built (design call, open to Steve's veto): one Mirror Ward sends a hero back at most a fifth of their max health** (`FOUNDRY.mirrorCap` 0.2, sim/world.ts). The share of each hit that comes back is unchanged, the next Ward counts afresh, and a hero already under a fifth can still fall to it. It holds at every tier, for every class, and for the foes that share the Ward (Fire Screen, Crier).
+
+**What was wrong.** Not one big hit. The hour-20 Emberwrights of section 35 (seeds 7, 8, 10) at their own Foundry Key, +58 / +68 / +65, average bot: nine in ten reflected hits took 2% of their health or less, but one Ward's three seconds added up to 15-29% in the middle case and 65-74% in the worst tenth. So a cap on one reflection, the row's example, does nothing (10% a hit: 19 of 72 wins, was 18). Damage grows with gear past the caps and health barely does. No bot stops hitting: none of the models knows the Ward, so what a person who steps away loses is still not measured.
+
+| Same three heroes, own Key, 24 seeds each | Wins |
+|---|---|
+| Main | 18 of 72 |
+| Cap 35% of health a Ward | 29 of 72 |
+| Cap 25% | 34 of 72 |
+| **Cap 20% (built)** | **34 of 72** |
+| Cap 15% | 38 of 72 |
+| Ward sends nothing back | 49 of 72 |
+
+On 24 more seeds each the built cap wins 41 of 72 (main 27), so 75 of 144 together, 52%, against 45. Two of the heroes win 63% and 71%. The third (+68, 11 of 48) mostly falls to the Dowager herself, and even with no Ward at all it won 11 of 24. Below 20% there was little left to win and the Ward would hardly matter. The same heroes win 75-100% at the Kiln, Glarewell and Coldmarrow.
+
+Other classes, hero-t13 files at Key +5, 16 runs each: Slagbinder 6 -> 12 (one shot could return 64% of its health), Cutwick 7 -> 8, Lumen 11 -> 11, Bulwark 0 -> 0 (that file is too weak for this Key either way).
+
+**Twenty hours again**, as section 35 but with #1621 to #1627 in as well, so not all of the change is the cap. Seeds 7, 8 and 1007 (far from the others: seeds 7 and 8 share most dungeons):
+
+| | Bar | Seed 7 | Seed 8 | Seed 1007 |
+|---|---|---|---|---|
+| Foundry Keys won after hour 10 | 55% | 9 of 11 | 28 of 46 | 9 of 13 |
+| Key wins, hours 14-20 | 55-75% | **79 of 94, 84%** | 67 of 94, 71% | **72 of 95, 76%** |
+| Three delves with nothing visibly better | 0 | **2** | **2** | 0 |
+| A first in every hour | hours 1-10 | every hour to 20 | none in hour 16 | every hour to 20 |
+| Top Key won | | +90 | +82 | +96 |
+
+- **Foundry Keys: 46 of 70, 66% (was 12 of 40): met.** The Ward is named in 6 of the 24 losses (was 17 of 28). On seed 8 the Foundry was the top Key for part of the run, which it never was before.
+- **Key wins in hours 14-20: not met, now too easy.** 218 of 283, 77%, over the 75% ceiling (section 35: 65%). No Key number was changed here: step 5zzzz is changing rooms and bosses at Keys, so the Key foes should be set once after it (row 12e).
+- **Row 12c:** four stretches, at hours 5 (two), 12 and 13, and none after hour 13. The two late ones hold three lost Keys between them.
+
+These runs were on main 8fb88ff plus the cap. #1630 (Aunt Ebb at tiers 11-14) and later merges are not in them.
+
+Checks: tests/mirror-plant.test.ts ("Mirror Ward cap"); the fight gate passes for the Foundry, Ashvents and Hammerdeep, no baseline change. Files: project files horders/design/batch17-step12a/ (`ward.ts`, copy to tools/pt/, with `MCAP=99` for no cap; logs, reports and hour-20 heroes).
+
+## 38. The other four places on the climb (batch 17 step 12d, 23 Dec 2026)
+
+Section 36's fault, in the Kiln, Foundry, Glarewell and Coldmarrow: at tiers 11-14 their bosses were fitted to hero-t10 and hero-t13 (up to level 19), and a player climbing is level 7-12 there. Same call as section 36 (open to Steve's veto): a hero should win about 60-85% at its own top tier.
+
+**The change (a lone hero, tiers 11-14 only).**
+- Boss health re-fitted per class and tier (`SOLO_TIER_SHARE`) to the climb files. Most came down; a few Foundry, Glarewell and Coldmarrow bosses that fell in about 50-60 s went up.
+- Softer hits (`HARDER.early`): Kiln Emberwright x0.6, Bulwark and Lumen x0.85, Slagbinder x0.9; Glarewell Emberwright x0.85; Coldmarrow Emberwright and Slagbinder x0.85, Lumen x0.75. The Foundry needed none.
+- The tier sweep plays climb-t11 to climb-t14 at these tiers in all five solo places. The gate's own rows in these four places are at other tiers, so its baseline is unchanged.
+- Parties, Keys and tiers 1-10 are unchanged.
+
+**The climb files** (average bot; median boss fight in wins, seconds, main → now; main on seeds 1-12, now on seeds 1-24, all of which were used to trim numbers):
+
+| Place, tier | Emberwright | Cutwick | Bulwark | Lumen | Slagbinder | Wins of 60, main | Wins of 120, now |
+|---|---|---|---|---|---|---|---|
+| Kiln 11 | 66 → 66 | 74 → 68 | 89 → 77 | 78 → 78 | 95 → 66 | 48 | 115 |
+| Kiln 12 | 74 → 73 | 77 → 77 | 83 → 81 | 79 → 65 | 69 → 68 | 50 | 107 |
+| Kiln 13 | 69 → 64 | 90 → 64 | 116 → 73 | 93 → 71 | 119 → 75 | 35 | 108 |
+| Kiln 14 | 103 → 75 | 82 → 82 | 126 → 67 | 102 → 65 | 116 → 74 | 33 | 108 |
+| Foundry 11 | 70 → 74 | 73 → 76 | 95 → 82 | 68 → 68 | 58 → 76 | 58 | 115 |
+| Foundry 12 | 60 → 78 | 59 → 78 | 81 → 82 | 51 → 80 | 84 → 80 | 56 | 108 |
+| Foundry 13 | 93 → 73 | 80 → 88 | 116 → 77 | 80 → 83 | 101 → 76 | 53 | 107 |
+| Foundry 14 | 83 → 61 | 102 → 83 | 96 → 76 | 66 → 75 | 102 → 78 | 55 | 111 |
+| Glarewell 11 | 110 → 79 | 63 → 65 | 92 → 80 | 65 → 71 | 94 → 70 | 53 | 112 |
+| Glarewell 12 | 99 → 68 | 63 → 71 | 86 → 74 | 61 → 77 | 80 → 73 | 51 | 107 |
+| Glarewell 13 | 117 → 62 | 76 → 79 | 90 → 74 | 88 → 76 | 153 → 69 | 49 | 110 |
+| Glarewell 14 | 123 → 65 | 80 → 71 | 100 → 80 | 82 → 83 | 142 → 75 | 50 | 108 |
+| Coldmarrow 11 | 87 → 62 | 63 → 70 | 95 → 69 | 48 → 68 | 70 → 72 | 53 | 108 |
+| Coldmarrow 12 | 78 → 67 | 70 → 66 | 85 → 84 | 59 → 67 | 62 → 73 | 52 | 109 |
+| Coldmarrow 13 | 106 → 74 | 101 → 80 | 101 → 75 | 96 → 81 | 94 → 84 | 52 | 111 |
+| Coldmarrow 14 | 86 → 70 | 92 → 83 | 82 → 80 | 72 → 70 | 95 → 88 | 46 | 105 |
+
+Boss fights inside 60-90 s: 42 of 80 → 80 of 80. Wins 794 of 960 (82%) → 1,749 of 1,920 (91%). No class is under the 60% floor (lowest: Emberwright at Kiln 13, 17 of 24); on main ten class-and-tier cells were, eight at the Kiln and two at Glarewell. These files play without the hub's Heat and Grit, so the next table is the fairer one.
+
+**Played saves**, as the hub starts them (Heat, Grit, first clear). 22 Emberwright saves from section 36's runs and its 16 second characters, each at its own top tier in all four places, 2 dungeons each, on seeds the numbers were not fitted on (looked at once before the last trim):
+
+| | Main | Now |
+|---|---|---|
+| Emberwright, Kiln | 21 of 44 | 34 of 44 |
+| Emberwright, Foundry | 37 of 44 | 37 of 44 |
+| Emberwright, Glarewell | 23 of 44 | 32 of 44 |
+| Emberwright, Coldmarrow | 25 of 44 | 33 of 44 |
+| Other four classes, all places | 100 of 128 | 107 of 128 |
+| **All** | **206 of 304, 68%** | **243 of 304, 80%** |
+
+Boss fights run a little longer there: most cells' medians are 70-95 s, with a few of 4-11 wins at 52-56 s and 107-108 s.
+
+**Tier 15 has the same fault, and stays as it is.** A climb hero (level 10-12) at tier 15 in the five solo places wins 226 of 300 (75%), and 12 of 25 boss fights are outside 60-90 s. Aunt Ebb is the worst, 107-131 s for three classes. But a hero passes tiers 11-14 once and plays 15 for good, up to gear score 100, so bosses sized for the first visit would fall in seconds later. Fitting tier 15 needs a rule that follows the hero, not a new number.
+
+**Not fixed, not measured.**
+- Emberwright at Coldmarrow 14 still wins 7 of 12 on the played saves (main 4), five losses to the Banked Queen.
+- What is left is mostly rooms: the Bulwark and Cutwick lose 2-6 of 24 in many cells before the boss.
+- A casual player, and a fresh two-hour run.
+
+Checks: the gate passes for the five solo places and the Hammerdeep; tiers 11-14 of the sweep on seeds 1-6 are inside its 50-100 s band in all five. Files: project files horders/design/batch17-step12d/.
+
+## 39. Step 5zzzzl (23 Dec 2026): something to decide on a won Key, options for Steve
+
+Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied for them. Steve's 22 Dec pick, "Effects to collect" (sections 23 and 29), gave today's prize: every won own Key lifts one worn piece 1 iLvl, and 1 in 5 also adds or raises one of four named effects, at random. **Steve picked option 1 (23 Dec 15:30Z); it is built, see the end of this section.**
+
+**What one item level is worth** on the panel's save (`hero-key-3fx.json`, worn iLvl 53-54): 0.30% to 0.52% damage by slot, and 0 to 3 health. So a choice between two pieces decides very little.
+
+**What each option does to power.** Each save after 20 own-Key wins under each rule (`climb.ts`, 4 climbs, Key held still, no Forge spending), then the Kiln at one fixed Key with the average bot, 12 seeds a climb. 48 runs are about +-14 points, so only the bold number is clearly different.
+
+| Rule | Hour-10 save, Key +34 | Panel's save, Key +40 |
+|---|---|---|
+| No new wins | not run | 23/48 |
+| Today | 19/48 | 31/48 |
+| Same prizes, the player picks which effect | 20/48 | 31/48 |
+| Gear or effect: always gear | 18/48 | 29/48 |
+| Gear or effect: always the effect | **3/48** | 23/48 |
+
+**The options on the card**
+
+1. **Steer the effects (recommended).** The piece still goes up by itself. Every own-Key win also offers two of the effects; the one picked gets 1 of the 5 wins it needs for its next rank. Same pace as today's 1 in 5, no added power seen. It changes the 22 Dec pick in one way: the lucky find becomes a sure one you steer.
+2. **Pick 1 of 2.** The veteran's own wish: two worn pieces to choose from, and on 1 win in 5 two effects. Keeps the lucky find; the piece is no longer chosen for you. No added power seen. Four picks in five are between two gains of under 1% damage.
+3. **Gear or effect.** Each win is the piece or a step toward an effect, not both. The biggest choice, and never more power than today, but always taking the effect is a trap on the hour-10 save, so it would need its own balancing.
+4. **Keep it as it is.**
+
+**None adds power late on**, so row 12e's retune does not depend on the pick. Effects are the same four with three ranks. The 20-hour bots held them all by about hour 10 (section 29), and options 1 and 3 stop offering an effect then; making them last longer means new effects, which would add power.
+
+**Not measured:** a casual player, other classes or places, a 20-hour run, or whether any option lifts a tester's Keep. For option 1 the test finished every rank on time and chose damage first; two half-filled effects would be slower.
+
+**If option 1 is picked:** leaving without picking should take the marked card, so the screen never traps anyone. In the mock at 320x568 its cards push the last row 13 px off the screen, so the chest art has to shrink there. A lower picked Key should fill a step less often, as its prizes do now (`keyPieceShare`).
+
+Files: project files horders/design/batch16-step5zzzzl/ (`key-prize-options.png`, `mock-320.png`, `mock.cjs`, `climb.ts`).
+
+### Built (23 Dec 2026)
+
+- **Every won own Key past the caps offers two effects** (`offerKeyFx`, sim/keyfx.ts), drawn from those that can still go up. The win goes to one of them; 5 wins (`KEYS.fxWins`) add it or raise it a rank. It replaces `fxShare`, the 1 in 5 at random. With one effect left, one card shows.
+- **The card nearest its rank is marked and has the win already**, so leaving without a tap, or the app closing, loses nothing. A tap on the other card moves the win there, also when it had just finished a rank, until you leave the screen. Bots take the marked one.
+- A lower picked Key offers less often (`keyPieceShare`). Wins under way are kept per class (`fxWork`) and stay when you work on another effect.
+- **Words:** cards on the chest screen (name, what it does now and next, five pips), the end screen's short line ("First Score: 4 of 5 to rank 2"), its More line, and the Key sheet ("Every win: pick an effect to work on. 5 wins add it or raise it.", then where each stands).
+- **On short and landscape phones** the cards take the room of the piece's kind and flavour line, the other piece that went up and the rest of the chest; those wait under More. On every phone the run's time, kills and damage do too.
+- Design calls open to Steve's veto: the marked card, two cards rather than all four, and the words.
+
+Checks: `tools/keyfxcheck.cjs` (eight phone and text sizes: cards on screen and uncut, a tap moves the win and is saved), tests/key-effects-5zzp.test.ts. The pace is the old one (60 wins for all four at rank 3), so Key foes were left alone; no 20-hour run was made after the build.
+
+## 40. Step 5zzzz (23 Dec 2026): a Key's boss lasts longer than its rooms
+
+The 5zzzt veteran took 77 s over Crock's room at Kiln Key +19 and 36 s over the Kiln Mother. The aim is 15-45 s for a room and 60-90 s for a boss.
+
+**Measured first** (`tools/keyfights.ts`, average player, 8 seeds a cell; four Emberwright saves, their own Keys +19 to +77, and Keys +10 to +25). The rooms are fine: 7 to 26 s in the median. The tester's 77 s was that tester's orders. The bosses were the fault, and worse than the panel saw. Outside the Kiln they died in 3 to 26 s; the Kiln Mother in 19 to 32 s, held up only by her kiln stage. At a hero's own Key 2 of 160 runs were lost to a boss.
+
+**Why.** On 18 Dec (#1374) Keys were taken off the tier's boss health curve, because with it the ladder stalled at +2 to +3. That left a Key boss smaller than the plain tier-15 boss of the same place, while Key gear kept growing.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **A Key boss past the tier cap has the plain tier-15 boss's health share again**, and grows from there. It comes in over the first 20 Key levels (`KEYS.bossFull`), so a first Key is no wall. Keys below tier 15 are unchanged: heroes there wear tier gear and those bosses already ran 21 to 66 s.
+2. **Her hits are softer** (`KEYS.bossHit` 0.65, on top of the curve's own), so a longer fight costs about the same runs.
+3. **A share by class** (`KEYS.bossBy`) for the Emberwright, the Lumen and the Slagbinder.
+4. **Par is 60 s longer everywhere**, the time the fight takes. Without it wins ran over par and Keys stood still.
+5. **Foes grow 22% health and 11% damage a Key level** (were 21.5% and 10.75%), set together with the Mirror Ward cap (section 37), which made Keys easier.
+
+**Boss seconds at a hero's own Key, before and after** (median of won runs; average player, seeds 1-8):
+
+| Hero | Keys | Kiln | Foundry | Glarewell | Coldmarrow | Wrackline | Wins of 40 |
+|---|---|---|---|---|---|---|---|
+| Emberwright, 178 delves | +19 to +23 | 22 → 70 | 12 → 50 | 10 → 68 | 10 → 68 | 15 → 66 | 37 → 38 |
+| Emberwright, hour 10 | +25 to +29 | 26 → 51 | 11 → 81 | 11 → 78 | 10 → 78 | 21 → 98 | 34 → 29 |
+| Emberwright, hour 15 | +46 to +49 | 23 → 76 | 13 → 88 | 9 → 71 | 11 → 77 | 17 → 83 | 30 → 24 |
+| Emberwright, hour 20 | +73 to +77 | 30 → 64 | 12 → 49 | 13 → 58 | 10 → 60 | 17 → 75 | 34 → 30 |
+| Bulwark | +21 to +24 | 44 → 71 | 37 → 65 | 39 → 62 | 24 → 62 | 38 → 73 | 39 → 39 |
+| Cutwick | +29 to +33 | 35 → 68 | 26 → 73 | 30 → 87 | 35 → 64 | 38 → 71 | 25 → 22 |
+| Lumen | +33 to +37 | 36 → 71 | 17 → 70 | 14 → 75 | 11 → 78 | 20 → 91 | 28 → 29 |
+| Slagbinder | +15 to +19 | 40 → 68 | 53 → 67 | 59 → 63 | 52 → 76 | 49 → 66 | 34 → 37 |
+
+Wins over those cells: 248 of 320 now, 261 before (Emberwright 135 → 121 of 160, the other classes 126 → 127). The Emberwright now loses 20 of 160 to a boss, 2 before. The medians sit between 49 and 98 s, 34 of 40 inside 60-90 s; rooms last 17 to 44 s. The four other classes' heroes are made by `tools/pastcaps.ts` (60 delves past the caps from a level 19 hero), not taken from played runs.
+
+**A slower player** (`WHO=casual`, two saves at Keys +10 and +20, 160 runs): 121 wins before, 124 after. A Key well under your own is still quick: on the hour-15 save the boss at +10 lasts 7 to 22 s.
+
+**Twenty hours** (`tools/firsthour.cjs`, average bot, Emberwright, seeds 7 / 8 / 1007, at the shipped numbers with the Mirror Ward cap in): Key wins in hours 14-20 are 43 of 62, 50 of 65 and 46 of 72, 70% together (band 55-75%; seed 8 alone is 77%). Main read 77% together with the cap in (section 37). Foundry Keys in those hours: 14 of 21. Top Key +62 / +55 / +56, one dry stretch on seeds 7 and 8, none on 1007. Tried on the way: the full share by Key +10 at the old par, stopped at hour 8 with Keys 6 to 14 levels behind; and 20.5% a level before the cap, 69% / 77% / 75% on seeds 7, 8, 10. Bosses at tiers 11-14 (section 38) and the Kiln Mother's open bellows (#1637) landed later and are not in these runs.
+
+**Found on the way:** `tools/firsthour.cjs` had stopped counting Forge upgrades since #1615 changed the item sheet's words, so it reported dry stretches that were not there (fixed on main by section 35's run).
+
+**Not covered:** Keys below tier 15 at +6 and up are hard for heroes in tier-10 gear (0 to 4 wins of 8, before and after). The 20-hour runs play only the Emberwright.
+
+## 41. A first visit to tier 15 (batch 17 step 12f, 23 Dec 2026)
+
+**The call (design, Steve may veto).** The last tier's boss eases for a hero who has not won there yet. The first visit is the last step of the climb, so it keeps the climb's aim (section 36: win about 60-85%, a boss fight of 60-90 s). Two or three tries would be fine if they were short, but the fights that went wrong were long ones: on played saves the boss ran 100-200 s in many of them.
+
+**The rule** (`FIRST_TOP`, sim/world.ts). At tier 15 in a solo place, while that place still pays its first win (`firstClear`), a lone hero up to level 12:
+- meets a boss with a share of her health, by place and class (0.6 to 0.95; eight of the 25 stay at 1);
+- takes tier 14's softer hits (`HARDER.early`).
+
+It ends with the first win there, or at level 13. The level is there because a place can wait: a level 19 hero visiting an old place for the first time at tier 15 needs no help. In the seed 7 run (section 40) all five places were won between level 10 and 13. Keys, parties, the Quick Delve, Boss Rush and every later delve at tier 15 are unchanged: the sweep's 25 tier 15 cells read the same as main, number for number (seeds 1-2).
+
+**The hero.** `climb-t15` (tools/heroes/matrix), a hero who has just opened tier 15: the Emberwright is seed 8's save go-33 (level 11, gear score 19), the others are section 36's second characters (level 10-12, gear score 21-23). `FIRST=1 SWEEP=1 npx tsx tools/matrix.ts` plays the visit.
+
+Average bot, median boss fight in wins, seconds, main → now. Main is seeds 1-12, now is seeds 1-18 (1-24 for the two cells marked *, trimmed last):
+
+| Place | Emberwright | Cutwick | Bulwark | Lumen | Slagbinder |
+|---|---|---|---|---|---|
+| Kiln | 81 → 67 | 92 → 70 | 82 → 89 | 92 → 71 | 90 → 69 |
+| Foundry | 75 → 55* | 122 → 85 | 79 → 85 | 65 → 63 | 74 → 74 |
+| Glarewell | 94 → 65 | 120 → 74 | 90 → 78 | 72 → 72 | 98 → 63 |
+| Coldmarrow | 79 → 83* | 121 → 73 | 79 → 75 | 80 → 81 | 82 → 78 |
+| Wrackline | 131 → 76 | 117 → 74 | 107 → 67 | 79 → 76 | 82 → 85 |
+
+Inside 60-90 s: 13 of 25 → 24 of 25 (two of main's read 90.1 s). Wins 228 of 300 (76%) → 395 of 462 (85%). The one outside, the Foundry Emberwright, has no share and no softer hits: its boss is main's, and the change is the seeds (on played saves the fight runs 65-76 s).
+
+**Played saves**, as the hub starts them (Heat, Grit, first clear), on seeds the numbers were not fitted on. Four Emberwright saves of level 11-12 and the four second characters, 2 dungeons in each place not yet won:
+
+| | Main | Now |
+|---|---|---|
+| Wins | 45 of 78, 58% | 59 of 78, 76% |
+| Won boss fights over 90 s | 27 of 45 | 19 of 59 |
+
+A level 13 save plays exactly as before (6 of 6).
+
+**Not fixed, not measured.**
+- The Emberwright at Coldmarrow still wins only 4 of 8 on those saves (main 3), three losses to the Banked Queen.
+- Most of what is left is lost in the rooms.
+- A hero who wins a place at level 10-12 and goes straight back to the same place at plain tier 15 meets the full boss again. By then Keys are open and each other place still has its own first win.
+- A casual player, and a fresh two-hour run.
+
+Checks: the gate passes for the five solo places, baseline unchanged. Files: project files horders/design/batch17-step12f/.

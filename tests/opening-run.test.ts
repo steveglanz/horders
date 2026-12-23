@@ -302,6 +302,14 @@ describe('the opening ends at home', () => {
     h.embers = buy!.cost - 1;
     expect(homeForgeBuy(h)).toBeUndefined();
     h.embers = purse;
+    // The class pick (Steve 23 Dec 2026): another class still lands on the same home hub, all five offered.
+    const { switchClass } = await import('../sim/hero');
+    const { pickClasses, PICK_LINES } = await import('../client/opening');
+    expect(pickClasses(h)).toEqual(Object.keys(PICK_LINES));
+    for (const l of Object.values(PICK_LINES)) expect(l).not.toContain('!');
+    switchClass(h, 'lumen');
+    expect([homeHub(h), h.level, h.maxTier]).toEqual([true, 1, 1]);
+    switchClass(h, 'emberwright');
     h.runs++;
     expect(homeHub(h)).toBe(false);
   });

@@ -5,6 +5,7 @@
  *
  * Each line says what the chip means for you now, from the rule in the sim (sim/world.ts), not from the chip's name.
  */
+import { setBonusText } from './ruletext';
 import { SETS, type SetId } from './sets';
 
 export const CHIP_TIPS = {
@@ -21,17 +22,17 @@ export const CHIP_TIPS = {
   /** An ability that has its cost and is off cooldown. */
   ready: (name: string, resource: string) => `${name} is ready: you have the ${resource} for it and it is off cooldown.`,
   /** Pressworks: Pressed (was the chip's title). */
-  pressed: 'Pressed: you took the last Downstroke. Stay out of the next one.',
+  pressed: 'Pressed: you took the last Downstroke.',
   /** A soak circle (Kiln Brand, vents, Tithe, a TOGETHER ring): hurts when it lands without enough heroes inside. */
   soak: 'Gold circles hit hard when they land without enough heroes inside. Standing in one is safe.',
   /** The Hoard's Craw. */
   /** Carry the ember (World.weaponsTick, moveSpeed): what holding one costs, and what still works. */
-  ember: 'Set every ember in the gold ring to clear the room. Holding one, you walk slower and your basic attack is off until you set it down. Skills and Roll still work.',
+  ember: 'Set every ember in the gold ring. In a fight, stand on one for a second to take it. Holding one you walk slower, with no basic attack; skills and Roll still work.',
   /** Hold the hearth (HEARTH_JOB): what the clock counts, and what stops it. */
   hearth: 'The room clears when the count ends. It runs by itself while the hearth burns. Foes that reach the fire put it out; stand by it to light it again.',
-  swallowed: 'A swallowed hero can\'t act. The others free them by breaking the Craw.',
+  swallowed: 'A swallowed hero can\'t act until they are freed.',
   /** The Flue's Decree. */
-  decree: 'A Decree burns you and anyone near you. Walk into an ally to pass it on.',
+  decree: 'A Decree burns you and anyone near you until its count ends.',
   spent: 'You just passed a Decree, so you can\'t take another for a few seconds.',
   /** TOGETHER spread marks. */
   spread: 'Your mark bursts on anyone near you when it ends, and feeds the boss\'s adds.',
@@ -39,15 +40,15 @@ export const CHIP_TIPS = {
   summons: 'When the count ends, anyone outside his gold ring takes a big hit.',
   /** The Brimming's islands. */
   islands: 'The pit burns anyone off the cooling islands. Each island sinks when its count ends.',
-  /** A Mythic power or a Treasure's power from worn gear (MYTHICS[m].text follows). */
+  /** A Mythic power or a Treasure's power from worn gear (effectText follows, at the worn rank). */
   gear: (name: string, text: string) => `${name} (from your gear): ${text}`,
   /** The "+N" chip on a narrow phone: the chips that didn't fit, one line each. */
   more: 'More effects on you now:',
   /** Foe frame states. */
   warded: 'Warded: a shield takes your hits before its health does. The shield shows at the end of its health bar.',
-  mirrored: 'Mirror Ward: part of every hit you land on it comes back and hurts you. Step away until it ends, or Quench the next one.',
+  mirrored: 'Mirror Ward: part of every hit you land on it comes back and hurts you.',
   /** Dowager Bellows' stacks (World.temper, FOUNDRY.temperCut): "Armor ×3" on her frame. */
-  armor: 'Her armor: each stack makes your hits 15% weaker. Lead her over a steam vent to boil it all off, and the steam heals you.',
+  armor: 'Her armor: each stack makes your hits 15% weaker.',
   /** A draft card's "New" mark (a Blueprint before the word is taught, hero.blueprintMark); "Blueprint" uses BLUEPRINT_WORD. */
   newCard: 'New: a card you found in a delve. It can come up in every delve now.',
   /** The Halls goal line (guardLine). */
@@ -57,10 +58,10 @@ export const CHIP_TIPS = {
   bossDoor: 'The door guard is beaten: walk to the boss door and through it to the boss.',
 };
 
-/** A verb set's live chip ("Kilnstopper +10%", "Planted"): the set's name and the bonus that chip shows (`both`: the
+/** `rank`: the worn set Treasure's. A verb set's live chip ("Kilnstopper +10%", "Planted"): the set's name and the bonus that chip shows (`both`: the
  *  2-piece line that says what the state is, then the 3-piece line it adds, as Planted with 3 pieces). */
-export function setChipTip(set: SetId, piece: 0 | 1, both = false): string {
-  return `${SETS[set].name} set: ${both ? SETS[set].bonus.join(' ') : SETS[set].bonus[piece]}`;
+export function setChipTip(set: SetId, piece: 0 | 1, both = false, rank = 1): string {
+  return `${SETS[set].name} set: ${both ? `${setBonusText(set, 0, rank)} ${setBonusText(set, 1, rank)}` : setBonusText(set, piece, rank)}`;
 }
 
 /** The Halls goal line's tap tip, from the line guardLine (sim/halls.ts) gave. */

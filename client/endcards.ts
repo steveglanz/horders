@@ -98,8 +98,9 @@ export function deeperView(res: DeeperResult, purse: number, pick?: ChestPick, t
   const yours = 'The room past the boss is yours.';
   const rows: LossRow[] = [{ icon: 'flame', text: `+${count(res.embers, 'ember')}, stake included`, value: you }];
   // A Treasure copy that leads the screen has said its own line.
-  if (res.items.length) treasures.forEach((t) => rows.push({ icon: 'piece', text: t, spare: true }));
-  if (res.items.length > 1) rows.push({ icon: 'piece', text: `${count(res.items.length - 1, 'more piece')} in your Bags` });
+  if (res.items.length && !pick?.copy) treasures.forEach((t) => rows.push({ icon: 'piece', text: t, spare: true }));
+  const more = res.items.length - (pick?.copy ? 0 : 1);
+  if (more > 0) rows.push({ icon: 'piece', text: `${count(more, 'more piece')} in your Bags` });
   if (!pick) rows.push({ icon: 'piece', text: 'No item this time' });
   return { word: titleWords('Deeper, and back'), head: pick ? yours : '', lead: pick?.name ?? yours, rows };
 }

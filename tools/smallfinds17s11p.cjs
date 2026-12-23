@@ -112,9 +112,10 @@ async function one(b, kind, view, size) {
           n++;
           const words = [...d.childNodes].length ? T.words(d) : d.getBoundingClientRect();
           const tag = `${d.textContent} (${with_})`;
-          if (getComputedStyle(d).visibility === 'hidden') hidden.push(tag);
+          if (getComputedStyle(d).visibility === 'hidden' || !d.classList.contains('show')) hidden.push(tag);
           else {
-            const on = ['party', 'target', 'actionbar', 'banner'].filter((k) => { const e = document.getElementById(k); if (!T.up(e) || (k === 'banner' && (!e.classList.contains('show') || e.classList.contains('hush')))) return false; const q = k === 'banner' ? T.words(e) : e.getBoundingClientRect(); return Math.min(q.right, words.right) - Math.max(q.left, words.left) > 1 && Math.min(q.bottom, words.bottom) - Math.max(q.top, words.top) > 1; });
+            // (Step 5zzzp: in a fight the word speaks from the foe frame's own place.)
+            const on = ['party', ...(d.classList.contains('head') ? [] : ['target']), 'actionbar', 'banner'].filter((k) => { const e = document.getElementById(k); if (!T.up(e) || (k === 'banner' && (!e.classList.contains('show') || e.classList.contains('hush')))) return false; const q = k === 'banner' ? T.words(e) : e.getBoundingClientRect(); return Math.min(q.right, words.right) - Math.max(q.left, words.left) > 1 && Math.min(q.bottom, words.bottom) - Math.max(q.top, words.top) > 1; });
             if (on.length || words.left < 0 || words.right > innerWidth) bad.push(`${tag} ${on.length ? `over ${on.join(' and ')}` : 'off the screen'} at ${[words.left, words.top, words.right, words.bottom].map(Math.round)}`);
           }
           if (id === 'shift') { T.shots = (T.shots ?? 0) + 1; }
