@@ -3230,6 +3230,36 @@ export class GameScene extends Phaser.Scene {
     return i < 0 ? null : this.enemyTex(this.world.enemies[i], i);
   }
 
+  /**
+   * The loss screen's picture (client/lossflow.ts): the texture key of the foe that felled your hero (the nearest living
+   * one of that name, else a fallen one: a Bomber's burst), else the boss still standing (its Fire Rings, its room's
+   * heat), or null when a hazard or an Omen did it with no boss about.
+   */
+  fellerTex(): string | null {
+    const w = this.world, p = w.player, cause = p.lastHurtBy;
+    let at = -1, best = Infinity;
+    w.enemies.forEach((e, i) => {
+      if (!cause || e.def.name !== cause) return;
+      const d = Math.hypot(e.x - p.x, e.y - p.y) + (e.alive ? 0 : 1e6);
+      if (d < best) { best = d; at = i; }
+    });
+    if (at < 0) at = w.enemies.findIndex((e) => e.alive && e.def.rank === 'boss' && e.kind !== 'worldShadow');
+    return at < 0 ? null : this.enemyTex(w.enemies[at], at);
+  }
+
+  /** A 2D sheet's standing frame on its own canvas, for the loss screen in the 2D look (`hero`: your hero's sheet). */
+  flatFrame(key: string | 'hero'): HTMLCanvasElement | null {
+    const w = this.world;
+    const k = key === 'hero' ? heroTex(w.cls, w.player.stance) : key;
+    if (!this.textures.exists(k)) return null;
+    const f = this.textures.getFrame(k, '0') ?? this.textures.getFrame(k);
+    if (!f || !f.cutWidth || !f.cutHeight) return null;
+    const c = document.createElement('canvas');
+    c.width = f.cutWidth; c.height = f.cutHeight;
+    c.getContext('2d')!.drawImage(f.source.image as CanvasImageSource, f.cutX, f.cutY, f.cutWidth, f.cutHeight, 0, 0, f.cutWidth, f.cutHeight);
+    return c;
+  }
+
   /** The 2D texture enemy slot `i` draws with (the HD-2D view stands the same sheet up in 3D). */
   private enemyTex(e: Enemy, i: number): string {
     const w = this.world;
