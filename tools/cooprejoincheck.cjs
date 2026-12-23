@@ -35,7 +35,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   await A.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 4; });
   // Play a little: the guest takes the first card whenever a draft is up.
   for (let k = 0; k < 120; k++) {
-    if (await B.isVisible('#draft') && await B.$('#cards .card')) await B.click('#cards .card');
+    if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) await B.click('#cards .card:not(.gone)');
     const w = await A.evaluate(() => { const w = window.__ember.scene().world; return { tick: w.tick, state: w.state, phase: w.phase }; });
     if (w.tick > 1500 && w.state === 'running' && w.phase === 'fight') break;
     await B.waitForTimeout(400);
@@ -45,7 +45,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
     // On to the boss: the host's bot (?god=1) takes the party there; the guest only picks its Sparks.
     await A.evaluate(() => { window.__ember.scene().warp = 8; });
     for (let k = 0; k < 600; k++) {
-      if (await B.isVisible('#draft') && await B.$('#cards .card')) await B.click('#cards .card');
+      if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) await B.click('#cards .card:not(.gone)');
       const w = await A.evaluate(() => { const w = window.__ember.scene().world; const b = w.bossIndex >= 0 ? w.enemies[w.bossIndex] : null; return { state: w.state, boss: w.bossSpawned && !!b?.alive && b.hp < b.maxHp }; });
       if (w.boss && w.state === 'running') break;
       if (w.state === 'ended') { ok(false, 'the party reaches the boss'); await b.close(); srv.close(); process.exit(1); }
@@ -102,7 +102,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
     await A.evaluate(() => { window.__ember.scene().warp = 4; });
     let endA = false;
     for (let k = 0; k < 600 && !endA; k++) {
-      if (await B.isVisible('#draft') && await B.$('#cards .card')) await B.click('#cards .card');
+      if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) await B.click('#cards .card:not(.gone)');
       endA = await A.evaluate(() => !document.getElementById('end').hidden);
       if (!endA) await A.waitForTimeout(500);
     }

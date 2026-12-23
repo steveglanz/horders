@@ -48,6 +48,8 @@ export const SPAWN_RADIUS = 700;
 export const RARE_AT = 150;
 /** Radius of the dungeon arena; everything stays inside it. */
 export const ARENA = 560;
+/** Batch 16 step 5zzzk: Sparks a hero takes from one deal of three cards when that many are waiting. */
+export const DEAL_TAKES = 2;
 /** Seconds between a cleared fight (after the draft) and the next one. */
 export const INTRO_TIME = 2.5;
 
@@ -1026,6 +1028,10 @@ export interface Player {
   xp: number;
   xpToNext: number;
   pendingLevels: number;
+  /** Batch 16 step 5zzzk: Sparks still to take from the cards on screen (a deal of three gives up to DEAL_TAKES). */
+  dealTakes?: number;
+  /** The Spark just taken from the deal still on screen (its second pick waits). */
+  dealTook?: TalentId;
   /**
    * Design 11 Dec (playtest: Mend in Embers in every draft): the plain Sparks the last draft showed, with the rank each
    * offered. One the hero passed on sits out the next draft when another card can fill its place (rollDraft).
@@ -1233,6 +1239,8 @@ export type SimEvent =
   /** Y3 Sealed Vents: the steam is about to move to `vent` ('warn'), or has moved there ('open'). */
   | { type: 'ventShift'; stage: 'warn' | 'open'; vent: number }
   | { type: 'chest'; x: number; y: number }
+  /** Batch 16 step 5zzzk: a tough foe's chest raised a Spark hero `hero` holds to `rank` (or gave a new one, rank 1), with no card. */
+  | { type: 'sparkUp'; id: TalentId; rank: number; hero: number; x: number; y: number }
   | { type: 'revive'; hero?: number; /** Co-op: the ally who picked them up (absent for a Phoenix Feather). */ by?: number }
   /** A Relic (1.0 CP2) did its thing: the Spare Wick caught a hero, or one was picked up (`picked`). */
   | { type: 'relic'; id: RelicId; hero: number; x: number; y: number; picked?: boolean }
@@ -2068,6 +2076,8 @@ export class World {
   /** The dungeon: the route of fights, which one is next, and where we are in it. */
   route: EncounterId[] = [];
   encounter = 0;
+  /** Batch 16 step 5zzzk: this fight's first tough-foe chest has paid its Spark (the next ones raise one, chestSpark). */
+  private chestPaid = false;
   /** 'cleared' is the Halls map between fights: walking the rooms, nothing awake (drafts open then, as after a clear). */
   phase: 'intro' | 'fight' | 'cleared' | 'choose' = 'intro';
   /** Phase 18 Halls H1: this run's map (sim/halls.ts), or null for an arena run. Not synced (H1 is local play only). */
@@ -2970,7 +2980,8 @@ export class World {
       const opt = this.choices[index];
       if (!opt) return;
       this.takePick(opt);
-      this.choices = [];
+      this.choices = this.leftOfDeal(opt);
+      if (this.choices.length) return;
       if (this.picksWaiting()) this.openDraft();
       else this.state = 'running';
       return;
@@ -2979,13 +2990,31 @@ export class World {
     const opt = this.choices[index];
     if (opt) {
       this.takePick(opt);
-      this.choices = [];
+      this.choices = this.leftOfDeal(opt);
     }
     this.use(0);
     // Deal the next cards to anyone with picks left, including a hero who levelled
     // on the same tick the draft opened. The run resumes once nobody has cards.
     this.openDraftAll();
     if (this.heroes.every((_, i) => this.choicesOf(i).length === 0)) this.state = 'running';
+  }
+
+  /**
+   * Batch 16 step 5zzzk (casual, 5zzzb: "two cards to read before I've swung once", "three Spark picks back to back"):
+   * two Sparks waiting come from one deal. The cards stay up for the second, in place of a fresh three; the one taken
+   * stays too while it has a rank left, now offering that rank (without it a hero could no longer stack a Spark, and the
+   * Emberwright won 65 of 92 Kiln runs, not 72; with it 72).
+   */
+  private leftOfDeal(took: DraftOption): DraftOption[] {
+    const p = this.player;
+    if (took.relic || !p.dealTakes || --p.dealTakes < 1) return [];
+    p.dealTook = took.id;
+    return this.choices.flatMap((o) => {
+      if (o !== took) return [o];
+      const d = TALENTS[o.id];
+      const more = this.rank(o.id) < d.maxRank && !this.deadCrit(o.id);
+      return more ? [{ ...o, nextRank: this.rank(o.id) + 1 }] : [];
+    });
   }
 
   /** A card taken: a Spark (a level's pick) or, once the levels are picked, the Relic. */
@@ -3016,6 +3045,8 @@ export class World {
 
   /** The acting hero's next cards: Sparks while levels wait, then the Relic pick. */
   private nextCards(): DraftOption[] {
+    this.player.dealTook = undefined;
+    this.player.dealTakes = !this.rush ? Math.min(DEAL_TAKES, this.player.pendingLevels) : 1;
     if (this.player.pendingLevels > 0) return this.rollDraft();
     return this.player.relicPick ? this.relicCards() : [];
   }
@@ -3976,6 +4007,7 @@ export class World {
   }
 
   private afterClear(_def: (typeof ENCOUNTERS)[EncounterId]): void {
+    this.chestPaid = false;
     this.douseMarks();
     // Co-op: heroes who went down get back up between fights.
     if (this.heroes.length > 1) for (let i = 0; i < this.heroes.length; i++) { const hp = this.heroPlayer(i); if (hp.hp <= 0) hp.hp = hp.maxHp * 0.3; }
@@ -4717,6 +4749,7 @@ export class World {
     const relic = () => { if (pk.guard && this.relicsOn) this.player.relicPick = true; };
     if (this.heroes.length === 1) { clear(); forkPay(); relic(); }
     else { this.eachHero(clear, true); this.eachHero(forkPay, true); this.eachHero(relic, true); }
+    this.chestPaid = false;
     this.trashClear = false;
     if (this.heroes.length > 1) for (let i = 0; i < this.heroes.length; i++) { const hp = this.heroPlayer(i); if (hp.hp <= 0) hp.hp = hp.maxHp * 0.3; }
     this.namedFight = false;
@@ -10954,7 +10987,15 @@ export class World {
       this.eliteKilled = true;
       // Elite chest: a free bonus draft (not in the opening: one draft per room clear is enough to read).
       this.events.push({ type: 'chest', x: e.x, y: e.y });
-      for (let h = 0; h < this.heroes.length; h++) this.heroPlayer(h).pendingLevels++;
+      // Batch 16 step 5zzzk: the fight's first chest only. Another raises a Spark they hold on the spot, with no card, so a
+      // fight never leaves more than one deal of Sparks (the chest's and the clear's) and the Relic.
+      if (this.chestPaid) {
+        const at = this.acting;
+        this.eachHero(() => this.chestSpark(), true);
+        this.use(at);
+      }
+      else for (let h = 0; h < this.heroes.length; h++) this.heroPlayer(h).pendingLevels++;
+      this.chestPaid = true;
     }
     if (e.def.xp > 0 && this.stress) this.dropGem(e.x, e.y, e.def.xp);
   }
@@ -14751,6 +14792,20 @@ export class World {
     const fallbacks: TalentId[] = ['stoke', 'smallHeal'];
     for (const id of fallbacks) if (out.length < 3) out.push({ id, nextRank: this.rank(id) + 1 });
     return out.slice(0, 3);
+  }
+
+  /**
+   * Batch 16 step 5zzzk: a tough foe's chest. One plain Spark the acting hero holds goes up a rank (any of them, evenly);
+   * with none to raise (none held yet, or all at their last rank) it gives a new plain Spark. Never a play-changer or a
+   * Fusion: those stay the hero's own pick.
+   */
+  private chestSpark(): void {
+    const ids = sparkPool(this.cls, this.player.blueprints).plain.filter((id) => this.canDraft(id) && this.rank(id) < TALENTS[id].maxRank && !this.deadCrit(id));
+    const held = ids.filter((id) => this.rank(id) > 0);
+    const from = held.length ? held : ids;
+    const id: TalentId = from.length ? from[this.rng.int(from.length)] : 'stoke';
+    this.applyTalent(id);
+    this.events.push({ type: 'sparkUp', id, rank: this.rank(id), hero: this.acting, x: this.player.x, y: this.player.y });
   }
 
   private applyTalent(id: TalentId): void {

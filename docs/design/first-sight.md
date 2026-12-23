@@ -653,6 +653,42 @@ Checks: `npm run build && node tools/bosswords5zzzh.cjs <out>` (`KINDS=names,pai
 
 Not changed: "Being Frozen!" still doesn't say what to do about it.
 
+## Batch 16 step 5zzzk (23 Dec 2026): fewer card stops
+
+Checks: `npx tsx tools/cardstops.ts` (screens and stops a run, by place and class), `npm run build && node tools/carddeal5zzzk.cjs <out>` (320x568 with Large text and 430x932) and `tests/card-deal-5zzzk.test.ts`. The calls and words are open to Steve's veto.
+
+**What the count said** (the gate's cells, average bot, main path, 8 seeds each). The number of picks isn't what bunches: every card was its own screen, and up to four came one after another. Class makes no difference on the runs that reach the boss; the place does.
+
+| Place | Card screens a run, before -> after | Longest row, before -> after | Before the first fight |
+|---|---|---|---|
+| Kiln | 6.3 -> 4.8 | 3 -> 2 | 1 -> 1 |
+| Foundry | 4.8 -> 4.8 | 2 -> 2 | 1 -> 1 |
+| Glarewell, Coldmarrow, Wrackline | 5.8 -> 4.8 | 2 -> 2 | 2 -> 1 |
+| Hammerdeep, Pressworks | 7.1 -> 4.0 | 4 -> 2 | 2 -> 1 |
+| Ashvents | 6.5 -> 4.0 | 3 -> 2 | 2 -> 1 |
+| Raids | 6.0 -> 4.0 | 4 -> 2 | 1 -> 1 |
+
+(Runs that reach the boss; ones that end in a room see fewer.) A side room, which the bots don't enter, adds one screen.
+
+**The calls**
+
+- **Two Sparks waiting are one screen: "Catch two Sparks".** Three cards, take two. They stay where they are; the one taken reads "Taken · again for rank 2" and can be taken again while it has a rank left. One set of cards to read, not two.
+- **A fight's second chest gives its Spark with no card.** It raises a plain Spark you hold ("Chest: Heavy Lob, rank 2"), or gives a new plain one if none can go up. The first chest still adds a pick. So a fight leaves at most one screen of Sparks and the Relic.
+- **Kept: one card before the first swing.** The casual asked for none. The entrance Spark is what makes the first room play like this run's build, and paying it later puts one more pick in the row after the first fight. Only holding the second one back was tried (Coldmarrow and Wrackline, 160 runs: 138 -> 136 wins). If the next panel still minds the one screen, that is the thing to try next.
+- **Boss Rush is unchanged** (its picks at a door are the mode's own beat), and so is a deal of one.
+
+**Tried and dropped**
+
+- Every chest, and the second entrance Spark, raising a random held Spark: rows were as short, but boss fights ran up to twice as long (Coldmarrow Emberwright 59 -> 162 s), because random ranks are worth much less than picked ones.
+- Two from a deal without taking the same card again: the Kiln Emberwright won 65 of 92, not 72, because she could no longer stack a Spark. With it, 72 of 92.
+
+**Power.** Main against this change on the cells the six-seed gate flagged:
+
+- Average hands, seeds 7-20 or 7-22: solo cells 102 -> 104 of 112 wins, group places, raids and the Kiln Duskblade 91 -> 88 of 112. Boss medians mostly within 10 s (Hammerdeep Bulwark +11).
+- Casual hands, seeds 1-16: Foundry 3, Glarewell 4, Ashvents 9 and Pressworks 10 with an Emberwright and a Bulwark, 54 -> 53 of 128. Pressworks Emberwright was the one drop (5 -> 1 of 16); on 48 seeds it is 8 -> 4, and Lumen on 32 is 11 -> 11. Too few wins to call; if a tester finds it harder, start there.
+
+The gate's baseline is refreshed: every run draws different cards now, so six seeds move a lot in both directions (193 -> 189 wins).
+
 ## Batch 17 step 11l (23 Dec 2026): swallowed by Uncle Glut
 
 Check: `npm run build && node tools/swallowed17s11l.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 30 s a size; main fails, branch ALL PASS). Drawing and words only: the sim is untouched. Words (client/inside.ts), and the design calls marked (call), are open to Steve's veto.

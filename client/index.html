@@ -388,6 +388,10 @@
   #cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
   /* Batch 16 step 5g: the next draft of a run at one level slides its cards in, so it reads as a new draft (cards work at once). */
   #cards.again .card { animation: cardAgain 0.28s ease-out; }
+  /* Batch 16 step 5zzzk: the second Spark of a deal: the cards stay put, the one taken goes quiet. */
+  #draft:not([hidden]) #cards.same .card { animation: none; }
+  #draft .card.taken.gone { opacity: 0.45; cursor: default; pointer-events: none; transform: none; }
+  #draft .card.taken .rank { color: var(--gold); font-weight: 700; }
   @keyframes cardAgain { from { transform: translateX(28px); opacity: 0.35; } to { transform: none; opacity: 1; } }
   .card { position: relative; display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 14px 14px 12px; border-radius: 12px; background: rgba(0,0,0,0.35); border: 1px solid color-mix(in srgb, var(--branch) 45%, transparent); border-top: 4px solid var(--branch); min-height: 150px; transition: transform 0.1s, background 0.1s; }
   .card:hover, .card:focus-visible { transform: translateY(-4px); background: color-mix(in srgb, var(--branch) 12%, rgba(0,0,0,0.35)); box-shadow: 0 8px 24px color-mix(in srgb, var(--branch) 30%, transparent); outline: none; }

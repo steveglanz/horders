@@ -9,7 +9,7 @@ plantOff();
 /** RESTLESS (Steve, 11 Dec): Cousin Stamp's Stamp Row. Stamps down the farthest hero's run; keep running straight and they land on you. */
 describe('RESTLESS Stamp Row on Cousin Stamp', () => {
   const start = () => {
-    const w = new World({ seed: 2, dungeon: 'pressworks', tier: 10, omens: [], cls: 'bulwark', party: [{ cls: 'lumen', name: 'l' }, { cls: 'emberwright', name: 'e' }] });
+    const w = new World({ seed: 1, dungeon: 'pressworks', tier: 10, omens: [], cls: 'bulwark', party: [{ cls: 'lumen', name: 'l' }, { cls: 'emberwright', name: 'e' }] });
     while (w.state !== 'ended' && !(w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive && w.enemies[w.bossIndex].kind === 'oskel') && w.time < 900) {
       if (w.state === 'draft') { const h = Math.max(0, w.heroes.findIndex((_, i) => w.choicesOf(i).length > 0)); w.use(h); const pick = botChoose(w); w.use(0); w.choose(pick, h); continue; }
       w.step(w.heroes.map((_, i) => { w.use(i); const inp = botInput(w); w.use(0); return inp; }));

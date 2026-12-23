@@ -3206,6 +3206,10 @@ export class GameScene extends Phaser.Scene {
         case 'chest':
           this.burst(ev.x, ev.y, 30);
           break;
+        case 'sparkUp':
+          // Batch 16 step 5zzzk: a fight's second chest gives its Spark with no card, so a line says which.
+          if (ev.hero === w.acting) this.hud.ding(ev.rank > 1 && TALENTS[ev.id].maxRank < 99 ? `Chest: ${TALENTS[ev.id].name}, rank ${ev.rank}` : `Chest: ${TALENTS[ev.id].name}`);
+          break;
         case 'hallsChest':
           // Variety V6 part 2: the Kiln run's side-room chest. Its bag's own flourish says what dropped.
           this.burst(ev.x, ev.y - 20, 36);
