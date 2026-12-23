@@ -28,7 +28,7 @@ import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dunge
 import { worldStrikeLine } from '../sim/content/words5e';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
-import { standInGear } from '../sim/content/botfill';
+import { botNames, standInGear } from '../sim/content/botfill';
 import { CoopSession, HeroCard } from './net/coop';
 import { Lobby, LISTEN_MS, makeLobby, pickParty, roleOf, shouldMerge } from './net/lobby';
 import { MAX_PARTY } from './net/party';
@@ -558,7 +558,8 @@ function startRun(bounty = false, key = false): void {
   const fill = !botParty?.length && !bounty && !stress && (hosting || !(coop && coop.roster.length > 1)) ? hub.fillParty() : [];
   if (fill.length) {
     const gear = standInGear(equippedItems(hero));
-    Object.assign(opts, { party: fill.map((cls) => ({ cls, name: `${CLASSES[cls].name} (bot)`, gear, passives: botTree(cls, hero.level - 1), unlockLevel: hero.level })), partySize: 1 + fill.length, fillBots: fill.length });
+    const names = botNames(fill);
+    Object.assign(opts, { party: fill.map((cls, i) => ({ cls, name: names[i], gear, passives: botTree(cls, hero.level - 1), unlockLevel: hero.level })), partySize: 1 + fill.length, fillBots: fill.length });
   }
   // Phase 18 Halls: every dungeon with a map (sim/halls.ts HALLS_ON) is played on it, solo, bot-filled and hosted online
   // co-op alike (the map reaches guests in netsync's Snapshot.halls). Its trash packs (TRASH_ON), and the staged Kiln
@@ -1628,14 +1629,16 @@ function syncCoopBots(): void {
   const count = document.getElementById('partyCount');
   if (count && coop) count.textContent = partyCountText(coop.roster.length, bots.filter(Boolean).length);
   if (!open) return;
+  const names = botNames(bots);
   open.innerHTML = Array.from({ length: Math.max(0, free) }, (_, k) => {
     const cls = bots[k];
     if (!cls) return `<div class="seat empty" aria-label="Free seat, for a friend who joins"><span>Free seat</span><span class="why">${coop?.role === 'guest' ? 'For a friend of the host' : 'For a friend: share the code'}</span></div>`;
     const ic = CLASS_ICON[cls];
     // Batch 16 step 5y (5t panel, co-op duo and survivors fan: "Bot Bulwark" read as a placeholder). Design call, Steve
-    // may veto: a bot keeps its class for a name (the party rows have no other class tag), but the seat reads like a
-    // player's: the class, then what it is and does ("Bot · Tank"), as the run's rows show the class beside the bot mark.
-    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot ${CLASSES[cls].name}, ${CLASSES[cls].role}, fills this seat"><span class="gtile">${pix(BOT_ICON, 24)}</span><span class="bn"><b>${CLASSES[cls].name}</b><span class="why">Bot · ${CLASSES[cls].role}</span></span></div>`;
+    // may veto: the seat reads like a player's. Batch 18 step 6: its Wick name, then what it is ("Bot · Bulwark, tank"), as
+    // the run's rows show the name beside the class tile and the bot mark.
+    const { role } = CLASSES[cls];
+    return `<div class="seat empty bot" style="--gc:${ic.color}" aria-label="A bot, ${names[k].replace(' (bot)', '')}, ${CLASSES[cls].name}, ${role}, fills this seat"><span class="gtile">${pix(BOT_ICON, 24)}</span><span class="bn"><b>${names[k].replace(' (bot)', '')}</b><span class="why">Bot · ${CLASSES[cls].name}${role === 'Tank' || role === 'Healer' ? `, ${role.toLowerCase()}` : ''}</span></span></div>`;
   }).join('');
 }
 /** The Delve button follows the party: guests wait, a host with company delves together. */

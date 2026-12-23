@@ -81,8 +81,8 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     await page.evaluate(() => document.querySelector('#end').scrollTo(0, 0));
     await page.screenshot({ path: path.join(out, `${tag}.png`) });
     const capped = kind !== 'young';
-    const par = kind === 'keyloss' ? res.brief.some((l) => /^Fell at \d+:\d\d · Key -1 to \+9$/.test(l))
-      : kind.startsWith('key') || kind === 'young' ? res.brief.some((l) => /par 4:45 · Key/.test(l)) : true;
+    const par = kind === 'keyloss' ? res.brief.some((l) => /^Fell at \d+:\d\d \. Key down 1 to \+9$/.test(l))
+      : kind.startsWith('key') || kind === 'young' ? res.brief.some((l) => /^Key .*, par 4:45$/.test(l)) : true;
     const ok = !res.cut.length && !errs.length && par && res.bar === !capped
       && (!res.items || (capped ? (kind === 'opened' ? res.rows === res.items : !!res.fold && res.rows === 0) : res.rows === res.items && !res.fold));
     if (!ok) bad++;

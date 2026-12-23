@@ -46,19 +46,19 @@ const boss = (id: string, d: DungeonId, name: string, foe: string, title: string
   id, name, text: `Beat ${foe}.`, title, embers, need: 1, have: (v) => Math.min(1, v.deeds.bosses?.[d] ?? 0),
 });
 
-/** Every achievement, in sheet order. Titles are plain compound words picked for Horders and checked against WoW and Azeroth Survivors (see achievements.md). */
+/** Every achievement, in sheet order. Titles are plain words picked for Horders and checked against WoW and Azeroth Survivors (see achievements.md). */
 export const ACHIEVEMENTS: Achievement[] = [
   boss('boss:kiln', 'kiln', 'Kiln-Opener', 'the Kiln Mother', 'Kiln-Opener'),
   boss('boss:foundry', 'foundry', 'Floodwalker', 'Dowager Bellows in the Drowned Foundry', 'Floodwalker'),
-  boss('boss:glarewell', 'glarewell', 'Lightproof', 'the Glass Heir in the Glarewell', 'the Lightproof'),
-  boss('boss:coldmarrow', 'coldmarrow', 'Winterproof', 'the Banked Queen in the Coldmarrow', 'the Winterproof'),
-  boss('boss:wrackline', 'wrackline', 'Ebbproof', 'Aunt Ebb in the Wrackline', 'the Ebbproof'),
-  boss('boss:hammerdeep', 'hammerdeep', 'Hammerproof', 'the Iron Uncle in the Hammerdeep', 'the Hammerproof'),
+  boss('boss:glarewell', 'glarewell', 'Seldom Seen', 'the Glass Heir in the Glarewell', 'Seldom Seen'),
+  boss('boss:coldmarrow', 'coldmarrow', 'Still Warm', 'the Banked Queen in the Coldmarrow', 'Still Warm'),
+  boss('boss:wrackline', 'wrackline', 'High and Dry', 'Aunt Ebb in the Wrackline', 'High and Dry'),
+  boss('boss:hammerdeep', 'hammerdeep', 'Slightly Dented', 'the Iron Uncle in the Hammerdeep', 'Slightly Dented'),
   boss('boss:ashvents', 'ashvents', 'Twice-Burned', 'Cousin Fork in the Ashvents', 'Twice-Burned'),
-  boss('boss:pressworks', 'pressworks', 'Pressproof', 'Cousin Stamp in the Pressworks', 'the Pressproof'),
+  boss('boss:pressworks', 'pressworks', 'Unstamped', 'Cousin Stamp in the Pressworks', 'Unstamped'),
   boss('boss:flue', 'flue', 'Flue-Sweep', 'the Furnace Regent in the Flue', 'Flue-Sweep', T.big),
   boss('boss:smeltery', 'smeltery', 'Rivet-Picker', 'the Colossus in the Smeltery', 'Rivet-Picker', T.big),
-  boss('boss:hoard', 'hoard', 'Crawproof', 'Uncle Glut in the Strongroom', 'the Crawproof', T.big),
+  boss('boss:hoard', 'hoard', 'Spat Out', 'Uncle Glut in the Strongroom', 'Spat Out', T.big),
   boss('boss:crucible', 'crucible', 'Slag-Skimmer', 'Grandmother Slag in the Crucible', 'Slag-Skimmer', T.big),
   {
     id: 'classes', name: 'Many Hands', text: 'Win a delve with every class.', title: 'the Many-Handed', embers: T.big,
