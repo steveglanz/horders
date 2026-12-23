@@ -728,9 +728,10 @@ class WinFlow {
     const card = (c: KeyFxCard) => {
       const on = c.id === st.picked, { what, num } = fxShort(c.id, c.now, keyFxValue(c));
       const pips = Array.from({ length: KEYS.fxWins }, (_, k) => `<i class="${k < c.had ? 'in' : k === c.had ? 'now' : ''}"></i>`).join('');
+      const goal = cardDone(c) ? `Rank ${c.rank} now` : `${c.had + 1} of ${KEYS.fxWins} wins`;
       return `<button type="button" data-fx="${c.id}" data-sfx="select" aria-pressed="${on}"><b>${on ? '<span aria-hidden="true">✓ </span>' : ''}${RING_FX[c.id].name}</b>`
-        + `<span class="sw">${what}: <span class="sn">${num}</span></span><span class="sp" aria-hidden="true">${pips}</span>`
-        + `<span class="sg">${cardDone(c) ? `Rank ${c.rank} now` : `${c.had + 1} of ${KEYS.fxWins} wins`}</span></button>`;
+        + `<span class="sw">${what}: <span class="sn">${num}</span></span><span class="sp" role="img" aria-label="${goal}">${pips}</span>`
+        + `<span class="sg" aria-hidden="true">${goal}</span></button>`;
     };
     box.innerHTML = `<p id="wfSteer">${st.cards.length > 1 ? 'Pick an effect to work on' : 'The last effect to work on'}</p><div class="sr">${st.cards.map(card).join('')}</div>`;
   }

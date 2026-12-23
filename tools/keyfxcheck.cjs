@@ -81,7 +81,7 @@ const srv = http.createServer((q, r) => {
     const look = () => page.evaluate(() => {
       const cards = [...document.querySelectorAll('#winflow .wf-steer button')];
       const all = [...document.querySelectorAll('#winflow p, #winflow button, #winflow .wf-steer span')].filter((x) => x.getBoundingClientRect().height && !x.closest('[hidden]'));
-      return { wear: document.querySelector('#winflow .wf-wear')?.hidden === false, cards: cards.map((c) => ({ id: c.dataset.fx, on: c.getAttribute('aria-pressed') === 'true', text: c.innerText.replace(/\s+/g, ' ') })),
+      return { wear: document.querySelector('#winflow .wf-wear')?.hidden === false, cards: cards.map((c) => ({ id: c.dataset.fx, on: c.getAttribute('aria-pressed') === 'true', text: `${c.querySelector('b').textContent}, ${c.querySelector('.sw').innerText.replace(/\s+/g, ' ')}, ${c.querySelector('.sp').getBoundingClientRect().height ? c.querySelector('.sp').getAttribute('aria-label') : 'NO PIPS'}` })),
         cut: all.filter((x) => { const q = x.getBoundingClientRect(); return q.left < -1 || q.right > innerWidth + 1 || q.bottom > innerHeight + 1 || q.top < -1 || (x.clientWidth && x.scrollWidth > x.clientWidth + 1); }).map((x) => x.className || x.textContent) };
     });
     const chest = await look();
