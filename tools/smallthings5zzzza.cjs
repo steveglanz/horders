@@ -1,5 +1,5 @@
 // Batch 16 step 5zzzza (5zzzt panel, 23 Dec 2026): small things, checked in the real build on a phone.
-//   doors  the Kiln's "Two doors" line says which door you stand in and where the other is, whole on the screen; the open Map names Hard and Easy
+//   doors  the run starts between the Kiln's two doors (step 5zzzzc), and the "Two doors" line says which side each is on, whole on the screen; the open Map names Hard and Easy
 //   fade   a banner standing on the foe's name comes and goes at once: no half-faded words over the name
 //   fell   once the run's boss has fallen no helper's bar takes the frame, and no helper wears a name or bar
 //   heat   the Heat tip says what builds it
@@ -83,10 +83,10 @@ async function delve(b, kinds, size, view) {
           const s = window.__ember.scene(), w = s.world, e = document.getElementById('ipop'), [t, u] = e ? [...e.children] : [];
           const at = (role) => { const p = w.halls.packs.find((q) => q.fork === role); return p.x; };
           const wide = t && Math.max(t.scrollWidth, u.offsetWidth);
-          return { up: !!e && !e.hidden, title: t?.textContent, sub: u?.textContent, side: at('easy') < at('hard') ? 'left' : 'right', fits: wide <= innerWidth && t.offsetHeight < 60 };
+          return { up: !!e && !e.hidden, title: t?.textContent, sub: u?.textContent, arrow: !document.getElementById('hallsArrow').hidden, lines: Math.round(u.offsetHeight / 18), side: at('easy') < at('hard') ? 'left' : 'right', fits: wide <= innerWidth && t.offsetHeight < 60 };
         });
         await shot('doors');
-        ok(r.up && r.title === 'Two doors: this is Hard' && r.sub.includes(`Easy is back and ${r.side}:`) && r.fits, `(${tag}) doors: ${JSON.stringify(r)}`);
+        ok(r.up && r.title === 'Two doors: pick one' && r.sub.startsWith(r.side === 'left' ? 'Left is Easy: ' : 'Left is Hard: ') && !r.arrow && r.fits, `(${tag}) doors: ${JSON.stringify(r)}`);
         await page.locator('#hallsMapBtn').tap();
         await page.waitForTimeout(500);
         const marks = await page.evaluate(() => [...document.querySelectorAll('[data-marks]')].map((e) => e.dataset.marks).join());

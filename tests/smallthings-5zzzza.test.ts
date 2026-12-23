@@ -1,9 +1,9 @@
 // Batch 16 step 5zzzza: small things from the 5zzzt panel. The browser half is tools/smallthings5zzzza.cjs.
 import { describe, expect, it } from 'vitest';
 import { WORD_LINES } from '../client/coach';
-import { forkLine } from '../client/forkline';
+import { atFork, forkLine } from '../client/forkline';
 import { moreLine, type ChestPick } from '../client/winflow';
-import { corridorAt } from '../sim/halls';
+import { corridorAt, corridorEnds, roomAt } from '../sim/halls';
 import { World } from '../sim/world';
 
 describe('small things from the 5zzzt panel', () => {
@@ -11,15 +11,26 @@ describe('small things from the 5zzzt panel', () => {
     expect(forkLine(220, -220, 'hard', 'Carry the ember')).toEqual({ title: 'Two doors: this is Hard', sub: 'Extra rare loot · Easy is back and left: Carry the ember + a Spark' });
     expect(forkLine(-220, 220, 'hard', 'lighter foes').sub).toBe('Extra rare loot · Easy is back and right: lighter foes + a Spark');
     expect(forkLine(-220, 220, 'easy', 'Carry the ember')).toEqual({ title: 'Two doors: this is Easy', sub: 'Carry the ember + a Spark · Hard is back and left: extra rare loot' });
-    expect(forkLine(-220, 220, undefined, 'Carry the ember')).toEqual({ title: 'Two doors: pick one', sub: 'Left is Hard: extra rare loot · Right is Easy: Carry the ember + a Spark' });
-    expect(forkLine(220, -220, undefined, 'Carry the ember').sub).toBe('Left is Easy: Carry the ember + a Spark · Right is Hard: extra rare loot');
+    expect(forkLine(-220, 220, undefined, 'Carry the ember')).toEqual({ title: 'Two doors: pick one', sub: 'Left is Hard: extra rare loot\nRight is Easy: Carry the ember + a Spark' });
+    expect(forkLine(220, -220, undefined, 'Carry the ember').sub).toBe('Left is Easy: Carry the ember + a Spark\nRight is Hard: extra rare loot');
   });
 
-  it('a Kiln run starts inside the hard door, so the line must say so', () => {
-    for (let seed = 1; seed <= 12; seed++) {
+  // Batch 16 step 5zzzzc: the start used to be inside the hard door's corridor, past the choice.
+  it('a Kiln run starts in the entrance midway between the two doors, both ahead of you', () => {
+    for (let seed = 1; seed <= 30; seed++) {
       const w = new World({ seed, tier: 5, dungeon: 'kiln', halls: true });
-      const c = w.halls!.corridors[corridorAt(w.halls!, w.player.x, w.player.y)];
-      expect(w.halls!.packs.find((p) => p.fork && p.room === c?.b)?.fork).toBe('hard');
+      const m = w.halls!, { x, y } = w.player;
+      expect(roomAt(m, x, y)).toBe(0);
+      expect(corridorAt(m, x, y)).toBe(-1);
+      const [a, b] = m.packs.filter((p) => p.fork).map((p) => corridorEnds(m, m.corridors.find((c) => c.a === 0 && c.b === p.room)!));
+      expect(Math.abs(Math.hypot(a.x1 - x, a.y1 - y) - Math.hypot(b.x1 - x, b.y1 - y))).toBeLessThan(1);
+      expect(Math.max(a.y1, b.y1)).toBeLessThan(y);
+      // The way-on arrow follows the hard door, so it waits here; it shows once you're through a door, or far from them.
+      expect(atFork(m, x, y)).toBe(true);
+      expect(atFork(m, a.x2, a.y2)).toBe(false);
+      expect(atFork(m, 0, m.rooms[0].r - 60)).toBe(false);
+      m.packs.find((p) => p.fork === 'easy')!.state = 'awake';
+      expect(atFork(m, x, y)).toBe(false);
     }
   });
 

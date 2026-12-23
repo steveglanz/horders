@@ -9,6 +9,7 @@ import { heatMarks2d } from './heatlook';
 import { roomZoom } from './camera';
 import Phaser from 'phaser';
 import type { World } from '../sim/world';
+import { atFork } from './forkline';
 import { HALLS, doorRoom, HallsMap, HallsRoom, corridorAt, arrowGoal, arrowWay, ArrowMemo, roomAt } from '../sim/halls';
 import type { Box } from './besidehero';
 import type { EnemyKind } from '../sim/content/enemies';
@@ -795,7 +796,7 @@ export class HallsView {
     const job = this.world.emberJob, carry = !shut && !!job && this.world.carrying(this.world.acting);
     // Batch 16 step 5zzx: a job room's goal that is off screen is pointed at too, with its name on a tag (jobGoal).
     const named = shut || carry ? null : this.jobGoal(f);
-    const goal = shut ?? (carry ? { x: job!.bx, y: job!.by } : named ?? (this.world.phase === 'fight' ? null : arrowGoal(m, f.px, f.py)));
+    const goal = shut ?? (carry ? { x: job!.bx, y: job!.by } : named ?? (this.world.phase === 'fight' || atFork(m, f.px, f.py) ? null : arrowGoal(m, f.px, f.py)));
     // Grates let heroes in, never out (#731, co-op only): shut out of your party's room, the arrow and tag turn green
     // (green is good) and say "Walk in", since the red bars alone read as a wall (phone pass, Hammerdeep Halls, 25 Nov).
     const walkIn = !!shut && this.world.heroes.length > 1;
