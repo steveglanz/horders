@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "68e4b463",
+  "commit": "d98f59e + uncommitted changes",
   "date": "2026-12-23",
-  "command": "UPDATE=1 npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=wrackline npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -461,54 +461,54 @@
    "tier": 13,
    "cls": "emberwright",
    "seeds": 6,
-   "wins": 6,
+   "wins": 4,
    "median": {
     "trash": null,
-    "named": 18,
-    "boss": 68
+    "named": 35,
+    "boss": 63
    },
    "n": {
     "trash": 0,
-    "named": 6,
-    "boss": 6
+    "named": 4,
+    "boss": 4
    },
-   "delve": 125
+   "delve": 143
   },
   {
    "place": "wrackline",
    "tier": 13,
    "cls": "duskblade",
    "seeds": 6,
-   "wins": 6,
+   "wins": 4,
    "median": {
     "trash": null,
-    "named": 32,
-    "boss": 91
+    "named": 42,
+    "boss": 77
    },
    "n": {
     "trash": 0,
-    "named": 6,
-    "boss": 6
+    "named": 4,
+    "boss": 4
    },
-   "delve": 156
+   "delve": 155
   },
   {
    "place": "wrackline",
    "tier": 13,
    "cls": "bulwark",
    "seeds": 6,
-   "wins": 5,
+   "wins": 4,
    "median": {
     "trash": null,
-    "named": 45,
-    "boss": 109
+    "named": 41,
+    "boss": 62
    },
    "n": {
     "trash": 0,
-    "named": 6,
-    "boss": 5
+    "named": 4,
+    "boss": 4
    },
-   "delve": 193
+   "delve": 153
   },
   {
    "place": "wrackline",
@@ -518,33 +518,33 @@
    "wins": 5,
    "median": {
     "trash": null,
-    "named": 54,
-    "boss": 87
+    "named": 64,
+    "boss": 63
    },
    "n": {
     "trash": 0,
     "named": 5,
     "boss": 5
    },
-   "delve": 174
+   "delve": 163
   },
   {
    "place": "wrackline",
    "tier": 13,
    "cls": "slagbinder",
    "seeds": 6,
-   "wins": 3,
+   "wins": 6,
    "median": {
     "trash": null,
-    "named": 26,
-    "boss": 82
+    "named": 32,
+    "boss": 87
    },
    "n": {
     "trash": 0,
-    "named": 3,
-    "boss": 3
+    "named": 6,
+    "boss": 6
    },
-   "delve": 148
+   "delve": 163
   },
   {
    "place": "ashvents",

@@ -307,6 +307,8 @@ export interface ChestPick {
   chestHeld?: string;
   /** Batch 16 step 5zzzn: a worn Treasure that went up leads; the Treasure new to your bags in the same chest, by name. */
   newTreasure?: string;
+  /** Batch 16 step 5zzzze: a better roll here lowers two stats or more, and names each, so its line is a long one. */
+  longRoll?: boolean;
   /** Batch 16 step 5zzzn: the piece shown is a Treasure you held that a copy changed, not one of the run's pieces. */
   copy?: true;
   /** Other pieces this run found, waiting in the Bags (not worn, and not named in `also`). */
@@ -404,7 +406,9 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `better roll (${rollWords(n, true)})` : `rank ${rankWas(n)} to ${n.rank}`}`;
   /** Fills in everything about the run's other pieces, for the one shown (`shown`: its id, or none for a raised copy). */
   const finish = (p: ChestPick, shown?: string, noted?: TreasureNote): ChestPick => {
-    const alsoUp = wornUp.filter((n) => n.treasure !== noted?.treasure).map(upShort);
+    const beside = wornUp.filter((n) => n.treasure !== noted?.treasure);
+    const alsoUp = beside.map(upShort);
+    const longRoll = [noted, ...beside].some((n) => !!n?.roll && !n.ilvl && (n.moves ?? []).filter((m) => m.by < 0).length > 1);
     const other = forYou.find((i) => i.id !== shown);
     // Others ready to wear are counted by the Wear button and in the Bags; others already on you only here.
     const others = other && isWorn(other) ? forYou.filter((i) => i.id !== shown).length - 1 : 0;
@@ -420,7 +424,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const otherLine = other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : '';
     return {
       ...p, ...(rewards?.keyFx ? { effect: `${keyFxFindLine(rewards.keyFx)}. ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}` } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
-      chestHeld: held?.name,
+      chestHeld: held?.name, longRoll: longRoll || undefined,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: [alsoUp.length ? `Also up: ${alsoUp.join('; ')}` : '', otherLine].filter(Boolean).join('. ') || undefined,
       newTreasure: noted ? bags.find((i) => i.treasure && (!rewards?.chest || inChest.has(i.id)))?.name : undefined,
@@ -776,6 +780,8 @@ class WinFlow {
     this.root.classList.toggle('full', !!(p.hp || p.also || p.effect || p.chestHeld));
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.
     this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect || p.chestHeld) && !!p.wear);
+    // With Large text a roll that names two losses or more needs the numbers' room on a short or landscape phone too.
+    this.root.classList.toggle('long-roll', !!p.longRoll);
     // Batch 16 step 5zzp: a Key's effect is the news; the run's numbers wait under More on any short or landscape phone.
     this.root.classList.toggle('found-fx', !!p.effect);
     this.root.classList.toggle('new-treasure', !!p.newTreasure);

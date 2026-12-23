@@ -66,7 +66,7 @@ export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: Cla
   { place: 'hammerdeep', tier: 4, hero: 'hero-t4' },
   { place: 'glarewell', tier: 7, hero: 'hero-t7' },
   { place: 'coldmarrow', tier: 10, hero: 'hero-t10' },
-  { place: 'wrackline', tier: 13, hero: 'hero-t13' },
+  { place: 'wrackline', tier: 13, hero: 'climb-t13' },
   { place: 'ashvents', tier: 9, hero: 'hero-t10', lead: 'lumen' },
   { place: 'pressworks', tier: 10, hero: 'hero-t10', lead: 'lumen' },
   { place: 'crucible', tier: 12, hero: 'hero-t13', lead: 'lumen' },
@@ -105,6 +105,15 @@ export const sweepHero = (tier: number): string | undefined => {
   return h ? `hero-t${h}` : undefined;
 };
 /**
+ * Batch 17 step 12b (23 Dec 2026): the Wrackline is where a hero climbs through hour two, and hero-t10/hero-t13 are not that
+ * hero (the Emberwright's hero-t13 is level 19, a real save at tier 13 is level 9-11). Its tiers 11-14, and its gate row,
+ * play climb-t11 to climb-t14. The Emberwright's are real saves (tools/firsthour.cjs SAVE_DIR=... SEED=8: go-15, go-19,
+ * go-20, go-29, unworn items dropped), the other classes' tools/progression.ts SNAP=11,12,13,14. The other places still
+ * play hero-t10/t13 at these tiers (roadmap row 12d).
+ */
+export const CLIMB_TIERS: Partial<Record<DungeonId, number[]>> = { wrackline: [11, 12, 13, 14] };
+const soloHero = (place: DungeonId, tier: number): string | undefined => (CLIMB_TIERS[place]?.includes(tier) ? `climb-t${tier}` : sweepHero(tier));
+/**
  * A door that opens by hero level (openLevel: the Ashvents at 9, the Pressworks at 12, the raids 15-18) never sees a hero
  * under that level, so its sweep never plays a file under the gate row's own (hero-t10 for the Ashvents at t7-9, whose
  * hero-t6 files are level 4-5).
@@ -124,7 +133,7 @@ export function sweepCells(tiers?: number[], only?: DungeonId[]): { place: Dunge
   for (const p of PLACES) {
     const group = !!p.lead || DUNGEONS[p.place].style === 'group';
     if (only ? !only.includes(p.place) : group) continue;
-    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : sweepHero(t), ...(p.lead ? { bots: true } : {}) });
+    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : soloHero(p.place, t), ...(p.lead ? { bots: true } : {}) });
   }
   return out;
 }
