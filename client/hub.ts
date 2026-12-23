@@ -40,7 +40,7 @@ import { ENEMIES } from '../sim/content/enemies';
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
-import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
+import { asWorn, canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { effectsLost, statSwap } from '../sim/content/words5n';
 import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
@@ -1976,19 +1976,18 @@ export class Hub {
    */
   private swapStats(it: Item, cur: Item): string {
     // Batch 16 step 5zzv (5zzu's words): crit that is past 100% either way is no gain and no loss, so it isn't listed.
-    // Batch 16 step 5zzzc: compared as it would be worn, with the slot's Forge levels carried over, and the card says so.
+    // Batch 16 step 5zzzc: compared as it would be worn, with the slot's Forge levels carried over; the card above says that level (step 5zzzw).
     const h = this.hero();
     const after = equipPreview(h, it);
     const full = critFull(after.hero, after.item) && critFull(h, cur);
-    const carried = after.item.ilvl > it.ilvl ? `<div class="hint swap-forge">Your Forge levels carry over to it: iLvl ${it.ilvl} to <b class="up">${after.item.ilvl}</b></div>` : '';
     const all = statSwap(after.item, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
     const d = full ? all.filter((x) => x.stat !== 'crit') : all;
     // Batch 16 step 5zzy: an effect that comes off with the worn piece is named, on its own line.
     const gone = effectsLost(it, cur);
     const lost = gone.length ? `<div class="hint swap-stats swap-lost">You lose <b class="down">${gone.join(' · ')}</b></div>` : '';
-    if (!all.length) return carried + lost;
-    if (!d.length) return `${carried}<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>${lost}`;
-    return `${carried}<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>${lost}`;
+    if (!all.length) return lost;
+    if (!d.length) return `<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>${lost}`;
+    return `<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>${lost}`;
   }
 
   /**
@@ -2143,7 +2142,7 @@ export class Hub {
     const firstForge = !h.tipsSeen?.includes('forge');
     if (firstForge) { (h.tipsSeen ??= []).push('forge'); this.save(); }
     const cur = isWorn ? undefined : equippedItems(h).find((i) => i.slot === it.slot);
-    const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets)}</div>`
+    const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets, asWorn(h, it).ilvl)}</div>`
       + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it)}</span></div>`
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${piecePic(cur)}${itemHtml(cur, '', sets)}</div>` : '')
       // Batch 16 step 5zzzs: it was a heading, "Equipped · Gear score 16.8", with nothing under it.
@@ -2215,14 +2214,14 @@ export class Hub {
       $('bagList').querySelector<HTMLButtonElement>('[data-fgo]')?.addEventListener('click', (e) => this.openItem((e.currentTarget as HTMLElement).dataset.fgo!));
       $('bagList').querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => {
         const it = h.inventory.find((i) => i.id === b.dataset.i)!;
-        setTip(b, () => itemHtml(it, '', wornSets));
+        setTip(b, () => itemHtml(it, '', wornSets, asWorn(h, it).ilvl));
         b.addEventListener('click', () => this.openItem(it.id));
       });
     } else {
       $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
         + this.equipBestBtn(h) + this.craftHtml(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
         const isWorn = worn.has(it.id);
-        return `<div class="item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', wornSets)}<div class="acts">${this.itemActs(it, isWorn)}</div></div>`;
+        return `<div class="item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', wornSets, asWorn(h, it).ilvl)}<div class="acts">${this.itemActs(it, isWorn)}</div></div>`;
       }).join('') || '<div class="muted">Your bags are empty. Loot drops during delves.</div>';
       this.bindActs($('bagList'), () => this.openBag());
     }
