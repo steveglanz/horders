@@ -1254,3 +1254,25 @@ Same three runs as section 42, before and after (average bot, Emberwright, 20 ho
 **Not measured:** other classes, a casual player.
 
 Files: project files horders/design/batch17-step12g/ (logs, reports, hour-20 heroes; `window.py` compares the two sets of runs).
+
+## 44. Late stretches on a slow climber (batch 17 step 12i, 23 Dec 2026)
+
+**The call (design, Steve may veto): inside section 42's call, so no game number changes.** Counted from the saved logs of sections 42 and 43; no new runs were played.
+
+**One of seed 8's three was a counting error.** Delve 297 won a Key and its end screen said "Your Dowager's Shawl: iLvl 68 to 69", a worn piece raised. `tools/firsthour.cjs` only counted a new piece put on, a new Treasure rank, an effect or a Forge raise. It counts a raised worn Treasure from now on. Recounted, stretches after hour 13:
+
+| | Seed 7 | Seed 8 | Seed 1007 |
+|---|---|---|---|
+| Section 42's runs | 0 | 0 | 1 |
+| Section 43's runs | 0 | 3 -> **2** (hours 13.6 and 19.4) | 0 |
+
+**Why two on one run is allowed.**
+- **The rate is the one already allowed.** Section 43 changed nothing for a hero past level 20, so the six runs play by the same late rules: 3 stretches in six runs. Section 42 allowed one now and then on 3 in six (its own three runs and section 40's).
+- **Both were near misses.** They ended 81 and 76 embers short of a raise, the screens on the way said how near it was ("Weapon iLvl 67: 537 of 618 embers"), and the next delve gave one. One of the two counts a Boss Rush, which pays 12 embers and is played for its time.
+- **A fix costs more than it mends.** Cheaper Refires or more embers are more power, and late Key wins are at 74.6% of a 55-75% band.
+
+**Not met by the letter:** the row asked for at most one stretch on each seed, and seed 8 has two. Three runs a set are too few to tell 0 from 2.
+
+**Look again if** a later 20-hour set has more than one late stretch a run on average, or any late stretch of four delves or more.
+
+**Not measured:** other classes, a casual player. Stretch counts in the sections before this one used the old count, so a few may be one too high. The recounts of sections 35, 37 and 42 came out the same.

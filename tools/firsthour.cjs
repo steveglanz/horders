@@ -410,6 +410,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     // Batch 16 step 5zzp: an effect a won Key added or raised.
     if (after.fx > before.fx) { ups.push('effect'); earned.push('effect'); }
     if (after.blueprints > before.blueprints) ups.push('Blueprint');
+    // Batch 17 step 12i: a copy that raised a WORN Treasure ("Your Dowager's Shawl: iLvl 68 to 69", most late Key wins).
+    // The line says "(Bags)" instead of "Your" for one that is not worn (client/ui.ts bi.treasures).
+    if (run.victory && e.brief.some((l) => /^Your .+: iLvl \d+ to \d+/.test(l))) { ups.push('worn Treasure raised'); earned.push('worn Treasure raised'); }
     // Batch 4 step 6b (roadmap: "no 3-delve stretch without a visible upgrade or a new best"): a new best time or best try.
     const briefNew = e.brief.some((l) => /^(New best time|Your closest try here yet)/.test(l));
     if (e.bestNew || briefNew) ups.push(run.victory ? 'new best time' : 'new best try');
