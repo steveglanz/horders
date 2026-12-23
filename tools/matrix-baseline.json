@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "bb4b66fa + uncommitted changes",
-  "date": "2026-12-22",
-  "command": "UPDATE=1 PLACES=glarewell npx tsx tools/matrix.ts"
+  "commit": "7d0c5d4 + uncommitted changes",
+  "date": "2026-12-23",
+  "command": "UPDATE=1 PLACES=pressworks npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -569,18 +569,18 @@
    "tier": 10,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 2,
+   "wins": 6,
    "median": {
     "trash": 20,
-    "named": 42,
-    "boss": 80
+    "named": 31,
+    "boss": 77
    },
    "n": {
     "trash": 2,
     "named": 10,
-    "boss": 2
+    "boss": 6
    },
-   "delve": 163
+   "delve": 154
   },
   {
    "place": "crucible",

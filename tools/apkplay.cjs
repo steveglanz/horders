@@ -91,6 +91,8 @@ async function openPage() {
   const dev = {
     page,
     pid: webview.pid(),
+    /** How often each app's "isn't responding" dialog has come up (clearDialogs). */
+    hung: {},
     close: () => device.close(),
     // Back from a phone call (batch 8 step 7): HOME sends the app to the background as a player's call would; the
     // launcher intent brings the same activity back (singleTask), the WebView and its page still alive.
@@ -102,7 +104,10 @@ async function openPage() {
      * Batch 11 step 3: on the slow CI emulator, other apps (Pixel Launcher, System UI) go "isn't responding" during the
      * first minutes after boot, and Android puts that dialog over our app. It takes the next key or tap, so a back press
      * meant for the game closed the dialog instead (17 Dec run 50087896631: shot 9-failed.png). Tap Wait on any such
-     * dialog. Returns how many it answered.
+     * dialog. If the same app's dialog comes back, Wait won't help: a launcher that is really stuck put it up again
+     * ~5 s after every Wait for over 3 minutes (22 Dec run 51194921173), so tap Close app; Android starts the launcher
+     * again when it is next needed. Never on our own app: if the game hangs, the check must fail. Returns how many it
+     * answered.
      */
     clearDialogs: async () => {
       let n = 0;
@@ -110,10 +115,14 @@ async function openPage() {
         await device.shell('uiautomator dump /sdcard/ui.xml');
         const xml = (await device.shell('cat /sdcard/ui.xml')).toString();
         const title = xml.match(/text="([^"]*isn(?:'|&apos;)t responding[^"]*)"/);
-        const btn = title && xml.match(/text="Wait"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+        if (!title) return n;
+        const name = title[1].replace(/&apos;/g, "'");
+        const again = (dev.hung[name] = (dev.hung[name] ?? 0) + 1) > 1 && !/^horders\b/i.test(name);
+        const press = again ? 'Close app' : 'Wait';
+        const btn = xml.match(new RegExp(`text="${press}"[^>]*?bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`));
         if (!btn) return n;
         const bx = (+btn[1] + +btn[3]) >> 1, by = (+btn[2] + +btn[4]) >> 1;
-        log('system dialog over the app:', title[1].replace(/&apos;/g, "'"), '- tapping Wait at', bx, by);
+        log('system dialog over the app:', name, '- tapping', press, 'at', bx, by);
         await device.shell(`input tap ${bx} ${by}`);
         n++;
         await new Promise((res) => setTimeout(res, 2000));
@@ -333,8 +342,11 @@ async function backInASheet(page) {
   await dev.shot(`${out}/1a-back-asks.png`);
   if (a.title !== 'Leave the game?') throw new Error(`back: the sheet says "${a.title}", not the leave ask`);
   await dev.pressBack();
-  await page.waitForFunction(() => document.getElementById('sheet').hidden, null, { timeout: 30000 })
-    .catch(() => { throw new Error('back: back in the leave ask did not close it'); });
+  const closed = (ms) => page.waitForFunction(() => document.getElementById('sheet').hidden, null, { timeout: ms }).then(() => true, () => false);
+  // As above: only a press that a system dialog took is pressed again (22 Dec run 51194921173 lost this one).
+  ok = await closed(30000);
+  for (let k = 0; !ok && k < 4 && await dev.clearDialogs(); k++) { ok = await closed(2000); if (!ok) { await dev.pressBack(); ok = await closed(15000); } }
+  if (!ok) throw new Error('back: back in the leave ask did not close it');
   log('back: in the sheet closed it, app still up', JSON.stringify(await shown()), dev.pid ? `pid ${dev.pid}` : '');
 }
 /** Batch 9 step 8: back mid-delve pauses it (never closes the app); Resume plays on. */

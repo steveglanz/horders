@@ -19,8 +19,6 @@ import { ART_W, C, IPAL, P, drawWord, drawWordDrop, opaqueBox, rampOf, reduced, 
 export interface LossArt {
   /** The foe that felled you, standing; null when a hazard did (then the hazard itself is drawn). */
   foe?: HTMLCanvasElement | null;
-  /** The foe's art faces left: turned to face your hero. */
-  mirror?: boolean;
   /** Your hero's fallen frame, or the standing one with `lay` to turn it on its side. */
   heroArt?: HTMLCanvasElement | null;
   lay?: boolean;
@@ -110,8 +108,8 @@ const HIT_MS = 260;
 const MIN_K = 1.3;
 const RED = rampOf('#e0502a');
 
-/** A figure cut to its drawn pixels, at most `maxW` x `maxH` (whole-pixel steps down), laid on its back or mirrored. */
-function figure(src: HTMLCanvasElement, maxW: number, maxH: number, how: { lay?: boolean; mirror?: boolean } = {}): HTMLCanvasElement {
+/** A figure cut to its drawn pixels, at most `maxW` x `maxH` (whole-pixel steps down), laid on its back if asked. */
+function figure(src: HTMLCanvasElement, maxW: number, maxH: number, how: { lay?: boolean } = {}): HTMLCanvasElement {
   const b = opaqueBox(src);
   const [bw, bh] = how.lay ? [b.h, b.w] : [b.w, b.h];
   let k = 1;
@@ -121,7 +119,7 @@ function figure(src: HTMLCanvasElement, maxW: number, maxH: number, how: { lay?:
   const g = c.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   if (how.lay) { g.translate(0, c.height); g.rotate(-Math.PI / 2); g.drawImage(src, b.x, b.y, b.w, b.h, 0, 0, c.height, c.width); }
-  else { if (how.mirror) { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(src, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height); }
+  else g.drawImage(src, b.x, b.y, b.w, b.h, 0, 0, c.width, c.height);
   return c;
 }
 
@@ -205,7 +203,7 @@ class LossFlow {
   show(input: LossFlowInput): void {
     this.input = input;
     setShakeOff(!!input.still);
-    this.foe = input.foe ? figure(input.foe, 104, 124, { mirror: input.mirror }) : null;
+    this.foe = input.foe ? figure(input.foe, 104, 124) : null;
     this.down = input.heroArt ? figure(input.heroArt, 84, 50, { lay: input.lay }) : null;
     const v = lossView(input);
     this.word = v.word;

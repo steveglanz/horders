@@ -19,8 +19,9 @@
 import './winflow.css';
 import type { World } from '../sim/world';
 import { asWorn } from '../sim/forge';
+import { keyFxFindLine } from '../sim/progressline';
 import { gearUpgrades, statUpgrades, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
-import { ITEM_LINES, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
+import { ITEM_LINES, keyFxLine, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
 
@@ -287,6 +288,8 @@ export interface ChestPick {
   line?: string;
   /** What it does for you: "Your ring goes up: iLvl 4 to 5", "Better than your worn helm: iLvl 12 to 15". */
   up?: string;
+  /** Batch 16 step 5zzp: the effect a won Key put on a worn piece, and what it does. */
+  effect?: string;
   /** How many pieces the Wear button puts on (main.ts presses the end screen's own Equip upgrade button). */
   wear?: number;
   /** Batch 16 step 5zzn: the slot the Wear button names when its one piece isn't the one shown ("Wear the helm"). */
@@ -366,7 +369,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const withOther = !!h && !!other && h.by === other.id;
     const by = h && h.by !== shown ? all.find((i) => i.id === h.by)?.name : undefined;
     return {
-      ...p, more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
+      ...p, ...(rewards?.keyFx ? { effect: `${keyFxFindLine(rewards.keyFx)}. ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}` } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : undefined,
       hp: h && !withOther ? `M${lost}${by ? `: ${by}` : ''}` : undefined,
@@ -497,7 +500,7 @@ class WinFlow {
         <div class="wf-loot" hidden>
           <p class="wf-hint wf-taphint">Tap the chest to open it</p>
           <div class="wf-item" aria-live="polite">
-            <p class="wf-kind"></p><p class="wf-name"></p><p class="wf-line"></p><p class="wf-up"></p><p class="wf-hp"></p><p class="wf-also"></p>
+            <p class="wf-kind"></p><p class="wf-name"></p><p class="wf-line"></p><p class="wf-up"></p><p class="wf-fx"></p><p class="wf-hp"></p><p class="wf-also"></p>
             <button type="button" class="wf-wear" data-sfx="equip" hidden></button>
             <p class="wf-moreitems"></p>
           </div>
@@ -671,12 +674,15 @@ class WinFlow {
     this.q('.wf-line').textContent = p.line ?? '';
     this.q('.wf-line').hidden = !p.line;
     this.q('.wf-up').textContent = p.up ?? '';
+    this.q('.wf-fx').textContent = p.effect ?? '';
     this.q('.wf-hp').textContent = p.hp ?? '';
     this.q('.wf-also').textContent = p.also ?? '';
     // A short phone drops the piece's flavour line to make room for these (winflow.css).
-    this.root.classList.toggle('full', !!(p.hp || p.also));
+    this.root.classList.toggle('full', !!(p.hp || p.also || p.effect));
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.
-    this.root.classList.toggle('packed', !!(p.hp || p.also) && !!p.wear);
+    this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect) && !!p.wear);
+    // Batch 16 step 5zzp: a Key's effect is the news; the run's numbers wait under More on any short or landscape phone.
+    this.root.classList.toggle('found-fx', !!p.effect);
     const wear = this.q<HTMLButtonElement>('.wf-wear');
     wear.hidden = !p.wear;
     wear.disabled = false;

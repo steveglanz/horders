@@ -13,7 +13,8 @@
  */
 import { equippedItems, gearScore, gearText, gearUpgrades, wornPreview, type HeroProfile, type RunRewards } from './hero';
 import { canUpgrade, refireOpen } from './forge';
-import { SLOTS, type Item, type Slot } from './content/items';
+import { heldFx, keyFxOdds, type KeyFxFind } from './keyfx';
+import { KEY_FX_RANKS, RING_FX, SLOTS, type Item, type Slot } from './content/items';
 import { keyLevelOf, keyPlayed, topKeyWon } from './hero';
 import { SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyIlvl, keyPieceShare, keyTier } from './content/keys';
@@ -174,6 +175,23 @@ export function keyLootLine(h: HeroProfile, place: DungeonId, level: number): st
   const worn = equippedItems(h);
   const useful = worn.length < SLOTS.length || worn.some((i) => i.ilvl < top);
   return `${odds >= 100 ? 'Every win' : `About ${odds} in 100 wins`}: a piece ${KEYS.lootOver} iLvl over one you wear.${useful && drops ? ` Other loot: ${drops}.` : ''}`;
+}
+
+/**
+ * Batch 16 step 5zzp: the Key sheet's line about effects: how often a win brings one, and the ones held. '' when no win
+ * here can bring one and none is held.
+ */
+export function keyFxSheetLine(h: HeroProfile, place: DungeonId, level: number): string {
+  const odds = keyFxOdds(h, place, level);
+  const held = heldFx(h).map((f) => `${RING_FX[f.id].name} ${f.rank}/${KEY_FX_RANKS}`).join(', ');
+  const chance = !odds ? '' : odds === 20 ? '1 win in 5' : `About ${odds} in 100 wins`;
+  const find = chance ? `${chance} also adds an effect to a worn piece${held ? ', or raises one' : ''}.` : '';
+  return [find, held ? `You have: ${held}.` : ''].filter(Boolean).join(' ');
+}
+
+/** The end screen's short line: "New: First Score on your helm", then "First Score 2/3 on your helm". */
+export function keyFxFindLine(f: KeyFxFind): string {
+  return `${f.rank > 1 ? '' : 'New: '}${RING_FX[f.id].name}${f.rank > 1 ? ` ${f.rank}/${KEY_FX_RANKS}` : ''} on your ${SLOT_WORD[f.slot]}`;
 }
 
 /**

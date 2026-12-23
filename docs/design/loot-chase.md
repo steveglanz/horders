@@ -632,3 +632,37 @@ Checks: tests/stat-score-5zzze.test.ts; `node tools/equipbest5zzy.cjs <out>`.
 **Seeded runs.** Loot and draft rules are the same, but a hero wearing pickup range takes some bags sooner, so that seed plays out differently from there. Heroes with none play exactly as before. The fight-budget gate passes in 11 places; Coldmarrow's Emberwright boss fell to 59 s on its 6 seeds (73 on main), and on 48 seeds it is not shorter: 46 wins, medians 61 and 65 s, against 45 wins, 51 and 64 s on main. So its baseline is refreshed. Two Key saves wearing a lot of it win 59 of 80, main 58 (hour-15 save at Kiln +56, hour-10 save at Coldmarrow +18, seeds 1-40).
 
 Checks: tests/pickup-range-5zzzf.test.ts.
+
+## 29. Step 5zzp, part 2 (23 Dec 2026): Effects to collect, built
+
+Steve picked "Effects to collect" from section 23's card (22 Dec).
+
+**What it does** (`sim/keyfx.ts`). Past the caps, 1 won own Key in 5 (`KEYS.fxShare`) adds a named effect to a worn piece, or raises one. The effects are the strong rings' four (Second Firing, Thick Glaze, First Score, Hot Rim); ranks 1, 2 and 3 are a ring's Epic, Legendary and Mythic numbers. A lower picked Key brings one less often, as with the aimed piece.
+
+- A hero has each effect once, a piece holds one, and a ring never holds one.
+- The same effect on a ring counts once, at its best number. One the ring already gives in full is not found.
+- An effect stays with its slot: Equip, a drop worn mid-run, a Treasure copy and the Weekly Cache all move it to the piece worn there. So it never makes new loot worse, and item scores leave it out.
+- It has its own random stream: every other roll of a run is as before (in a test).
+- With all four at rank 3, nothing more rolls and the Key sheet stops promising it.
+
+**Where it shows.** Key sheet ("1 win in 5 also adds an effect to a worn piece", and the ones you have), the opened chest (name, slot and what it does), the end screen's short line, More, and the piece's card ("First Score, rank 2 of 3: ..."). On short and landscape phones the chest screen leaves the run's numbers to More when there is an effect to name. Check: `tools/keyfxcheck.cjs` (main fails).
+
+**Key foes retuned.** Full 20-hour runs (`tools/firsthour.cjs`), average bot, Key wins in hours 14-20 (band 55-75%). Dry = stretches of 3 delves with no visible upgrade.
+
+| Foe health / damage a level | Seed | Key wins | Top Key won | Dry |
+|---|---|---|---|---|
+| 0.185 / 0.0925 (was) | 7, 8 | 78%, 78% | +99, +89 | 0, 0 |
+| 0.205 / 0.1025 | 7 | 76% | +99 | 0 |
+| **0.215 / 0.1075 (now)** | 7, 8, 10 | 73%, 71%, 74% | +76, +88, +99 | 5, 1, 0 |
+| 0.23 / 0.115 | 7, 8 | 58%, 71% | +58, +83 | 7, 2 |
+| 0.255 / 0.1275 | 7, 8 | 67%, 61% | +64, +57 | 3, 18 |
+
+Before this step 0.185 read 74% and 70% (section 20), so Keys are about as hard as they were. The rows are not one build: 0.215 ran on a later main (#1556-#1566 in) and its driver counts an effect as an upgrade; the others did not. #1558 (move speed's score) is in all of them, so the rise from 74/70 to 78/78 is not the effects alone.
+
+**What it costs.** Dry stretches are back on one seed (5 between hours 13 and 18; there were none before), because lower Keys pay fewer embers for the Forge.
+
+**How long it lasts.** The bot had every effect after 76 to 85 Key wins, around hour 10, in all three runs. After that a Key win pays as it did before this step.
+
+**Found, not fixed: the autopilot can stand still for good.** 2 of the 13 runs lost a seed to one delve that never ended (Coldmarrow Key +5; Glarewell t15), and L7a had one too, before this step. Replayed from the Glarewell save (51 seeds): 3 runs stood 230 to 290 seconds in the Glarewell room "Lensbearer and the Dark", the hero still at the door, the last two foes at full health, not coming. The one traced had 24 standing floor marks around. It is the bot not walking; whether a player at the door meets the same two foes standing still was not checked.
+
+Files: project files horders/design/batch16-step5zzp/run20h/ (logs, reports, `stall-glarewell.json`).

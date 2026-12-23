@@ -593,8 +593,8 @@ hud.lossArt = () => {
   const foe3d = key ? m?.standingFrame?.(key) ?? null : null;
   const down = m?.standingFrame?.(`down:${w.cls}`) ?? null;
   return {
-    // Every figure's art faces right, toward the hero, but the 3D look's Hound (Skull Wolf) is drawn facing left.
-    foe: foe3d ?? (key ? scene.flatFrame(key) : null), mirror: !!foe3d && key === 'cinderhound',
+    // Every figure's art faces right, toward the hero.
+    foe: foe3d ?? (key ? scene.flatFrame(key) : null),
     heroArt: down ?? m?.standingFrame?.(`hero:${w.cls}`) ?? scene.flatFrame('hero'), lay: !down,
     still: display.shake === 'off',
   };
