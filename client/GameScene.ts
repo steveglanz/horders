@@ -48,7 +48,9 @@ import { MAELRA_VENT3D_PX, maelraVentTex3d, ventTex3d } from './ventart';
 import { RAFT3D_DECK, floorPx, floorTex3d, type FloorArt } from './floorart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
 import { spreadLine } from './downline';
+import { PLATE_ARROW, platePlace, plateWord, type PlateHud } from './plateword';
 import { SHORT_TIP, SHORT_TITLE } from './shorttips';
+import { myRole, partyHitLine, ROLE_BRIEF, tankHitLine } from './herowords';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput, reactBot } from '../sim/bot';
@@ -61,6 +63,7 @@ import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
+import { barMarks, isUnderBar, type UnderBar } from './underbar';
 import { BESIDE, besideHero, sideOf, stepAside, type Box, clearY, overlaps } from './besidehero';
 
 /** Step 5zu: the solo Long Night line. Its hit is nightMax x (1 - your coal's warmth), wherever you stand. */
@@ -324,6 +327,8 @@ const HERO_BAND = 48;
 const NAME_SLIDE = 40;
 /** Batch 16 step 5zzz: how far (px at zoom 1) a foe's name steps aside to clear your own figure; further, and it is left off. */
 const NAME_NUDGE = 24;
+/** Batch 17 step 11c: the gold words' colour, and the plate's words and arrow on a friend's turn (not yours to answer). */
+const SOAK_WORD = '#ffe08a', PLATE_FRIEND_WORD = '#f0ebe0', PLATE_FRIEND = 0xcfcac0;
 /**
  * bossInView: how far away (world units) a tough foe or gold circle still counts as in the fight, and the stretch after
  * it over which the camera lets go; px kept clear of the bars; a body's half width against its radius (the art is wider
@@ -349,6 +354,8 @@ export class GameScene extends Phaser.Scene {
   autopilot = false;
   /** Ashvents vents with nobody in them this frame (for the edge arrows). */
   private emptyVents: { x: number; y: number; col?: number }[] = [];
+  /** Batch 17 step 11c: Cousin Stamp's plate this frame (plateword.ts): whose turn, its words' box and its arrow (world units; CSS px in 3D). */
+  private plateCall?: { t: World['telegraphs'][number]; mine: boolean; box?: Box; arrow?: { x: number; y: number; a: number } };
   /** Co-op session, or null for solo. */
   coop: CoopSession | null = null;
   /** Guest: seconds since the last snapshot, for smoothing between them. */
@@ -1370,6 +1377,11 @@ export class GameScene extends Phaser.Scene {
     return out;
   }
 
+  /** Batch 17 step 7: a door sign with this right and bottom edge (page px) would print under the action bar or off the screen's bottom. */
+  private signHidden(right: number, bottom: number, end: number): boolean {
+    return bottom > end || (this.hudCover.bar > 0 && right > this.hudCover.barL && bottom > this.hudCover.bar);
+  }
+
   /**
    * The floor bridge (3D look, step 2 of the 3D plan): every floor tell drawn in 2D (rafts, vents, the Glarewell's light,
    * coals, wave marks, boss tells) shows on the 3D floor without porting each one. A second camera draws the whole arena
@@ -1509,6 +1521,55 @@ export class GameScene extends Phaser.Scene {
   /** P2: the worn season glow under the hero, if any. */
   private glowId?: string;
   private heroGlow?: Phaser.GameObjects.Image;
+  /** CSS px per world unit in the 2D view. */
+  private cssZoom(): number {
+    return this.cameras.main.zoom * ((this.game.canvas.getBoundingClientRect().width || 1) / this.game.canvas.width);
+  }
+
+  /** What covers the view for the plate's words, in CSS px from the canvas's top left (clearView's read; the banner and the foe
+   *  frame live, as a chip coming up over the frame moves it down at once). */
+  private plateHud(): PlateHud {
+    this.clearView();
+    const c = this.game.canvas.getBoundingClientRect(), q = this.hudCover;
+    const rel = (r: { left: number; right: number; top: number; bottom: number }): Box => ({ l: r.left - c.left, r: r.right - c.left, t: r.top - c.top, b: r.bottom - c.top });
+    const el = document.getElementById('banner'), br = el?.classList.contains('show') && !el.classList.contains('hush') ? el.getBoundingClientRect() : undefined;
+    const fe = document.getElementById('target'), fb = fe && !fe.hidden ? fe.getBoundingClientRect() : undefined;
+    const px = fb && fb.height && fb.width > window.innerWidth * 0.5 ? Math.max(q.px, fb.bottom) : q.px;
+    const boxes: Box[] = [];
+    // (Faded, as he stands behind it, the party list hides no plate.)
+    const thin = !!q.party && !!document.getElementById('party')?.classList.contains('under');
+    if (q.party && !thin) boxes.push(rel(q.party));
+    if (q.bar) boxes.push(rel({ left: q.barL, right: q.barR, top: q.bar, bottom: c.bottom }));
+    return { W: c.width, H: c.height, top: Math.max(px, q.row) - c.top, boxes, banner: br?.height ? rel(br) : undefined, thin: q.party && thin ? rel(q.party) : undefined };
+  }
+
+  /**
+   * Batch 17 step 11c: Cousin Stamp's plate says whose turn it is for its whole count ("Your turn! 3.0", "Cutwick's turn
+   * 3.0"), clear of the HUD, with an arrow when the plate itself is out of sight. 3D places the same words with its own
+   * camera (drawLabels3d). True while a plate is up.
+   */
+  private plateLabel(): boolean {
+    this.plateCall = undefined;
+    const w = this.world;
+    const t = w.dungeonId === 'pressworks' && !this.bossFell ? w.telegraphs.find((q) => q.alive && q.kind === 'soak' && q.owner === -3) : undefined;
+    if (!t) return false;
+    const say = plateWord(w, t.turn ?? -1, t.dur - t.t);
+    const txt = this.soakText;
+    if (txt.style.fontStyle !== 'bold') txt.setFontStyle('bold');
+    setColorIf(txt.setVisible(true).setOrigin(0.5, 0.5).setScale(say.mine ? 1.25 : 1).setText(say.text), say.mine ? SOAK_WORD : PLATE_FRIEND_WORD);
+    txt.setPosition(t.x, t.y + t.r + 4 + txt.displayHeight / 2);
+    this.plateCall = { t, mine: say.mine };
+    if (this.hd2d) return true;
+    const cam = this.cameras.main, z = this.cssZoom();
+    // (worldView is last frame's here: the view's corner from the scroll.)
+    const ox = cam.scrollX + (cam.width - cam.width / cam.zoom) / 2, oy = cam.scrollY + (cam.height - cam.height / cam.zoom) / 2;
+    const at = platePlace({ x: (t.x - ox) * z, y: (t.y - oy) * z }, t.r * z, (txt.displayWidth / 2) * z, txt.displayHeight * z, this.plateHud());
+    txt.setPosition(ox + at.x / z, oy + at.y / z);
+    this.plateCall.box = { l: txt.x - txt.displayWidth / 2, r: txt.x + txt.displayWidth / 2, t: txt.y - txt.displayHeight / 2, b: txt.y + txt.displayHeight / 2 };
+    if (at.arrow) this.plateCall.arrow = { x: ox + at.arrow.x / z, y: oy + at.arrow.y / z, a: at.arrow.a };
+    return true;
+  }
+
   /** Batch 16 step 5zk: true when the "Stand here" label, its top at world y, would print over a showing banner. */
   private soakUnderBanner(wy: number): boolean {
     const b = document.getElementById('banner');
@@ -2143,7 +2204,7 @@ export class GameScene extends Phaser.Scene {
             // A vent boils Maelra's Temper off: a column of steam instead of fire.
             for (let k = 0; k < 8; k++) this.steam(ev.x + (Math.random() - 0.5) * ev.r, ev.y + (Math.random() - 0.5) * ev.r * 0.5, 1 + Math.random() * 0.8);
             this.ring(ev.x, ev.y, ev.r * 1.3, 0xd8f6ff, 0.45);
-            this.floatText(ev.x, ev.y - 40, 'Temper boiled off!', '#d8f6ff', 16);
+            this.floatText(ev.x, ev.y - 40, 'Armor boiled off!', '#d8f6ff', 16);
             break;
           }
           this.blast(ev.x, ev.y, ev.r);
@@ -2462,15 +2523,17 @@ export class GameScene extends Phaser.Scene {
           // (Step 5zzo: on a phone the cast bar says "Fire Rings · tap Quench!"; a line saying it again is left off.)
           else if (ev.name === 'Fire Rings' && this.hud.compact && this.hud.onCastBar(ev.name)) { /* said */ }
           else if (ev.name === 'Fire Rings') this.hud.warn('Fire Rings', `Interrupt it with ${w.abilities[3].name}, or brace for impact`);
-          else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', this.hud.compact ? 'Tanks: Anvil Skin or Cooling Shell now. Healers: heal them' : 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now. Healers: heal them');
-          else if (ev.name === 'Choir of Iron') this.hud.warn('Choir of Iron!', 'The whole party is hit. Healers: get ready');
+          else if (ev.name === 'Anvilfall') this.hud.warn('Anvilfall!', tankHitLine(w, w.anvilfallTarget, 'him'));
+          else if (ev.name === 'Choir of Iron') this.hud.warn('Choir of Iron!', partyHitLine(w));
           else if (ev.name === 'Twin Vents') this.hud.warn('Twin Vents!', 'Split up: someone in each gold vent');
           else if (ev.name === 'Downstroke') {
+            // (Batch 17 step 11c: a tester was told "One hero stands under the plate" with no plate about: then say nothing.)
+            const plate = w.telegraphs.find((t) => t.alive && t.kind === 'soak' && t.owner === -3);
             // Batch 6 step 5: the plate is one hero's turn; bots never take yours, so it says whose.
-            const turn = w.telegraphs.find((t) => t.alive && t.kind === 'soak' && t.owner === -3)?.turn ?? -1;
-            this.hud.warn('Downstroke!', (w.player.pressedT ?? 0) > 0 ? "You're Pressed: stay out of this one" : turn === w.acting ? 'Your turn: stand under the plate' : turn >= 0 ? `${botName(w.heroes[turn].name)}'s turn: stay out` : 'One hero who is not Pressed stands under the plate. Take turns');
+            const turn = plate?.turn ?? -1;
+            if (plate) this.hud.warn('Downstroke!', (w.player.pressedT ?? 0) > 0 ? "You're Pressed: stay out of this one" : turn === w.acting ? 'Your turn: stand under the plate' : turn >= 0 ? `${botName(w.heroes[turn].name)}'s turn: stay out` : 'One hero who is not Pressed stands under the plate. Take turns');
           }
-          else if (ev.name === 'Stamp') this.hud.warn('Stamp!', 'A huge hit on its target. Tanks: Anvil Skin or Cooling Shell now');
+          else if (ev.name === 'Stamp') this.hud.warn('Stamp!', tankHitLine(w, w.stampOn, 'him'));
           else if (ev.name === 'Scatter Embers') this.hud.warn('Scatter Embers!', 'Spread out: keep your ring off everyone else');
           else if (ev.name === 'Snuff') this.hud.warn('Snuff!', `${w.abilities[3].name} it, or every Hearthcoal dims`);
           // Batch 16 step 5zu (5zr small phone: "the brightest light" not findable at 320): solo there is no spot to find. The
@@ -2485,11 +2548,11 @@ export class GameScene extends Phaser.Scene {
             this.hud.warn('Frost Lace!', `Step out of the ring, or ${w.abilities[3].name} the Weaver`);
           }
           // The Wrackline.
-          else if (ev.name === 'The Ebb') this.hud.warn('The Ebb!', w.hallsOn ? 'Get on a raft: the water keeps them off until it stops.' : 'The water is about to pull. Get on a raft');
+          else if (ev.name === 'The Ebb') this.hud.warn('The Ebb!', w.hallsOn ? "Get on a raft: the water hurts you. Foes can't climb on" : 'Get on a raft: the water drags and hurts you');
           else if (ev.name === 'Sink') this.hud.warn('Sink!', `${w.abilities[3].name} it, or the marked raft goes under`);
           else if (ev.name === 'Call the Shoal') this.hud.warn('Call the Shoal!', "Lurkers swim in. They can't climb onto a raft");
           // The raid: Grandmother Slag.
-          else if (ev.name === 'Ladle Pour') this.hud.warn('Ladle Pour!', 'A huge hit on the tank. Healers: heal the Ladle Burn off them');
+          else if (ev.name === 'Ladle Pour') this.hud.warn('Ladle Pour!', tankHitLine(w, w.ladlePourTarget, 'her', true));
           else if (ev.name === 'The Pour') this.hud.warn('The Pour!', 'Molten lanes: step out of the red');
           else if (ev.name === 'Crucible Vents') this.hud.warn('Crucible Vents!', 'Split up: someone in each gold vent');
           else if (ev.name === 'Cinder Marks') this.hud.warn('Cinder Marks!', 'Spread out: keep your ring off everyone else');
@@ -2691,7 +2754,7 @@ export class GameScene extends Phaser.Scene {
             if (ev.phase === 2) this.hud.warn('Stage 2: Twofold', "A hero on each flame; the tank's flame still Bellows");
           } else if (w.dungeonId === 'hammerdeep' && w.ondrelStage > 0) {
             // ONDRELV2 (design, ondrel-v2.md): one line per stage.
-            if (ev.phase === 2) this.hud.banner('Stage 2: Burning slag', 'Every Anvilfall leaves burning slag. Drag him off it');
+            if (ev.phase === 2) this.hud.banner('Stage 2: Burning slag', myRole(w) === 'tank' ? 'Every Anvilfall leaves burning slag. Lead him off it' : 'Every Anvilfall leaves burning slag. Stay out of it');
             // Stage 3 gives 2.5 s to step out of the glowing slag: a slim warning line up top, as cast warnings are
             // (phone pass, 25 Nov: the big banner sat over the burst circles and the hero for the whole window).
             else this.hud.warn('Stage 3: The slag bursts', 'Get clear of it, then burn him');
@@ -2706,15 +2769,15 @@ export class GameScene extends Phaser.Scene {
           } else if (w.dungeonId === 'crucible') {
             if (ev.phase === 2 && w.bossVariant === 'brim') this.hud.banner('Phase 2: The Brimming', 'The pit fills. Stand on the cooling islands, and move before they sink');
             else if (ev.phase === 2 && w.bossVariant === 'flow') this.hud.banner('Phase 2: The Overflow', 'The pit floods in from the rim. When it rises, gather close to her');
-            else if (ev.phase === 2) this.hud.banner('Phase 2: The Pour', 'Molten lanes and rising slag. Keep moving, healers keep everyone up');
+            else if (ev.phase === 2) this.hud.banner('Phase 2: The Pour', 'Molten lanes and rising slag. Keep moving' + (myRole(w) === 'healer' ? ', and keep everyone healed' : ''));
             else this.hud.banner('Phase 3: Last Ember', 'Split up to fill both vents, then spread for the Cinder Marks');
           } else if (w.dungeonId === 'foundry') {
             // Batch 3 step 4: the tide and the one open vent start in phase 1; phase 2 is where they get stronger.
             if (ev.phase === 2 && w.bossVariant === 'tide') this.hud.banner('Phase 2: Sluicetide', 'The tide pushes harder now. Lean into it, and watch for it to turn');
-            else if (ev.phase === 2 && w.bossVariant === 'seal') this.hud.banner('Phase 2: Rising Water', 'The water rises. Keep dragging her to the one steaming vent');
+            else if (ev.phase === 2 && w.bossVariant === 'seal') this.hud.banner('Phase 2: Rising Water', 'The water rises. Keep leading her to the one steaming vent');
             else if (ev.phase === 2) this.hud.banner('Phase 2: Rising Water', `The arena shrinks. ${w.abilities[3].name} her Undertow`);
             else if (w.bossEcho) this.hud.banner('Phase 3: Overpressure', `The vents erupt on their own, and ${BOSS_VERSION_NAME[w.bossEcho] ?? w.bossEcho} comes and goes`);
-            else this.hud.banner('Phase 3: Overpressure', 'The vents erupt on their own. Time your kiting');
+            else this.hud.banner('Phase 3: Overpressure', 'The vents erupt on their own. Lead her over them, then step clear');
           } else if (w.dungeonId === 'wrackline') {
             if (w.bossVariant === 'outsurge') this.hud.banner('Phase 2: The Outsurge', 'The water throws you out to the rim, and the rim burns. Stay on a raft');
             else if (w.bossVariant === 'whirl') this.hud.banner('Phase 2: The Whirl', 'The water swirls round the drain and carries you. It turns the other way each time');
@@ -2722,8 +2785,8 @@ export class GameScene extends Phaser.Scene {
           } else if (w.dungeonId === 'smeltery') {
             if (ev.phase === 2 && w.bossVariant === 'shift') this.hud.banner('Phase 2: Plate Shift', 'His plate slides round to face whoever hurts him most. Find his open back again');
             else if (ev.phase === 2 && w.bossVariant === 'mill') this.hud.banner('Phase 2: Millstone', 'He grinds round, pouring slag everywhere but his back. Walk round with him');
-            else if (ev.phase === 2) this.hud.banner('Phase 2: Wheel', 'He turns on whoever hurts him most. Tank: take him back');
-            else this.hud.banner('Phase 3: Meltdown', 'His plate cracks: hit him anywhere. Healers, the heat keeps rising');
+            else if (ev.phase === 2) this.hud.banner('Phase 2: Wheel', `He turns on whoever hurts him most. ${myRole(w) === 'tank' ? `Take him back with ${w.abilities[3].name}` : 'Get out of his front'}`);
+            else this.hud.banner('Phase 3: Meltdown', myRole(w) === 'healer' ? 'The heat keeps rising: keep everyone healed' : 'His plate cracks: hit him anywhere. The heat keeps rising');
           } else if (w.dungeonId === 'flue') {
             if (ev.phase === 2 && w.bossVariant === 'court') this.hud.banner('Phase 2: Edict', this.hud.compact ? 'Two Decrees at once. On a Summons, get inside his gold ring' : 'Two Decrees at once. When he calls a Summons, come inside the gold ring, but keep clear of a Decree');
             else if (ev.phase === 2 && w.bossVariant === 'tithe') this.hud.banner('Phase 2: Edict', this.hud.compact ? 'Two Decrees at once. On a Tithe, two or more share the gold circle' : 'Two Decrees at once. When he demands a Tithe, at least two of you share the gold circle, or everyone pays');
@@ -2974,7 +3037,7 @@ export class GameScene extends Phaser.Scene {
           // Batch 4 step 3: a version boss's short title is just "Creeping version" (her frame names her), so the tip still fits.
           // Batch 6 step 3 (15 Dec 2026): a boss's arrival brief is one line on every phone (oneLine), not only a short one.
           // Batch 16 step 5zzj (kid: the big middle room banner is what they'd take off): so is every room's, and what follows it.
-          const brief: BannerShort = { short: SHORT_TIP[tip], shortTitle: kmVer ? bossTrickTitle(kmVer) : title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: true };
+          const brief: BannerShort = { short: (tip === def.tip ? ROLE_BRIEF[ev.id]?.[myRole(w)] : undefined) ?? SHORT_TIP[tip], shortTitle: kmVer ? bossTrickTitle(kmVer) : title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: true };
           const named = events.find((e) => e.type === 'namedSpawn');
           const namedNext = named?.type === 'namedSpawn' ? { title: named.name, sub: namedLine(named.affix) } : undefined;
           // The opening's rooms with an empty coach line ('') open on the name alone (their line comes at the moment).
@@ -3893,13 +3956,19 @@ export class GameScene extends Phaser.Scene {
         // Kid playtest 13 Dec (phone): a door at the room's edge ran its sign off the screen ("Easy door / eals · an
         // extra Spark"). In 2D the sign slides back in, as the Sealed Jar's does (3D clamps it in drawLabels3d).
         if (!this.bridge) {
-          const v = this.cameras.main.worldView;
+          // Where the camera looks this frame: its worldView is still the last frame's until it draws, ~10 px off mid slide.
+          const cam = this.cameras.main, vw = cam.worldView.width, vx = cam.scrollX + (cam.width - vw) / 2;
+          const v = { x: vx, right: vx + vw, y: cam.scrollY + (cam.height - cam.worldView.height) / 2, width: vw };
           const half = (txt.width * up) / 2 + 6 / z;
           if (v.width > 2 * half) txt.x = Math.min(Math.max(sign.x, v.x + half), v.right - half);
           // Batch 16 step 5ze: both slid to one edge printed over each other ("Easy doorard door"): the second moves beside.
           const box: SignBox = { x: txt.x, y: txt.y, half: half - 6 / z, h: txt.height * up };
-          if (firstSign) { const q = placeBeside(firstSign, box, v.x, v.right, 6 / z); txt.setPosition(q.x, q.y); }
-          else firstSign = box;
+          if (firstSign) { const q = placeBeside(firstSign, box, v.x, v.right, 6 / z); txt.setPosition(q.x, q.y); box.x = q.x; box.y = q.y; }
+          // Batch 17 step 7 (small phone: "An extra Spark" half under the Roll button): walking on through one door, the
+          // signs fall behind you into the buttons' corner. A sign that would print under them, or off the bottom, is left off.
+          const c = this.canvasBox.rect, k = (c.width || 1) / v.width;
+          if (this.hud.compact && this.signHidden(c.left + (box.x + box.half - v.x) * k, c.top + (box.y - v.y) * k, c.bottom)) txt.setVisible(false);
+          else firstSign ??= box;
         }
         return;
       }
@@ -3923,7 +3992,7 @@ export class GameScene extends Phaser.Scene {
       const label = gate.kind === 'named' ? `${name}\nHarder · better loot` : gate.kind === 'shrine' ? "Delver's Rest\nHeal · level · no loot" : name;
       setColorIf(txt.setVisible(true).setText(label), '#' + col.toString(16).padStart(6, '0')).setPosition(gate.x, gate.y - gate.r - 34);
     });
-    let soakShown = false;
+    let soakShown = this.plateLabel();
     // Telegraph edges thicken with the phone text scale, so a zoomed-out world keeps a 2px edge.
     const lk = this.textK;
     this.emptyVents.length = 0;
@@ -3961,6 +4030,9 @@ export class GameScene extends Phaser.Scene {
         if (t.owner >= 0 && w.enemies[t.owner]?.kind === 'hoarfrostWeaver') this.laceMark(g, t, f, now);
         if (t.kind === 'soak' && !soakShown) {
           soakShown = true;
+          this.soakText.setScale(1);
+          if (this.soakText.style.fontStyle === 'bold') this.soakText.setFontStyle('');
+          setColorIf(this.soakText, SOAK_WORD);
           // Under the circle's rim, so it never sits on the names of the heroes standing in it.
           this.soakText.setVisible(true).setOrigin(0.5, 0).setPosition(t.x, t.y + t.r + 4).setText(`Stand here ${Math.max(0, t.dur - t.t).toFixed(1)}`);
           // Batch 16 step 5zk (small phone, 320 Large text: "Stand here 2.6" printed over the "Snuff!" warning,
@@ -4022,7 +4094,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (!soakShown && this.soakText.visible) this.soakText.setVisible(false);
     // Under the top panels the countdown only shows through the panel as a smear: the edge arrow points there instead.
-    if (soakShown && this.soakText.y < this.clearView().y) this.soakText.setVisible(false);
+    if (soakShown && !this.plateCall && this.soakText.y < this.clearView().y) this.soakText.setVisible(false);
     // The Lumen's Sanctuary and Blessed Ground pool.
     const lp = w.player;
     if (lp.sanctT > 0) {
@@ -4198,6 +4270,7 @@ export class GameScene extends Phaser.Scene {
         const ey = cy + Math.sin(a) * k;
         const sz = 12 / cam.zoom;
         const col = q.hp <= 0 ? 0x9a8a84 : hex(CLASS_ICON[w.heroes[al.hero].cls].color);
+        if (this.onPlateWords(ex, ey, sz * 1.2)) continue;
         b.fillStyle(0x000000, 0.55).fillCircle(ex, ey, sz * 1.2);
         b.fillStyle(col, 1).fillTriangle(
           ex + Math.cos(a) * sz, ey + Math.sin(a) * sz,
@@ -4245,6 +4318,17 @@ export class GameScene extends Phaser.Scene {
         ex + Math.cos(a) * sz, ey + Math.sin(a) * sz,
         ex + Math.cos(a + 2.4) * sz * 0.8, ey + Math.sin(a + 2.4) * sz * 0.8,
         ex + Math.cos(a - 2.4) * sz * 0.8, ey + Math.sin(a - 2.4) * sz * 0.8,
+      );
+    }
+    const pa = this.plateCall?.arrow;
+    if (pa && !this.bridge) {
+      const sz = 16 / this.cssZoom(), blink = 0.775 + 0.225 * Math.sin(now / 90), col = this.plateCall!.mine ? SOAK : PLATE_FRIEND;
+      b.fillStyle(0x000000, 0.6).fillCircle(pa.x, pa.y, sz * 1.25);
+      b.lineStyle(sz / 8, col, blink).strokeCircle(pa.x, pa.y, sz * 1.25);
+      b.fillStyle(col, blink).fillTriangle(
+        pa.x + Math.cos(pa.a) * sz, pa.y + Math.sin(pa.a) * sz,
+        pa.x + Math.cos(pa.a + 2.4) * sz * 0.8, pa.y + Math.sin(pa.a + 2.4) * sz * 0.8,
+        pa.x + Math.cos(pa.a - 2.4) * sz * 0.8, pa.y + Math.sin(pa.a - 2.4) * sz * 0.8,
       );
     }
     let plate = 0;
@@ -4437,6 +4521,7 @@ export class GameScene extends Phaser.Scene {
       const under = Math.max(this.hudCover.px, this.hudCover.row, fx && fx.width < this.canvasBox.rect.width * 0.5 ? 0 : fx?.bottom ?? 0);
       // (Step 5zzt: and the big mid-screen pop, "You rise again!".)
       const words = [this.hudCover.banner, this.hud.popBox].filter((q) => !!q).map((q) => ({ l: wx(q!.left), r: wx(q!.right), t: wy(q!.top), b: wy(q!.bottom) }));
+      if (this.plateCall?.box) words.push(this.plateCall.box);
       const bar = this.hudCover.bar ? { l: wx(this.hudCover.barL), r: cam.worldView.right, t: wy(this.hudCover.bar), b: cam.worldView.bottom } : undefined;
       return { b: under > 0 ? wy(under) : -Infinity, words, frames: this.partyBox(), bar };
     })();
@@ -5660,7 +5745,7 @@ export class GameScene extends Phaser.Scene {
   /** CSS px of the screen's top that the HUD covers (the top row, party frames' first row, boss panel, hints), refreshed
    * twice a second: reading the layout every frame would force a reflow. `banner` is the cast banner's box while it
    * shows (CSS px), or undefined. */
-  private hudCover: { px: number; at: number; row: number; bar: number; barL: number; banner?: DOMRect; party?: DOMRect; coach?: DOMRect; fx?: DOMRect } = { px: 0, at: -1, row: 0, bar: 0, barL: 0 };
+  private hudCover: { px: number; at: number; row: number; bar: number; barL: number; barR: number; banner?: DOMRect; party?: DOMRect; coach?: DOMRect; fx?: DOMRect } = { px: 0, at: -1, row: 0, bar: 0, barL: 0, barR: 0 };
 
   /**
    * Batch 16 step 5zz: the HUD's top row (level, health, clock, pause; full width) and its chip row (Omens, gear chips)
@@ -5744,8 +5829,29 @@ export class GameScene extends Phaser.Scene {
     const sy = new Array<number>(SECTORS).fill(0);
     const cx = v.centerX;
     const cy = v.centerY;
+    // The action bar covers the bottom-right corner of a phone's view: a mark that would land under it slides
+    // along the edge to clear it (left along the bottom edge, up along the right edge).
+    if (now - this.barCover.at > 500) {
+      this.barCover.at = now;
+      const el = document.getElementById('actionbar');
+      const r = el && !el.hidden ? el.getBoundingClientRect() : undefined;
+      const c = this.game.canvas.getBoundingClientRect();
+      this.barCover.r = r && r.width > 0 && c.width > 0
+        ? { left: (r.left - c.left) / c.width, top: (r.top - c.top) / c.height }
+        : undefined;
+      // The party frames sit on the left edge in co-op: a mark that would land under them drops just below them.
+      const pe = document.getElementById('party');
+      const pr = pe && !pe.hidden ? pe.getBoundingClientRect() : undefined;
+      this.barCover.party = pr && pr.width > 0 && c.width > 0
+        ? { right: (pr.right - c.left) / c.width, top: (pr.top - c.top) / c.height, bottom: (pr.bottom - c.top) / c.height }
+        : undefined;
+    }
+    const wv = cam.worldView;
+    const bar = this.barCover.r ? { left: wv.x + this.barCover.r.left * wv.width, top: wv.y + this.barCover.r.top * wv.height } : undefined;
+    const under: UnderBar[] = []; // foes on screen but behind the action bar (phones)
     for (const e of w.enemies) {
       if (!e.alive || e.def.stationary) continue;
+      if (this.hud.compact && isUnderBar(e.x, e.y, bar) && e.x < v.right - inset && e.y < v.bottom - inset) { under.push({ x: e.x, y: e.y, big: e.def.rank !== 'normal' }); continue; }
       if (e.x > v.x + inset && e.x < v.right - inset && e.y > v.y + inset && e.y < v.bottom - inset) continue;
       const a = Math.atan2(e.y - cy, e.x - cx);
       const k = ((Math.round((a / (Math.PI * 2)) * SECTORS) % SECTORS) + SECTORS) % SECTORS;
@@ -5773,26 +5879,18 @@ export class GameScene extends Phaser.Scene {
     const hw = v.width / 2 - pad;
     const hh = v.height / 2 - pad;
     const pulse = 0.8 + 0.2 * Math.sin(now / 160);
-    // The action bar covers the bottom-right corner of a phone's view: a mark that would land under it slides
-    // along the edge to clear it (left along the bottom edge, up along the right edge).
-    if (now - this.barCover.at > 500) {
-      this.barCover.at = now;
-      const el = document.getElementById('actionbar');
-      const r = el && !el.hidden ? el.getBoundingClientRect() : undefined;
-      const c = this.game.canvas.getBoundingClientRect();
-      this.barCover.r = r && r.width > 0 && c.width > 0
-        ? { left: (r.left - c.left) / c.width, top: (r.top - c.top) / c.height }
-        : undefined;
-      // The party frames sit on the left edge in co-op: a mark that would land under them drops just below them.
-      const pe = document.getElementById('party');
-      const pr = pe && !pe.hidden ? pe.getBoundingClientRect() : undefined;
-      this.barCover.party = pr && pr.width > 0 && c.width > 0
-        ? { right: (pr.right - c.left) / c.width, top: (pr.top - c.top) / c.height, bottom: (pr.bottom - c.top) / c.height }
-        : undefined;
-    }
-    const wv = cam.worldView;
-    const bar = this.barCover.r ? { left: wv.x + this.barCover.r.left * wv.width, top: wv.y + this.barCover.r.top * wv.height } : undefined;
     const pc = this.barCover.party;
+    const mark = (ex: number, ey: number, a: number, n: number, isBig: boolean, pk: number): void => {
+      const sz = (n >= 5 ? 14 : n >= 2 ? 12 : 10) / cam.zoom;
+      const tri = (s: number) => [
+        ex + Math.cos(a) * s, ey + Math.sin(a) * s,
+        ex + Math.cos(a + 2.5) * s * 0.85, ey + Math.sin(a + 2.5) * s * 0.85,
+        ex + Math.cos(a - 2.5) * s * 0.85, ey + Math.sin(a - 2.5) * s * 0.85,
+      ] as const;
+      b.fillStyle(0x000000, 0.55).fillTriangle(...tri(sz * 1.45));
+      if (isBig) b.fillStyle(0xffc861, pk).fillTriangle(...tri(sz * 1.25));
+      b.fillStyle(0xff4d3d, pk).fillTriangle(...tri(sz));
+    };
     const party = pc ? { right: wv.x + pc.right * wv.width, top: wv.y + pc.top * wv.height, bottom: wv.y + pc.bottom * wv.height } : undefined;
     for (let k = 0; k < SECTORS; k++) {
       if (!count[k]) continue;
@@ -5805,17 +5903,9 @@ export class GameScene extends Phaser.Scene {
         else ey = bar.top - pad;
       }
       if (party && ex < party.right + pad && ey > party.top - pad && ey < party.bottom + pad) ey = party.bottom + pad;
-      const sz = (count[k] >= 5 ? 14 : count[k] >= 2 ? 12 : 10) / cam.zoom;
-      const tri = (s: number) => [
-        ex + Math.cos(a) * s, ey + Math.sin(a) * s,
-        ex + Math.cos(a + 2.5) * s * 0.85, ey + Math.sin(a + 2.5) * s * 0.85,
-        ex + Math.cos(a - 2.5) * s * 0.85, ey + Math.sin(a - 2.5) * s * 0.85,
-      ] as const;
-      b.fillStyle(0x000000, 0.55).fillTriangle(...tri(sz * 1.45));
-      const pk = fast[k] ? 0.7 + 0.3 * Math.sin(now / 70) : pulse;
-      if (big[k]) b.fillStyle(0xffc861, pk).fillTriangle(...tri(sz * 1.25));
-      b.fillStyle(0xff4d3d, pk).fillTriangle(...tri(sz));
+      mark(ex, ey, a, count[k], big[k], fast[k] ? 0.7 + 0.3 * Math.sin(now / 70) : pulse);
     }
+    if (bar) for (const m of barMarks(under, bar, v.bottom, pad)) mark(m.x, m.y, m.a, m.n, m.big, pulse);
   }
 
   /** HD-2D: this frame's foe health and cast bars, for the overlay (world units, as drawBar draws them in 2D). */
@@ -5881,7 +5971,18 @@ export class GameScene extends Phaser.Scene {
       if (isBig) big[k] = true;
       if (isFast) fast[k] = true;
     };
-    if (foes) for (const e of w.enemies) if (e.alive && !e.def.stationary) add(e.x, e.y, 1, e.def.rank !== 'normal', false);
+    const rel = (id: string) => {
+      const el = document.getElementById(id);
+      const r = el && !el.hidden ? el.getBoundingClientRect() : undefined;
+      return r && r.width > 0 ? { left: r.left - hr.left, top: r.top - hr.top, right: r.right - hr.left, bottom: r.bottom - hr.top } : undefined;
+    };
+    const bar = rel('actionbar');
+    const under: UnderBar[] = []; // foes on screen but behind the action bar (phones), as in 2D
+    if (foes) for (const e of w.enemies) if (e.alive && !e.def.stationary) {
+      const p = this.hud.compact && bar ? view.project(e.x, e.y) : null;
+      if (p && isUnderBar(p.x, p.y, bar) && p.x < W - inset && p.y < H - inset) under.push({ x: p.x, y: p.y, big: e.def.rank !== 'normal' });
+      else add(e.x, e.y, 1, e.def.rank !== 'normal', false);
+    }
     // Pillar 2 ("read it, answer it"): an attack's tell starts on screen or an edge arrow shows. A hostile telegraph whose
     // nearest part to your hero is off screen gets a fast-pulsing arrow in its sector.
     if (foes) {
@@ -5907,12 +6008,6 @@ export class GameScene extends Phaser.Scene {
     }
     const pad = 20;
     const hw = W / 2 - pad, hh = (H - top) / 2 - pad;
-    const rel = (id: string) => {
-      const el = document.getElementById(id);
-      const r = el && !el.hidden ? el.getBoundingClientRect() : undefined;
-      return r && r.width > 0 ? { left: r.left - hr.left, top: r.top - hr.top, right: r.right - hr.left, bottom: r.bottom - hr.top } : undefined;
-    };
-    const bar = rel('actionbar');
     const party = rel('party');
     const pulse = 0.8 + 0.2 * Math.sin(now / 160);
     const tri = (ex: number, ey: number, a: number, s: number, col: string, alpha: number) => {
@@ -5924,6 +6019,12 @@ export class GameScene extends Phaser.Scene {
       g.lineTo(ex + Math.cos(a - 2.5) * s * 0.85, ey + Math.sin(a - 2.5) * s * 0.85);
       g.closePath();
       g.fill();
+    };
+    const mark = (ex: number, ey: number, a: number, n: number, isBig: boolean, pk: number): void => {
+      const sz = n >= 5 ? 14 : n >= 2 ? 12 : 10;
+      tri(ex, ey, a, sz * 1.45, '#000000', 0.55);
+      if (isBig) tri(ex, ey, a, sz * 1.25, '#ffc861', pk);
+      tri(ex, ey, a, sz, '#ff4d3d', pk);
     };
     for (let k = 0; k < SECTORS; k++) {
       if (!count[k]) continue;
@@ -5937,12 +6038,9 @@ export class GameScene extends Phaser.Scene {
         else ey = bar.top - pad;
       }
       if (party && ex < party.right + pad && ey > party.top - pad && ey < party.bottom + pad) ey = party.bottom + pad;
-      const sz = count[k] >= 5 ? 14 : count[k] >= 2 ? 12 : 10;
-      const pk = fast[k] ? 0.7 + 0.3 * Math.sin(now / 70) : pulse;
-      tri(ex, ey, a, sz * 1.45, '#000000', 0.55);
-      if (big[k]) tri(ex, ey, a, sz * 1.25, '#ffc861', pk);
-      tri(ex, ey, a, sz, '#ff4d3d', pk);
+      mark(ex, ey, a, count[k], big[k], fast[k] ? 0.7 + 0.3 * Math.sin(now / 70) : pulse);
     }
+    if (bar) for (const m of barMarks(under, bar, H, pad)) mark(m.x, m.y, m.a, m.n, m.big, pulse);
     // Allies off screen or under the top panels: a class-coloured arrow on a dark disc (grey when down), as in 2D.
     for (const al of this.allies) {
       const q = w.heroData(al.hero).player;
@@ -5954,6 +6052,7 @@ export class GameScene extends Phaser.Scene {
       const k = Math.min((W / 2 - pd) / Math.abs(Math.cos(a) || 1e-6), ((H - top) / 2 - pd) / Math.abs(Math.sin(a) || 1e-6));
       const ex = cx + Math.cos(a) * k, ey = cy + Math.sin(a) * k;
       const sz = 12;
+      if (this.onPlateWords(ex, ey, sz * 1.2)) continue;
       g.globalAlpha = 0.55;
       g.fillStyle = '#000000';
       g.beginPath(); g.arc(ex, ey, sz * 1.2, 0, Math.PI * 2); g.fill();
@@ -5987,7 +6086,38 @@ export class GameScene extends Phaser.Scene {
       g.beginPath(); g.arc(ex, ey, sz * 1.25, 0, Math.PI * 2); g.stroke();
       tri(ex, ey, a, sz, gold, blink);
     }
+    const pa = this.plateCall?.arrow;
+    if (pa) {
+      const sz = 16, blink = 0.775 + 0.225 * Math.sin(now / 90), col = '#' + (this.plateCall!.mine ? SOAK : PLATE_FRIEND).toString(16).padStart(6, '0');
+      g.globalAlpha = 0.6; g.fillStyle = '#000000';
+      g.beginPath(); g.arc(pa.x, pa.y, sz * 1.25, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = blink; g.strokeStyle = col; g.lineWidth = 2;
+      g.beginPath(); g.arc(pa.x, pa.y, sz * 1.25, 0, Math.PI * 2); g.stroke();
+      tri(pa.x, pa.y, pa.a, sz, col, blink);
+    }
     g.globalAlpha = 1;
+  }
+
+  /** An ally's edge arrow that would print on whose turn it is, or on the plate's own arrow, is left off (step 11c). */
+  private onPlateWords(x: number, y: number, r: number): boolean {
+    const q = this.plateCall, m = { l: x - r, r: x + r, t: y - r, b: y + r };
+    const R = PLATE_ARROW / (this.hd2d ? 1 : this.cssZoom()), a = q?.arrow;
+    return (!!q?.box && overlaps(m, q.box)) || (!!a && overlaps(m, { l: a.x - R, r: a.x + R, t: a.y - R, b: a.y + R }));
+  }
+
+  /** Step 11c in 3D: where the plate's words go on the overlay (CSS px), their box added to `taken`; sets the plate's arrow. */
+  private plate3d(g: CanvasRenderingContext2D, view: Hd2dView, z: number, taken: Box[]): { x: number; y: number } {
+    const { t } = this.plateCall!, txt = this.soakText, st = txt.style, hud = this.plateHud();
+    const h = parseFloat(String(st.fontSize)) * z * txt.scaleY;
+    g.font = `${st.fontStyle || ''} ${h}px ${st.fontFamily}`;
+    const hw = g.measureText(txt.text).width / 2 + 2;
+    // Behind the camera: away from it, so up the screen (as the other arrows do).
+    const p = view.project(t.x, t.y) ?? { x: hud.W / 2, y: -hud.H }, rim = view.project(t.x, t.y + t.r);
+    const at = platePlace(p, rim ? Math.max(0, rim.y - p.y) : 0, hw, h, hud);
+    this.plateCall!.arrow = at.arrow;
+    this.plateCall!.box = { l: at.x - hw, r: at.x + hw, t: at.y - h / 2, b: at.y + h / 2 };
+    taken.push(this.plateCall!.box);
+    return at;
   }
 
   /** Batch 15 step 11: each ally name's box on the 3D overlay this frame (CSS px), for tools/nametagshots.cjs. */
@@ -6195,11 +6325,13 @@ export class GameScene extends Phaser.Scene {
     g.globalAlpha = 1;
     // Hit names first, then foes' names, which are left off where they would cross one (step 5zzz), then the rest.
     const texts: { t: Phaser.GameObjects.Text; head: boolean; float?: boolean; name?: boolean; lift?: FloatText }[] = [
+      // (Cousin Stamp's plate before all: names and numbers keep off whose turn it is, step 11c.)
+      ...(this.plateCall ? [{ t: this.soakText, head: false }] : []),
       ...this.floats.filter((f) => f.life > 0 && f.name).map((f) => ({ t: f.txt, head: false, float: true, name: true, lift: f })),
       ...this.plates.map((t) => ({ t, head: true })),
       ...this.floats.filter((f) => f.life > 0 && !f.name).sort(bigFirst).map((f) => ({ t: f.txt, head: false, float: true, name: f.name, lift: f })),
       ...this.gateTexts.map((t) => ({ t, head: false })),
-      { t: this.soakText, head: false },
+      ...(this.plateCall ? [] : [{ t: this.soakText, head: false }]),
       { t: this.reviveText, head: false },
       { t: this.jarText, head: false },
     ];
@@ -6223,7 +6355,8 @@ export class GameScene extends Phaser.Scene {
           if (!q || !onScreen(q)) continue;
           p = bar ? { x: q.x, y: q.y + (t.y - bar.y) * z * LIFT } : q;
         }
-      } else p = view.project(t.x, t.y);
+      } else if (t === this.soakText && this.plateCall) p = this.plate3d(g, view, z, nums);
+      else p = view.project(t.x, t.y);
       if (!p || !onScreen(p)) continue;
       // A name under the top row, or the boss or quest panel, stays hidden.
       if (head && p.y < top) continue;
@@ -6286,7 +6419,9 @@ export class GameScene extends Phaser.Scene {
         if (this.gateTexts.includes(t)) {
           const box: SignBox = { x: p.x, y: p.y, half: half - 6, h: lines.length * lh };
           if (firstSign3d) p = placeBeside(firstSign3d, box, 0, W, 6);
-          else firstSign3d = box;
+          // Left off under the buttons or off the bottom, as in 2D.
+          if (this.hud.compact && this.signHidden(cr.left + p.x + box.half, cr.top + p.y, cr.top + H)) continue;
+          firstSign3d ??= box;
         }
       }
       lines.forEach((line, i) => {
@@ -6721,6 +6856,18 @@ export class GameScene extends Phaser.Scene {
     const shown = this.hud.targetShown;
     const foe = !fight ? -1 : w.enemies.findIndex((e, i) => e.alive && (e.def.rank === 'boss' || (i === shown && e.def.rank !== 'normal' && near(e.x, e.y) > 0)));
     const caller = !fight ? -1 : w.enemies.findIndex((e, i) => i !== foe && e.alive && e.castId === 'darkCall' && near(e.x, e.y) > 0);
+    // Batch 17 step 7: the nearest other tough foe counts too, last of all: neither in the frame nor calling, it could
+    // stand behind the buttons. (A small foe there gets a mark at their edge: client/underbar.ts.)
+    let other = -1;
+    if (fight) {
+      let best = Infinity;
+      w.enemies.forEach((e, i) => {
+        if (!e.alive || i === foe || i === caller || e.def.rank === 'normal' || !near(e.x, e.y)) return;
+        const d = Math.hypot(e.x - px, e.y - py) - (i === this.watchOther ? 40 : 0);
+        if (d < best) { best = d; other = i; }
+      });
+    }
+    this.watchOther = other;
     let ring: World['telegraphs'][number] | undefined;
     if (fight) {
       let best = Infinity;
@@ -6732,7 +6879,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.watchRing = ring;
-    this.watching = foe >= 0 || caller >= 0 || !!ring;
+    this.watching = foe >= 0 || caller >= 0 || other >= 0 || !!ring;
     let wantY = 0, wantX = 0;
     if (this.watching) {
       this.clearView();
@@ -6754,17 +6901,20 @@ export class GameScene extends Phaser.Scene {
       };
       type Box = { l: number; r: number; t: number; b: number; near: number };
       const boxes: Box[] = []; // least pressing first: each later one may move the camera again
+      const body = (i: number): void => {
+        if (i < 0) return;
+        const e = w.enemies[i], rad = e.def.radius ?? 30;
+        const l = at(e.x - rad * WATCH.wide, e.y), r = at(e.x + rad * WATCH.wide, e.y), b = at(e.x, e.y + rad);
+        const head = view?.foeHead?.(i), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
+        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: near(e.x, e.y) });
+      };
+      body(other);
       if (ring) {
         const l = at(ring.x - ring.r, ring.y), r = at(ring.x + ring.r, ring.y), t = at(ring.x, ring.y - ring.r), b = at(ring.x, ring.y + ring.r);
         if (l && r && t && b) boxes.push({ l: l.x, r: r.x, t: t.y, b: b.y + WATCH.label, near: near(ring.x, ring.y) });
       }
-      for (const foeI of [foe, caller]) {
-        if (foeI < 0) continue;
-        const e = w.enemies[foeI], rad = e.def.radius ?? 30;
-        const l = at(e.x - rad * WATCH.wide, e.y), r = at(e.x + rad * WATCH.wide, e.y), b = at(e.x, e.y + rad);
-        const head = view?.foeHead?.(foeI), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
-        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: near(e.x, e.y) });
-      }
+      body(foe);
+      body(caller);
       const h = at(px, py);
       if (h && boxes.length) {
         const top = Math.max(this.hudCover.px, this.hudCover.row) - rect.top + WATCH.gap;
@@ -6798,6 +6948,7 @@ export class GameScene extends Phaser.Scene {
   /** bossInView has something to keep in view this frame, so it owns the camera offset and heroBand rests. */
   private watching = false;
   private watchRing?: World['telegraphs'][number];
+  private watchOther = -1;
   private pxPerUnit = 1;
   private pxPerUnitX = 1;
 
@@ -6880,6 +7031,7 @@ export class GameScene extends Phaser.Scene {
       const brr = bar && !bar.hidden ? bar.getBoundingClientRect() : undefined;
       this.hudCover.bar = brr ? brr.top : 0;
       this.hudCover.barL = brr ? brr.left : 0;
+      this.hudCover.barR = brr ? brr.right : 0;
       const banner = document.getElementById('banner');
       const br = banner?.classList.contains('show') ? banner.getBoundingClientRect() : undefined;
       this.hudCover.banner = br && br.width > 0 && br.height > 0 ? br : undefined;
@@ -8878,7 +9030,7 @@ export class GameScene extends Phaser.Scene {
     dash(L, T, R, T); dash(L, B, R, B); dash(L, T, L, B); dash(R, T, R, B);
     g.fillStyle(0xd8e0d4, 0.9);
     for (const [x, y] of [[L + 8, T + 8], [R - 8, T + 8], [L + 8, B - 8], [R - 8, B - 8]]) g.fillCircle(x, y, 2.6);
-    if (!ok) this.emptyVents.push({ x: t.x, y: t.y });
+    // (Out of sight, an arrow points at it: plateLabel, step 11c.)
     // The badge over the circle.
     const bx = t.x;
     const by = t.y - t.r - 16;

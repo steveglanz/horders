@@ -521,3 +521,58 @@ Checks: `npm run build && node tools/smallthings5zzza.cjs <out>` (`KINDS=ward,pa
 | Your green rim round the red mark you must leave read as safe (casual) | On purpose since batch 6, to tell your mark from three others | (call) Yours has a solid line in the danger colour; friends' marks have only the dashed rim. Green is left for you, friends and safe ground. The Glarewell's gold Brand, which you carry, keeps the green |
 | "1 copy of Treasures you hold" (small phone) | One phrase for one and many | "1 copy of a Treasure you already have" / "3 copies of Treasures you already have" |
 | "Needs 30 Heat" doesn't say what builds Heat (small phone) | The coach's line on it waits for the fight's end | For 2.5 s after such a tap the bar's own small words read "hits build it" (every class's basic attack feeds its bar). The coach's line now says so for every class, not only the Emberwright |
+
+## Batch 17 step 11e (23 Dec 2026): words for this hero, now
+
+Checks: `npx vite build && node tools/herowords17s11e.cjs <out>` (`KINDS=call,ebb,mirror,armor`, `CLS=`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS), `node tools/shorttips.cjs`, `node tools/tauntfit.cjs` and `tests/herowords-11e.test.ts`. Words only: no number or rule changed. **Every word here is open to Steve's veto.**
+
+| Where | Was | Now |
+|---|---|---|
+| Anvilfall, Stamp and Ladle Pour, on you | "Tanks: Anvil Skin or Cooling Shell now. Healers: heal them" (every class) | "It's on you: Anvil Skin now" (the skill on your own bar that softens it, only while it is ready: Anvil Skin, Cooling Shell, Muster, Canopy or Gather). None ready: "It's on you: stay near your healer", or "It's on you: a huge hit" with no healer up |
+| The same, on a friend | the same | Healer: "It's on Bulwark: heal them" (Ladle Pour: "heal the burn off them"). A cover skill ready: "It's on Bulwark: Cooling Shell beside them". A tank who can take the boss back: "take him back". Everyone else: "keep hitting him" |
+| Choir of Iron | "The whole party is hit. Healers: get ready" | Healer: "It hits everyone: heal the party". Others: "It hits everyone: stay near your healer" |
+| The Iron Uncle's brief, to a tank | "Stay behind your tank." | "Turn him away from your party." |
+| Grandmother Slag's brief | "Heal the tank's burn first." (still the healer's) | Tank: "Hold her, and dodge the red lanes." Damage: "Hit her, and dodge the red lanes." |
+| The Colossus's brief, to a tank | "Hit his back, not his plate." | "Keep his plated front on you." |
+| Stage lines in the Hammerdeep, Crucible and Smeltery | "Healers, ...", "Tank: take him back" to everyone | Each hero gets only its own part |
+| Mirror Ward, a room's line | "Quench Mirror Ward." | "Quench, or hits bounce back." The full tip: "or your own hits hurt you" |
+| Mirror Ward up, on the foe's frame | "Mirrored" | "Returns your hits" |
+| Your own hit comes back | "Mirror Ward!" | "Your hits came back!" A loss to it says "Mirror Ward sends your own hits back. Quench it, or step away until it ends." |
+| Dowager Bellows | "Kite her over the vents", "Temper x3", "Temper boiled off!" | "Lead her over the vents", "Armor x3" (a tap says each stack makes your hits 15% weaker and steam boils it off), "Armor boiled off!" The Forge's Temper keeps its name |
+| Blue rings (Crawler, Smoker, Skim Pot) | "Drag the ring away." | "Lead foes out of blue rings." A ring never moves: it drops where you stand and heals foes inside, so the old order could not be done |
+| The Ebb | "Get on a raft: the water keeps them off until it stops." | "Get on a raft: the water hurts you. Foes can't climb on" |
+| Wrackline room lines | "Stand mid-raft.", "Wait on a raft." | "Water hurts: stand mid-raft.", "Water hurts: wait on a raft." |
+
+Shorter fight names on the smallest phones, so the lines fit: "Warden, Hounds", "Warden and Kettle", "Warden, Ballast", "Screen, Clinkers", "The Bollards".
+
+## Batch 17 step 7 (22 Dec 2026): the last four small leftovers in a run on a phone
+
+Checks: `npm run build && node tools/leftovers17s7.cjs <out>` (`KINDS=doors,arrow,foe,loot`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS) and `tests/underbar.test.ts`. Drawing only. The design calls marked (call) are open to Steve's veto.
+
+| Finding | Cause, replayed on main | Change |
+|---|---|---|
+| Door labels half under the Roll button at 320 (small phone, 5zzr) | Not while you choose: walking on through one door, both signs fall behind you into the buttons' corner, and the other door's sign is slid in from the screen's edge onto them | (call) A sign that would print under the buttons or off the screen's bottom is left off. In the room before the doors nothing changes |
+| The way-on arrow over the Omens icons (casual, 5zzr) | The arrow kept below the buff chips and the Map button, not the Omens icons beside them | It keeps below those too |
+| A foe behind the buttons that is neither in the foe frame nor casting (5zzt) | The camera watches only the frame's foe, a Dimhorn's call and a gold circle; edge marks count a foe behind the buttons as on screen | (call) The camera also keeps the nearest other tough foe clear, after all of those; your hero's own room comes first, so on a 320 phone in 2D one 250 or more away can still go behind. Any foe behind the buttons gets the red edge mark at the buttons' edge, pointing in at it (one a side, gold rim for a tough one; client/underbar.ts) |
+| A loot line cut behind a Spark pick at 320 (small phone) | No longer cut: since 5zzd it hides while the pick is up. But its 4.5 s ran on, so a drop that came with the pick was gone unread | The time the pick is up doesn't count: the line shows once you have picked |
+
+## Batch 17 step 11b (23 Dec 2026): a party's banner stays on a small phone's screen
+
+Check: `npm run build && node tools/partybanner17s11b.cjs <out>` (about a minute; `SIZES=`, `TEXT=normal,large`, `DIST=` split it up). It shows 237 banners (every fight's, every boss version's, and every plainly written banner and warning in client/GameScene.ts) in a party at 320, 375, 390 and 430 wide, normal and Large text, with the foe frame up, without it, and with it coming up mid-banner. Main fails about half of them at 320 and 375; branch ALL PASS. Drawing only.
+
+| Finding (tester) | Cause, replayed on main | Change |
+|---|---|---|
+| "The Solder Pot  Br" ran off a 320 screen in a party (Hammerdeep) | On a short phone the banner moves beside the party frames, but kept the whole screen's width there, so its words were fitted to room it didn't have | It is as wide as the room beside the frames and its words are fitted to that: the name, then the line under it, a little closer to the edges. Fitted again when the foe frame comes or goes while it is up |
+
+Seen, not changed: at 320 with Large text a boss's two-line warning reaches up to 25 px into the last party frame, as on main.
+
+## Batch 17 step 11c (23 Dec 2026): whose turn it is, on Cousin Stamp's plate
+
+Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; the plate at 48 spots a size and view; main fails all 48 in each, branch ALL PASS) and `tests/plateword.test.ts`. Drawing only. Words, and the design calls marked (call), are open to Steve's veto.
+
+| Finding (Pressworks testers, step 11) | Cause | Change |
+|---|---|---|
+| 3 of 11 Downstrokes had no word of whose turn at first look | The banner and the chip that say it give way to "Cracked!" and stage banners (one message at a time) | The plate says it itself for its whole count, so nothing can push it aside. The other messages keep their order |
+| "Stand here 3.0" reads the same on your turn and a friend's | One label for every gold circle | "Your turn! 3.0", larger and gold; "Cutwick's turn 3.0", smaller and pale, also while you are Pressed; "Stay out 3.0" when you are Pressed and nobody could be called. Other gold circles still say "Stand here" |
+| Twice the plate lay under the boss's bar or the party list | The arrow for it came only while nobody stood on it, and in 2D it didn't count the party list or the buttons | While the plate's middle is off screen or behind the boss's bar, party list or buttons, an arrow points at it with the words beside it: gold for you, pale for a friend. The words step clear of those and of the banner. (call) An ally's edge arrow that would print on them is left off |
+| "One hero who is not Pressed stands under the plate", and no plate in view | Not reproduced: in 114 simulated Downstrokes (6 seeds) every call had its plate and a name | The banner is left out if there is no plate |

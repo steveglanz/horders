@@ -765,6 +765,54 @@ t4 17 of 40 (Cutwick and Slagbinder 1 of 8). Seeds 1-8, hero-t3 and hero-t4. Roa
 
 Logs and probe: project files horders/classes/batch17-step1/.
 
+## Batch 17 step 2 (22 Dec 2026): the Pressworks for a player's hands
+
+`tools/roomfeel.ts` MODE=group with Fill bots, hero-t10 files, five classes. Casual rows: client Omens, week 2972. The
+"all-average party" is the gate's cell (`tools/matrix.ts`, Lumen lead, every hero at average skill, Omens rotated).
+
+**What felled the casual on main**, t10, seeds 1-16: 70 of 80 runs lost, 48 in room 2 (the door guard with the whole first
+pack), 5 in room 1, 17 at Cousin Stamp. Room 2's last blows were the Hand Press's Ground Pound and the Press Weight's Weight Drop.
+
+**Tries**, casual wins of 80 and runs ended in room 2:
+
+| Change (each on top of the last) | wins | room 2 |
+|---|---|---|
+| main | 10 | 48 |
+| the door guard brings one foe (`escortLast` 1, as the Ashvents) | 16 | 16 |
+| room hits x1.6 -> x1.2 (`HARDER.group`), Cousin Stamp's hits x0.72 -> x0.5 | 32 | 1 |
+| a second missed turn hits x1.3, not x2 (`DOWN_TURNS.owedMult`) | **46** | 1 |
+
+With only one foe and softer rooms the all-average party still won 11 of 24 (main 10): it lost at Cousin Stamp. His hits
+at x0.62 gave 12, x0.55 17, x0.48 20.
+
+**Design calls (Steve may veto):** the four changes above, and at t11-12 the same softer hits (0.75 / 0.68 -> 0.52 / 0.5)
+with 10% more health at t11, where his fight ran short. The row scales everything he does, so the
+crush line and a second Downstroke are softer at t10-12 too. `owedMult` changes a batch 6 rule, so its own bar was re-run: an
+average lead who skips every turn must still lose at least half. Lumen and Cutwick, 16 seeds each: main wins 3 of 32,
+now **12 of 32**. Skipping still loses the fight, but no longer nearly always.
+
+**After:**
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| casual t10, main (of 32) | 11 | 2 | 0 | 3 | 9 | 25 of 160 (16%) |
+| casual t10, now | 29 | 11 | 6 | 11 | 25 | **82 (51%)** |
+| casual t11, main -> now (of 8) | 1 -> 8 | 0 -> 2 | 0 -> 2 | 0 -> 1 | 3 -> 7 | 4 -> 20 of 40 |
+| casual t12, main -> now (of 8) | 5 -> 8 | 0 -> 2 | 0 -> 0 | 2 -> 5 | 1 -> 5 | 8 -> 20 of 40 |
+
+- Seeds 1-16 chose the numbers. Seeds 17-32 are fresh: 15 -> 36 of 80, lower than the 46 on the first set. Room 2 ended
+  1 run on each set (main 48 and 31).
+- **All-average party**, t10: 10 -> 22 of 24 on seeds 1-24, 8 -> 24 of 24 on fresh seeds 25-48. At 46 of 48 it is a little over
+  the 85-95% band for average skill (variety.md); taking hits back up to x0.57 cost the casual 5 of 46 wins, so it stays.
+- **Cousin Stamp**, all-average parties of all five leads, seeds 1-6, t10-12: median 60-82 s in all 15 cells (main 32-87 s).
+- Tiers 13 and 15 (room hits and `escortLast` only, 4 seeds a lead, before the `owedMult` change): 16 -> 15 and 11 -> 10 of 20.
+
+**Still true:** the Emberwright, Cutwick and Lumen win only 19-34% by the casual's hands. About half of those losses are plates on
+the player's own turn, which the model forgets 9 times in 10, as it does any mark, though the game calls it out by name. Whether a
+person misses that often is not measured. Roadmap row 2b.
+
+Logs and probes: project files horders/classes/batch17-step2/.
+
 ## A tester who can fight (batch 17 step 9, 22 Dec 2026)
 
 The play driver ran one blind order at a time, so testers lost Keys the slow player model wins. `node tools/playdriver.cjs

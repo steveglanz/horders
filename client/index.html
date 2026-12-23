@@ -370,6 +370,10 @@
   /* A sub too long for two lines beside the title: the title on top, the sub under it across the whole banner (ui.ts banner). */
   #banner.line.line2.stack { flex-direction: column; align-items: center; gap: 2px; }
   #banner.line.line2.stack #bannerSub { -webkit-line-clamp: 4; text-align: center; }
+  /* Batch 17 step 11b: beside the party frames on a small phone there is about 140 px, so the edges give theirs to the words. */
+  #banner.line.beside { padding: 3px 6px 4px; }
+  #banner.line.line2.stack.beside #bannerSub { -webkit-line-clamp: 5; }
+  #banner.line.beside #bannerTitle { font-size: 15px; line-height: 1.15; text-align: center; }
 
   .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,5,4,0.72); padding: 16px; overflow-y: auto; }
   .panel { width: min(100%, 720px); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }

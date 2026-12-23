@@ -12,6 +12,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyEmbers, keyIlvl, keyPar, keyPieceShare, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
+import { applyKeyFx, fxHeld, homeFx, withSlotFx, type KeyFxFind } from './keyfx';
 import { asWorn, carryForge, keyForgeLead, raisedStats, refireOpen } from './forge';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
@@ -26,7 +27,7 @@ import { CHEST, CHESTS, CHEST_KINDS, ChestKind, chestOdds, chestPieces } from '.
 import { sealed } from './content/freepart';
 import { CRAFT, hasCraft } from './content/craft';
 import {
-  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, AmuletBuff, amuletBuff, amuletFrom, AMULET, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
+  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, keyFxValue, AmuletBuff, amuletBuff, amuletFrom, AMULET, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
 
 export type PassiveId = 'might' | 'fortitude' | 'insight' | 'alacrity';
@@ -371,7 +372,13 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
   let treePts = 0;
   for (const [id, n] of Object.entries(passives)) if (isTreeNode(id)) treePts += n ?? 0;
   const ranks = treasureRanks(items);
-  const ringFx = items.filter((i) => i.ringFx && RING_FX[i.ringFx]);
+  // The ring's effect and those won Keys put on other pieces (sim/keyfx.ts): the same one twice counts once, at its best.
+  const ringFx: Partial<Record<RingFxId, number>> = {};
+  const addFx = (id: RingFxId, v: number) => { ringFx[id] = Math.max(ringFx[id] ?? 0, v); };
+  for (const i of items) {
+    if (i.ringFx && RING_FX[i.ringFx]) addFx(i.ringFx, ringFxValue(i.ringFx, i.rarity));
+    if (i.keyFx && RING_FX[i.keyFx.id]) addFx(i.keyFx.id, keyFxValue(i.keyFx));
+  }
   const amulet = items.map(amuletBuff).find((b) => !!b);
   return {
     dmgMult: (1 + t.power / 100) * (1 + 0.03 * p('might')),
@@ -385,7 +392,7 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
     sets: items.reduce<Partial<Record<SetId, number>>>((a, i) => (i.set ? { ...a, [i.set]: (a[i.set] ?? 0) + setPieces(i) } : a), {}),
     weaponFx: items.map((i) => i.weaponFx).filter((f): f is WeaponFxId => !!f),
     ...(Object.keys(ranks).length ? { ranks } : {}),
-    ...(ringFx.length ? { ringFx: Object.fromEntries(ringFx.map((i) => [i.ringFx, ringFxValue(i.ringFx!, i.rarity)])) } : {}),
+    ...(Object.keys(ringFx).length ? { ringFx } : {}),
     ...(amulet ? { amulet } : {}),
   };
 }
@@ -416,7 +423,12 @@ export function gearDelta(before: number, after: number): string {
 
 // ------------------------------------------------------------------ loot
 
+/** What a won Key's effect roll reads of a run. */
+export type RunSummaryKey = Pick<RunSummary, 'victory' | 'keyLevel'>;
+
 export interface RunRewards {
+  /** Batch 16 step 5zzp: the effect this won Key added to, or raised on, a worn piece (sim/keyfx.ts). */
+  keyFx?: KeyFxFind;
   heroXp: number;
   /** Batch L step L1: the chest a won delve opened (loot-chase.md section 6); its items are also in `items`. */
   chest?: RunChest;
@@ -1173,6 +1185,7 @@ export function applyRun(
   const embersBefore = hero.embers;
   // P6: a save from before achievements starts from what it records, read before this run counts.
   const deedsBefore = hero.deeds ?? backfillDeeds(hero);
+  const fxBefore = fxHeld(hero);
   hero.inventory.push(...runDrops);
   const put = wearFromRun(hero, runEquipped);
   hero.nextItemId = nextIdAfter(hero, runDrops);
@@ -1189,11 +1202,13 @@ export function applyRun(
   let bountyEmbersPaid = 0;
   let bounty: Pick<RunRewards, 'bountyTime' | 'bountyBestBefore'> = {};
   let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyNext' | 'keyFloorBest' | 'keyOwn' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> = {};
+  let ownKey = 0;
   let tries: Pick<RunRewards, 'tryNow' | 'tryBefore' | 'newTry'> = {};
   if (s.keyLevel) {
     // A key run is a side run like the bounty: it never moves the tier ladder or Grit.
     if (s.victory) hero.wins++;
     tries = keyTry(hero, s);
+    ownKey = keyLevelOf(hero, s.dungeon ?? 'kiln');
     key = applyKey(hero, s);
   } else if (s.bounty !== undefined) {
     // A bounty is a side run: it never moves the tier ladder or Grit, and pays once a day.
@@ -1273,6 +1288,8 @@ export function applyRun(
   const fresh = [...runDrops, ...loot.items];
   const treasures = rankUpTreasures(hero, fresh);
   convertBag(hero);
+  homeFx(hero, fxBefore);
+  const keyFx = applyKeyFx(hero, seed, s, ownKey);
   const stillOn = put.worn.filter((w) => hero.equipped[w.slot] === w.id).map(({ id, from }) => ({ id, ...(from !== undefined ? { from } : {}) }));
   const collection = applyCollection(hero, known);
   // Seasons are off at launch (roadmap "Next batch" step 5, decided 27 Nov): no marks, levels or season rewards.
@@ -1288,7 +1305,7 @@ export function applyRun(
   }
   // The chest lists everything that came out of it, even a Treasure copy that ranked up the held one (then in `treasures`, not in the bags).
   const chest = loot.chest;
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(keyFx ? { keyFx } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**
@@ -1658,11 +1675,13 @@ export function pickCache(hero: HeroProfile, kind: CacheRewardKind): CacheReward
   if (r.kind === 'embers') hero.embers += r.embers;
   else if (r.kind === 'blueprint') hero.blueprints = [...(hero.blueprints ?? []), r.id];
   else {
+    const fxBefore = fxHeld(hero);
     hero.nextItemId++;
     hero.inventory.push(r.item);
     if (!hero.equipped[r.item.slot]) hero.equipped[r.item.slot] = r.item.id;
     const [note] = rankUpTreasures(hero, [r.item]);
     convertBag(hero);
+    homeFx(hero, fxBefore);
     hero.cache = { ...st, pending: st.pending - 1, taken: st.taken + 1 };
     return note ? { ...r, treasure: note } : r;
   }
@@ -1685,6 +1704,7 @@ export function equip(hero: HeroProfile, itemId: string): void {
   // Batch L step L2: the new piece takes over the Forge levels of the one it replaces (forgeCarry), before it goes on.
   carryForge(hero, it);
   hero.equipped[it.slot] = it.id;
+  homeFx(hero);
 }
 
 /**
@@ -1701,8 +1721,11 @@ export function wornPreview(hero: HeroProfile, items: readonly Item[]): HeroProf
  * changed. What an item card compares: read raw, a new piece showed -21.9% damage where putting it on gave +7.8%.
  */
 export function equipPreview(hero: HeroProfile, it: Item): { hero: HeroProfile; item: Item } {
-  const after = { ...wornPreview(hero, [it]), equipped: { ...hero.equipped, [it.slot]: it.id } };
-  return { hero: after, item: after.inventory.find((i) => i.id === it.id) ?? it };
+  const worn = wornPreview(hero, [it]);
+  // The slot's Key effect moves over too (sim/keyfx.ts).
+  const inventory = worn.inventory.map((i) => (i.id === it.id ? withSlotFx(hero, i) : i));
+  const after = { ...worn, inventory, equipped: { ...hero.equipped, [it.slot]: it.id } };
+  return { hero: after, item: inventory.find((i) => i.id === it.id) ?? it };
 }
 
 export function salvage(hero: HeroProfile, itemId: string): number {
