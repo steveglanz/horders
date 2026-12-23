@@ -13,7 +13,7 @@ import { courtSpeaks, courtTaunt, type CourtSay } from './content/court';
 import { Rng } from './rng';
 import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
-import { keyIlvl, keyScale } from './content/keys';
+import { keyBoss, keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
@@ -3507,8 +3507,15 @@ export class World {
   get entryBoss(): { hp: number; hit: number } | undefined {
     if (this.firstDelve || this.stress || this.rush) return undefined;
     // Batch 13 step 2: a solo place's tier with no ENTRY_BOSS row reads its TIER_BOSS curve (and the Kiln past KILN_BOSS_HP).
-    // Not on a Delver's Key run (18 Dec 2026): a Key boss grows by KEYS.hpPerLevel/dmgPerLevel alone. With the curve on top
-    // (x3-6 health at tier 15) the 20-hour run's top Key sat at +2-3 by hour 10 (was +16-26), and Key wins ran past par.
+    // Not on a Delver's Key run (18 Dec 2026): with the curve on top (x3-6 health at tier 15) the 20-hour run's top Key sat
+    // at +2-3 by hour 10 (was +16-26), and Key wins ran past par. Batch 16 step 5zzzz: past the tier cap a solo hero's Key
+    // boss has it again, with much softer hits and brought in over the first Key levels (keyBoss, KEYS.bossFull).
+    if (this.keyLevel && this.heroes.length === 1) {
+      const row = tierBoss(this.dungeonId, this.tier);
+      const own = SOLO_TIER_SHARE[this.dungeonId]?.[this.cls]?.[this.tier] ?? 1;
+      const key = row && keyBoss(this.keyLevel, this.tier, this.dungeonId, this.cls, { hp: row.hp * (row.cls?.[this.cls] ?? 1) * own, hit: row.hit * (row.clsHit?.[this.cls] ?? 1) * soloTierHit(own) });
+      if (key) return key;
+    }
     const e = ENTRY_BOSS[this.dungeonId]?.[this.tier] ?? (this.keyLevel ? undefined : tierBoss(this.dungeonId, this.tier));
     // A solo hero's class can take its own share of her health (`cls`), for the classes that ran far off the rest.
     // Batch 12 step 2: and its own share of her hits (`clsHit`), where a longer fight lost more of its runs than the rest.

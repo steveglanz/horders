@@ -8,6 +8,7 @@
 import { OMEN_IDS, OmenId, omenCount, omenOrder } from './omens';
 import { MAX_TIER } from './scaling';
 import type { DungeonId } from './dungeon';
+import type { ClassId } from './emberwright';
 
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
@@ -125,6 +126,22 @@ export const KEYS = {
    * on a worn piece (sim/keyfx.ts). On a lower picked Key it falls with keyPieceShare, as the piece above does.
    */
   fxShare: 0.2,
+  /**
+   * Batch 16 step 5zzzz (23 Dec 2026): a Key boss past the tier cap is as big as the same place's tier-15 boss (TIER_BOSS
+   * and SOLO_TIER_SHARE in sim/world.ts), and grows from there by `hpPerLevel`. Since #1374 (18 Dec) she had none of that
+   * share, and heroes with Key gear killed her in 4-25 s, less than one room (10-26 s): no fight at all. The share comes
+   * in over the first `bossFull` Key levels, so a hero's first Keys stay as they were; below tier 15 nothing changed (a
+   * hero there has tier gear, and the first Keys' bosses already run 21-66 s). `bossHit` softens her hits further, so the
+   * longer fight does not cost the Key, and `bossBy` is a class's own share, fitted on Key saves (tools/keyfights.ts).
+   * Design call, open to Steve's veto. Table: docs/design/loot-chase.md section 35. bossFull 0 = off (main before).
+   */
+  bossFull: 10,
+  bossHit: 0.65,
+  bossBy: {
+    emberwright: { kiln: 1.3, foundry: 1.6, glarewell: 1.42, coldmarrow: 1.28, wrackline: 1.25 },
+    lumen: { foundry: 1.7, glarewell: 1.4, coldmarrow: 1.8, wrackline: 1.8 },
+    slagbinder: { kiln: 0.85, glarewell: 0.75, coldmarrow: 0.65, wrackline: 0.8 },
+  } as Partial<Record<ClassId, Partial<Record<DungeonId, number>>>>,
 };
 
 /** Extra item levels on a key run's loot. */
@@ -147,6 +164,17 @@ export function keyOmens(tier: number, week: number, level: number): OmenId[] {
 export function keyScale(level: number): { hp: number; dmg: number } {
   const k = Math.max(0, level);
   return { hp: 1 + KEYS.hpPerLevel * k, dmg: 1 + KEYS.dmgPerLevel * k };
+}
+
+/**
+ * Batch 16 step 5zzzz: a Key boss's health and hit share, from the plain boss's share at that tier (`row`: TIER_BOSS with
+ * the class's SOLO_TIER_SHARE). Undefined below the tier cap, where a Key boss takes none of it.
+ */
+export function keyBoss(level: number, tier: number, d: DungeonId, cls: ClassId, row: { hp: number; hit: number }): { hp: number; hit: number } | undefined {
+  if (!(KEYS.bossFull > 0) || level <= 0 || tier < MAX_TIER) return undefined;
+  const k = Math.min(1, level / KEYS.bossFull);
+  const hp = row.hp * (KEYS.bossBy[cls]?.[d] ?? 1), hit = row.hit * KEYS.bossHit;
+  return { hp: 1 + (hp - 1) * k, hit: 1 + (hit - 1) * k };
 }
 
 /** A place's Key par in seconds (batch 12 fix 9b). */
