@@ -2080,7 +2080,7 @@ describe('V3 (12 Dec 2026): the Kiln Mother\'s version shows from stage 1', () =
   };
   it('Brooding lays eggs; Breathing casts a Short Draw among stones; Turning a Half Turn among vents; no eggs in those', () => {
     const seen = new Set<string>();
-    for (const seed of [1, 2, 3]) {
+    for (const seed of [1, 3, 9]) { // seed 2 falls before the boss (no gear)
       const r = stage1(seed);
       seen.add(r.v);
       if (r.v === 'cataclysm') { expect(r.eggs).toBe(true); expect(r.layout).toBe('open'); }

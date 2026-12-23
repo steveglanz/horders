@@ -48,7 +48,7 @@ const KINDS = process.env.KINDS ? process.env.KINDS.split(',') : ['goal', 'omens
     } else if (kind === 'ftag') {
       const f = await page.evaluate(() => document.querySelector('#abilities .ab.kick .ftag, #abilities .ab.stun .ftag')?.textContent ?? '');
       // A Quench on a casting foe: the pop's title.
-      const pop = await page.evaluate(() => { const s = window.__ember.scene(); s.hud.interruptPop(s.world, 'Ground Pound', true); const e = document.getElementById('ipop'); return e ? e.textContent : ''; });
+      const pop = await page.evaluate(() => { const s = window.__ember.scene(); s.hud.interruptPop(s.world, 'Ground Pound', 0, true); const e = document.getElementById('ipop'); return e ? e.textContent : ''; });
       await page.waitForTimeout(200);
       await page.evaluate(() => window.__ember.scene().scene.pause());
       await shot();

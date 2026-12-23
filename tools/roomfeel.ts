@@ -23,6 +23,9 @@
 //   lost no health. PLAYER=kite also prints room foe health lost per s while the player fights vs walks off, and
 //   every group run prints the share of room-fight time bots stood over FAR (500) from the player (5zb's measure).
 //
+//   Batch 17 step 2b (23 Dec 2026): in the Pressworks the casual, driver and kite players miss TURN_MISS of their own
+//   Downstroke turns (default 0.5, tools/ownturn.ts); TURN_MISS=0.9 is close to the rows measured before. Prints the count.
+//
 // Summary per run set: room length median and longest by kind (trash / named / hard), rooms that hurt the hero
 // (lost >= ASK, default 0.15 of max), rooms with no hit on the hero, bot downs per room, runs with every bot down at
 // once before the boss door, wins.
@@ -40,6 +43,7 @@ import { FILL_LEASH, TICK } from '../sim/world';
 import { botTree } from '../sim/content/trees';
 import { heatForRun } from '../sim/content/heat';
 import { TWO_FIGHT_TUNE } from '../sim/halls';
+import { CASUAL_TURN_MISS, countTurns, noTurns, takesTurns } from './ownturn';
 
 if (process.env.TUNE) Object.assign(TWO_FIGHT_TUNE[(process.env.DUNGEON ?? 'ashvents') as 'ashvents'] ??= {}, JSON.parse(process.env.TUNE));
 const mode = process.env.MODE ?? 'group';
@@ -56,7 +60,15 @@ if (process.env.LEASH === 'walk') FILL_LEASH.fight = 0;
 const DRV_ON = Number(process.env.DRV_ON ?? 1), DRV_OFF = Number(process.env.DRV_OFF ?? 1.5);
 const KITE_ON = Number(process.env.KITE_ON ?? 8), KITE_OFF = Number(process.env.KITE_OFF ?? 6);
 
+const TURN_MISS = Number(process.env.TURN_MISS ?? CASUAL_TURN_MISS);
+const turns = noTurns();
+
 function driver(seed: number): (w: World) => Input {
+  const d = hands(seed);
+  return player === 'casual' || player === 'driver' || player === 'kite' ? takesTurns(d, seed, TURN_MISS) : d;
+}
+
+function hands(seed: number): (w: World) => Input {
   if (player === 'casual') return reactBot(0.5, 0.5, { forget: 0.9, stepErr: 0.5, salt: seed });
   if (player === 'driver') {
     const c = reactBot(0.5, 0.5, { forget: 0.9, stepErr: 0.5, salt: seed });
@@ -162,7 +174,9 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
       w.use(0);
       return inp;
     });
+    const landed = countTurns(w, turns);
     w.step(n > 1 ? inputs : inputs[0]);
+    landed();
     const inBoss = w.encounterDef.id === boss;
     // Which rooms are live now.
     const live: string[] = [];
@@ -283,3 +297,4 @@ if (player === 'kite') {
   console.log(`room foe health lost per s: while the player fights ${r(kiteRate.near)}, while it walks off ${r(kiteRate.away)} (away/near ${(r(kiteRate.away) / Math.max(1, r(kiteRate.near))).toFixed(2)}); every bot up: ${ru(kiteRate.near)} / ${ru(kiteRate.away)} (${(ru(kiteRate.away) / Math.max(1, ru(kiteRate.near))).toFixed(2)})`);
 }
 if (mode === 'group') console.log(`bots over ${FAR} from the player in room fights: ${pct(farTicks.far / Math.max(1, farTicks.all))}`);
+if (turns.called) console.log(`own Downstroke turns: called ${turns.called}, taken ${turns.took}, taken by a friend ${turns.other}, missed ${turns.missed} (${turns.down} of them while down)`);

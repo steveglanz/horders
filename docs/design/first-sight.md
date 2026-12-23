@@ -567,6 +567,24 @@ Checks: `npx vite build && node tools/herowords17s11e.cjs <out>` (`KINDS=call,eb
 
 Shorter fight names on the smallest phones, so the lines fit: "Warden, Hounds", "Warden and Kettle", "Warden, Ballast", "Screen, Clinkers", "The Bollards".
 
+## Batch 17 step 11n (23 Dec 2026): words at the raid bosses
+
+Checks: `npx vite build && node tools/raidwords17s11n.cjs <out>` (`KINDS=brief,wheel,quench,lid`, `CLS=`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS), `node tools/tauntfit.cjs` (now fits the one-role lines too) and `tests/raidwords-11n.test.ts`. Words only: no number or rule changed. **Every word here is open to Steve's veto.**
+
+| Where | Was | Now | Why |
+|---|---|---|---|
+| Uncle Glut's opening line, all three versions | "Stand on each hot coal as it lands.", "He breathes in: walk away.", "Quench his Gorge or he eats you." | "Quench his Gorge, or he heals." with your own skill's name ("Shield Toss his Gorge, ..."). Lumen: "Heal your tank: he bites hard." Slagbinder: "Hit him, and step off red marks." | Coals and breath are his last phase, whose banner tells them. Gorge heals him; it is Swallow that eats you. A Lumen or Slagbinder can't stop a boss in a party |
+| Grandmother Slag's, all versions | "Pit fills: stand on islands.", "Pit overflows: get close."; tank "Hold her, and dodge the red lanes."; damage "Hit her, and dodge the red lanes." | Healer "Heal the tank's burn first."; tank "Hold her and her Slaglings."; damage "Slaglings first, then her." | Pit and lanes start in phase 2; Slaglings come from the start |
+| The Colossus's, all versions | "His plate moves: find his back.", "He turns: walk round behind him." | "Hit his back, not his plate."; tank "Keep his plated front on you." | Both moves start in phase 2, whose banner tells them |
+| The Furnace Regent's, all versions (same fault, not in the row) | "Summons: get close.", "Tithe: share the gold ring." | "Walk the Decree to an ally." | The same |
+| The Wheel's call | "He is turning on someone. Get out of his front" | Tank: "He turns on a friend, then back to you" (or ", not on you" when he isn't on you). Others: "He may turn on you: step out of the red" | He never picks a tank |
+| The Wheel phase's banner | "He turns on whoever hurts him most." + tank "Take him back with Shield Toss", others "Get out of his front" | Tank: "He turns on whoever hurts him most, never on you. Hold him: he turns back". Others: "If he turns on you, step out of the red. He picks whoever hurts him most" | He was never taken: he turns back to his target by himself. A small phone shows the first sentence |
+| A friend stops a cast (every party fight) | "Quenched!" | "Cutwick Quenched!" Yours is still "Quenched!" | The name is in the big word, as that is all that shows beside a banner |
+| Loose Lid's card | "... but boils over 30 s sooner." | "... but starts hitting harder 30 s sooner." | The boss's plate says "Hits harder in 25 s" |
+| Sand Glass's card, and the tier 5 rule Early Boil (same clock) | "The boss boils over 30 s later, but hits you 15% harder until it does.", "Bosses boil over 15 seconds sooner." | "The boss starts hitting harder 30 s later, but its hits on you are 15% stronger until then.", "Bosses start hitting harder 15 seconds sooner." | The same |
+
+Left alone: "No cast to stop" coming up just after a friend stopped the cast (thread "Fix the new panel's small finds").
+
 ## Batch 17 step 7 (22 Dec 2026): the last four small leftovers in a run on a phone
 
 Checks: `npm run build && node tools/leftovers17s7.cjs <out>` (`KINDS=doors,arrow,foe,loot`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS) and `tests/underbar.test.ts`. Drawing only. The design calls marked (call) are open to Steve's veto.
@@ -664,6 +682,16 @@ Check: `npm run build && node tools/swallowed17s11l.cjs <out>` (`VIEWS=2d,3d`, `
 | Skill buttons lit for up to 8 s, doing nothing | The buttons knew only cooldowns and Heat | All five are grey and dim until you are out, Quench never lights up, and no "Combustion ready" chip shows. A tap on a skill says "Swallowed: wait" |
 | (found while replaying) "Break the Craw" stayed up after the Craw had broken | The banner kept its own time | Both banners go the moment the hero is out |
 
+## Batch 17 step 11p (23 Dec 2026): small leftovers from the raids
+
+Check: `npm run build && node tools/smallfinds17s11p.cjs <out>` (`KINDS=chips,ding,ilvl`, `VIEWS=2d,3d`, `SIZES=` with an L for Large text, `DIST=` split it up; under two minutes in all; main fails all three kinds, branch ALL PASS). Drawing and words only: the sim is untouched. The words, and the design calls marked (call), are open to Steve's veto.
+
+| Finding (Smeltery tester, 320 wide, Large text) | Cause, replayed on main | Change |
+|---|---|---|
+| The chest card says iLvl 33, the list under it iLvl 32, for one piece | The card names the level the piece has on you, with the slot's Forge levels carried over; the list names the piece as it lies in the Bags | (call) The list says both: "iLvl 32 (33 on you)", only on pieces worth wearing. Holding the row says why: "Your Forge levels carry over to it: iLvl 32 to 33", the words the Bags use |
+| A buff chip cut to "Wa... 55" beside the Omens | Six Omens leave a chip about 48 px beside the Map button. The rule "whole words or not at all" (step 5zzq) measured the words after the "..." had shortened them, so it saw nothing cut | No "..." beside the Map button, and a little less padding under 360 px wide: "Ward 55" and "Anvil Skin" now show whole there. What still doesn't fit is left off until the button goes, "+1 more" too. The row is also laid out again when the Omens come or go |
+| "Echo: Plate Shift" printed across the party's names | The big word is centred at 40% of the screen, where a small phone has its party list | On a portrait phone, a big word that would run over the party list stands right of it, smaller, on up to two or three lines. Every such word does this ("Cleared!", "The tide turns"), alone or with a banner up. Elsewhere it stays as it was |
+
 ## Batch 16 step 5zzzl (23 Dec 2026): small things from the 5zzzb panel
 
 Checks: `npm run build && node tools/smallthings5zzzl.cjs <out>` (`KINDS=quench,pink,chip,key,word`, `VIEWS=2d,3d`, `DIST=` split it up; main fails each kind, branch ALL PASS), `node tools/bestfind5zzn.cjs <out>` and `tests/smallthings-5zzzl.test.ts`. Words are open to Steve's veto, and so is the design call marked (call). No number or rule changed.
@@ -678,4 +706,4 @@ Checks: `npm run build && node tools/smallthings5zzzl.cjs <out>` (`KINDS=quench,
 | A player whose best Key is +22 is told what a Key is (veteran) | The line shows once a save, whoever you are | Not to a hero who has won a Key |
 | "A group set: it does nothing solo" on a solo hero's helm (veteran) | The three group sets' first bonus really needs an ally | It says where it works: "Works in a party only: friends or bots." |
 
-Left: the Key sheet's Omens are icons with no names. That waits for the pixel icons (#1575).
+The Key sheet's Omens, icons with no names, came after the pixel icons (#1575): a tap on "8 Omens ›" lists each one's name and what to do ([keys.md](keys.md); check `tools/omennames5zzzl.cjs`).

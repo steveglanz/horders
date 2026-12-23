@@ -45,7 +45,7 @@ const BIG: Rarity[] = ['epic', 'legendary', 'mythic'];
 // ---------------------------------------------------------------- the hand-pixeled parts
 
 /** Ink, the clay ramp, the gold ramp and the ash greys (clay.css's glaze ramps, in pixels). */
-const C = {
+export const C = {
   ink: '#140f12', ink2: '#241b1f', ash: '#4a4044', ash2: '#6f6467', ash3: '#9b8f8c', bone: '#efe5d6',
   clay1: '#4f2417', clay2: '#7c3b22', clay3: '#a95a36', clay4: '#cf8253',
   gold0: '#7c4a1c', gold1: '#a8792c', gold2: '#ddb255', gold3: '#f6e19a', gold4: '#fff6c8',
@@ -77,9 +77,11 @@ export const LETTERS: Record<string, string[]> = {
   C: ['.kkkkk.', 'kk...kk', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk...kk', '.kkkkk.'],
   D: ['kkkkk..', 'kk..kk.', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk..kk.', 'kkkkk..'],
   E: ['kkkkkkk', 'kk.....', 'kk.....', 'kk.....', 'kkkkkk.', 'kk.....', 'kk.....', 'kk.....', 'kkkkkkk'],
+  F: ['kkkkkkk', 'kk.....', 'kk.....', 'kk.....', 'kkkkkk.', 'kk.....', 'kk.....', 'kk.....', 'kkk....'],
   G: ['.kkkkk.', 'kk...kk', 'kk.....', 'kk.....', 'kk.kkkk', 'kk...kk', 'kk...kk', 'kk...kk', '.kkkkk.'],
   H: ['kk...kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kkkkkkk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk'],
   I: ['kkkk', '.kk.', '.kk.', '.kk.', '.kk.', '.kk.', '.kk.', '.kk.', 'kkkk'],
+  K: ['kk...kk', 'kk..kk.', 'kk.kk..', 'kkkk...', 'kkk....', 'kkkk...', 'kk.kk..', 'kk..kk.', 'kk...kk'],
   L: ['kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kkkkkkk'],
   M: ['kk...kk', 'kkk.kkk', 'kkkkkkk', 'kk.k.kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk'],
   N: ['kk...kk', 'kkk..kk', 'kkkk.kk', 'kk.kkkk', 'kk..kkk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk'],
@@ -103,8 +105,8 @@ export function rng(s: number): () => number {
   return () => (v = (v * 16807) % 2147483647) / 2147483647;
 }
 
-type Ctx = CanvasRenderingContext2D;
-const P = (c: Ctx, x: number, y: number, w: number, h: number, col: string): void => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+export type Ctx = CanvasRenderingContext2D;
+export const P = (c: Ctx, x: number, y: number, w: number, h: number, col: string): void => { c.fillStyle = col; c.fillRect(x, y, w, h); };
 
 export function drawIcon(c: Ctx, name: string, x: number, y: number): void {
   const rows = ICONS[name];
@@ -207,7 +209,7 @@ export function rampOf(hex: string): string[] {
 }
 
 /** A hand-lettered word whose letters drop in one by one, `u` ms after the burst, each landing with a small bounce. */
-function drawWordDrop(c: Ctx, s: string, cx: number, y: number, u: number, ramp: string[]): void {
+export function drawWordDrop(c: Ctx, s: string, cx: number, y: number, u: number, ramp: string[]): void {
   let x = Math.round(cx - wordWidth(s) / 2);
   [...s].forEach((ch, i) => {
     const gw = LETTERS[ch]?.[0].length ?? 4;
@@ -249,7 +251,7 @@ export function cooled(src: HTMLCanvasElement): HTMLCanvasElement {
 }
 
 /** A frame's opaque box (sets carry padding round the figure). */
-function opaqueBox(c: HTMLCanvasElement): { x: number; y: number; w: number; h: number } {
+export function opaqueBox(c: HTMLCanvasElement): { x: number; y: number; w: number; h: number } {
   const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data;
   let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
@@ -260,7 +262,7 @@ function opaqueBox(c: HTMLCanvasElement): { x: number; y: number; w: number; h: 
 }
 
 /** Draws a figure with its feet on `foot`, centred on `cx`, at most `maxW` x `maxH` (whole-pixel steps down when too big). */
-function drawFigure(c: Ctx, src: HTMLCanvasElement, cx: number, foot: number, maxW: number, maxH: number): void {
+export function drawFigure(c: Ctx, src: HTMLCanvasElement, cx: number, foot: number, maxW: number, maxH: number): void {
   const b = opaqueBox(src);
   let k = 1;
   while (b.w / k > maxW || b.h / k > maxH) k++;
@@ -472,7 +474,9 @@ export interface WinFlowInput {
 type Phase = 'splash' | 'chest' | 'open';
 
 let shakeOff = false;
-const reduced = (): boolean => shakeOff || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+/** Screen shake Off in Settings plays both end layers (this one and client/lossflow.ts) as still as reduced motion. */
+export const setShakeOff = (off: boolean): void => { shakeOff = off; };
+export const reduced = (): boolean => shakeOff || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 class WinFlow {
   private root: HTMLElement;
@@ -562,7 +566,7 @@ class WinFlow {
 
   show(input: WinFlowInput): void {
     this.input = input;
-    shakeOff = !!input.still;
+    setShakeOff(!!input.still);
     this.pick = chestPick(input.rewards, input.hero);
     this.bossArt = input.boss ? cooled(input.boss) : null;
     const end = document.getElementById('end');

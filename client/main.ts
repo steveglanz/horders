@@ -593,6 +593,23 @@ function doorPeek(w: World): void {
   if (kind) hud.ding(`Playing for ${CHEST_A[kind]}`);
 }
 
+/** The loss screen's picture (client/lossflow.ts): the 3D look's own figures, else the 2D sheets'. */
+hud.lossArt = () => {
+  const m = hd2dModule();
+  const scene = game.scene.getScene('game') as GameScene | null;
+  const w = scene?.world;
+  if (!scene || !w) return {};
+  const key = scene.fellerTex();
+  const foe3d = key ? m?.standingFrame?.(key) ?? null : null;
+  const down = m?.standingFrame?.(`down:${w.cls}`) ?? null;
+  return {
+    // Every figure's art faces right, toward the hero.
+    foe: foe3d ?? (key ? scene.flatFrame(key) : null),
+    heroArt: down ?? m?.standingFrame?.(`hero:${w.cls}`) ?? scene.flatFrame('hero'), lay: !down,
+    still: display.shake === 'off',
+  };
+};
+
 function runEnded(w: World): void {
   lastKeyLevel = w.summary().keyLevel ?? 1;
   const rewards = finishRun(w);

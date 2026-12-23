@@ -857,9 +857,59 @@ now **12 of 32**. Skipping still loses the fight, but no longer nearly always.
 
 **Still true:** the Emberwright, Cutwick and Lumen win only 19-34% by the casual's hands. About half of those losses are plates on
 the player's own turn, which the model forgets 9 times in 10, as it does any mark, though the game calls it out by name. Whether a
-person misses that often is not measured. Roadmap row 2b.
+person misses that often was not measured here; step 2b below did: by hand they don't.
 
 Logs and probes: project files horders/classes/batch17-step2/.
+
+## Batch 17 step 2b (23 Dec 2026): whose fault is a missed turn at Cousin Stamp
+
+**Answer: the player model's, not the boss's. Cousin Stamp's numbers stay as they are (design call, Steve may veto).** The
+casual model walked past 9 in 10 of the plates called as its own turn. By hand none was missed while standing. Even a
+player who misses half of their turns wins at least 69% at tier 10 with every class.
+
+**By hand.** Play driver, phone 430x932, 2D, tier 10 with Fill bots, after step 11c put the words on the plate. Nine boss
+fights (Lumen 3, Emberwright 3, Cutwick 2, Slagbinder 1; heroes of the door's level 12). The rooms were skipped with the
+game's bot; at the boss the casual hands fought with `gold:no`, so they never walk to a plate by themselves.
+
+| | own turns called | taken | missed |
+|---|---|---|---|
+| standing | 10 | **10** | 0 |
+| down, waiting for a pick-up | 2 | - | 2 (nobody can take these) |
+
+- The first three fights were looked at about every 2 s; after that the driver stopped about 1.5 s after each plate showed, whoever's
+  it was. The first look had 2.2 to 3.2 s left of the 4, and the plate was up to 330 away. The words said whose turn it
+  was at every look, also while "Cracked!" held the banner. The step 11 tester's one own turn was taken too: 11 of 11.
+- The last three were fought with no skills, so he lasted longer. Eight fights were won. The ninth was stopped with the hero down and the boss at 3%.
+- **What this doesn't show:** the player was an AI reading still pictures of a frozen game, who knew what was being
+  counted. It shows that the call can be read and the plate reached in time. It is not a miss rate for people, who also
+  have a thumb, a busy screen and no pause. Play log data or a cold tester would give that.
+
+**So how often may a person miss?** Casual model, client Omens, week 2972, `tools/heroes/matrix` t10 heroes, seeds 1-16; only the
+share of own turns missed changes, everything else is still missed 9 times in 10. Wins:
+
+| own turns missed | Cutwick | Emberwright | Lumen | Slagbinder |
+|---|---|---|---|---|
+| the model until now (about 9 in 10) | 6 | 5 | 7 | 13 |
+| 3 in 4 | 7 | 7 | 9 | 16 |
+| **half** | **12** | **11** | **14** | **16** |
+| 1 in 4 | 16 | 12 | 15 | 16 |
+| none | 16 | 12 | 16 | 16 |
+
+- Half missed on fresh seeds 17-32: 12, 11, 12 and 15 of 16. The row's goal, 40% for each class, holds already at 3 in 4 (44%, on 16 seeds).
+- The Bulwark tanks and is never called: 15 of 16.
+- Tier 11, half missed: 9, 7, 15, 14 of 16. Tier 12: 12, 1, 14, 14.
+- **The Emberwright at tier 12** is not about turns: with none missed it wins 4 of 16, and 9 of its 12 losses are in the
+  rooms. That test hero is level 8, and the door opens at 12. The same hero set to level 12 wins 7 of 16 with half missed.
+
+**Why not softer anyway.** With turns taken, a casual already wins 75-100% at tier 10, and the all-average party 46 of 48
+(step 2). Another cut would make the turn not matter, and it is what he is about.
+
+**Changed:** `tools/roomfeel.ts` lets the casual, driver and kite players miss half of their own turns (`TURN_MISS`, default
+0.5, `tools/ownturn.ts`) and prints the count. Half is a careful guess, see above. `TURN_MISS=0.9` is close to the older rows; casual
+Pressworks rows from before this step read too low for everyone but the Bulwark. Nothing in the game changed.
+
+Measured on main ab9e61a, before #1602 (two Sparks from one screen), which changes the cards each run draws.
+Logs, probe and shots: project files horders/classes/batch17-step2b/.
 
 ## Batch 17 step 3 (23 Dec 2026): a Bulwark at the raid bosses
 
@@ -904,6 +954,45 @@ blow. With the under-levelled `hero-t13` Bulwark the Crucible at t12 is now 8 of
 files (`hero-t8` to `hero-t10`) is lost by everyone, but no such hero can open the door.
 
 Logs, probes and the matched heroes: project files horders/classes/batch17-step3/.
+
+## Batch 17 step 11j (23 Dec 2026): Foundry tier 4 for a player's hands
+
+Same tool and settings as steps 1 and 1b (casual, client Omens and Heat, week 2972), on hero-t4, with the named foe
+(11g) and the moved ember (batch 16 step 5zzzi) in. Those two did not make it fair: the casual still won 29 of 80 on
+seeds 1-16.
+
+**What fells the casual.** 96 losses in 160 runs: 52 at room 2's door guard (Twin Jugs and Glass Warden), 33 at the Dowager
+Bellows, 11 elsewhere. The Cutwick won 5 of 32 and the Bulwark 9. Tier 4 had no `HARDER.early` row, so melee took their full x2.2.
+
+**Tries**, casual wins of 80, seeds 1-16 (her hits = `ENTRY_BOSS` hit, 0.57 before):
+
+| Change | wins |
+|---|---|
+| before | 29 |
+| Cutwick x0.55, Bulwark x0.75 only | 38 |
+| all hits x0.85, Cutwick x0.6, Bulwark x0.8 | 43 |
+| the same, her hits 0.45 | 52 |
+| **all hits x0.9, Cutwick x0.55, Bulwark x0.7, her hits 0.45** | **51** |
+| the same at x0.85 | 55 (66 on seeds 17-32: over the 80% line) |
+
+**Design call (Steve may veto):** the bold row, plus the Lumen's share of the boss's health 1.1 -> 1.2. Softer hits had
+shortened her fight to 56 s on the gate's six seeds, under the 60 s floor (65 s on 24 seeds). Foe health, foe counts and
+every other tier are unchanged.
+
+**After**, casual wins of 32 (seeds 1-16 picked the numbers; 17-32 are fresh):
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| before | 9 | 5 | 16 | 19 | 15 | 64 of 160 (40%) |
+| now | 21 | 22 | 20 | 19 | 24 | **106 (66%)** |
+
+- **Average bot**, seeds 1-16: 80 of 80 before and after.
+- **Bosses**, matrix sweep: Bulwark 81 -> 72 s, Cutwick 74, Emberwright 71, Slagbinder 79 -> 81 (seeds 1-12); Lumen
+  68 -> 73 (seeds 1-24). All five inside 60-90 s.
+- The Foundry gate passes on the old baseline.
+
+**Still true:** the Lumen gains nothing. Most of its losses are in the rooms, not at the boss. The casual is a model, not a
+person. Not measured for it: Foundry t5 and up, Glarewell t5 and up.
 
 ## Batch 17 step 11m (23 Dec 2026): raid bosses for the hero a player brings
 
