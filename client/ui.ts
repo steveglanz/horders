@@ -274,6 +274,8 @@ export const HEAT_BAR_HOW = 'hits build it';
 const HEAT_HOW_TIME = 2.5;
 /** Batch 16 step 5zzza: a shielded foe's state word in its frame: what to do, said while the shield is up. */
 export const WARD_WORD = 'Break its shield';
+/** Batch 17 step 11e: Mirror Ward is up (was "Mirrored"; a new player lost 69 health to their own hits and never knew). Open to Steve's veto. */
+export const MIRROR_WORD = 'Returns your hits';
 
 export class Hud {
   private handlers?: RunHandlers;
@@ -1043,7 +1045,7 @@ export class Hud {
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
     // Batch 16 step 5e (min-maxer: "break the bellows" with no marker found): the line names the gold mark they wear.
     const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
-    const extra = inKiln ? KILN_FRAME_LINE : e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? WARD_WORD : '';
+    const extra = inKiln ? KILN_FRAME_LINE : e.kind === 'maelra' && w.temper > 0 ? `Armor ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? MIRROR_WORD : e.ward > 0 ? WARD_WORD : '';
     const phases = w.kmOpen && e.kind === 'kilnMother' ? 2 : BOSS_PHASES[e.kind] ?? 3; // the opening's short Kiln Mother has 2
     // YSMERETV2 stage 2: two flames, one bar (they share their health), and the frame says so.
     // Full-build playtest 13 Dec: the first second the Boil-over countdown shows, one banner says it's a deadline.
@@ -1060,10 +1062,10 @@ export class Hud {
     const showNext = !!plan?.next && !clock;
     const phaseLine = showNext || phases <= 1 ? '' : `Phase ${w.bossPhase} of ${phases}`;
     const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phaseLine))  : e.stunT > 0 ? 'Stunned' : '';
-    // Join with a dot ("Stunned · Break its shield"); Maelra's Temper already brings its own.
-    $('tPhase').textContent = state && extra && !extra.startsWith(' · ') ? `${state} · ${extra}` : state + extra;
-    // Batch 16 step 5l: the frame's live state word answers a tap (Break its shield, Mirrored).
-    const stateTip = extra === WARD_WORD ? CHIP_TIPS.warded : extra === 'Mirrored' ? CHIP_TIPS.mirrored : '';
+    // Join with a dot ("Stunned · Break its shield", "Phase 2 of 3 · Armor ×3").
+    $('tPhase').textContent = state && extra ? `${state} · ${extra}` : state + extra;
+    // Batch 16 step 5l: the frame's live state word answers a tap (Break its shield, Returns your hits, Armor).
+    const stateTip = extra === WARD_WORD ? CHIP_TIPS.warded : extra === MIRROR_WORD ? CHIP_TIPS.mirrored : e.kind === 'maelra' && w.temper > 0 ? CHIP_TIPS.armor : '';
     if (($('tPhase').getAttribute('data-tip') ?? '') !== stateTip) {
       if (stateTip) $('tPhase').setAttribute('data-tip', stateTip);
       else { $('tPhase').removeAttribute('data-tip'); hideTipFor($('tPhase')); }

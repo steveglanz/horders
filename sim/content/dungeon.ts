@@ -51,12 +51,12 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   spitters: { id: 'spitters', name: 'Spouts and Hounds', tip: 'They keep their distance and lob fire where you stand. Keep moving and run them down.', spawns: [{ kind: 'emberSpitter', n: 2 }, { kind: 'cinderhound', n: 2 }] },
   riftfall: { id: 'riftfall', name: 'The Wall Crack', tip: 'The Crack spills Sherds until it breaks. Break the Crack first.', spawns: [{ kind: 'rift', n: 1 }, { kind: 'cinderhound', n: 2 }] },
   // Phase 16 U2: the shielder (the Kiln's until CP3, the Foundry's since). The answer is where you stand, not how fast you kill.
-  ashwall: { id: 'ashwall', name: 'The Platter', tip: 'It shields the Crawler behind it, and its own front. Walk round it, and drag the blue ring off it.', spawns: [{ kind: 'ashwall', n: 1 }, { kind: 'sluiceCrawler', n: 1 }] }, // the Foundry's shielder since CP3; CP5 (foundry-foes.md): its two Spouts became one of the Foundry's own Crawlers
+  ashwall: { id: 'ashwall', name: 'The Platter', tip: 'It shields the Crawler behind it, and its own front. Walk round it. The Crawler\'s blue ring heals foes inside: lead them out.', spawns: [{ kind: 'ashwall', n: 1 }, { kind: 'sluiceCrawler', n: 1 }] }, // the Foundry's shielder since CP3; CP5 (foundry-foes.md): its two Spouts became one of the Foundry's own Crawlers
   ashbucks: { id: 'ashbucks', name: 'The Kettles', tip: 'A Kettle shows its lane, then charges down it. Step to the side, not back.', spawns: [{ kind: 'ashbuck', n: 2 }, { kind: 'cinderhound', n: 1 }] },
   spitterBrute: { id: 'spitterBrute', name: 'The Crock and its Spouts', tip: 'Quench the Ground Pound, and keep moving through the lobs.', spawns: [{ kind: 'cinderBrute', n: 1 }, { kind: 'emberSpitter', n: 2 }] },
   // V8: the Drowned Foundry's new fights mix the Kiln's new foes with its own.
-  glassSpitters: { id: 'glassSpitters', name: 'Warden and Spouts', tip: 'Quench Mirror Ward, then run the Spouts down through their lobs.', spawns: [{ kind: 'glassWarden', n: 1 }, { kind: 'emberSpitter', n: 2 }] },
-  crawlerCharge: { id: 'crawlerCharge', name: 'Crawler and Kettle', tip: 'Drag the blue ring away from the Kettle, and step aside from its lane.', spawns: [{ kind: 'sluiceCrawler', n: 1 }, { kind: 'ashbuck', n: 1 }] }, // CP5: its Hound left (a Kiln foe)
+  glassSpitters: { id: 'glassSpitters', name: 'Warden and Spouts', tip: 'Quench Mirror Ward, or your own hits hurt you. Then run the Spouts down through their lobs.', spawns: [{ kind: 'glassWarden', n: 1 }, { kind: 'emberSpitter', n: 2 }] },
+  crawlerCharge: { id: 'crawlerCharge', name: 'Crawler and Kettle', tip: 'The Crawler drops a blue ring where you stand that heals foes inside. Step away so they follow you out, and keep off the Kettle\'s lane.', spawns: [{ kind: 'sluiceCrawler', n: 1 }, { kind: 'ashbuck', n: 1 }] }, // CP5: its Hound left (a Kiln foe)
   // V8: the Glarewell's new fights.
   shadeSpitters: { id: 'shadeSpitters', name: 'Inkpots and Spouts', tip: 'Pull the Inkpots into the light, and keep moving through the lobs.', spawns: [{ kind: 'shade', n: 2 }, { kind: 'emberSpitter', n: 2 }] },
   shadeCharge: { id: 'shadeCharge', name: 'The Kettle in the Dark', tip: 'The Kettle charges out of the shadows. Step aside from its lane, then pull the Inkpots into the light.', spawns: [{ kind: 'ashbuck', n: 1 }, { kind: 'shade', n: 3 }] },
@@ -71,7 +71,7 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   // Phase 12 W1: the Wrackline's new fights mix the Kiln's new foes into the water.
   // CP5 (docs/design/wrackline-foes.md): the Bilge Pot (spitter) and the Bollard (brute) took the Kiln's Spout and Urn Warden's places.
   quaySpitters: { id: 'quaySpitters', name: 'Bilge Pots on the Quay', tip: 'They lob bilge onto the rafts. Run them down between pulls, and keep moving.', spawns: [{ kind: 'bilgePot', n: 2 }, { kind: 'shoalLurker', n: 2 }] },
-  bollardPots: { id: 'bollardPots', name: 'The Bollard and the Bilge Pots', tip: 'Walk out of the Bollard\'s slam, then run the Pots down. When the water pulls, get on a raft and let the Ebb take the Bollard.', spawns: [{ kind: 'bollard', n: 1 }, { kind: 'bilgePot', n: 2 }] },
+  bollardPots: { id: 'bollardPots', name: 'The Bollard and the Bilge Pots', tip: 'Walk out of the Bollard\'s slam, then run the Pots down. When the water pulls it hurts you: get on a raft and let it take the Bollard.', spawns: [{ kind: 'bollard', n: 1 }, { kind: 'bilgePot', n: 2 }] },
   quayCharge: { id: 'quayCharge', name: 'Kettles on the Quay', tip: 'A Kettle charges down its lane: step aside, but not off your raft when the water pulls.', spawns: [{ kind: 'ashbuck', n: 2 }, { kind: 'shoalLurker', n: 1 }] },
   shoalRift: { id: 'shoalRift', name: 'The Crack in the Wrack', tip: 'Break the Crack first. The water drags its Sherds to the drain, so let the Ebb help.', spawns: [{ kind: 'rift', n: 1 }, { kind: 'shoalLurker', n: 2 }] },
   haulerSpitters: { id: 'haulerSpitters', name: 'Hauler and Bilge Pots', tip: 'Quench the Haul, or it yanks you off your raft into the lobs.', spawns: [{ kind: 'bargeHauler', n: 1 }, { kind: 'bilgePot', n: 2 }] },
@@ -88,18 +88,18 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   // Phase 16 U2: the Foundry's new elite. Its answer is to keep it walking after you, the same kiting Maelra asks for.
   ballast: { id: 'ballast', name: 'The Ballast', tip: 'When you stand in its reach it drops anchor and barely feels hits. Step back so it has to walk after you, and step aside from the Kettle\'s lane.', spawns: [{ kind: 'ballast', n: 1 }, { kind: 'ashbuck', n: 1 }] }, // CP5: a Kettle, not the Kiln's Hounds
   twins: { id: 'twins', name: 'The Twin Jugs', tip: 'Kill them close together, or Quench the Rekindle.', spawns: [{ kind: 'emberTwin', n: 2 }] },
-  glass: { id: 'glass', name: 'Glass Warden and Hounds', tip: 'Quench Mirror Ward, or your damage comes back at you.', spawns: [{ kind: 'glassWarden', n: 1 }, { kind: 'cinderhound', n: 2 }] },
-  crawlers: { id: 'crawlers', name: 'Sluice Crawler and Hounds', tip: 'Drag the blue ring away from the hounds before it bursts.', spawns: [{ kind: 'sluiceCrawler', n: 1 }, { kind: 'cinderhound', n: 2 }] },
+  glass: { id: 'glass', name: 'Glass Warden and Hounds', tip: 'Quench Mirror Ward, or your own hits hurt you.', spawns: [{ kind: 'glassWarden', n: 1 }, { kind: 'cinderhound', n: 2 }] },
+  crawlers: { id: 'crawlers', name: 'Sluice Crawler and Hounds', tip: 'The Crawler drops a blue ring where you stand that heals foes inside. Step away so they follow you out before it bursts.', spawns: [{ kind: 'sluiceCrawler', n: 1 }, { kind: 'cinderhound', n: 2 }] },
   bellwarden: { id: 'bellwarden', name: 'Warden of the Bell', tip: 'A Glass Warden guards a Crock. Choose which cast to Quench.', spawns: [{ kind: 'cinderBrute', n: 1 }, { kind: 'glassWarden', n: 1 }] },
   tidepair: { id: 'tidepair', name: 'The Tide Pair', tip: 'Two Sluice Crawlers. Keep their rings apart from them.', spawns: [{ kind: 'sluiceCrawler', n: 2 }] },
   // 1.0 CP5 (design, docs/design/foundry-foes.md): the Foundry's own packs, from its five jobs (Kettle charger, Platter
   // shielder, Glass Warden caster, Sluice Crawler bomber, Ballast brute) and its twist, the Twin Jugs. No Kiln foe in them.
   twinsKettle: { id: 'twinsKettle', name: 'The Twin Jugs and a Kettle', tip: 'Break the Twin Jugs close together, or Quench the Rekindle. A red line is the Kettle about to charge: step to the side.', spawns: [{ kind: 'emberTwin', n: 2 }, { kind: 'ashbuck', n: 1 }] },
-  glassKettle: { id: 'glassKettle', name: 'Glass Warden and Kettle', tip: 'Quench Mirror Ward, or your damage comes back at you. Step aside from the Kettle\'s lane.', spawns: [{ kind: 'glassWarden', n: 1 }, { kind: 'ashbuck', n: 1 }] },
-  glassBallast: { id: 'glassBallast', name: 'Warden and the Ballast', tip: 'Quench Mirror Ward, and step back so the Ballast has to walk after you.', spawns: [{ kind: 'glassWarden', n: 1 }, { kind: 'ballast', n: 1 }] },
+  glassKettle: { id: 'glassKettle', name: 'Glass Warden and Kettle', tip: 'Quench Mirror Ward, or your own hits hurt you. Step aside from the Kettle\'s lane.', spawns: [{ kind: 'glassWarden', n: 1 }, { kind: 'ashbuck', n: 1 }] },
+  glassBallast: { id: 'glassBallast', name: 'Warden and the Ballast', tip: 'Quench Mirror Ward, or your own hits hurt you. Step back so the Ballast has to walk after you.', spawns: [{ kind: 'glassWarden', n: 1 }, { kind: 'ballast', n: 1 }] },
   platterKettles: { id: 'platterKettles', name: 'The Platter and its Kettles', tip: 'The Platter shields the Kettles behind it. Walk round it, and step aside when a Kettle shows its lane.', spawns: [{ kind: 'ashwall', n: 1 }, { kind: 'ashbuck', n: 2 }] },
-  twinsGlass: { id: 'twinsGlass', name: 'The Twin Jugs and the Warden', tip: 'Two casts to Quench: Mirror Ward and the Rekindle. Break the Twin Jugs close together so there is only one.', spawns: [{ kind: 'emberTwin', n: 2 }, { kind: 'glassWarden', n: 1 }] },
-  maelra: { id: 'maelra', name: 'Dowager Bellows', tip: 'Kite her over the steam vents to boil off her Temper.', spawns: [{ kind: 'maelra', n: 1 }] },
+  twinsGlass: { id: 'twinsGlass', name: 'The Twin Jugs and the Warden', tip: 'Two casts to Quench: Mirror Ward (your own hits hurt you) and the Rekindle. Break the Twin Jugs close together so there is only one.', spawns: [{ kind: 'emberTwin', n: 2 }, { kind: 'glassWarden', n: 1 }] },
+  maelra: { id: 'maelra', name: 'Dowager Bellows', tip: 'Her armor builds up and softens your hits. Lead her over the steam vents: steam boils it off and heals you.', spawns: [{ kind: 'maelra', n: 1 }] },
   // Phase 16 U2: the Glarewell's new elite. Its answer is to put a pillar between you and it, while its Inkpots want you in the light.
   conch: { id: 'conch', name: 'The Conchblower', tip: 'Each blast of its conch brings the next Ebb sooner. Quench the blast, and be near a raft when the water turns.', spawns: [{ kind: 'conchblower', n: 1 }, { kind: 'shoalLurker', n: 2 }] },
   dimhorn: { id: 'dimhorn', name: 'The Dimhorn', tip: 'Out in the dark it winds its horn and calls the pack. Keep it inside your coal\'s light, where it can\'t sound it.', spawns: [{ kind: 'dimhorn', n: 1 }, { kind: 'snuffer', n: 2 }] },
@@ -131,16 +131,16 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   guardSolder: { id: 'guardSolder', name: 'The Anvil Guard and its Solder Pots', tip: 'Two Solder Pots mend the Anvil Guard. Break the Pots first.', spawns: [{ kind: 'anvilGuard', n: 1 }, { kind: 'solderPot', n: 2 }] },
   // Batch 5 step 1 (docs/design/ashvents-foes.md): the Ashvents' own packs, two jobs each, only its own foes (Clinker
   // charger, Chimney Pot spitter, Fire Screen and Firebox casters, Smoker bomber, the Split Pots twist). Nothing else uses them.
-  screenClinkers: { id: 'screenClinkers', name: 'Fire Screen and Clinkers', tip: 'Quench the Screen\'s Mirror Ward, or your damage comes back at you. Step aside when a Clinker lunges.', spawns: [{ kind: 'fireScreen', n: 1 }, { kind: 'clinker', n: 2 }] },
-  smokerClinkers: { id: 'smokerClinkers', name: 'The Smoker', tip: 'The Smoker leaves a blue ring that mends what stands in it. Drag the ring away from the Clinkers before it bursts.', spawns: [{ kind: 'smoker', n: 1 }, { kind: 'clinker', n: 2 }] },
+  screenClinkers: { id: 'screenClinkers', name: 'Fire Screen and Clinkers', tip: 'Quench the Screen\'s Mirror Ward, or your own hits hurt you. Step aside when a Clinker lunges.', spawns: [{ kind: 'fireScreen', n: 1 }, { kind: 'clinker', n: 2 }] },
+  smokerClinkers: { id: 'smokerClinkers', name: 'The Smoker', tip: 'The Smoker drops a blue ring where you stand that heals foes inside. Step away so they follow you out before it bursts.', spawns: [{ kind: 'smoker', n: 1 }, { kind: 'clinker', n: 2 }] },
   chimneyClinkers: { id: 'chimneyClinkers', name: 'Chimney Pots', tip: 'Chimney Pots keep their distance and lob fire where you stand. Keep moving and run them down.', spawns: [{ kind: 'chimneyPot', n: 2 }, { kind: 'clinker', n: 2 }] },
-  screenChimneys: { id: 'screenChimneys', name: 'Screen and Chimney Pots', tip: 'Quench Mirror Ward, then run the Chimney Pots down through their lobs.', spawns: [{ kind: 'fireScreen', n: 1 }, { kind: 'chimneyPot', n: 2 }] },
+  screenChimneys: { id: 'screenChimneys', name: 'Screen and Chimney Pots', tip: 'Quench Mirror Ward, or your own hits hurt you. Then run the Chimney Pots down through their lobs.', spawns: [{ kind: 'fireScreen', n: 1 }, { kind: 'chimneyPot', n: 2 }] },
   splitClinkers: { id: 'splitClinkers', name: 'The Split Pots', tip: 'Two halves of one pot: break them close together, or Quench the Rekindle.', spawns: [{ kind: 'splitPot', n: 2 }, { kind: 'clinker', n: 1 }] },
-  smokerChimneys: { id: 'smokerChimneys', name: 'Smoker and Chimney Pots', tip: 'Drag the Smoker\'s blue ring away from the Chimney Pots, and keep moving through the lobs.', spawns: [{ kind: 'smoker', n: 1 }, { kind: 'chimneyPot', n: 2 }] },
-  twoSmokers: { id: 'twoSmokers', name: 'Two Smokers', tip: 'Two Smokers. Keep their blue rings away from them.', spawns: [{ kind: 'smoker', n: 2 }] },
+  smokerChimneys: { id: 'smokerChimneys', name: 'Smoker and Chimney Pots', tip: 'The Smoker\'s blue ring heals foes inside: lead them out of it, and keep moving through the lobs.', spawns: [{ kind: 'smoker', n: 1 }, { kind: 'chimneyPot', n: 2 }] },
+  twoSmokers: { id: 'twoSmokers', name: 'Two Smokers', tip: 'Two Smokers. Their blue rings heal foes inside: lead them out.', spawns: [{ kind: 'smoker', n: 2 }] },
   twoFireboxes: { id: 'twoFireboxes', name: 'Two Fireboxes', tip: 'Two Fireboxes at once: one hero holds both while the rest Quench their Ground Pound.', spawns: [{ kind: 'firebox', n: 2 }] },
   fireboxChimneys: { id: 'fireboxChimneys', name: 'The Firebox and its Chimney Pots', tip: 'Quench the Ground Pound, and keep moving through the lobs.', spawns: [{ kind: 'firebox', n: 1 }, { kind: 'chimneyPot', n: 2 }] },
-  splitScreen: { id: 'splitScreen', name: 'Split Pots and the Screen', tip: 'Two casts to Quench: Mirror Ward and the Rekindle. Break the Split Pots close together so there is only one.', spawns: [{ kind: 'splitPot', n: 2 }, { kind: 'fireScreen', n: 1 }] },
+  splitScreen: { id: 'splitScreen', name: 'Split Pots and the Screen', tip: 'Two casts to Quench: Mirror Ward (your own hits hurt you) and the Rekindle. Break the Split Pots close together so there is only one.', spawns: [{ kind: 'splitPot', n: 2 }, { kind: 'fireScreen', n: 1 }] },
   fireboxScreen: { id: 'fireboxScreen', name: 'Firebox and Fire Screen', tip: 'Two casts: the Firebox\'s Ground Pound and the Screen\'s Mirror Ward. Choose which to Quench.', spawns: [{ kind: 'firebox', n: 1 }, { kind: 'fireScreen', n: 1 }] },
   // Batch 5 step 1 (docs/design/pressworks-foes.md): the Pressworks' own packs, two jobs each, only its own foes (Mallet
   // charger, Hand Press caster, Grease Pot mender, Press Weight brute, the Mould and its Blanks twist). Nothing else uses them.
@@ -155,12 +155,12 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   pressMallet: { id: 'pressMallet', name: 'Hand Press and Mallet', tip: 'Quench the Ground Pound, and step aside when the Mallet shows its lane.', spawns: [{ kind: 'handPress', n: 1 }, { kind: 'mallet', n: 1 }] },
   pressGrease: { id: 'pressGrease', name: 'The Hand Press and its Grease Pots', tip: 'Two Grease Pots mend the Hand Press. Break the Pots first.', spawns: [{ kind: 'handPress', n: 1 }, { kind: 'greasePot', n: 2 }] },
   // Batch 5 step 2 (docs/design/raid-foes.md): the Crucible's (Grandmother Slag's pot: Dross charger, Skim Pot bomber, Stirrer caster, the Spill Pan and its Drips twist) own packs. Nothing else uses them.
-  skimDross: { id: 'skimDross', name: 'Skim Pot and Dross', tip: 'The Skim Pot leaves a blue ring that mends what stands in it. Drag the ring away from the Dross before it bursts.', spawns: [{ kind: 'skimPot', n: 1 }, { kind: 'dross', n: 2 }] },
-  skimsDross: { id: 'skimsDross', name: 'Two Skim Pots', tip: 'Two Skim Pots and their blue rings. Drag each ring away from the Dross before it bursts.', spawns: [{ kind: 'skimPot', n: 2 }, { kind: 'dross', n: 1 }] },
+  skimDross: { id: 'skimDross', name: 'Skim Pot and Dross', tip: 'The Skim Pot drops a blue ring where you stand that heals foes inside. Step away so they follow you out before it bursts.', spawns: [{ kind: 'skimPot', n: 1 }, { kind: 'dross', n: 2 }] },
+  skimsDross: { id: 'skimsDross', name: 'Two Skim Pots', tip: 'Two Skim Pots. Their blue rings heal foes inside: lead them out before each bursts.', spawns: [{ kind: 'skimPot', n: 2 }, { kind: 'dross', n: 1 }] },
   spillDross: { id: 'spillDross', name: 'The Spill Pan', tip: 'The Spill Pan spills Drips until it breaks. Break the Pan first.', spawns: [{ kind: 'spillPan', n: 1 }, { kind: 'dross', n: 2 }] },
-  spillSkim: { id: 'spillSkim', name: 'Spill Pan and Skim Pot', tip: 'Break the Spill Pan first, and drag the Skim Pot\'s blue ring away from the Drips.', spawns: [{ kind: 'spillPan', n: 1 }, { kind: 'skimPot', n: 1 }] },
+  spillSkim: { id: 'spillSkim', name: 'Spill Pan and Skim Pot', tip: 'Break the Spill Pan first. The Skim Pot\'s blue ring heals foes inside: lead them out.', spawns: [{ kind: 'spillPan', n: 1 }, { kind: 'skimPot', n: 1 }] },
   twoStirrers: { id: 'twoStirrers', name: 'Two Stirrers', tip: 'Two Stirrers at once: one hero holds both while the rest Quench their Ground Pound.', spawns: [{ kind: 'stirrer', n: 2 }] },
-  stirrerSkim: { id: 'stirrerSkim', name: 'Stirrer and Skim Pot', tip: 'Quench the Stirrer\'s Ground Pound, and drag the Skim Pot\'s blue ring away from it.', spawns: [{ kind: 'stirrer', n: 1 }, { kind: 'skimPot', n: 1 }] },
+  stirrerSkim: { id: 'stirrerSkim', name: 'Stirrer and Skim Pot', tip: 'Quench the Stirrer\'s Ground Pound. The Skim Pot\'s blue ring heals foes inside: lead them out.', spawns: [{ kind: 'stirrer', n: 1 }, { kind: 'skimPot', n: 1 }] },
   stirrerDross: { id: 'stirrerDross', name: 'The Stirrer and its Dross', tip: 'Quench the Ground Pound, and step aside when the Dross lunges.', spawns: [{ kind: 'stirrer', n: 1 }, { kind: 'dross', n: 2 }] },
   // Batch 5 step 2 (docs/design/raid-foes.md): the Strongroom's (Uncle Glut's vault: Coal Scuttle brute, Tally Jar mender, Strong Jar caster, the Tithe Pots twist) own packs. Nothing else uses them.
   scuttleTally: { id: 'scuttleTally', name: 'The Tally Jar', tip: 'A Tally Jar mends the Coal Scuttle. Break the Jar first, and stay out of the Scuttle\'s slam.', spawns: [{ kind: 'coalScuttle', n: 1 }, { kind: 'tallyJar', n: 1 }] },
@@ -179,7 +179,7 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   platehandTaps: { id: 'platehandTaps', name: 'The Platehand and its Tap Pots', tip: 'Quench the Ground Pound, and keep moving through the lobs.', spawns: [{ kind: 'platehand', n: 1 }, { kind: 'tapPot', n: 2 }] },
   platehandBillet: { id: 'platehandBillet', name: 'Platehand and Billet', tip: 'Quench the Ground Pound, and step aside when the Billet shows its lane.', spawns: [{ kind: 'platehand', n: 1 }, { kind: 'billet', n: 1 }] },
   // Batch 5 step 2 (docs/design/raid-foes.md): the Flue's (the Furnace Regent's chimney: Soot Brush charger, Crier and Beadle casters, the Dampers twist) own packs. Nothing else uses them.
-  crierBrushes: { id: 'crierBrushes', name: 'Crier and Soot Brushes', tip: 'Quench the Crier\'s Mirror Ward, or your damage comes back at you. Step aside when a Brush lunges.', spawns: [{ kind: 'crier', n: 1 }, { kind: 'sootBrush', n: 2 }] },
+  crierBrushes: { id: 'crierBrushes', name: 'Crier and Soot Brushes', tip: 'Quench the Crier\'s Mirror Ward, or your own hits hurt you. Step aside when a Brush lunges.', spawns: [{ kind: 'crier', n: 1 }, { kind: 'sootBrush', n: 2 }] },
   brushesCrier: { id: 'brushesCrier', name: 'The Crier\'s Brushes', tip: 'Three Soot Brushes lunge down red lines while the Crier calls Mirror Ward. Step aside, then Quench the Ward.', spawns: [{ kind: 'crier', n: 1 }, { kind: 'sootBrush', n: 3 }] },
   dampersBrush: { id: 'dampersBrush', name: 'The Dampers', tip: 'Two halves of one damper: break them close together, or Quench the Rekindle. Step aside when the Brush lunges.', spawns: [{ kind: 'damper', n: 2 }, { kind: 'sootBrush', n: 1 }] },
   dampersBrushes: { id: 'dampersBrushes', name: 'Dampers and Brushes', tip: 'Thin the Brushes, then break both Dampers close together, or Quench the Rekindle.', spawns: [{ kind: 'damper', n: 2 }, { kind: 'sootBrush', n: 2 }] },
@@ -195,7 +195,7 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   weaver: { id: 'weaver', name: 'The Hoarfrost Weaver', tip: 'Step out of Frost Lace, or Quench it, or the cold gets in.', spawns: [{ kind: 'hoarfrostWeaver', n: 1 }, { kind: 'rimehound', n: 3 }] },
   weaverWardens: { id: 'weaverWardens', name: 'Weaver and Jar', tip: 'Quench the Lace while you warm the Jar.', spawns: [{ kind: 'hoarfrostWeaver', n: 1 }, { kind: 'frostWarden', n: 1 }, { kind: 'snuffer', n: 1 }] },
   // The Wrackline: get on a raft before the Ebb, or it drags you to the drain.
-  lurkers: { id: 'lurkers', name: 'Shoal Lurkers', tip: "They swim, so they can't climb onto a raft. Stand in its middle.", spawns: [{ kind: 'shoalLurker', n: 3 }, { kind: 'cinderhound', n: 2 }] },
+  lurkers: { id: 'lurkers', name: 'Shoal Lurkers', tip: "When the water pulls it hurts you: get on a raft. Lurkers swim and can't climb on, so stand in its middle.", spawns: [{ kind: 'shoalLurker', n: 3 }, { kind: 'cinderhound', n: 2 }] },
   haulers: { id: 'haulers', name: 'The Barge Hauler', tip: 'Quench its Haul, or it yanks you off your raft.', spawns: [{ kind: 'bargeHauler', n: 1 }, { kind: 'shoalLurker', n: 2 }] },
   wardenShoal: { id: 'wardenShoal', name: 'Bollards in the Shoals', tip: 'Let the water take the Bollards: the drain wears them down while you wait on a raft.', spawns: [{ kind: 'bollard', n: 2 }, { kind: 'shoalLurker', n: 3 }] },
   twoHaulers: { id: 'twoHaulers', name: 'Two Haulers', tip: 'They take turns to Haul. Save a Quench for each.', spawns: [{ kind: 'bargeHauler', n: 2 }] },
@@ -204,7 +204,7 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   colossus: { id: 'colossus', name: 'The Colossus', tip: 'His front is plated: the tank holds it, everyone else hits his back. Step out of the Slag Sweep. When he Wheels, he turns on whoever hurt him most.', spawns: [{ kind: 'colossus', n: 1 }] },
   vorhulm: { id: 'vorhulm', name: 'Uncle Glut', tip: 'Interrupt his Gorge. When he swallows an ally, break the Craw at his side. In the end, grab the spilled embers before he does.', spawns: [{ kind: 'vorhulm', n: 1 }] },
   oskel: { id: 'oskel', name: 'Cousin Stamp', tip: 'Take turns under the Downstroke: a Pressed hero must stay out. Dodge the Rivets, tank takes the Stamp.', spawns: [{ kind: 'oskel', n: 1 }] },
-  hessa: { id: 'hessa', name: 'Aunt Ebb', tip: 'She holds the drain. Hit her between pulls, and keep a raft afloat.', spawns: [{ kind: 'hessa', n: 1 }] },
+  hessa: { id: 'hessa', name: 'Aunt Ebb', tip: 'She holds the drain, and the water hurts you when it pulls. Stand on a raft then, and hit her between pulls.', spawns: [{ kind: 'hessa', n: 1 }] },
   nhevra: { id: 'nhevra', name: 'The Banked Queen', tip: 'Quench her Snuff, kill the Snuffers, and keep your coal bright for the Long Night.', spawns: [{ kind: 'nhevra', n: 1 }] },
   grandmotherSlag: { id: 'grandmotherSlag', name: 'Grandmother Slag', tip: 'Heal the Ladle burn off the tank, dodge the molten lanes, then fill the vents and spread for the Cinder Marks.', spawns: [{ kind: 'grandmotherSlag', n: 1 }] },
   kilnMother: { id: 'kilnMother', name: 'The Kiln Mother', tip: 'Stand at her side, out of her Swipe, and stamp her eggs.', spawns: [{ kind: 'kilnMother', n: 1 }] },
@@ -216,7 +216,7 @@ export const EMBERDRIFT_TIP = 'Quench her Snuff and kill the Snuffers. The cold 
 export const CARRIED_LIGHT_TIP = 'She carries the light herself: when a Glare starts, put a pillar between you and her.';
 export const GLINTFALL_TIP = 'Hide from her Glare behind a pillar. Her Glintfall drops light on every pillar: step off your cover until it lands.';
 /** V8: Maelra's intro when this run's version brings the Sluicetide from phase 2. */
-export const SLUICETIDE_TIP = 'Kite her over the steam vents to boil off her Temper. The water runs across the room and pushes you: lean into it, and watch for it to turn.';
+export const SLUICETIDE_TIP = 'Lead her over the steam vents: steam boils off her armor and heals you. The water runs across the room and pushes you: lean into it, and watch for it to turn.';
 /** Phase 12 W2: Ysmeret's intro when this run's Twin Vents wander. */
 /** Phase 15 Y3: Ysmeret's intro when this run's version rolls her vents round her one at a time. */
 export const ROLLING_TIP = 'Her vents open one at a time, three in a row, each further round her than the last: spread round her so someone is always near the next. Never stand together when the Embers mark you.';
@@ -251,7 +251,7 @@ export const COURT_TIP = 'Its Decree burns whoever holds it: walk it to an ally 
 /** V3: the Kiln Mother's intro when this run's version breathes in (Kiln Draw) from phase 2. */
 export const KILN_DRAW_TIP = 'Stand at her side. When she breathes in, get behind her: the fire comes out her front.';
 /** Phase 15 Y3: the Kiln Mother's intro when this run's version pours Turning Fire from phase 2. */
-export const SEALED_VENTS_TIP = 'Only one vent steams: drag her over it to boil off her Temper, and watch for the steam to move.';
+export const SEALED_VENTS_TIP = 'Only one vent steams: lead her over it to boil off her armor, and watch for the steam to move.';
 export const TURNING_FIRE_TIP = 'Stand at her side. She pours fire round herself, cone after cone: follow it round.';
 /**
  * V3 (variety, 12 Dec 2026): the remade Kiln Mother's version, named on her boss frame and her entry banner. The first
@@ -272,9 +272,9 @@ export const BOSS_VERSION: Record<string, { base: string; v: Record<string, { na
   maelra: {
     base: 'water',
     v: {
-      water: { name: 'Rising', does: 'kite her over the vents' },
+      water: { name: 'Rising', does: 'lead her over the vents' },
       tide: { name: 'Flowing', does: 'lean into the tide' },
-      seal: { name: 'Sealed', does: 'drag her to the steam' },
+      seal: { name: 'Sealed', does: 'lead her to the steam' },
     },
   },
   lensmother: {
@@ -388,7 +388,7 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     // 1.0 CP5 (docs/design/foundry-foes.md): five jobs and one twist, in packs of two jobs no other place uses. The Kiln's
     // Hounds, Spouts, Crock and Censer left the Foundry.
     openers: ['twinsKettle', 'glassKettle', 'crawlerCharge', 'ashwall', 'ballast'], named: ['glassBallast', 'tidepair', 'platterKettles'], hard: ['twinsGlass', 'tidepair'],
-    blurb: 'Mirrors, twins and rising water. Kite Dowager Bellows through the steam.', style: 'solo', minParty: 1,
+    blurb: 'Mirrors, twins and rising water. Lead Dowager Bellows through the steam.', style: 'solo', minParty: 1,
   },
   glarewell: {
     id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 3, tunedTier: 7,

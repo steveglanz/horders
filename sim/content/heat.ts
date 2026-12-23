@@ -23,7 +23,7 @@ export const HEATS: Record<HeatId, HeatDef> = {
   quickStudy: { id: 'quickStudy', name: 'Quick Study', text: 'Embers give 25% more experience.', short: '+25% experience.' },
   richHaul: { id: 'richHaul', name: 'Rich Haul', text: 'Better odds of good loot (+20% luck).', short: 'Better loot.' },
   // Phase 14 X1: one Heat of each later solo dungeon's own, a give and a take on its signature mechanic.
-  thickSteam: { id: 'thickSteam', name: 'Thick Steam', text: 'Temper builds faster, and vents heal twice as much per stack.', short: 'Faster Temper, stronger vents.' },
+  thickSteam: { id: 'thickSteam', name: 'Thick Steam', text: 'The Dowager\'s armor builds faster, and her steam vents heal you twice as much.', short: 'Faster armor, stronger vents.' },
   highSun: { id: 'highSun', name: 'High Sun', text: 'The Glare comes more often, and shadows reach farther.', short: 'More Glare, longer shade.' },
   brightCoal: { id: 'brightCoal', name: 'Bright Coal', text: 'Your coal shines wider, and burns down faster.', short: 'Wider light, faster burn.' },
   slackWater: { id: 'slackWater', name: 'Slack Water', text: 'Rafts drift slower, so they are easier to stay on.', short: 'Rafts drift slower.' },
