@@ -1,5 +1,5 @@
 // Batch 16 step 5zp (5zl panel, 20 Dec 2026): the small things, shot and checked at 320x568 with Large text.
-//   names  "Hound!" then "Hound ×2!" 0.8 s later: one float, retold in place; another name then floats clear above it
+//   names  "Hound!" then "Hound ×2!" 0.8 s later: one float, retold in place; another name then takes its place (one name at a time, step 5zzzh)
 //   fit    a long boss call-out ("The Banked Queen grows restless!") near the view's edge stays whole inside the view
 //   maxhp  max health falls with a Relic pick (Spare Wick): "Max health A → B: Spare Wick" floats over the hero
 //   heat   the first "Needs N Heat" tap also shows the line on what fills Heat (coach heatHow)
@@ -68,9 +68,7 @@ const TEXT = process.env.TEXT || 'large';
       const hound = a.filter((f) => /^Hound/.test(f.t));
       ok(hound.length === 1 && hound[0].t === 'Hound ×2!', `(${tag}) one Hound name, retold: ${JSON.stringify(hound)}`);
       const h2 = c.find((f) => f.t === 'Hound ×2!'), gp = c.find((f) => f.t === 'Ground Pound!');
-      // Step 5zt: a name that would sit on the Halls way-on arrow or door guard chevron steps past it, so the second
-      // name can end up under the first (at 320 the run's first arrow is right over the hero): clear of it is the check.
-      ok(!!h2 && !!gp && (gp.y + gp.h / 2 <= h2.y - h2.h / 2 + 2 || gp.y - gp.h / 2 >= h2.y + h2.h / 2 - 2), `(${tag}) Ground Pound clear of Hound ×2 ${JSON.stringify({ h2, gp })}`);
+      ok(!h2 && !!gp, `(${tag}) Ground Pound takes the place of Hound ×2 ${JSON.stringify({ h2, gp })}`);
     } else if (kind === 'fit') {
       await startRun();
       await page.evaluate(() => {

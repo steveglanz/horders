@@ -23,7 +23,7 @@ import { SETS, SET_TUNING } from '../sim/content/sets';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
-import { BANNER_WAIT, speaker, type Voice, hearthLine } from './onemsg';
+import { BANNER_WAIT, speaker, type Voice, emberLine, hearthLine } from './onemsg';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
@@ -240,12 +240,13 @@ function tipAttr(t: string): string {
 
 /**
  * Batch 16 step 5zzs (5zzr small phone: stood by Rimehounds for 20 s with an ember in hand, dealing nothing, and never
- * knew why). For as long as you hold an ember one chip takes the other chips' place: what is off, always; where to take
- * it, unless something more pressing is speaking (oneMessage). Words open to Steve's veto.
+ * knew why): one chip takes the other chips' place. Step 5zzzi: for the whole job, with the count (onemsg.ts emberLine).
  */
-function emberChip(where: boolean): string {
-  return `<span class="buff ember"${tipAttr(CHIP_TIPS.ember)}>Holding ember: basic attack off${where ? '. Follow the gold line' : ''}</span>`;
+function emberChip(e: EmberState, how: boolean): string {
+  return `<span class="buff ember"${tipAttr(CHIP_TIPS.ember)}>${emberLine(e.left, e.holding, e.up, how)}</span>`;
 }
+/** Carry the ember as the HUD tells it: embers still out, whether you hold one, and the room's foes standing. */
+interface EmberState { left: number; holding: boolean; up: number }
 
 /** The first sentence of a banner line ("Vents flare in turn. The rings..." -> "Vents flare in turn."). */
 function firstSentence(s: string): string {
@@ -272,6 +273,8 @@ export const heatBarLine = (resource: string): string => (resource.length > 6 ? 
  * feeds its bar (World.addHeat). Words open to Steve's veto.
  */
 export const HEAT_BAR_HOW = 'hits build it';
+/** Batch 16 step 5zzzi: the same with an ember in hand, when there are no hits to build it (small phone: "hits build it" with the attack off). */
+export const HEAT_BAR_HELD = 'hands full';
 const HEAT_HOW_TIME = 2.5;
 /** Batch 16 step 5zzza: a shielded foe's state word in its frame: what to do, said while the shield is up. */
 export const WARD_WORD = 'Break its shield';
@@ -480,8 +483,8 @@ export class Hud {
   /** The boss-order chip this tick ('' for none), and the other chips. */
   private orderHtml = '';
   private chipsHtml = '';
-  /** Batch 16 step 5zzs: holding an ember (Carry the ember), so its line stands in the chips' place. */
-  private ember = false;
+  /** Batch 16 steps 5zzs and 5zzzi: Carry the ember is running, so its line stands in the chips' place. */
+  private ember: EmberState | null = null;
   /** Batch 16 step 5zzx: Hold the hearth is running, so its clock stands in the chips' place. */
   private hearth: World['hearthJob'] = null;
   /** How long the banner on screen has waited behind something more pressing, ms. */
@@ -501,7 +504,7 @@ export class Hud {
     const banUp = ban.classList.contains('show');
     const popUp = !!pop && !pop.hidden, order = popUp && pop.className !== '' && !pop.classList.contains('cheer');
     const cv = this.coach.voice;
-    const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || this.ember || (!!this.hearth && this.hearth.heat <= 0), banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
+    const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || !!this.ember?.holding || (!!this.hearth && this.hearth.heat <= 0), banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
     this.speaking = say;
     // Batch 16 step 5zzt (small phone, 5zzr panel: "Two doors: pick one" printed over "Took Conflagration"): between
     // fights too, a banner waits for a big mid-screen order. One that is already fading goes at once.
@@ -513,7 +516,7 @@ export class Hud {
     // The hearth's clock is no message while the fire burns (as an order it would hush the room's own banner); only the
     // fire going out is.
     const h = this.hearth;
-    this.drawBuffs((mine ? this.orderHtml : '') + (this.ember ? emberChip(mine && !this.orderHtml)
+    this.drawBuffs((mine ? this.orderHtml : '') + (this.ember ? emberChip(this.ember, (mine || !say) && !this.orderHtml)
       : h ? `<span class="buff hearth${h.heat > 0 ? '' : ' out'}"${tipAttr(CHIP_TIPS.hearth)}>${hearthLine(h, mine && !this.orderHtml)}</span>` : this.chipsHtml));
   }
 
@@ -789,7 +792,7 @@ export class Hud {
     // Batch 15 step 13e (5 of 6 testers still asked what Heat and its number were): "skills spend it" says the number is
     // what a skill costs from, and Overheat names what doubles (WORD_LINES.heat: "From 80, your fire hits twice as hard").
     const how = w.time >= this.heatHowAt && w.time - this.heatHowAt < HEAT_HOW_TIME;
-    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${how ? HEAT_BAR_HOW : w.overheated ? 'fire hits ×2!' : heatBarLine(w.classDef.resource)}</i></span><b>${Math.floor(p.heat)}</b>`);
+    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${how ? (this.ember?.holding ? HEAT_BAR_HELD : HEAT_BAR_HOW) : w.overheated ? 'fire hits ×2!' : heatBarLine(w.classDef.resource)}</i></span><b>${Math.floor(p.heat)}</b>`);
     const kick = w.interruptTarget() >= 0;
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
@@ -1102,7 +1105,7 @@ export class Hud {
       $('tFill').style.width = `${(100 * w.shadowLeft) / 60}%`;
       $('tPct').textContent = `${Math.ceil(w.shadowLeft)}s · ${Math.round(w.shadowDamage).toLocaleString()} dmg`;
     } else {
-      const pct = Math.max(0, e.hp) / e.maxHp;
+      const pct = w.bossShare(e);
       $('tFill').style.width = `${100 * pct}%`;
       $('tPct').textContent = `${Math.ceil(pct * 100)}%`;
     }
@@ -1126,10 +1129,10 @@ export class Hud {
     // QA 11 Dec (phone): a Warded boss sat at 49% for 12 s with only "Warded" in small text. Show the shield on the bar,
     // after her health (or over its end when it would run past full), so you can see it go down as you hit it.
     const ward = $('tWard');
-    const share = shadow ? 0 : Math.min(1, Math.max(0, e.ward) / e.maxHp);
+    const share = shadow || e.ward <= 0 ? 0 : Math.min(1, w.bossShare(e, e.hp + e.ward) - w.bossShare(e));
     ward.hidden = share <= 0.002;
     if (!ward.hidden) {
-      const hp = Math.max(0, e.hp) / e.maxHp;
+      const hp = w.bossShare(e);
       ward.style.left = `${100 * Math.min(hp, 1 - share)}%`;
       ward.style.width = `${100 * share}%`;
     }
@@ -1258,7 +1261,8 @@ export class Hud {
     // Down, there is nothing to dodge: the down banner says who is coming.
     // Nor once the boss has fallen (batch 17 step 11f: "stand in the gold circle!" stayed up over her last words).
     this.orderHtml = p.hp > 0 && !w.victory ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
-    this.ember = p.hp > 0 && w.carrying(w.acting);
+    const job = p.hp > 0 ? w.emberJob : null;
+    this.ember = job && { left: job.embers.filter((e) => !e.set).length, holding: w.carrying(w.acting), up: w.enemies.filter((e) => e.alive && e.pack === job.pack).length };
     this.hearth = p.hp > 0 ? w.hearthJob : null;
     // Batch 16 step 5zzq (5zzl survivors fan: down, "the screen just said Reviving 53%"): once the down banner has gone
     // (or a warning holds it back), one chip says what felled you until you are up. It takes the other chips' place:

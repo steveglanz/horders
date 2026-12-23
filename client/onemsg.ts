@@ -1,4 +1,4 @@
-import { HEARTH_JOB } from '../sim/world';
+import { EMBER_JOB, HEARTH_JOB } from '../sim/world';
 
 /**
  * One message at a time in a fight (batch 16 step 5zzj; Steve, 22 Dec 2026: "keep the ui tight and the focus on the
@@ -46,3 +46,16 @@ export function hearthLine(job: { heat: number; held: number; atBowl: number }, 
   if (job.heat > 0) return `Hold the hearth: ${left} s`;
   return how ? `Fire out! ${job.atBowl > 0 ? 'Clear the foe at it' : 'Stand by it'}: ${left} s` : `Fire out: ${left} s`;
 }
+
+/**
+ * Batch 16 step 5zzzi (5zzzb small phone: no count of the embers left, and "expected to be told how to fight back"): for
+ * as long as Carry the ember runs one chip takes the other chips' place. It counts the embers still out (`left`). Holding
+ * one it says what still works; empty-handed with more of the room's foes `up` than the hunters alone, what to do first.
+ * `how`: unless something more pressing is speaking (oneMessage). Words open to Steve's veto.
+ */
+export function emberLine(left: number, holding: boolean, up: number, how: boolean): string {
+  if (holding) return `Embers: ${left} left. Skills and Roll only${how ? ', follow the gold line' : ''}`;
+  return `Embers: ${left} left${how && up > EMBER_PACK_UP ? '. Fight first, then carry' : ''}`;
+}
+/** Up to this many foes are what a lull looks like: one new hunter comes every EMBER_JOB.huntEvery s. */
+export const EMBER_PACK_UP = EMBER_JOB.huntCap - 2;

@@ -70,6 +70,7 @@ async function one(b, [kind, [W, H], save, view, who]) {
             for (let k = 0; k < 60 && !(n = document.querySelector('.abnote')); k++) await wait(10);
           }
           s.warp = 0;
+          if (n) n.style.animation = 'none'; // (whole for the picture: it fades in 1.4 s)
           const q = n?.getBoundingClientRect();
           return { says: n?.textContent, inside: !!q && q.left >= 0 && q.right <= innerWidth };
         };

@@ -11,8 +11,8 @@ plantOff();
 /** Epic bosses step 4 (HEIR_FURY): the Glass Heir Cracks and gets furious at 80/60/40/20% of her health. */
 function fight(cls: 'emberwright' | 'duskblade') {
   const hero: HeroProfile = toTreasures(JSON.parse(readFileSync(new URL(`../tools/heroes/matrix/${cls}/hero-t6.json`, import.meta.url), 'utf8')));
-  // Seed 8 (was 3, 6, then 7): job rooms (part 3), visitors (variety V5) and then her versions from phase 1 (batch 3 step 4) moved the run, and there she fell before her 20% Glare Lanes came round.
-  const w = new World({ seed: 8, dungeon: 'glarewell', tier: 7, omens: [], cls, halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
+  // Seed 12 (was 3, 6, 7, then 8): job rooms (part 3), visitors (variety V5), her versions from phase 1 (batch 3 step 4) and then the ember off the way in (batch 16 step 5zzzi; on 8 alone of 40 the hero fell in that room) moved the run, and there she fell before her 20% Glare Lanes came round.
+  const w = new World({ seed: 12, dungeon: 'glarewell', tier: 7, omens: [], cls, halls: true, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level, nextItemId: hero.nextItemId });
   let bossAt = 0, maxWalk = 0;
   const cracks: number[] = [], furies: string[] = [], casts = new Set<string>();
   while (w.state !== 'ended' && w.time < 900) {
