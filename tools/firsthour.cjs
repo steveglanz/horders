@@ -113,7 +113,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     const h = window.__ember.hero();
     const worn = Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)).filter(Boolean);
     return { level: h.level, embers: h.embers, items: h.inventory.length, nextItemId: h.nextItemId, blueprints: (h.blueprints ?? []).length,
-      treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), tRanks: h.inventory.filter((i) => i.treasure).reduce((a, i) => a + (i.rank ?? 1), 0),
+      treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), tRanks: h.inventory.filter((i) => i.treasure).reduce((a, i) => a + (i.rank ?? 1), 0), fx: h.inventory.reduce((a, i) => a + (i.keyFx?.rank ?? 0), 0),
       gear: worn.length ? Math.round((worn.reduce((a, i) => a + i.ilvl, 0) / worn.length) * 10) / 10 : 0, // as the hub shows it (one decimal)
       rarities: [...new Set(h.inventory.map((i) => i.rarity))], maxTier: h.maxTier, runs: h.runs, rushBest: JSON.stringify(h.rushBest ?? {}),
       keys: { ...(h.keys ?? {}) }, keyTop: Math.max(0, ...Object.values(h.keys ?? {})), keyBest: Math.max(0, ...Object.values(h.keyBest ?? {})) };
@@ -405,6 +405,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (e.eqUp) ups.push('gear');
     if (e.notes.some((n) => /New ability/.test(n.t))) ups.push('ability');
     if (after.tRanks > before.tRanks) ups.push('Treasure');
+    // Batch 16 step 5zzp: an effect a won Key added or raised.
+    if (after.fx > before.fx) { ups.push('effect'); earned.push('effect'); }
     if (after.blueprints > before.blueprints) ups.push('Blueprint');
     // Batch 4 step 6b (roadmap: "no 3-delve stretch without a visible upgrade or a new best"): a new best time or best try.
     const briefNew = e.brief.some((l) => /^(New best time|Your closest try here yet)/.test(l));

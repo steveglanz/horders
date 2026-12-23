@@ -26,7 +26,7 @@ describe('batch 16 step 5p: damage that adds up names itself', () => {
     expect(burstLine('Lob!', 1)).toBe('Lob!');
     expect(burstLine('Lava!', 38)).toBe('Lava!');
     expect(burstLine('', 3)).toBe('');
-    expect(bigHitLine('its Mirror Ward', '')).toBe('Mirror Ward!');
+    expect(bigHitLine('its Mirror Ward', '')).toBe('Your hits came back!');
     expect(BURST_SHARE).toBeLessThan(BIG_HIT_SHARE);
   });
 

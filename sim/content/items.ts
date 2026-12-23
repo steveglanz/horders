@@ -808,6 +808,8 @@ export interface Item {
   forged?: number;
   /** Batch L step L3: a named ring effect (RING_FX), on every Epic-or-better ring that is not a Treasure. */
   ringFx?: RingFxId;
+  /** Batch 16 step 5zzp: an effect a won Key put on this piece (sim/keyfx.ts); it moves with the slot. */
+  keyFx?: KeyFx;
   /** Batch L step L3: rolled with RING.stats times the stats (an Epic+ ring, from a chest); the Forge keeps the share. */
   strong?: true;
   /**
@@ -866,6 +868,20 @@ function pc(v: number): string {
 export function ringFxValue(id: RingFxId, rarity: Rarity): number {
   const k = Math.max(0, RARITIES.indexOf(rarity) - RARITIES.indexOf('epic'));
   return RING_FX[id].by[Math.min(2, k)];
+}
+
+/** Batch 16 step 5zzp: an effect a won Key put on a worn piece, and its rank (sim/keyfx.ts). */
+export interface KeyFx { id: RingFxId; rank: number }
+export const KEY_FX_RANKS = 3;
+
+/** Its number: a ring's Epic, Legendary and Mythic one for rank 1, 2 and 3. */
+export function keyFxValue(fx: KeyFx): number {
+  return RING_FX[fx.id].by[Math.max(1, Math.min(KEY_FX_RANKS, Math.floor(fx.rank))) - 1];
+}
+
+/** "First Score, rank 1 of 3: You hit foes above 80% health 10% harder." */
+export function keyFxLine(fx: KeyFx): string {
+  return `${RING_FX[fx.id].name}, rank ${fx.rank} of ${KEY_FX_RANKS}: ${RING_FX[fx.id].text(keyFxValue(fx))}`;
 }
 
 /** The tooltip line of a ring's effect: "Second Firing: Each kill heals you 1.5% of your health." */
