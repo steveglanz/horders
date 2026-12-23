@@ -244,9 +244,11 @@ export const HARDER = {
    * Glarewell t3, and `cls` is one class's own share of the hits on that tier: melee stand in every blow and take
    * HARDER.hit 2.2, so the Cutwick and the Bulwark fell most. Table: docs/design/fight-danger.md "Batch 17 step 1".
    * 22 Dec 2026 (step 1b): Foundry t3 the same way, `hit` 1.3 -> 1.1 with a melee share; the casual won 27 of 80 there.
+   * 23 Dec 2026 (step 11j): Foundry t4 had no row; the casual won 64 of 160. `hit` 0.9 with a melee share close to t3's (106 of 160
+   * with ENTRY_BOSS's t4 hits 0.57 -> 0.45). fight-danger.md "Batch 17 step 11j".
    */
   early: {
-    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } } },
+    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } }, 4: { foes: 1, hit: 0.9, cls: { duskblade: 0.55, bulwark: 0.7 } } },
     glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } } },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 } },
     wrackline: { 5: { foes: 1.1, hit: 1.25 } },
@@ -15541,7 +15543,9 @@ export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
  * Slagbinder ~400-500, the rest ~200-400. So his health is sized for a party without one and an Emberwright brings the rest.
  */
 export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>>; lead?: Partial<Record<ClassId, number>>; leadHit?: Partial<Record<ClassId, number>> }>>> = {
-  foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.1 } } },
+  // Batch 17 step 11j (23 Dec 2026): Foundry t4 hit 0.57 -> 0.45 (t3 has 0.41); 33 of the casual's 96 losses came in her fight.
+  // Lumen health 1.1 -> 1.2: softer hits cut her fight to 56 s on the gate's six seeds (65 s on 24); now 79 and 73 s.
+  foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.45, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.2 } } },
   // Batch 17 step 1b (22 Dec 2026): t4 hit 0.67 -> 0.45. Between t3's 0.35 and t5's 0.5 it was a spike: 35 of the casual's
   // 38 losses in 80 runs came at the Glass Heir. Table: docs/design/fight-danger.md "Batch 17 step 1b".
   glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
