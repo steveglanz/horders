@@ -374,7 +374,7 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 17,
+    "named": 16,
     "boss": 58
    },
    "n": {
@@ -425,18 +425,18 @@
    "tier": 10,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 5,
+   "wins": 6,
    "median": {
     "trash": null,
     "named": 29,
-    "boss": 47
+    "boss": 88
    },
    "n": {
     "trash": 0,
-    "named": 5,
-    "boss": 5
+    "named": 6,
+    "boss": 6
    },
-   "delve": 111
+   "delve": 152
   },
   {
    "place": "coldmarrow",

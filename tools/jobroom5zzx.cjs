@@ -6,6 +6,7 @@
 //   count    (batch 16 step 5zzzi) every frame of Carry the ember has a chip with the embers left, right, whole and clear of
 //            the foe frame; empty-handed with the pack up it says to fight first, holding one what still works, and
 //            a skill short of Heat doesn't say "hits build it" while there are no hits
+//   take     (batch 16 step 5zzzzo) with a fight on, an ember you pass over stays where it is; staying on it takes it, and the chip says so
 //   where    the hearth (an ember, a seal) is in sight, or the gold arrow with its name points at it, clear of the bars
 //   banner   the room's own banner is still shown
 //   gone     the clock goes with the job
@@ -38,6 +39,8 @@ const watch = () => {
     if (j && F && now - since > 500) {
       L.n++;
       const target = box('target'), bar = box('actionbar');
+      // Since 5zzzzh the chips wait, faded out, while a call speaks over them and the foe frame is drawn up to it.
+      const waits = document.getElementById('fxRow').classList.contains('wait');
       if (w.emberJob) {
         const left = j.embers.filter((e) => !e.set).length;
         const chip = [...document.querySelectorAll('#buffs > *')].find((e) => /\d+ left/.test(e.textContent) && e.getClientRects().length);
@@ -47,7 +50,7 @@ const watch = () => {
           if (+/(\d+) left/.exec(chip.textContent)[1] !== left) { off = off || now; if (now - off > 250) L.wrong++; } else off = 0;
           const words = document.createRange(); words.selectNodeContents(chip);
           const c = chip.getBoundingClientRect(), q = words.getBoundingClientRect();
-          if (q.right > c.right + 1 || q.bottom > c.bottom + 1 || c.right > innerWidth || meets(c, target)) { cut = cut || now; if (now - cut > 250) { L.cut++; L.why.cut = tidy(chip); } } else cut = 0;
+          if (q.right > c.right + 1 || q.bottom > c.bottom + 1 || c.right > innerWidth || (!waits && meets(c, target))) { cut = cut || now; if (now - cut > 250) { L.cut++; L.why.cut = tidy(chip); } } else cut = 0;
         }
       }
       if (w.hearthJob) {
@@ -59,7 +62,7 @@ const watch = () => {
           if (!window.__done && Math.abs(+/(\d+) s/.exec(chip.textContent)[1] - left) > 1.5) L.wrong++;
           const words = document.createRange(); words.selectNodeContents(chip);
           const c = chip.getBoundingClientRect(), q = words.getBoundingClientRect();
-          if (q.right > c.right + 1 || q.bottom > c.bottom + 1 || c.right > innerWidth || meets(c, target)) { cut = cut || now; if (now - cut > 250) { L.cut++; L.why.cut = tidy(chip); } } else cut = 0;
+          if (q.right > c.right + 1 || q.bottom > c.bottom + 1 || c.right > innerWidth || (!waits && meets(c, target))) { cut = cut || now; if (now - cut > 250) { L.cut++; L.why.cut = tidy(chip); } } else cut = 0;
         }
       }
       const me = w.player, hands = w.emberJob && w.carrying(w.acting);
@@ -142,6 +145,20 @@ async function one(b, view, size, job) {
     await page.waitForTimeout(1000);
   }
   if (job === 'ember') {
+    // Step 5zzzzo: with a fight on, passing over an ember takes nothing; staying on it takes it, and the chip says so.
+    await page.evaluate(() => {
+      const w = window.__ember.scene().world, e = w.emberJob.embers.find((q) => !q.set);
+      let i = 0; for (const f of w.enemies) if (f.alive && f.pack === w.emberJob.pack) { f.maxHp = f.hp = 1e7; f.x = e.x + 180 * Math.cos(i); f.y = e.y + 180 * Math.sin(i); i++; }
+      window.__pick = e; w.player.x = e.x + 38; w.player.y = e.y;
+    });
+    await page.waitForTimeout(1500);
+    const near = await page.evaluate(() => { const w = window.__ember.scene().world, p = w.player, e = window.__pick; return { busy: w.emberBusy(0), off: Math.hypot(p.x - e.x, p.y - e.y), held: w.carrying(0) }; });
+    ok(near.busy && near.off < 44 && !near.held, `a fight on, beside an ember: hands stay free ${JSON.stringify(near)}`);
+    // Held at 0.6 s for the picture, however slow the page draws.
+    await page.evaluate(() => { const e = window.__pick, p = window.__ember.scene().world.player; p.x = e.x; p.y = e.y; let t = 0; Object.defineProperty(e, 't', { configurable: true, enumerable: true, get: () => t, set: (v) => { t = window.__free ? v : Math.min(v, 0.6); } }); });
+    await page.waitForFunction(() => window.__pick.t >= 0.6, null, { timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(400); await shot('taking');
+    await page.evaluate(() => { window.__free = true; });
     // One in hand, a skill tapped short of Heat, then set down: the count drops.
     await page.evaluate(() => { const w = window.__ember.scene().world, e = w.emberJob.embers.find((q) => !q.set); w.player.x = e.x; w.player.y = e.y; });
     const got = await page.waitForFunction(() => window.__ember.scene().world.carrying(0), null, { timeout: 20000 }).then(() => true, () => false);
@@ -161,6 +178,7 @@ async function one(b, view, size, job) {
     ok(L.n > 5 && !L.silent && !L.wrong, `count right (${L.wrong} frames wrong)`);
     ok(!L.cut, `whole and clear of the foe frame (${L.cut} frames not) ${L.why.cut ?? ''}`);
     ok(says.some((k) => /Fight first/.test(k)), 'empty-handed with the pack up: fight first');
+    ok(says.some((k) => /Stay on it to take it/.test(k)), 'standing on one in a fight: stay on it');
     ok(says.some((k) => /Skills and Roll only, follow the gold line/.test(k)), 'holding: what works and where to go');
   }
   if (job === 'hearth') {

@@ -52,9 +52,11 @@ export function hearthLine(job: { heat: number; held: number; atBowl: number }, 
  * as long as Carry the ember runs one chip takes the other chips' place. It counts the embers still out (`left`). Holding
  * one it says what still works; empty-handed with more of the room's foes `up` than the hunters alone, what to do first.
  * `how`: unless something more pressing is speaking (oneMessage). Words open to Steve's veto.
+ * Step 5zzzzo: in a fight an ember comes only to a hero who stays on it, so standing on one (`taking`) it says that.
  */
-export function emberLine(left: number, holding: boolean, up: number, how: boolean): string {
+export function emberLine(left: number, holding: boolean, up: number, how: boolean, taking = false): string {
   if (holding) return `Embers: ${left} left. Skills and Roll only${how ? ', follow the gold line' : ''}`;
+  if (taking && how) return `Embers: ${left} left. Stay on it to take it`;
   return `Embers: ${left} left${how && up > EMBER_PACK_UP ? '. Fight first, then carry' : ''}`;
 }
 /** Up to this many foes are what a lull looks like: one new hunter comes every EMBER_JOB.huntEvery s. */
