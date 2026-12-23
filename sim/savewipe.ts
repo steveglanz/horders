@@ -36,6 +36,7 @@ export function wipeSave(h: HeroProfile, epoch = SAVE_WIPE.epoch, title = SAVE_W
   if (saveEpoch(h) >= epoch) return h;
   const fresh: HeroProfile = { ...newHero(), epoch, resets: (h.resets ?? 0) + 1 };
   // Batch 10 step 2: the First Seal's purchase is not progress, so the wipe keeps it (free-part.md "Restore").
+  if (h.bossPaid) fresh.bossPaid = h.bossPaid; // the server keeps the damage, so a paid world boss stays paid
   if (h.sealBroken) fresh.sealBroken = true;
   if (savedRuns(h) > 0) {
     fresh.titles = [title];

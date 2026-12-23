@@ -4,7 +4,7 @@ import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
-  grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
+  grantBossReward, BOSS_SHARE, bossRewards, bossShare, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
@@ -153,6 +153,9 @@ export function openSheet(title: string, html: string, hand?: 'item' | 'salvage'
   if (hand) sheet.dataset.hand = hand; else delete sheet.dataset.hand;
   sheet.hidden = false;
 }
+
+/** The world boss's rule, on its card and in its tip. */
+const BOSS_RULE = `Every delve you finish strikes it with the damage you dealt, and your hits on the boss count triple. Deal ${BOSS_SHARE.toLocaleString()} for an Epic reward, one a boss.`;
 
 export class Hub {
   tier = 1;
@@ -604,7 +607,7 @@ export class Hub {
     badge.forge = home && buy ? raise : wear || (buy ? raise : n.fresh ? String(n.fresh > 9 ? '9+' : n.fresh) : '');
     this.forgeBadge = badge.forge;
     badge.trade = n.pts ? `${n.pts} ${n.pts === 1 ? 'pt' : 'pts'}` : '';
-    badge.long = this.partyClasses.length > 1 ? `Party ${this.partyClasses.length}` : this.boss?.unclaimed.length ? '•' : '';
+    badge.long = this.partyClasses.length > 1 ? `Party ${this.partyClasses.length}` : this.bossReady() ? '•' : '';
     let boardRest = '';
     if (st.lit.board) {
       const day = dayOf(Date.now());
@@ -781,7 +784,7 @@ export class Hub {
     $('bagBadge').classList.toggle('up', up > 0);
     $('bagBadge').textContent = up > 0 ? `+${up > 99 ? '99' : up}` : fresh > 9 ? '9+' : String(fresh);
     $('bagBadge').title = up > 0 ? `An upgrade to wear: gear score +${up}` : fresh ? `${fresh} new in your bags` : '';
-    $('groupBadge').hidden = !(this.boss?.unclaimed.length);
+    $('groupBadge').hidden = !this.bossReady();
     this.syncTabbar();
     this.renderTown(h, { fresh, pts });
   }
@@ -1863,6 +1866,12 @@ export class Hub {
     this.renderBoss();
   }
 
+  /** Whether a world boss reward waits to be claimed. */
+  private bossReady(): boolean {
+    const r = bossRewards(this.hero(), this.boss);
+    return r.share || r.fallen.length > 0;
+  }
+
   /** The world boss's health when the card last showed it, for the portrait's hit flash. */
   private bossSeen?: { id: number; hp: number };
 
@@ -1875,17 +1884,22 @@ export class Hub {
         + (cloud.online === false ? '<p>The shared world boss needs the online build. Your delves still count here.</p>' : '');
       return;
     }
-    const pct = Math.max(0, Math.min(100, (100 * b.hp) / b.max_hp));
-    const claims = b.unclaimed.map((u) =>
-      `<button class="primary" data-claim="${u.boss_id}" data-dmg="${u.damage}" ${this.claiming ? 'disabled' : ''}>Claim reward: ${worldBossLabel(u.name)} fell</button>`).join('');
+    // The card shows only what is true of this player: their own damage and their own goal. The server's fighter count
+    // and total health also held our automated test runs (1,167 "heroes" on 23 Dec 2026), so neither is shown.
+    const ready = bossRewards(this.hero(), b);
+    const paid = bossShare(this.hero(), b) === 'paid';
+    const claim = (id: number, words: string) => `<button class="primary" data-claim="${id}" ${this.claiming ? 'disabled' : ''}>${words}</button>`;
+    const claims = ready.fallen.map((u) => claim(u.boss_id, `Claim reward: ${worldBossLabel(u.name)} fell`)).join('')
+      + (ready.share ? claim(b.id, 'Claim your Epic') : '');
+    const pct = Math.min(100, (100 * b.my_damage) / BOSS_SHARE);
     el.innerHTML = `
       <div class="wb-head"><canvas class="wb-art" width="96" height="96" aria-hidden="true"></canvas><div class="wb-name">
-      <div class="top"><span class="lbl">World boss</span><span>${b.fighters} ${b.fighters === 1 ? 'hero' : 'heroes'} fighting</span></div>
+      <div class="top"><span class="lbl">World boss</span></div>
       <div class="ttl">${worldBossLabel(b.name)}, ${b.title}</div></div></div>
-      <div class="meter danger" title="${b.hp.toLocaleString()} / ${b.max_hp.toLocaleString()}"><div style="width:${pct}%"></div></div>
-      <div class="kv"><span>${Math.round(pct)}% remaining<span class="wb-hpn"> · ${b.hp.toLocaleString()} health</span></span><span>You: ${b.my_damage.toLocaleString()} damage</span></div>
+      <div class="meter danger"><div style="width:${paid ? 100 : pct}%"></div></div>
+      <div class="kv"><span>${paid ? 'Your damage' : 'Toward its Epic'}</span><span>${paid ? `${b.my_damage.toLocaleString()} · Epic claimed` : `${Math.min(b.my_damage, BOSS_SHARE).toLocaleString()} of ${BOSS_SHARE.toLocaleString()}`}</span></div>
       ${this.bossOmenLine(b)}
-      <p>Every delve you finish strikes it with the damage you dealt, and your hits on the boss count triple. When it falls, everyone who struck it gets an Epic reward.</p>
+      <p>${BOSS_RULE}</p>
       ${claims}${this.bossNote ? `<p style="color:var(--gold)">${this.bossNote}</p>` : ''}`;
     // X2: the boss's portrait, drawn from its in-game sheet. It flashes when its health has dropped since the
     // card last showed it (a delve's strike, or everyone else's).
@@ -1904,10 +1918,10 @@ export class Hub {
     const seen = this.bossSeen;
     if (art && seen && seen.id === b.id && b.hp < seen.hp) art.classList.add('hit');
     this.bossSeen = { id: b.id, hp: b.hp };
-    $('groupBadge').hidden = !b.unclaimed.length;
+    $('groupBadge').hidden = !this.bossReady();
     // Tab mode hides the card's explanations (CSS); a long press on the card shows them.
     const om = b.omen && b.omen in OMENS ? OMENS[b.omen as OmenId] : undefined;
-    setTip(el, () => `<b>${worldBossLabel(b.name)}</b><br>Every delve you finish strikes it with the damage you dealt, and your hits on the boss count triple. When it falls, everyone who struck it gets an Epic reward.`
+    setTip(el, () => `<b>${worldBossLabel(b.name)}</b><br>${BOSS_RULE}`
       + (om ? `<br><span class="tip-m">While it lives, every delve carries ${om.name} for ${Math.round(OMEN_TUNING.bossOmenLuck * 100)}% more loot.</span>` : ''));
     el.querySelectorAll<HTMLButtonElement>('[data-claim]').forEach((btn) =>
       btn.addEventListener('click', () => void this.claim(Number(btn.dataset.claim))));
@@ -1917,7 +1931,9 @@ export class Hub {
     if (this.claiming) return;
     this.claiming = true;
     this.renderBoss();
-    const r = await cloud.claim(bossId);
+    // The living boss's share is this hero's own (its damage came from the server); a fallen boss's is the server's to pay.
+    const own = this.boss?.id === bossId ? this.boss.my_damage : null;
+    const r = own !== null ? { ok: true, damage: own } : await cloud.claim(bossId);
     this.claiming = false;
     if (r?.ok) {
       const reward = grantBossReward(this.hero(), bossId, r.damage ?? 0);
