@@ -363,23 +363,23 @@ export const ACHIEVEMENT_ICON: Record<string, { color: string; px: PixId }> = {
   'boss:kiln': { color: '#ff8a3d', px: 'kiln' },
   // Floodwalker: rising above the flood.
   'boss:foundry': { color: '#5fc8e8', px: 'overFlood' },
-  // Lightproof: the glare above, a ledge of shadow below.
+  // Seldom Seen: the glare above, a ledge of shadow below.
   'boss:glarewell': { color: '#ffd76a', px: 'glareLedge' },
-  // Winterproof: a snowflake.
+  // Still Warm: a snowflake.
   'boss:coldmarrow': { color: '#bfe4ff', px: 'snowflake' },
-  // Hammerproof: a cracked anvil.
+  // Slightly Dented: a cracked anvil.
   'boss:hammerdeep': { color: '#c9b8a6', px: 'anvilCracked' },
   // Twice-Burned: the twofold flame.
   'boss:ashvents': { color: '#ff7a8a', px: 'twinFlames' },
   // Slag-Skimmer: Grandmother Slag's crucible, still steaming.
   'boss:crucible': { color: '#ff9b4a', px: 'pot' },
-  // Pressproof: Oskel's press plate broken in two, the halves tipping apart over the floor. Brass, the Pressworks' colour.
-  // Crawproof: Old Vorhulm's Craw split down the middle, its embers spilling out of the gap. Deep ember red, apart from the Crucible's orange.
+  // Unstamped: Oskel's press plate broken in two, the halves tipping apart over the floor. Brass, the Pressworks' colour.
+  // Spat Out: Old Vorhulm's Craw split down the middle, its embers spilling out of the gap. Deep ember red, apart from the Crucible's orange.
   'boss:hoard': { color: '#ff5a2a', px: 'splitShell' },
   // Raid 3, the Smeltery ("get behind him"): his riveted front plate, and an arrow going round it to his back.
   'boss:smeltery': { color: '#ffb35c', px: 'aroundPlate' },
   'boss:pressworks': { color: '#c8c27a', px: 'brokenPlate' },
-  // The Wrackline (Ebbproof): Hessa's drain, a whirlpool over a wave. Seafoam, so it stays clear of the Foundry's blue.
+  // The Wrackline (High and Dry): Hessa's drain, a whirlpool over a wave. Seafoam, so it stays clear of the Foundry's blue.
   'boss:wrackline': { color: '#6fe0b0', px: 'whirlpool' },
   // The Flue: the chimney itself, its fire lit (it had no medal of its own and fell back to the plain one).
   'boss:flue': { color: '#ff8a5c', px: 'chimney' },
@@ -446,7 +446,7 @@ export function isBotAlly(w: { fillBots: number; heroes: readonly unknown[] }, j
   return w.fillBots > 0 && j >= w.heroes.length - w.fillBots;
 }
 
-/** A bot's name as it is shown next to its mark (main.ts names it "Class (bot)"; the mark says the rest). */
+/** A bot's name as it is shown next to its mark (main.ts names it "Brenna (bot)"; the mark says the rest). */
 export function botName(name: string): string {
   return name.replace(/ \(bot\)$/, '');
 }

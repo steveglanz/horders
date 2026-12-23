@@ -1,7 +1,7 @@
 // Batch 16 step 5zzp: the Key sheet's one loot promise, and what a lost lower Key says and offers. Real build, 2D, the
 // hour-10 Key save made strong (worn iLvl 85, own Kiln Key +46), at 430x932 and 320x568, normal and Large text:
 //   sheet  the loot line comes before every other hint and says the piece over worn gear, not "up to iLvl N"
-//   loss   +40 picked and lost: "own Key stays +46", nothing cut; "Try Key +30" fits the row and starts Kiln +30; own Key kept
+//   loss   +40 picked and lost: "Own Key stays +46", nothing cut; "Try Key +30" fits the row and starts Kiln +30; own Key kept
 // Usage: npx vite build && node tools/keywords5zzp.cjs <outDir>   (DIST=folder for another build). Exits 1 on a FAIL.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -65,7 +65,7 @@ const srv = http.createServer((q, r) => {
       };
     });
     await shot('loss');
-    ok(played === 40 && /own Key stays \+46/.test(e.brief) && !/Key -1/.test(e.brief) && !e.cut, `(${tag}) +${played} lost: "${e.brief.replace(/\n/g, ' / ')}"${e.cut ? ' CUT' : ''}`);
+    ok(played === 40 && /Own Key stays \+46/.test(e.brief) && !/Key down/.test(e.brief) && !e.cut, `(${tag}) +${played} lost: "${e.brief.replace(/\n/g, ' / ')}"${e.cut ? ' CUT' : ''}`);
     ok(e.lower === 'Try Key +30' && e.fits && e.h >= 44, `(${tag}) buttons "${e.lower}" / "${e.again}", ${e.h} px${e.fits ? '' : ' DO NOT FIT'}`);
     if (e.lower) {
       await page.locator('#lossflow .lf-lower').tap(); // batch 17 step 4: the loss screen lies over the end screen

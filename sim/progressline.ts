@@ -1,8 +1,8 @@
 /**
  * Batch 8 step 4 (16 Dec 2026): "you can see yourself get stronger past the caps". The batch 7 panel's veteran (hour-10
  * save) found no "you are stronger" moment: win screens listed green items without saying any beat what he wore, and
- * Refire and Key gains hid behind More. Once level 20 and tier 15 are behind a hero (refireOpen, the same moment as the
- * built-up fire), a win's short end screen carries one progress line, picked from what the hero already earned:
+ * Refire and Key gains hid behind More. Once tier 15 is behind a hero (refireOpen; before
+ * batch 17 step 12g level 20 as well), a win's short end screen carries one progress line, picked from what the hero already earned:
  *   1. a new best Key in that place ("Best Key here yet: +17"),
  *   2. the run's loot raises gear score once worn ("Equip: gear 73.4 to 73.9"),
  *   3. embers held now pay for a raise on a worn piece ("Refire ready: Taster's Ring"; "Upgrade ready" below the cap).
@@ -12,9 +12,9 @@
  * No new system. Pure (no DOM), so tests/end-brief.test.ts checks it and tools/pastcaps.ts counts it.
  */
 import { equippedItems, gearScore, gearText, gearUpgrades, wornPreview, type HeroProfile, type RunRewards } from './hero';
-import { canUpgrade, refireOpen } from './forge';
-import { heldFx, keyFxOdds, type KeyFxFind } from './keyfx';
-import { KEY_FX_RANKS, RING_FX, SLOTS, type Item, type Slot } from './content/items';
+import { canUpgrade, pastCaps, refireOpen } from './forge';
+import { cardDone, heldFx, keyFxOdds, steered, type KeyFxFind, type KeyFxSteer } from './keyfx';
+import { KEY_FX_RANKS, RING_FX, RING_FX_IDS, SLOTS, type Item, type Slot } from './content/items';
 import { keyLevelOf, keyPlayed, topKeyWon } from './hero';
 import { SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyIlvl, keyPieceShare, keyTier } from './content/keys';
@@ -97,8 +97,8 @@ export function forgeNextLine(h: Pick<HeroProfile, 'embers'>, r: { item: Item; c
 const forgeKey = (r: { item: Item; cost: number }) => `${r.item.id}:${r.item.ilvl}:${r.cost}`;
 
 /**
- * The progress line for a won delve past the caps (or, batch 9 fix 2a, a lost Key: only lines 4-5), or undefined (any
- * other loss, a hero still below the caps, or nothing earned). Call after applyRun, before the player spends: the hero's embers then include this run's pay. Pure: it reads
+ * The progress line for a won delve once Refire is open (tier 15 beaten; batch 17 step 12g, was level 20 as well) (or, batch 9 fix 2a, a lost Key: only lines 4-5), or undefined (any
+ * other loss, a hero still below tier 15's win, or nothing earned). Call after applyRun, before the player spends: the hero's embers then include this run's pay. Pure: it reads
  * `hero.pastSeen` but doesn't write it (noteProgress does).
  *   1. a new best Key in that place,
  *   2. gear score up since the last past-caps win showed it (a Refire or an Upgrade in between): "Gear score A to B",
@@ -159,7 +159,7 @@ export function keyLootTop(h: Pick<HeroProfile, 'level' | 'maxTier'>, keyLevel: 
  * piece the hero wears (batch L step L7b, rollLoot keyPiece), so the Key sheet's "Loot here: up to iLvl N" must say so.
  */
 export function keyUpgradePiece(h: Pick<HeroProfile, 'level' | 'maxTier'>): boolean {
-  return KEYS.lootOver >= 0 && refireOpen(h);
+  return KEYS.lootOver >= 0 && pastCaps(h);
 }
 
 /**
@@ -178,15 +178,22 @@ export function keyLootLine(h: HeroProfile, place: DungeonId, level: number): st
 }
 
 /**
- * Batch 16 step 5zzp: the Key sheet's line about effects: how often a win brings one, and the ones held. '' when no win
- * here can bring one and none is held.
+ * Batch 16 steps 5zzp and 5zzzzl: the Key sheet's line about effects: how often a win works on one, the ones held and
+ * the ones under way. '' when no win here can and none is held.
  */
 export function keyFxSheetLine(h: HeroProfile, place: DungeonId, level: number): string {
   const odds = keyFxOdds(h, place, level);
-  const held = heldFx(h).map((f) => `${RING_FX[f.id].name} ${f.rank}/${KEY_FX_RANKS}`).join(', ');
-  const chance = !odds ? '' : odds === 20 ? '1 win in 5' : `About ${odds} in 100 wins`;
-  const find = chance ? `${chance} also adds an effect to a worn piece${held ? ', or raises one' : ''}.` : '';
-  return [find, held ? `You have: ${held}.` : ''].filter(Boolean).join(' ');
+  const ranks = new Map(heldFx(h).map((f) => [f.id, f.rank]));
+  const held = RING_FX_IDS.filter((id) => ranks.has(id) || (odds && h.fxWork?.[id]))
+    .map((id) => `${RING_FX[id].name} ${ranks.get(id) ?? 0}/${KEY_FX_RANKS}${odds && h.fxWork?.[id] ? ` (${h.fxWork[id]} of ${KEYS.fxWins} wins)` : ''}`).join(', ');
+  const find = odds ? `${odds >= 100 ? 'Every win' : `About ${odds} in 100 wins`}: pick an effect to work on. ${KEYS.fxWins} wins add it or raise it.` : '';
+  return [find, held ? `Yours: ${held}.` : ''].filter(Boolean).join(' ');
+}
+
+/** The end screen's short line for the effect a won Key went to: found or raised, else how far along it is. */
+export function steerLine(st: KeyFxSteer): string {
+  const c = steered(st);
+  return cardDone(c) ? keyFxFindLine(c) : `${RING_FX[c.id].name}: ${c.had + 1} of ${KEYS.fxWins} to rank ${c.rank}`;
 }
 
 /** The end screen's short line: "New: First Score on your helm", then "First Score 2/3 on your helm". */

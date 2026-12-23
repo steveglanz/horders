@@ -19,9 +19,10 @@
 import './winflow.css';
 import type { World } from '../sim/world';
 import { asWorn } from '../sim/forge';
-import { keyFxFindLine } from '../sim/progressline';
+import { cardDone, type KeyFxCard, type KeyFxSteer } from '../sim/keyfx';
+import { KEYS } from '../sim/content/keys';
 import { addMoves, copyWords, gearUpgrades, effectLed, statUpgrades, rollWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
-import { ITEM_LINES, keyFxLine, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
+import { fxShort, ITEM_LINES, keyFxValue, RARITY, RING_FX, TREASURES, type Item, type Rarity, type RingFxId, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
 
@@ -288,8 +289,8 @@ export interface ChestPick {
   line?: string;
   /** What it does for you: "Your ring goes up: iLvl 4 to 5", "Better than your worn helm: iLvl 12 to 15". */
   up?: string;
-  /** Batch 16 step 5zzp: the effect a won Key put on a worn piece, and what it does. */
-  effect?: string;
+  /** Batch 16 step 5zzzzl: the effects a won Key offers to work on. */
+  steer?: KeyFxSteer;
   /** How many pieces the Wear button puts on (main.ts presses the end screen's own Equip upgrade button). */
   wear?: number;
   /** Batch 16 step 5zzn: the slot the Wear button names when its one piece isn't the one shown ("Wear the helm"). */
@@ -423,7 +424,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const by = h && h.by !== shown ? all.find((i) => i.id === h.by)?.name : undefined;
     const otherLine = other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : '';
     return {
-      ...p, ...(rewards?.keyFx ? { effect: `${keyFxFindLine(rewards.keyFx)}. ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}` } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
+      ...p, ...(rewards?.keySteer ? { steer: rewards.keySteer } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
       chestHeld: held?.name, longRoll: longRoll || undefined,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: [alsoUp.length ? `Also up: ${alsoUp.join('; ')}` : '', otherLine].filter(Boolean).join('. ') || undefined,
@@ -514,6 +515,8 @@ export interface WinFlowInput {
   still?: boolean;
   /** The chest's look (default wooden, every win's chest until the loot design's chest steps land). */
   look?: ChestLook;
+  /** Batch 16 step 5zzzzl: an effect's card was tapped (main.ts moves the won Key's step there and saves). */
+  onSteer?: (id: RingFxId) => void;
   /** The chest burst open (main.ts plays the loot sounds the end screen's deal-in used to). */
   onOpen?: (p: ChestPick) => void;
 }
@@ -562,7 +565,7 @@ class WinFlow {
         <div class="wf-loot" hidden>
           <p class="wf-hint wf-taphint">Tap the chest to open it</p>
           <div class="wf-item" aria-live="polite">
-            <p class="wf-kind"></p><p class="wf-name"></p><p class="wf-line"></p><p class="wf-up"></p><p class="wf-fx"></p><p class="wf-hp"></p><p class="wf-also"></p>
+            <p class="wf-kind"></p><p class="wf-name"></p><p class="wf-line"></p><p class="wf-up"></p><p class="wf-hp"></p><p class="wf-also"></p><div class="wf-steer" role="group" aria-labelledby="wfSteer" hidden></div>
             <button type="button" class="wf-wear" data-sfx="equip" hidden></button>
             <p class="wf-moreitems"></p>
           </div>
@@ -598,6 +601,8 @@ class WinFlow {
       if (t.closest('.wf-back')) return this.press('#menuBtn');
       if (t.closest('.wf-more')) return this.close(true);
       if (t.closest('.wf-wear')) return this.wear();
+      const fx = t.closest<HTMLElement>('[data-fx]')?.dataset.fx as RingFxId | undefined;
+      if (fx) return this.steer(fx);
       if (this.phase === 'splash') return this.toChest();
       if (this.phase === 'chest' || this.phase === 'open') return this.open();
     });
@@ -707,6 +712,30 @@ class WinFlow {
     b?.click();
   }
 
+  /** Batch 16 step 5zzzzl: a tap on an effect's card sends this win there; the win is on the marked one until then. */
+  private steer(id: RingFxId): void {
+    if (id === this.pick?.steer?.picked) return;
+    this.input?.onSteer?.(id);
+    this.steerCards();
+    this.q(`[data-fx="${id}"]`).focus({ preventScroll: true });
+  }
+
+  /** The effects' cards: what each does now and next, and how many of its wins are in, this one lit. */
+  private steerCards(): void {
+    const box = this.q('.wf-steer'), st = this.pick?.steer;
+    box.hidden = !st;
+    if (!st) { box.innerHTML = ''; return; }
+    const card = (c: KeyFxCard) => {
+      const on = c.id === st.picked, { what, num } = fxShort(c.id, c.now, keyFxValue(c));
+      const pips = Array.from({ length: KEYS.fxWins }, (_, k) => `<i class="${k < c.had ? 'in' : k === c.had ? 'now' : ''}"></i>`).join('');
+      const goal = cardDone(c) ? `Rank ${c.rank} now` : `${c.had + 1} of ${KEYS.fxWins} wins`;
+      return `<button type="button" data-fx="${c.id}" data-sfx="select" aria-pressed="${on}"><b>${on ? '<span aria-hidden="true">✓ </span>' : ''}${RING_FX[c.id].name}</b>`
+        + `<span class="sw">${what}: <span class="sn">${num}</span></span><span class="sp" role="img" aria-label="${goal}">${pips}</span>`
+        + `<span class="sg" aria-hidden="true">${goal}</span></button>`;
+    };
+    box.innerHTML = `<p id="wfSteer">${st.cards.length > 1 ? 'Pick an effect to work on' : 'The last effect to work on'}</p><div class="sr">${st.cards.map(card).join('')}</div>`;
+  }
+
   private wear(): void {
     const eq = document.querySelector<HTMLButtonElement>('#rewards .eqUp');
     eq?.click();
@@ -726,6 +755,19 @@ class WinFlow {
    * the ways on already laid out (hidden), so the chest doesn't jump when it opens.
    */
   private fit(): void {
+    this.root.classList.remove('tight', 'tighter');
+    this.size(1);
+    // Batch 16 step 5zzzzl: a won Key's cards can fill a small phone: then small lines go, and the art shrinks further.
+    const over = () => this.root.scrollHeight > this.root.clientHeight + 1;
+    if (!this.pick?.steer || !over()) return;
+    this.root.classList.add('tight');
+    this.size(1);
+    if (!over()) return;
+    this.root.classList.add('tighter');
+    this.size(0.6);
+  }
+
+  private size(least: number): void {
     const W = innerWidth, H = innerHeight;
     const landscape = W > H && H <= 500;
     const share = H <= W ? 0.62 : H < 700 ? 0.37 : 0.5;
@@ -740,7 +782,7 @@ class WinFlow {
       const room = this.root.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - stage - need - 2;
       k = Math.min(k, room / ART_H);
     }
-    k = Math.max(1, k);
+    k = Math.max(least, k);
     this.cv.style.width = `${Math.floor(ART_W * k)}px`;
     this.cv.style.height = `${Math.floor(ART_H * k)}px`;
     this.root.style.setProperty('--px', `${k}px`);
@@ -774,19 +816,19 @@ class WinFlow {
     this.q('.wf-line').textContent = p.line ?? '';
     this.q('.wf-line').hidden = !p.line;
     this.q('.wf-up').textContent = p.up ?? '';
-    this.q('.wf-fx').textContent = p.effect ?? '';
+    this.steerCards();
     this.q('.wf-hp').textContent = p.hp ?? '';
     this.q('.wf-also').textContent = p.also ?? '';
     // A short phone drops the piece's flavour line to make room for these (winflow.css).
-    this.root.classList.toggle('full', !!(p.hp || p.also || p.effect || p.chestHeld));
+    this.root.classList.toggle('full', !!(p.hp || p.also || p.steer || p.chestHeld));
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.
-    this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect || p.chestHeld) && !!p.wear);
+    this.root.classList.toggle('packed', !!(p.hp || p.also || p.steer || p.chestHeld) && !!p.wear);
     // A roll that names what it lowers and what it raises needs the numbers' or the flavour line's room on a short or landscape phone.
     this.root.classList.toggle('long-roll', !!p.longRoll);
     // Batch 16 step 5zzzzj: one piece's fall in health under another, with a third named too, is two lines more.
     this.root.classList.toggle('hp-other', !!(p.hp && p.also));
-    // Batch 16 step 5zzp: a Key's effect is the news; the run's numbers wait under More on any short or landscape phone.
-    this.root.classList.toggle('found-fx', !!p.effect);
+    // Batch 16 step 5zzp: a Key's effects are the news; the run's numbers wait under More on any short or landscape phone.
+    this.root.classList.toggle('found-fx', !!p.steer);
     this.root.classList.toggle('new-treasure', !!p.newTreasure);
     const wear = this.q<HTMLButtonElement>('.wf-wear');
     wear.hidden = !p.wear;

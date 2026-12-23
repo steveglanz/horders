@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLUEPRINT_WORD, KILN_FRAME_LINE, treasureRankHow } from '../sim/content/words5e';
+import { BLUEPRINT_WORD, treasureRankHow } from '../sim/content/words5e';
 import { TREASURE_MAX_RANK } from '../sim/content/items';
 import { gritShort } from '../client/endbrief';
 import { keyChaseLine, PROGRESS_LINE_MAX } from '../sim/progressline';
@@ -17,8 +17,7 @@ describe('batch 16 step 5e: words, one more pass', () => {
     expect(keyChaseLine({ key: KEYS.maxLevel, odds: 100 })).toBe(`Win at Key +${KEYS.maxLevel} here: better gear`);
     expect(keyChaseLine({ key: KEYS.maxLevel, odds: 99 }).length).toBeLessThanOrEqual(PROGRESS_LINE_MAX);
   });
-  it('the Blueprint and bellows lines name what the player sees', () => {
+  it('the Blueprint line names what the player sees', () => {
     expect(BLUEPRINT_WORD.startsWith('Blueprint:')).toBe(true);
-    expect(KILN_FRAME_LINE).toMatch(/gold-marked bellows/);
   });
 });

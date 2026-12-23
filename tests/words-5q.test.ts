@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { jobLine, quenchTag } from '../sim/content/help';
-import { BOSS_VERSION, bossTrickTitle } from '../sim/content/dungeon';
 import { OPENING_LINES } from '../sim/content/firstdelve';
 import { goalTip } from '../sim/content/chiptips';
 
@@ -12,10 +11,6 @@ describe('batch 16 step 5q words', () => {
   });
   it('the caster frame line names the verb, not a bar that may not be up', () => {
     expect(jobLine('Caster')).toBe('Casts: Quench it mid-cast');
-  });
-  it('a version boss\'s short title reads like "Foe trick: Warded", and fits beside its tip', () => {
-    expect(bossTrickTitle(BOSS_VERSION.nhevra.v.ice)).toBe('Trick: Cracking');
-    for (const b of Object.values(BOSS_VERSION)) for (const v of Object.values(b.v)) expect(bossTrickTitle(v).length).toBeLessThanOrEqual(`${v.name} version`.length);
   });
   it('Heat is named as fuel in the opening, and the goal line counts rooms to the boss with a tip', () => {
     expect(OPENING_LINES.cast('Heat')).toMatch(/fuel/);

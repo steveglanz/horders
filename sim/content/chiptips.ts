@@ -22,7 +22,7 @@ export const CHIP_TIPS = {
   /** An ability that has its cost and is off cooldown. */
   ready: (name: string, resource: string) => `${name} is ready: you have the ${resource} for it and it is off cooldown.`,
   /** Pressworks: Pressed (was the chip's title). */
-  pressed: 'Pressed: you took the last Downstroke. Stay out of the next one.',
+  pressed: 'Pressed: you took the last Downstroke.',
   /** A soak circle (Kiln Brand, vents, Tithe, a TOGETHER ring): hurts when it lands without enough heroes inside. */
   soak: 'Gold circles hit hard when they land without enough heroes inside. Standing in one is safe.',
   /** The Hoard's Craw. */
@@ -30,9 +30,9 @@ export const CHIP_TIPS = {
   ember: 'Set every ember in the gold ring. In a fight, stand on one for a second to take it. Holding one you walk slower, with no basic attack; skills and Roll still work.',
   /** Hold the hearth (HEARTH_JOB): what the clock counts, and what stops it. */
   hearth: 'The room clears when the count ends. It runs by itself while the hearth burns. Foes that reach the fire put it out; stand by it to light it again.',
-  swallowed: 'A swallowed hero can\'t act. The others free them by breaking the Craw.',
+  swallowed: 'A swallowed hero can\'t act until they are freed.',
   /** The Flue's Decree. */
-  decree: 'A Decree burns you and anyone near you. Walk into an ally to pass it on.',
+  decree: 'A Decree burns you and anyone near you until its count ends.',
   spent: 'You just passed a Decree, so you can\'t take another for a few seconds.',
   /** TOGETHER spread marks. */
   spread: 'Your mark bursts on anyone near you when it ends, and feeds the boss\'s adds.',
@@ -46,9 +46,9 @@ export const CHIP_TIPS = {
   more: 'More effects on you now:',
   /** Foe frame states. */
   warded: 'Warded: a shield takes your hits before its health does. The shield shows at the end of its health bar.',
-  mirrored: 'Mirror Ward: part of every hit you land on it comes back and hurts you. Step away until it ends, or Quench the next one.',
+  mirrored: 'Mirror Ward: part of every hit you land on it comes back and hurts you.',
   /** Dowager Bellows' stacks (World.temper, FOUNDRY.temperCut): "Armor ×3" on her frame. */
-  armor: 'Her armor: each stack makes your hits 15% weaker. Lead her over a steam vent to boil it all off, and the steam heals you.',
+  armor: 'Her armor: each stack makes your hits 15% weaker.',
   /** A draft card's "New" mark (a Blueprint before the word is taught, hero.blueprintMark); "Blueprint" uses BLUEPRINT_WORD. */
   newCard: 'New: a card you found in a delve. It can come up in every delve now.',
   /** The Halls goal line (guardLine). */

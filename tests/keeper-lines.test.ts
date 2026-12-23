@@ -50,9 +50,9 @@ describe('the Hearthkeeper\'s lines', () => {
   it('a door line is dropped once that place has been delved (first hour, 14 Dec)', () => {
     const h = hero({ runs: 3, wins: 3, maxTier: 3, seen: ['foundry:boss:maelra'] as HeroProfile['seen'] });
     expect(keeperLine(h, new Set())!.id).toBe('openGlarewell');
-    // The Hammerdeep's door waits for its place on the Delve sheet (showTier 7), not its unlock tier 4.
-    expect(KEEPER_LINES.find((l) => l.id === 'openHammerdeep')!.when(hero({ maxTier: 6 }))).toBe(false);
-    expect(KEEPER_LINES.find((l) => l.id === 'openHammerdeep')!.when(hero({ maxTier: 7 }))).toBe(true);
+    // The Hammerdeep's door opens and shows at tier 4 (Steve 23 Dec 2026).
+    expect(KEEPER_LINES.find((l) => l.id === 'openHammerdeep')!.when(hero({ maxTier: 3 }))).toBe(false);
+    expect(KEEPER_LINES.find((l) => l.id === 'openHammerdeep')!.when(hero({ maxTier: 4 }))).toBe(true);
   });
 
   it('three losses in a row get their own line; a win clears the loss lines', () => {

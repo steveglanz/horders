@@ -1075,7 +1075,7 @@ Checks: the gate passes for the five solo places and the Hammerdeep; tiers 11-14
 
 ## 39. Step 5zzzzl (23 Dec 2026): something to decide on a won Key, options for Steve
 
-Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied for them. Steve's 22 Dec pick, "Effects to collect" (sections 23 and 29), gave today's prize: every won own Key lifts one worn piece 1 iLvl, and 1 in 5 also adds or raises one of four named effects, at random. **Nothing below is built; it waits on Steve's pick.**
+Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied for them. Steve's 22 Dec pick, "Effects to collect" (sections 23 and 29), gave today's prize: every won own Key lifts one worn piece 1 iLvl, and 1 in 5 also adds or raises one of four named effects, at random. **Steve picked option 1 (23 Dec 15:30Z); it is built, see the end of this section.**
 
 **What one item level is worth** on the panel's save (`hero-key-3fx.json`, worn iLvl 53-54): 0.30% to 0.52% damage by slot, and 0 to 3 health. So a choice between two pieces decides very little.
 
@@ -1103,6 +1103,17 @@ Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied f
 **If option 1 is picked:** leaving without picking should take the marked card, so the screen never traps anyone. In the mock at 320x568 its cards push the last row 13 px off the screen, so the chest art has to shrink there. A lower picked Key should fill a step less often, as its prizes do now (`keyPieceShare`).
 
 Files: project files horders/design/batch16-step5zzzzl/ (`key-prize-options.png`, `mock-320.png`, `mock.cjs`, `climb.ts`).
+
+### Built (23 Dec 2026)
+
+- **Every won own Key past the caps offers two effects** (`offerKeyFx`, sim/keyfx.ts), drawn from those that can still go up. The win goes to one of them; 5 wins (`KEYS.fxWins`) add it or raise it a rank. It replaces `fxShare`, the 1 in 5 at random. With one effect left, one card shows.
+- **The card nearest its rank is marked and has the win already**, so leaving without a tap, or the app closing, loses nothing. A tap on the other card moves the win there, also when it had just finished a rank, until you leave the screen. Bots take the marked one.
+- A lower picked Key offers less often (`keyPieceShare`). Wins under way are kept per class (`fxWork`) and stay when you work on another effect.
+- **Words:** cards on the chest screen (name, what it does now and next, five pips), the end screen's short line ("First Score: 4 of 5 to rank 2"), its More line, and the Key sheet ("Every win: pick an effect to work on. 5 wins add it or raise it.", then where each stands).
+- **On short and landscape phones** the cards take the room of the piece's kind and flavour line, the other piece that went up and the rest of the chest; those wait under More. On every phone the run's time, kills and damage do too.
+- Design calls open to Steve's veto: the marked card, two cards rather than all four, and the words.
+
+Checks: `tools/keyfxcheck.cjs` (eight phone and text sizes: cards on screen and uncut, a tap moves the win and is saved), tests/key-effects-5zzp.test.ts. The pace is the old one (60 wins for all four at rank 3), so Key foes were left alone; no 20-hour run was made after the build.
 
 ## 40. Step 5zzzz (23 Dec 2026): a Key's boss lasts longer than its rooms
 
@@ -1183,3 +1194,85 @@ A level 13 save plays exactly as before (6 of 6).
 - A casual player, and a fresh two-hour run.
 
 Checks: the gate passes for the five solo places, baseline unchanged. Files: project files horders/design/batch17-step12f/.
+
+## 42. A lost Key past hour 13 (batch 17 step 12c, 23 Dec 2026)
+
+**The call (design, Steve may veto): nothing changes, and one stretch now and then after hour 13 is allowed.** Counted on main f59facc, which has the longer Key bosses (section 40) and the effects a won Key lets you steer (section 39). Average bot, Emberwright, 20 hours each:
+
+| | Bar | Seed 7 | Seed 8 | Seed 1007 |
+|---|---|---|---|---|
+| Three delves with nothing visibly better, after hour 13 | 0 | **0** | **0** | 1 (hour 18.6) |
+| The same, before hour 13 | 0 | 0 | **3** (hours 4.7 to 5.3) | 1 (hour 12.3) |
+| Key wins, hours 14-20 | 55-75% | 47 of 68, 69% | 46 of 62, 74% | 51 of 73, 70% |
+| A first in every hour | hours 1-10 | none in hour 16 | **none in hour 9** | **none in hour 10** |
+| Top Key won | | +57 | +66 | +57 |
+
+Key wins are 144 of 203 together, 71%. The row's bar (none late on seeds 7 and 8, Key wins in the band) is met. Section 40's runs, one build earlier, had one late stretch on seed 7 and one on seed 8, so this is few, not never: 3 in six runs.
+
+**Why one is allowed.**
+- **A lost Key is not empty.** All 62 lost Keys after hour 13 said how near the next Forge raise is or that it is ready ("Amulet iLvl 90: 769 of 1100 embers"), and 42 of the 62 had something better by the time the next delve began. The stretch at hour 18.6 ended 19 embers short of a raise, and the next delve gave one.
+- **Paying more for a loss is the wrong fix.** A lost Key pays half a win's Key embers however soon you fall: falls at 0:17 and 0:27 in section 40's seed 7 run paid 213 embers each, a 40 s plain win 250 to 300. At a full share, running in to die would be the fastest pay in the game.
+
+**Watch:** on a short phone the Forge line is the kind that gives way when a loss has more to say (`KEEP_LINES`, client/lossflow.ts). Not looked at on a screen here.
+
+**Found: the Forge is shut between the first tier 15 win and level 20 (row 12g).** That is what seed 8's three stretches are, not lost Keys. Its hero won tier 15 at 1.5 hours and reached level 20 at 5.3. All six worn pieces sat at the Forge cap and Refire waits for level 20 (`refireOpen`), so embers piled up with nothing to buy: 1,663 held at the end, seed 1007's hero held up to 772, seed 7's 248. Of the delves in that window 28 of 79 showed nothing better on seed 8, 15 of 77 on 1007, 10 of 60 on 7. Section 37's seed 8 has its two hour-5 stretches at the same point.
+
+**Found: an hour without a first inside the first ten (row 12h)**, on two seeds of three. After hour 8 the firsts are almost only a new best Key or Boss Rush time, so an hour of holding a Key level has none.
+
+**Not measured:** other classes, a casual player, and #1657 (fewer words on the loss screen), which merged after the build; the Forge line is still chosen there.
+
+Files: project files horders/design/batch17-step12c/ (logs, reports, hour-20 heroes, four saves from the shut window; `ledger.py` lists every stretch with its embers).
+
+## 43. Refire from the first tier 15 win (batch 17 step 12g, 23 Dec 2026)
+
+**The call (design, Steve may veto): Refire opens with the first tier 15 win, at any level.** It waited for level 20 as well, 3 to 4 hours later, while every worn piece sat at the Forge cap. Nothing else moves with it. These still wait for level 20 (`pastCaps`, sim/forge.ts):
+
+- **The sure Key piece and the Key effects.** Levels, new Treasures and Blueprints still come in those hours, so they keep something for later.
+- **A plain win's Forge pay.** Embers were what there was too much of.
+
+Prices are unchanged (`REFIRE.step`). A level lifts the Forge cap by one, so each level makes the next Refire cheaper again: about 115 embers for a Mythic just over the cap at level 12, about what a delve there pays. The win screen's Forge line and the Forge plate's "Refire ready" now show from the same win.
+
+Same three runs as section 42, before and after (average bot, Emberwright, 20 hours, before = main f59facc):
+
+| | Bar | Seed 7 | Seed 8 | Seed 1007 |
+|---|---|---|---|---|
+| Three delves with nothing better, hours 2-6 | 0 | 0 -> **0** | 3 -> **0** | 0 -> **0** |
+| Most embers held, hours 1.4-5.5 | | 248 -> 136 | 1,663 -> 119 | 772 -> 208 |
+| Delves with nothing better, same hours | | 12 of 88 -> 3 of 84 | 28 of 82 -> 7 of 86 | 18 of 91 -> 8 of 92 |
+| Key wins, hours 14-20 | 55-75% together | 69% -> 60 of 79, 76% | 74% -> 50 of 68, 74% | 70% -> 63 of 85, 74% |
+| A first in every hour to 10 | all | yes -> yes | none in hour 9 -> **yes** | none in hour 10 -> **yes** |
+| Three delves with nothing better, after hour 6 | few | 0 -> 0 | 0 -> **3** (hours 13.6, 14.1, 19.4) | 2 -> 0 |
+| Top Key won | | +57 -> +84 | +66 -> +59 | +57 -> +91 |
+
+**Met:** the row's bar, and row 12h's (a first in every hour to 10) on the same runs.
+
+**Watch:**
+- **Late Keys are at the top of the band:** 173 of 232 together, 74.6% (was 71%, 144 of 203). That is within the spread between runs, but the next thing that adds power past the caps needs Key foes re-checked.
+- **Two of the three heroes climbed further.** Not shown to be this change: seed 8 climbed less, older runs of the same length ended anywhere from +49 to +99, and at level 20 a hero who had saved the embers could spend them all at once.
+- **Seed 8 has three late stretches**, more than section 42's "now and then". Its Refires cost about 700 embers while a plain win pays about 240 and a lost Key about 190. Row 12i.
+
+**Not measured:** other classes, a casual player.
+
+Files: project files horders/design/batch17-step12g/ (logs, reports, hour-20 heroes; `window.py` compares the two sets of runs).
+
+## 44. Late stretches on a slow climber (batch 17 step 12i, 23 Dec 2026)
+
+**The call (design, Steve may veto): inside section 42's call, so no game number changes.** Counted from the saved logs of sections 42 and 43; no new runs were played.
+
+**One of seed 8's three was a counting error.** Delve 297 won a Key and its end screen said "Your Dowager's Shawl: iLvl 68 to 69", a worn piece raised. `tools/firsthour.cjs` only counted a new piece put on, a new Treasure rank, an effect or a Forge raise. It counts a raised worn Treasure from now on. Recounted, stretches after hour 13:
+
+| | Seed 7 | Seed 8 | Seed 1007 |
+|---|---|---|---|
+| Section 42's runs | 0 | 0 | 1 |
+| Section 43's runs | 0 | 3 -> **2** (hours 13.6 and 19.4) | 0 |
+
+**Why two on one run is allowed.**
+- **The rate is the one already allowed.** Section 43 changed nothing for a hero past level 20, so the six runs play by the same late rules: 3 stretches in six runs. Section 42 allowed one now and then on 3 in six (its own three runs and section 40's).
+- **Both were near misses.** They ended 81 and 76 embers short of a raise, the screens on the way said how near it was ("Weapon iLvl 67: 537 of 618 embers"), and the next delve gave one. One of the two counts a Boss Rush, which pays 12 embers and is played for its time.
+- **A fix costs more than it mends.** Cheaper Refires or more embers are more power, and late Key wins are at 74.6% of a 55-75% band.
+
+**Not met by the letter:** the row asked for at most one stretch on each seed, and seed 8 has two. Three runs a set are too few to tell 0 from 2.
+
+**Look again if** a later 20-hour set has more than one late stretch a run on average, or any late stretch of four delves or more.
+
+**Not measured:** other classes, a casual player. Stretch counts in the sections before this one used the old count, so a few may be one too high. The recounts of sections 35, 37 and 42 came out the same.

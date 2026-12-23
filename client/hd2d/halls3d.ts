@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { roomGap, type HallsMap } from '../../sim/halls';
 import { LANDMARK, SOLID, VENT_FADE, ventFade, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
 import { withEmberCracks } from './kilncracks';
+import { seeThrough } from './seethrough';
 import { SIM } from './simconsts';
 import { GATE_H, buildBossDoor, gateParts } from './bossdoor';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
@@ -193,6 +194,9 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // carries the colour; each room's wall colour only tints it a little (kilnTint).
   if (o.kiln) { worldMapped(wallMat, nearestTex(kilnBrickCanvas()), BRICK_REPEAT); worldMapped(capMat, nearestTex(kilnCopingCanvas()), BRICK_REPEAT); capMat.color.set('#dcd2c8'); }
   if (look) { worldMapped(wallMat, nearestTex(look.wall()), BRICK_REPEAT); worldMapped(capMat, nearestTex(look.cap()), BRICK_REPEAT); capMat.color.set('#d8d8d8'); }
+  // Batch 16 step 5zzzzs (veteran, 5zzzzm panel: a side wall of the Kiln's hard room over your hero and the mark they
+  // stand in): the walls open the same window as the rest of the scenery (seethrough.ts), at no extra draw.
+  seeThrough(wallMat); seeThrough(capMat);
   /** Kiln walls: a theme's wall colour, brought to full brightness and mostly white, tints the clay brick texture. */
   const WHITE = new THREE.Color(1, 1, 1);
   const kilnTint = (c: THREE.Color) => { const m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(1 / m).lerp(WHITE, 0.7).multiplyScalar(0.92); };
