@@ -11,6 +11,7 @@
 //   (KINDS=hub,map,boss,ward  TEXT=normal for normal text)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
+const { runStarted } = require('./runlib.cjs');
 const out = path.resolve(process.argv[2] || '/tmp/largetext5zd');
 fs.mkdirSync(out, { recursive: true });
 const hero = fs.readFileSync(path.resolve('tools/heroes/hero-t4.json'), 'utf8');
@@ -40,7 +41,7 @@ const SAY = 'The Wrackline is open. What floats ends up there. Try not to.';
     return { ctx, page, errs };
   };
   const startRun = (page, tier = 3) => page.evaluate((tier) => { const hb = window.__ember.hub(); hb.dungeon = 'coldmarrow'; hb.tier = tier; hb.render(); document.getElementById('startBtn').click(); }, tier)
-    .then(() => page.waitForFunction(() => window.__ember.scene()?.world?.tick > 20, null, { timeout: 30000 }));
+    .then(() => runStarted(page, { timeout: 30000 }));
 
   // hero-t4 (the tester's file: five plates) and the hour-10 file (six plates, "Notice Board" with its "pick" tag).
   if (KINDS.includes('hub')) for (const file of ['hero-t4', 'hero-h10-keys']) for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 667 }]) {
