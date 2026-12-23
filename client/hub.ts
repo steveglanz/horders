@@ -47,7 +47,7 @@ import { forgeReady, keyFxSheetLine, keyLootLine, keyLossHeld } from '../sim/pro
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, HOME_TAP_LINES, litKey, SKY_CROP, townScale, townState, type TownState } from './town';
-import { setTip, toggleTip } from './tips';
+import { hideTip, setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
 import { FIRST_SIGHT, HELP } from '../sim/content/help';
@@ -1123,7 +1123,13 @@ export class Hub {
   /** The Key sheet: the Key slider and its −/+ (batch 16 step 5zzb), and Use the key, which the slider redraws. */
   private bindKey(root: HTMLElement): void {
     const h = this.hero();
-    const use = () => root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
+    const use = () => {
+      root.querySelector<HTMLButtonElement>('[data-key]')?.addEventListener('click', () => { $('sheet').hidden = true; this.onKey(); });
+      const omens = root.querySelector<HTMLButtonElement>('[data-key-omens]');
+      if (!omens) return;
+      setTip(omens, () => this.keyOmenTip());
+      omens.addEventListener('click', () => toggleTip(omens));
+    };
     const slider = root.querySelector<HTMLInputElement>('[data-key-pick]');
     const info = root.querySelector<HTMLElement>('[data-key-info]');
     if (!slider || !info) return use();
@@ -1139,7 +1145,7 @@ export class Hub {
     info.style.minHeight = `${Math.max(...[own, own - 1, Math.ceil(own / 2), 1].map((k) => { info.innerHTML = this.keyInfo(k); return info.offsetHeight; }))}px`;
     info.innerHTML = now;
     use();
-    const pick = () => { pickKey(h, this.dungeon, Number(slider.value)); info.innerHTML = this.keyInfo(); use(); show(); };
+    const pick = () => { pickKey(h, this.dungeon, Number(slider.value)); hideTip(); info.innerHTML = this.keyInfo(); use(); show(); };
     // On a wide screen this box sits in the hub, which render() redraws: put the keyboard back where it was.
     const keep = () => {
       const at = document.activeElement as HTMLElement | null;
@@ -1311,6 +1317,18 @@ export class Hub {
       + `<div data-key-info>${this.keyInfo()}</div>${this.keyBoardHtml()}</div>`;
   }
 
+  /** The Omens the picked Key's run carries: the week's tier Omens, the Key's extras and the world boss's. */
+  private keyOmenMakeup(level: number): ReturnType<typeof omenMakeup> {
+    const tier = keyTier(this.hero().maxTier);
+    return omenMakeup(tier, keyOmens(tier, weekOf(Date.now()), level), this.bossOmen(tier));
+  }
+
+  /** A tap on the Key sheet's Omens: each one's icon, name and what to do about it, as the pause menu lists them. */
+  private keyOmenTip(): string {
+    return this.keyOmenMakeup(keyPlayed(this.hero(), this.dungeon)).all
+      .map((id) => `<div class="tip-omen">${omenTile(id, 24)}<span><b>${OMENS[id].name}</b><i>${OMENS[id].tip}</i></span></div>`).join('');
+  }
+
   /** The Key sheet's part that follows the picked Key: the run it opens, what it adds, pays and does to the Key. */
   private keyInfo(level = keyPlayed(this.hero(), this.dungeon)): string {
     const h = this.hero();
@@ -1318,8 +1336,9 @@ export class Hub {
     const lower = level < own;
     const tier = keyTier(h.maxTier);
     // Batch 14 fix 7e: the Omens the Key run carries, the world boss's too (as the run's chips count them), and where they come from.
-    const mk = omenMakeup(tier, keyOmens(tier, weekOf(Date.now()), level), this.bossOmen(tier));
+    const mk = this.keyOmenMakeup(level);
     const om = mk.all;
+    const omWord = `${om.length} ${om.length === 1 ? 'Omen' : 'Omens'}`;
     const from = keyOmenWords(tier, level, mk);
     const best = h.keyBest?.[this.dungeon];
     const sc = keyScale(level);
@@ -1330,7 +1349,8 @@ export class Hub {
     // A key badge with its level, the run it opens, what each level adds, and how the key moves.
     return `<div class="key-head"><div class="key-badge" aria-hidden="true"><span class="kg">⚿</span><b>+${level}</b></div>`
       + `<div class="key-run"><div class="ttl">${DUNGEONS[this.dungeon].name} +${level}</div>`
-      + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div>${from ? `<div class="key-from">${from}</div>` : ''}</div></div>`
+      // Batch 16 step 5zzzl: the icons are one button that names them (keyOmenTip). The line under it says the tier when there is one.
+      + `<div class="key-sub">${from ? '' : `Tier ${tier}`}<button type="button" class="key-omens" data-key-omens aria-label="${omWord}: ${om.map((o) => OMENS[o].name).join(', ')}"><b>${omWord} ›</b>${om.map((o) => omenTile(o, 18)).join('')}</button></div>${from ? `<div class="key-from">${from}</div>` : ''}</div></div>`
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par}</b></span></div>`
       // Batch 16 step 5zzp: the loot promise comes first, against what you wear (keyLootLine).
       + `<div class="hint key-loot"><b>${keyLootLine(h, this.dungeon, level)}</b></div>`

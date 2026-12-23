@@ -632,7 +632,7 @@
   body.text-large #tName { white-space: nowrap; }
   /* Not on landscape phones: there the frame rides in the top row, and 500px covered your health and the clock. */
   @media (min-width: 700px) and (min-height: 521px) { body.text-large #target { width: min(80vw, 500px); } }
-  body.text-large :is(.hint, .kv, .note, .wq-txt, .key-sub, .key-from, .key-stats span, .key-ladder, .bounty .tw, .prep-chip, [data-tip]::after) { font-size: 14px; }
+  body.text-large :is(.hint, .kv, .note, .wq-txt, .key-sub, .key-from, .tip-omen i, .key-stats span, .key-ladder, .bounty .tw, .prep-chip, [data-tip]::after) { font-size: 14px; }
   /* Batch 14 fix 7g (small-phone panel: "Large text did nothing I could see" on the hub and Settings): the hub's words
      grow too. Town plates, the Hearthkeeper's line, the top chips, place names, sheet text and Settings rows. */
   /* The town's foot stays the same height (a taller foot dropped the 320 px scene from x2 to x1, plates on plates):
@@ -1697,6 +1697,14 @@
   .key-run .ttl { font: 600 17px var(--serif); margin: 0 0 4px; }
   .key-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
   .key-sub .gtile { border-radius: 6px; }
+  /* Batch 16 step 5zzzl: the Omens in one button, 44 px to tap (::before), a tap names them. */
+  .key-omens { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; max-width: 100%; margin: 0; padding: 3px 5px; font: inherit; color: var(--ink); text-align: left; background: rgba(0,0,0,0.3); border: 1px solid rgba(190,140,255,0.45); border-radius: 8px; cursor: pointer; }
+  .key-omens::before { content: ''; position: absolute; inset: -11px 0; }
+  .key-omens b { font-weight: 700; margin-right: 2px; }
+  .tip-omen { display: flex; align-items: center; gap: 8px; line-height: 1.25; }
+  .tip-omen + .tip-omen { margin-top: 5px; }
+  .tip-omen .gtile { flex: none; border-radius: 6px; }
+  .tip-omen i { display: block; font-style: normal; font-size: 12px; color: var(--muted); }
   .key-from { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .key-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .key-stats span { font-size: 12px; color: var(--muted); background: rgba(0,0,0,0.3); border: 1px solid rgba(190,140,255,0.2); border-radius: 8px; padding: 3px 8px; }
