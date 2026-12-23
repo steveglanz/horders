@@ -694,3 +694,25 @@ From the hour-10 save, 0 of 750 single wins made a new one, so it is a late-game
 **Not measured:** how many more fights the second Treasure wins. **Left as it is:** the Journal's Treasures page lists each Treasure under its usual slot, which is where its own drops land.
 
 Checks: tests/gear-verdict-5zz.test.ts (main fails). Probe: project files horders/design/batch16-step5zzzg/treasure-slot-chain.ts (copy into tools/, run with vite-node).
+
+## 31. Step 5zzzn (23 Dec 2026): gear tells one story
+
+**A Treasure says one number.** A ranked Treasure showed its rank's number and, below it, rank 1's text: the Heir's Prism "22% to a nearby foe" over "15% extra damage". The fight always used the rank's number. Now every place that prints an effect reads it at the worn rank (`sim/content/ruletext.ts`): item cards, the Journal's Treasures page, the gear chips under your health and their tips, and the one-time line about gear powers.
+
+- **Sets too.** A rank 3 set Treasure makes both bonuses 25% stronger, but its card and chips still said "+10%". They now say "+12.5%". Where a bonus also helps an ally, the ally's share follows their own rank, and the line says so.
+- **The Dowager's Shawl** says "Blink recovers 60% sooner" on both lines (it was "x0.4" and "twice as fast").
+- "both bonuses, x1.25" reads "both bonuses, 25% stronger".
+
+**The chest says what you wear went up.** Order on the chest now:
+
+1. A new Treasure that is for you (ready to wear, or put on already).
+2. A worn Treasure that a copy raised: "Your weapon goes up: iLvl 54 to 55", or "Your ring goes up: rank 1 to 2".
+3. A new Treasure that isn't better than yours, and the rest as before.
+
+When 2 leads, the new Treasure is named under it ("New Treasure: The Taster's Ring"). When 1 leads, or two worn pieces went up, the other rise is said under it ("Also up: your weapon, iLvl 54 to 55"). Two copies of one Treasure read as one rise.
+
+**More about this delve** no longer says "is at its best" about a Treasure the same run raised: "Another copy of your Stoker's Last Tongs: 35 embers instead."
+
+Words only: no loot rule, roll or number changes. The order is a design call, open to Steve's veto. Left for step 5zzzo: what "better roll: stats +11%" counts.
+
+Checks: tests/gear-story-5zzzn.test.ts (main fails); `npx vite build && node tools/gearstory5zzzn.cjs <out> <hero.json>` for the chest on three phone sizes and with Large text (about 25 s).

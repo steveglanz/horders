@@ -22,6 +22,7 @@ import { BLUEPRINT_WORD, KILN_FRAME_LINE, KILN_LOCK_LINE, treasureRankHow } from
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
+import { effectText, setBonusText, setShare } from '../sim/content/ruletext';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { pix } from './pixicons';
 import { OMENS, OmenId } from '../sim/content/omens';
@@ -125,8 +126,10 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Each stat in its own span so the Forge can light the one it changed.
   const stats = it.stats.map((s) => `<span class="sv">${STATS[s.stat].format(s.value)}</span>`).join(' · ');
   // A later place's rule (court: true) is named by its Treasure, so only its text shows.
-  const myth = it.mythic ? `<div class="st" style="color:${c}">${MYTHICS[it.mythic].court ? '' : `${MYTHICS[it.mythic].name}: `}${MYTHICS[it.mythic].text}</div>` : '';
-  const fx = it.weaponFx ? `<div class="st" style="color:${c}">${WEAPON_FX[it.weaponFx].name}: ${WEAPON_FX[it.weaponFx].text}</div>` : '';
+  // Batch 16 step 5zzzn: every effect line says its number at this Treasure's rank (sim/content/ruletext.ts).
+  const rank = it.treasure ? Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) : 1;
+  const myth = it.mythic ? `<div class="st" style="color:${c}">${MYTHICS[it.mythic].court ? '' : `${MYTHICS[it.mythic].name}: `}${effectText(it.mythic, rank)}</div>` : '';
+  const fx = it.weaponFx ? `<div class="st" style="color:${c}">${WEAPON_FX[it.weaponFx].name}: ${effectText(it.weaponFx, rank)}</div>` : '';
   // Batch L step L3: a ring's named effect, with its number for the ring's rarity.
   const ringFx = it.ringFx ? `<div class="st" style="color:${c}">${ringFxLine(it)}</div>` : '';
   // Batch 16 step 5zzp: an effect a won Key put on the piece.
@@ -139,7 +142,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   const have = set && it.treasure ? Math.max(setPieces(it), worn?.[set.id] ?? 0) : set && worn ? worn[set.id] ?? 0 : 0;
   const setHtml = set
     ? `<div class="st set setb" style="--gc:${SET_COLOR}"><div class="sh"><span class="gtile">${pix(SET_ICON[set.id], 16)}</span><b>${set.name} set</b><span class="verb">${set.verb}</span>${worn && !it.treasure ? `<span class="pips" title="${have} of 3 worn">${[0, 1, 2].map((k) => `<i${k < have ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}</div>`
-      + set.bonus.map((b, k) => `<div class="sb${(worn || it.treasure) && have >= k + 2 ? ' on' : ''}"><em>${k + 2}</em>${b}</div>`).join('')
+      + set.bonus.map((_, k) => `<div class="sb${(worn || it.treasure) && have >= k + 2 ? ' on' : ''}"><em>${k + 2}</em>${setBonusText(set.id, k as 0 | 1, rank)}</div>`).join('')
       + '</div>'
     : '';
   const slot = SLOT_WORD[it.slot] ?? it.slot[0].toUpperCase() + it.slot.slice(1);
@@ -149,7 +152,6 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   const line = ITEM_LINES[it.name] ? `<div class="st"><i>${ITEM_LINES[it.name]}</i></div>` : '';
   // CP6 (treasures.md build step 1): "Treasure · rank 1 of 3", and what this rank does to the rule's main number.
   const t = it.treasure ? TREASURES[it.treasure] : undefined;
-  const rank = Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1));
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
@@ -1246,17 +1248,19 @@ export class Hud {
       if (m === 'phoenixFeather' && w.revived) continue;
       // The later places' rules only act at one boss's move: no standing buff chip.
       if (MYTHICS[m].court) continue;
-      out.push(`<span class="buff" style="--bc:#ff9a3d"${tipAttr(CHIP_TIPS.gear(MYTHICS[m].name, MYTHICS[m].text))}>${MYTHICS[m].name}</span>`);
+      out.push(`<span class="buff" style="--bc:#ff9a3d"${tipAttr(CHIP_TIPS.gear(MYTHICS[m].name, effectText(m, w.loadout.ranks?.[m])))}>${MYTHICS[m].name}</span>`);
     }
     // Verb sets: show the timed bonuses while they run.
-    const setChip = (text: string, set: Parameters<typeof setChipTip>[0], piece: 0 | 1, both = false) => `<span class="buff" style="--bc:${SET_COLOR}"${tipAttr(setChipTip(set, piece, both))}>${text}</span>`;
-    if ((p.kbT ?? 0) > 0) out.push(setChip('Kilnstopper +10%', 'kilnbreaker', 0));
+    const setChip = (text: string, set: Parameters<typeof setChipTip>[0], piece: 0 | 1, both = false) => `<span class="buff" style="--bc:${SET_COLOR}"${tipAttr(setChipTip(set, piece, both, w.loadout.ranks?.[set]))}>${text}</span>`;
+    // The share this hero's hits get, at the rank of the set's Treasure they wear.
+    const share = (set: Parameters<typeof setShare>[0], base: number) => setShare(set, base, w.loadout.ranks?.[set]);
+    if ((p.kbT ?? 0) > 0) out.push(setChip(`Kilnstopper ${share('kilnbreaker', SET_TUNING.kbDamage)}`, 'kilnbreaker', 0));
     if (p.surge) out.push(setChip('Tidewalker surge', 'tidewalker', 1));
-    if ((p.gwT ?? 0) > 0) out.push(setChip('Glarewarden +10%', 'glarewarden', 1));
+    if ((p.gwT ?? 0) > 0) out.push(setChip(`Glarewarden ${share('glarewarden', SET_TUNING.gwDamage)}`, 'glarewarden', 1));
     if ((p.coverT ?? 0) > 0) out.push(setChip('Covered', 'kinbound', 0));
-    if ((p.bondT ?? 0) > 0) out.push(setChip('Kinbound +6%', 'kinbound', 1));
-    if ((p.relayT ?? 0) > 0) out.push(setChip(`Relayer +${Math.round(SET_TUNING.rlDamage * 100)}%`, 'relay', 0));
-    if ((p.freedT ?? 0) > 0) out.push(setChip(`Crawsplitter +${Math.round(SET_TUNING.csFreed * 100)}%`, 'crawsplitter', 1));
+    if ((p.bondT ?? 0) > 0) out.push(setChip(`Kinbound ${share('kinbound', SET_TUNING.knBond)}`, 'kinbound', 1));
+    if ((p.relayT ?? 0) > 0) out.push(setChip(`Relayer ${share('relay', SET_TUNING.rlDamage)}`, 'relay', 0));
+    if ((p.freedT ?? 0) > 0) out.push(setChip(`Crawsplitter ${share('crawsplitter', SET_TUNING.csFreed)}`, 'crawsplitter', 1));
     // The Furnace Regent's Summons (court version): 2.5 s to get inside his gold ring, or take the hit.
     if (w.summonsT > 0 && w.bossIndex >= 0 && p.hp > 0) {
       const e = w.enemies[w.bossIndex];
@@ -1272,7 +1276,7 @@ export class Hud {
       else order(1, on ? `<span class="buff debuff"${tipAttr(CHIP_TIPS.islands)}>Island sinks in ${Math.ceil(on.t)}s</span>`
         : `<span class="buff debuff"${tipAttr(CHIP_TIPS.islands)}>Off the islands: the pit burns</span>`);
     }
-    if ((p.spentT ?? 0) > 0 && w.setCount('handover') >= 3) out.push(setChip(`Handover +${Math.round(SET_TUNING.hoDamage * 100)}%`, 'handover', 1));
+    if ((p.spentT ?? 0) > 0 && w.setCount('handover') >= 3) out.push(setChip(`Handover ${share('handover', SET_TUNING.hoDamage)}`, 'handover', 1));
     if (p.planted && w.setCount('wrackrider') >= 2) out.push(setChip('Planted', 'wrackrider', 0, w.setCount('wrackrider') >= 3));
     // Hearthkeeper: Warmth as five embers; at full Warmth with 3 pieces the chip glows (the 8% cut is on).
     if (w.setCount('hearthkeeper') >= 2) {

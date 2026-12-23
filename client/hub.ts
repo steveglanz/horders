@@ -11,10 +11,11 @@ import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS } from '../sim/content/emberwright';
 import { BossStatus, BountyBoard, KeyBoard, cloud } from './cloud';
 import { ALT_OPTIONS, AltId, CLASSES, CLASS_IDS, SLAG_GUNNER, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
-import { ITEM_LINES, Item, MYTHICS, RARITY, SLOTS, Slot, GROUP_HOARD, TREASURE_MAX_RANK, TreasureDef, WEAPON_FX, STATS, AMULET, amuletBuff, amuletTemper } from '../sim/content/items';
+import { ITEM_LINES, Item, RARITY, SLOTS, Slot, GROUP_HOARD, TREASURE_MAX_RANK, TreasureDef, STATS, AMULET, amuletBuff, amuletTemper } from '../sim/content/items';
 import { ACHIEVEMENTS } from '../sim/content/achievements';
 import { COLLECTION_REWARDS, rewardProgress } from '../sim/content/collections';
 import { SETS } from '../sim/content/sets';
+import { ruleText } from '../sim/content/ruletext';
 import { GLOWS } from '../sim/content/season';
 import { itemHtml, setAmuletSkills, setsWorn } from './ui';
 import { GRIT, MAX_TIER, placeFloorTier, playTop, startTier } from '../sim/content/scaling';
@@ -1500,8 +1501,6 @@ export class Hub {
     const have = collectionOf(h);
     const book = journalTreasures(h, have);
     const icon = (t: TreasureDef): PixId => 'mythic' in t.rule ? MYTHIC_ICON[t.rule.mythic] : 'weaponFx' in t.rule ? WEAPON_FX_ICON[t.rule.weaponFx] : SET_ICON[t.rule.set];
-    const ruleText = (t: TreasureDef): string => 'mythic' in t.rule ? MYTHICS[t.rule.mythic].text : 'weaponFx' in t.rule ? WEAPON_FX[t.rule.weaponFx].text
-      : `2 pieces: ${SETS[t.rule.set].bonus[0]} 3 pieces: ${SETS[t.rule.set].bonus[1]}`;
     const row = ({ def: t, found, rank }: JournalTreasure): string => {
       const who = `${SLOT_LABEL[t.slot]} · ${t.cls ? CLASSES[t.cls].name : 'Any class'}`;
       const color = t.cls ? CLASS_ICON[t.cls].color : 'var(--gold)';
@@ -1511,7 +1510,7 @@ export class Hub {
       const line = ITEM_LINES[t.name];
       return `<details class="tr-row on" style="--gc:${color}"><summary><span class="gtile">${pix(icon(t), 24)}</span>`
         + `<span class="tr-txt"><b>${t.name}</b><span class="muted">${who} · ${now}</span></span>${pips}<i class="chev" aria-hidden="true"></i></summary>`
-        + `<div class="tr-more">${line ? `<p class="tr-line">${line}</p>` : ''}<p>${ruleText(t)}</p>`
+        + `<div class="tr-more">${line ? `<p class="tr-line">${line}</p>` : ''}<p>${ruleText(t.rule, rank || 1)}</p>`
         + `<ol class="tr-ladder">${t.rankText.map((x, i) => `<li class="${i + 1 === rank ? 'on' : ''}"><b>Rank ${i + 1}</b> ${x}</li>`).join('')}</ol></div></details>`;
     };
     const places = book.places.map((p) => {
