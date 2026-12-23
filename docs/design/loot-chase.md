@@ -960,6 +960,61 @@ These runs were on main 8fb88ff plus the cap. #1630 (Aunt Ebb at tiers 11-14) an
 
 Checks: tests/mirror-plant.test.ts ("Mirror Ward cap"); the fight gate passes for the Foundry, Ashvents and Hammerdeep, no baseline change. Files: project files horders/design/batch17-step12a/ (`ward.ts`, copy to tools/pt/, with `MCAP=99` for no cap; logs, reports and hour-20 heroes).
 
+## 38. The other four places on the climb (batch 17 step 12d, 23 Dec 2026)
+
+Section 36's fault, in the Kiln, Foundry, Glarewell and Coldmarrow: at tiers 11-14 their bosses were fitted to hero-t10 and hero-t13 (up to level 19), and a player climbing is level 7-12 there. Same call as section 36 (open to Steve's veto): a hero should win about 60-85% at its own top tier.
+
+**The change (a lone hero, tiers 11-14 only).**
+- Boss health re-fitted per class and tier (`SOLO_TIER_SHARE`) to the climb files. Most came down; a few Foundry, Glarewell and Coldmarrow bosses that fell in about 50-60 s went up.
+- Softer hits (`HARDER.early`): Kiln Emberwright x0.6, Bulwark and Lumen x0.85, Slagbinder x0.9; Glarewell Emberwright x0.85; Coldmarrow Emberwright and Slagbinder x0.85, Lumen x0.75. The Foundry needed none.
+- The tier sweep plays climb-t11 to climb-t14 at these tiers in all five solo places. The gate's own rows in these four places are at other tiers, so its baseline is unchanged.
+- Parties, Keys and tiers 1-10 are unchanged.
+
+**The climb files** (average bot; median boss fight in wins, seconds, main → now; main on seeds 1-12, now on seeds 1-24, all of which were used to trim numbers):
+
+| Place, tier | Emberwright | Cutwick | Bulwark | Lumen | Slagbinder | Wins of 60, main | Wins of 120, now |
+|---|---|---|---|---|---|---|---|
+| Kiln 11 | 66 → 66 | 74 → 68 | 89 → 77 | 78 → 78 | 95 → 66 | 48 | 115 |
+| Kiln 12 | 74 → 73 | 77 → 77 | 83 → 81 | 79 → 65 | 69 → 68 | 50 | 107 |
+| Kiln 13 | 69 → 64 | 90 → 64 | 116 → 73 | 93 → 71 | 119 → 75 | 35 | 108 |
+| Kiln 14 | 103 → 75 | 82 → 82 | 126 → 67 | 102 → 65 | 116 → 74 | 33 | 108 |
+| Foundry 11 | 70 → 74 | 73 → 76 | 95 → 82 | 68 → 68 | 58 → 76 | 58 | 115 |
+| Foundry 12 | 60 → 78 | 59 → 78 | 81 → 82 | 51 → 80 | 84 → 80 | 56 | 108 |
+| Foundry 13 | 93 → 73 | 80 → 88 | 116 → 77 | 80 → 83 | 101 → 76 | 53 | 107 |
+| Foundry 14 | 83 → 61 | 102 → 83 | 96 → 76 | 66 → 75 | 102 → 78 | 55 | 111 |
+| Glarewell 11 | 110 → 79 | 63 → 65 | 92 → 80 | 65 → 71 | 94 → 70 | 53 | 112 |
+| Glarewell 12 | 99 → 68 | 63 → 71 | 86 → 74 | 61 → 77 | 80 → 73 | 51 | 107 |
+| Glarewell 13 | 117 → 62 | 76 → 79 | 90 → 74 | 88 → 76 | 153 → 69 | 49 | 110 |
+| Glarewell 14 | 123 → 65 | 80 → 71 | 100 → 80 | 82 → 83 | 142 → 75 | 50 | 108 |
+| Coldmarrow 11 | 87 → 62 | 63 → 70 | 95 → 69 | 48 → 68 | 70 → 72 | 53 | 108 |
+| Coldmarrow 12 | 78 → 67 | 70 → 66 | 85 → 84 | 59 → 67 | 62 → 73 | 52 | 109 |
+| Coldmarrow 13 | 106 → 74 | 101 → 80 | 101 → 75 | 96 → 81 | 94 → 84 | 52 | 111 |
+| Coldmarrow 14 | 86 → 70 | 92 → 83 | 82 → 80 | 72 → 70 | 95 → 88 | 46 | 105 |
+
+Boss fights inside 60-90 s: 42 of 80 → 80 of 80. Wins 794 of 960 (82%) → 1,749 of 1,920 (91%). No class is under the 60% floor (lowest: Emberwright at Kiln 13, 17 of 24); on main ten class-and-tier cells were, eight at the Kiln and two at Glarewell. These files play without the hub's Heat and Grit, so the next table is the fairer one.
+
+**Played saves**, as the hub starts them (Heat, Grit, first clear). 22 Emberwright saves from section 36's runs and its 16 second characters, each at its own top tier in all four places, 2 dungeons each, on seeds the numbers were not fitted on (looked at once before the last trim):
+
+| | Main | Now |
+|---|---|---|
+| Emberwright, Kiln | 21 of 44 | 34 of 44 |
+| Emberwright, Foundry | 37 of 44 | 37 of 44 |
+| Emberwright, Glarewell | 23 of 44 | 32 of 44 |
+| Emberwright, Coldmarrow | 25 of 44 | 33 of 44 |
+| Other four classes, all places | 100 of 128 | 107 of 128 |
+| **All** | **206 of 304, 68%** | **243 of 304, 80%** |
+
+Boss fights run a little longer there: most cells' medians are 70-95 s, with a few of 4-11 wins at 52-56 s and 107-108 s.
+
+**Tier 15 has the same fault, and stays as it is.** A climb hero (level 10-12) at tier 15 in the five solo places wins 226 of 300 (75%), and 12 of 25 boss fights are outside 60-90 s. Aunt Ebb is the worst, 107-131 s for three classes. But a hero passes tiers 11-14 once and plays 15 for good, up to gear score 100, so bosses sized for the first visit would fall in seconds later. Fitting tier 15 needs a rule that follows the hero, not a new number.
+
+**Not fixed, not measured.**
+- Emberwright at Coldmarrow 14 still wins 7 of 12 on the played saves (main 4), five losses to the Banked Queen.
+- What is left is mostly rooms: the Bulwark and Cutwick lose 2-6 of 24 in many cells before the boss.
+- A casual player, and a fresh two-hour run.
+
+Checks: the gate passes for the five solo places and the Hammerdeep; tiers 11-14 of the sweep on seeds 1-6 are inside its 50-100 s band in all five. Files: project files horders/design/batch17-step12d/.
+
 ## 39. Step 5zzzzl (23 Dec 2026): something to decide on a won Key, options for Steve
 
 Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied for them. Steve's 22 Dec pick, "Effects to collect" (sections 23 and 29), gave today's prize: every won own Key lifts one worn piece 1 iLvl, and 1 in 5 also adds or raises one of four named effects, at random. **Nothing below is built; it waits on Steve's pick.**
