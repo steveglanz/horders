@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { addMoves, betterRoll, critRoom, newHero, rankUpTreasures, rollWords, treasureLine, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { chestPick } from '../client/winflow';
+import { World } from '../sim/world';
 import { TREASURES, type Item } from '../sim/content/items';
 
 const tongs = (id: string, ilvl: number, stats: Item['stats']): Item =>
@@ -74,5 +75,46 @@ describe('5zzzo a better roll is better for its hero', () => {
     const both = run([note, { treasure: 'heirsPrism', rank: 3, ilvl: [53, 54] }]);
     expect(both.up).toBe('Your amulet goes up: iLvl 53 to 54');
     expect(both.also).toBe('Also up: your weapon, better roll (+11.0% move speed, -6.1% attack speed, -48.9% pickup range)');
+  });
+
+  // Batch 16 step 5zzzzj (veteran: "took a better copy: iLvl 53 to 54" while crit fell from 127.9% to 111.0%).
+  it('a higher copy that brings its own roll names what fell, and only then', () => {
+    const held = tongs('i1', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 40 }, { stat: 'haste', value: 10 }]);
+    const h = hero(20, held);
+    const copy = tongs('i9', 55, [{ stat: 'power', value: 57.6 }, { stat: 'vitality', value: 40 }, { stat: 'swiftness', value: 20 }]);
+    h.inventory.push(copy);
+    const [note] = rankUpTreasures(h, [copy]);
+    expect(note.moves).toEqual([{ stat: 'swiftness', by: 20 }, { stat: 'power', by: 1 }, { stat: 'haste', by: -10 }]);
+    expect(treasureLine(note, h)).toMatch(/^Your Stoker's Last Tongs took a better copy: iLvl 54 to 55 \(\+20\.0% move speed, \+1\.0% damage, -10\.0% attack speed\), \+\d+ embers\.$/);
+    const p = chestPick({ items: [], treasures: [note], embersGained: 0, heroXp: 0, levelsGained: 0 } as unknown as RunRewards, h);
+    expect(p.up).toBe('Your weapon goes up: iLvl 54 to 55 (+20.0% move speed, -10.0% attack speed)');
+    expect(p.longRoll).toBe(true);
+    // The held roll kept and raised: nothing fell, so the item level says it all.
+    const same = tongs('i10', 56, [{ stat: 'power', value: 58.6 }]);
+    h.inventory.push(same);
+    const [n2] = rankUpTreasures(h, [same]);
+    expect(treasureLine(n2, h)).toMatch(/iLvl 55 to 56, \+\d+ embers\.$/);
+  });
+
+  // Batch 16 step 5zzzzj (small phone: "Bed Warmer ▲ +5" while max health went 259 to 238).
+  it('a piece the run puts on carries the max health it cost', () => {
+    const coat = (id: string, stats: Item['stats']): Item => ({ id, slot: 'chest', rarity: 'rare', ilvl: 10, name: id, stats });
+    const w = new World({ seed: 1, dungeon: 'kiln', tier: 2, cls: 'emberwright', gear: [coat('old', [{ stat: 'vitality', value: 21 }])] });
+    const wear = (it: Item) => { const n = w.events.length; (w as unknown as { pickUp(i: Item): void }).pickUp(it); return w.events[n] as { equipped: boolean; hpLoss?: number }; };
+    const hp = w.player.maxHp;
+    expect(wear(coat('new', [{ stat: 'power', value: 60 }]))).toMatchObject({ equipped: true, hpLoss: 21 });
+    expect(w.player.maxHp).toBe(hp - 21);
+    expect(wear(coat('newer', [{ stat: 'power', value: 60 }, { stat: 'vitality', value: 30 }])).hpLoss).toBeUndefined();
+  });
+
+  it('the chest names the piece before the health it cost', () => {
+    const h = hero(20, tongs('i1', 54, was()));
+    const on = (id: string, slot: Item['slot'], rarity: Item['rarity']): Item => ({ id, slot, rarity, ilvl: 20, name: id, stats: [] });
+    const items = [on('Bed Warmer', 'chest', 'rare'), on('Hood', 'head', 'epic'), on('Ring', 'ring', 'legendary')];
+    h.inventory.push(...items);
+    for (const it of items) h.equipped[it.slot] = it.id;
+    const p = chestPick({ items, embersGained: 0, heroXp: 0, levelsGained: 0, wornHp: { from: 60, to: 41, by: 'Bed Warmer' } } as unknown as RunRewards, h);
+    expect(p.name).toBe('Ring');
+    expect(p.hp).toMatch(/^Bed Warmer, put on mid-run: max health \d+ to \d+$/);
   });
 });

@@ -340,7 +340,7 @@ const SOAK_WORD = '#ffe08a', PLATE_FRIEND_WORD = '#f0ebe0', PLATE_FRIEND = 0xcfc
  * it over which the camera lets go; px kept clear of the bars; a body's half width against its radius (the art is wider
  * than the hit circle); px for the "Stand here" words under a circle; px of HERO_BAND your hero gives up for them.
  */
-const WATCH = { reach: 340, fade: 60, gap: 8, wide: 1.35, label: 20, give: 16 };
+const WATCH = { reach: 340, fade: 60, gap: 8, wide: 1.35, label: 20, give: 16, bellowsReach: 540, bellowsWide: 2.9 };
 
 export class GameScene extends Phaser.Scene {
   world!: World;
@@ -2945,7 +2945,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'loot':
           if (ev.hero !== undefined && ev.hero !== w.acting) break;
-          this.hud.toast(ev.item, ev.equipped, ev.delta);
+          this.hud.toast(ev.item, ev.equipped, ev.delta, ev.hpLoss);
           break;
         case 'echo':
           // Phase 16 U1: the boss borrows another version's move. Name it, so a phone shows what's coming.
@@ -6551,6 +6551,13 @@ export class GameScene extends Phaser.Scene {
         box.t += was; box.b += was;
         if (box.t < top) { box.b += top + 2 - box.t; box.t = top + 2; }
         const taken = [...nums, ...heads, ...hud, ...own];
+        if (name && lift && this.hushName([lift])) {
+          const bb = this.bossBox3d(view, zb);
+          if (bb && me) {
+            if (!clearSpot(box, me, [...taken, bb], { l: 0, r: W, t: top, b: H }, 1)) { lift.life = 0; t.setVisible(false); continue; }
+            taken.push(bb);
+          }
+        }
         // (Beside you by its settled size: popping in, a long name is too wide to stand beside you.)
         const k = Math.max(1, t.scaleX), cx = p.x, cy = (box.t + box.b) / 2, sw = tw / 2 / k, sh = size / 2 / k;
         const over = word && me ? clearY(box, [...taken, me], top, Math.max(top, me.t), 1) : undefined;
@@ -7021,7 +7028,10 @@ export class GameScene extends Phaser.Scene {
     // a Dimhorn mid Dark Call counts too, and comes before the foe in the frame: it is what the warning sends you to.
     const near = (x: number, y: number): number => Math.max(0, Math.min(1, (WATCH.reach + WATCH.fade - Math.hypot(x - px, y - py)) / WATCH.fade));
     const shown = this.hud.targetShown;
-    const foe = !fight ? -1 : w.enemies.findIndex((e, i) => e.alive && (e.def.rank === 'boss' || (i === shown && e.def.rank !== 'normal' && near(e.x, e.y) > 0)));
+    // Batch 16 step 5zzzzi (5zzzzg panel, both veterans): in the Kiln Mother's kiln stage she can't be hurt, so the camera
+    // makes room for the bellows to break instead of for her. It stands 380 from the middle, past WATCH.reach.
+    const kiln = w.kmStage === 2;
+    const foe = !fight ? -1 : kiln ? w.enemies.findIndex((e) => e.alive && e.kind === 'kilnBellows') : w.enemies.findIndex((e, i) => e.alive && (e.def.rank === 'boss' || (i === shown && e.def.rank !== 'normal' && near(e.x, e.y) > 0)));
     const caller = !fight ? -1 : w.enemies.findIndex((e, i) => i !== foe && e.alive && e.castId === 'darkCall' && near(e.x, e.y) > 0);
     // Batch 17 step 7: the nearest other tough foe counts too, last of all: neither in the frame nor calling, it could
     // stand behind the buttons. (A small foe there gets a mark at their edge: client/underbar.ts.)
@@ -7029,7 +7039,7 @@ export class GameScene extends Phaser.Scene {
     if (fight) {
       let best = Infinity;
       w.enemies.forEach((e, i) => {
-        if (!e.alive || i === foe || i === caller || e.def.rank === 'normal' || !near(e.x, e.y)) return;
+        if (!e.alive || i === foe || i === caller || e.def.rank === 'normal' || (kiln && i === w.bossIndex) || !near(e.x, e.y)) return;
         const d = Math.hypot(e.x - px, e.y - py) - (i === this.watchOther ? 40 : 0);
         if (d < best) { best = d; other = i; }
       });
@@ -7070,10 +7080,11 @@ export class GameScene extends Phaser.Scene {
       const boxes: Box[] = []; // least pressing first: each later one may move the camera again
       const body = (i: number): void => {
         if (i < 0) return;
-        const e = w.enemies[i], rad = e.def.radius ?? 30;
-        const l = at(e.x - rad * WATCH.wide, e.y), r = at(e.x + rad * WATCH.wide, e.y), b = at(e.x, e.y + rad);
+        const e = w.enemies[i], rad = e.def.radius ?? 30, bellows = kiln && i === foe;
+        const wide = rad * (bellows ? WATCH.bellowsWide : WATCH.wide); // (the bellows is drawn wider than its body)
+        const l = at(e.x - wide, e.y), r = at(e.x + wide, e.y), b = at(e.x, e.y + rad);
         const head = view?.foeHead?.(i), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
-        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: near(e.x, e.y) });
+        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: bellows ? Math.max(0, Math.min(1, (WATCH.bellowsReach + WATCH.fade - Math.hypot(e.x - px, e.y - py)) / WATCH.fade)) : near(e.x, e.y) });
       };
       body(other);
       if (ring) {
@@ -7188,7 +7199,7 @@ export class GameScene extends Phaser.Scene {
         if (!el || el.hidden) continue;
         const r = el.getBoundingClientRect();
         // Only a panel spanning most of the width counts: a narrow one leaves the view beside it clear.
-        if (r.height > 0 && r.width > window.innerWidth * 0.5) px = Math.max(px, r.bottom);
+        if (r.height > 0 && r.width > window.innerWidth * 0.5) px = Math.max(px, r.bottom + (id === 'target' ? this.hud.headLift : 0));
       }
       this.hudCover.px = px;
       // The top row (level, health, clock): the 3D overlay keeps names and bars out of it (see drawLabels3d).
@@ -9718,7 +9729,13 @@ export class GameScene extends Phaser.Scene {
     if (!words.length) return;
     const me = this.heroBox(), taken = [...solid];
     if (!me) return;
+    const boss = this.hushName(words) ? this.bossBox2d() : undefined;
     for (const f of words) {
+      if (boss && f.name) {
+        const m = floatBox(f.txt), at = clearSpot(m, me, [...taken, boss], view, gap);
+        if (!at) { f.life = 0; f.txt.setVisible(false); continue; }
+        f.txt.setPosition(at.x, at.y); taken.push(floatBox(f.txt)); continue;
+      }
       // It pops in at its larger size only where that fits over your head; else it comes at the size it settles to.
       const full = floatBox(f.txt);
       const over = clearY(full, [...taken, me], view.t, Math.max(view.t, me.t), gap);
@@ -9733,6 +9750,28 @@ export class GameScene extends Phaser.Scene {
       else { f.life = 0; f.txt.setVisible(false); continue; }
       taken.push({ l: box.l, r: box.r, t: f.txt.y - hh, b: f.txt.y + hh });
     }
+  }
+
+  /**
+   * Batch 16 step 5zzzzh (small phone, 5zzzzg panel: "Snuffer Hunt!" across the Queen under a banner saying "Snuffer Tide!"):
+   * while the top HUD speaks on a portrait phone, a hit's name also keeps off the boss, and with no room for that it is
+   * left off: the call at the top is what to act on, and the hit's number still shows.
+   */
+  private hushName(words: readonly FloatText[]): boolean {
+    return this.hud.compact && window.innerHeight > window.innerWidth && this.world.bossIndex >= 0 && this.hud.topSpeaks && words.some((f) => f.name);
+  }
+
+  /** The run's boss as drawn in 2D (world units). */
+  private bossBox2d(): Box | undefined {
+    const e = this.world.enemies[this.world.bossIndex], r = e?.def.radius;
+    return e?.alive ? { l: e.x - r, r: e.x + r, t: e.y - r * 1.5, b: e.y + r } : undefined;
+  }
+
+  /** The run's boss as drawn in 3D (canvas px), or undefined while it isn't. */
+  private bossBox3d(view: Hd2dView, zb: number): Box | undefined {
+    const i = this.world.bossIndex, e = this.world.enemies[i], head = e?.alive ? view.foeHead?.(i) : undefined;
+    const p = head && view.project(e.x, e.y);
+    return head && p ? { l: p.x - e.def.radius * zb, r: p.x + e.def.radius * zb, t: head.y, b: p.y } : undefined;
   }
 
   /** Batch 16 step 5zzv (3 testers: the numbers hide my hero): a damage number that would land on your figure stands beside it. */

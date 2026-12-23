@@ -43,7 +43,7 @@ export const KEYS = {
    * 7, 8, 10), top Key +76 / +88 / +99, 5 / 1 / 0 dry stretches; 0.23 58% / 71% (7 / 2 dry); 0.255 67% / 61% (3 / 18 dry).
    * docs/design/loot-chase.md section 29.
    * Batch 16 step 5zzzz (23 Dec 2026): 0.22/0.11, set together with longer Key bosses (bossFull below), par +60 s and the
-   * Mirror Ward cap (#1633), which made Keys easier. Runs: docs/design/loot-chase.md section 38.
+   * Mirror Ward cap (#1633), which made Keys easier. 20-hour runs, Key wins hours 14-20: 69% / 77% / 60% (seeds 7, 8, 1007). Runs: docs/design/loot-chase.md section 40.
    */
   hpPerLevel: 0.22,
   dmgPerLevel: 0.11,
@@ -137,7 +137,7 @@ export const KEYS = {
    * in over the first `bossFull` Key levels, so a hero's first Keys stay near what they were; below tier 15 nothing changed
    * (a hero there has tier gear, and the first Keys' bosses already run 21-66 s). `bossHit` softens her hits further, so the
    * longer fight does not cost the Key, and `bossBy` is a class's own share, fitted on Key saves (tools/keyfights.ts).
-   * Design call, open to Steve's veto. Table: docs/design/loot-chase.md section 38. bossFull 0 = off (main before).
+   * Design call, open to Steve's veto. Table: docs/design/loot-chase.md section 40. bossFull 0 = off (main before).
    */
   bossFull: 20,
   bossHit: 0.65,

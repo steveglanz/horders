@@ -96,7 +96,8 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   // Batch 16 step 5zu (5zr panel, kid: read "Overheat!" over his hero as trouble, and nothing said what to do). The first
   // time full Heat scorches the Emberwright (World: OVERHEAT.scorch of max health, hurtBy 'Overheat'), say why and the
   // answer. Words open to Steve's veto.
-  overheat: (w) => `Overheat: your Heat hit full and burned you. Tap ${w.abilities[0]?.name ?? 'Flame Wave'} to spend Heat before the bar fills.`,
+  // Batch 16 step 5zzzzh (small phone: read at 11 Heat as a warning about now): it is said once the fight is over, so it speaks of that fight.
+  overheat: (w) => `In that fight your Heat hit full and burned you: an Overheat. Next time, tap ${w.abilities[0]?.name ?? 'Flame Wave'} before the bar fills.`,
   // The F tile's "Stops cast" / "Stuns" tag, the first time a foe starts a cast it could stop.
   stopsCast: (w) => {
     const name = w.abilities[INTERRUPT_SLOT]?.name ?? 'Quench';
@@ -160,6 +161,12 @@ export const BEGINNER: ReadonlySet<string> = new Set(['red', 'gold', 'parry', ..
 export const TIPS_PER_GAP = 2;
 const askedFor = (k: string) => new URLSearchParams(location.search).get(k) === '1';
 type Step = 'move' | 'cast' | 'kick' | 'done';
+/** World units from the hero within which a foe is near enough for "Tap to cast" (about what a phone shows). */
+export const CAST_NEAR = 340;
+/** Batch 16 step 5zzzzh (small phone: "Tap to cast" on an empty walk): a fight is on and a foe is near. */
+export function foeNear(w: Pick<World, 'phase' | 'player' | 'enemies'>): boolean {
+  return w.phase === 'fight' && w.enemies.some((e) => e.alive && Math.hypot(e.x - w.player.x, e.y - w.player.y) < CAST_NEAR);
+}
 
 function loadDone(): boolean {
   // Test and screenshot runs (?seed=, ?god=, ?stress) never see the coach.
@@ -172,6 +179,8 @@ export class Coach {
   private step: Step = loadDone() ? 'done' : 'move';
   private start: { x: number; y: number } | null = null;
   private stepAt = 0;
+  /** Game time at the last tick (the Map's hold). */
+  private lastT = 0;
   private el: HTMLDivElement | null = null;
   private touch = matchMedia('(pointer: coarse)').matches;
 
@@ -218,6 +227,14 @@ export class Coach {
       if (this.opening.finished && this.step !== 'done') this.next('done', w.time, w);
       return this.show(say.kind, say.text, say.anchor, !!say.hold);
     }
+    // Batch 16 step 5zzzzh (both small phones, 5zzzzg panel: a tip lay over "You" on the open Map): nothing is said over the
+    // Map, and a line up as it opened keeps its time for when it shuts.
+    const gone = Math.max(0, w.time - this.lastT);
+    this.lastT = w.time;
+    if (document.body.classList.contains('hallsMapOpen')) {
+      this.stepAt += gone; this.tipAt += gone; this.tipUntil += gone;
+      return this.hide();
+    }
     // Batch 16 step 5zp: the line on what fills the resource, asked for by a tap, shows over the basic coach's steps too.
     this.fightCuts(w);
     if (this.tip === 'heatHow' && this.tipDue(w)) return this.show('tip', this.tipText(w, 'heatHow'));
@@ -240,6 +257,7 @@ export class Coach {
       const b = buttons[0];
       const used = (p.cds[0] ?? 0) > 0;
       if (used || now - this.stepAt > 40) return this.next('kick', now, w);
+      if (!foeNear(w)) { this.stepAt += gone; return this.quiet(w); }
       if (b && !b.classList.contains('nores')) return this.show('cast', this.touch ? 'Tap to cast' : `Press ${b.querySelector('.k')?.textContent ?? 'Q'} to cast`, b);
       return this.quiet(w);
     }

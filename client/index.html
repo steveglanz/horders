@@ -351,6 +351,7 @@
   .toast b { color: var(--rc); }
   .toast .sub { font-size: 11px; color: var(--muted); }
   .toast.up .sub { color: #7fd67a; }
+  .toast.up .cost { color: #ffd9c2; }
   .toast .ts { display: none; }
   @keyframes toastIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 
@@ -366,6 +367,8 @@
      so a banner standing on that row comes and goes at once, with no half-faded words over the name. */
   #banner.head { transition: none; }
   /* Batch 16 step 5zzzy: while something speaks over a foe's name, the name is on its health bar (ui.ts sayHead). */
+  /* Batch 16 step 5zzzzh: the box over the frame is as tall as its words, so the chips behind it wait (ui.ts sayHead). */
+  #fxRow.wait { visibility: hidden; }
   /* (It grows downward only: its top is what the words over it are measured against.) */
   #hud #target.said .bar { height: 16px; }
   #hud #target.said #tPct { display: flex; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box; font-size: 12px; white-space: nowrap; }
@@ -1336,7 +1339,9 @@
     .toast { display: flex; flex-wrap: wrap; align-items: baseline; white-space: nowrap; overflow: hidden; }
     .toast b { min-width: 0; white-space: normal; }
     .toast .tr, .toast .tl { display: none; }
-    .toast .ts { display: inline; flex: none; margin-left: auto; padding-left: 6px; font-weight: 700; }
+    .toast .ts { display: inline; flex: 0 1 auto; margin-left: auto; padding-left: 6px; font-weight: 700; white-space: normal; text-align: right; }
+    /* Batch 16 step 5zzzzj: what the swap cost stays whole; it drops under the arrow when a narrow toast can't hold both. */
+    .toast .cost { display: inline-block; white-space: nowrap; }
     #rewards .item .info > .st ~ .st { display: none; }
     #rewards .top span::after { content: " · hold for stats"; }
     .snd-panel .row input[type=checkbox] { width: 24px; height: 24px; }
@@ -1635,9 +1640,14 @@
   @media (max-width: 560px) { #ipop b { animation-name: ipopInPhone; transform-origin: 50% 0; } #ipop.beside b { animation: none; } }
   @keyframes ipopInPhone { 0% { transform: scale(1.2); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   #ipop.beside span { max-width: 100%; font-size: 12px; }
+  /* Batch 16 step 5zzzzh: on a small phone a fight's order ("Stand in the green!") speaks from the top HUD (Hud.placePop). */
+  #ipop.head { box-sizing: border-box; justify-content: center; gap: 0; padding: 1px 6px 2px; border-radius: 8px; background: rgb(20,12,10); border: 1px solid #7dffa0; }
+  #ipop.head b { font-size: 21px; line-height: 1.1; animation: none; }
+  #ipop.head span { max-width: 100%; padding: 0; background: none; font-size: 13px; line-height: 1.2; }
   body.hallsMapOpen #ipop { visibility: hidden; }
   /* Batch 16 step 5zzzs (320 px: "Took Conflagration" over the open Map): nor does a banner speak over it. */
-  body.hallsMapOpen :is(#banner, #ding.head) { visibility: hidden; }
+  /* Batch 16 step 5zzzzh: nor a coach line (it covered "You"); its time waits too (coach.ts). */
+  body.hallsMapOpen :is(#banner, #ding.head, #coach) { visibility: hidden; }
   @keyframes ipopIn { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   .ch-drag { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255,200,140,0.5); }
   .ch-drag::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255,200,97,0.75); box-shadow: 0 0 14px rgba(255,200,97,0.7); animation: chDrag 1.6s ease-in-out infinite; }

@@ -39,7 +39,7 @@ import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { asShown } from './cbwords';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, topKeyWon, treasureLines, gritFor, rollWords } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, topKeyWon, treasureLines, gritFor, rollWords } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
@@ -1051,19 +1051,24 @@ export class Hud {
 
   /**
    * Batch 16 step 5zzzp: the space the top HUD already takes in a fight on a portrait phone, from the chip row down to the
-   * foe frame's health bar (`soft`: the chips and the foe's name). Undefined when there is no fight, or no foe frame and
+   * foe frame's health bar (`soft`: the chips and the foe's name; `row`: the name's row alone, the least a box there may be
+   * so the frame's own top stays behind it). Undefined when there is no fight, or no foe frame and
    * `bare` isn't set.
    */
-  private headSlot(bare = false): { top: number; left: number; width: number; soft: number } | undefined {
+  private headSlot(bare = false): { top: number; left: number; width: number; soft: number; row: number } | undefined {
     if (!this.narrow.matches || window.innerWidth > window.innerHeight || this.world?.phase !== 'fight') return undefined;
     const target = $('target'), top = Math.round($('pauseBtn').getBoundingClientRect().bottom + 4);
-    if (target.hidden) return bare ? { top, left: 8, width: window.innerWidth - 16, soft: 30 } : undefined;
+    if (target.hidden) return bare ? { top, left: 8, width: window.innerWidth - 16, soft: 30, row: 30 } : undefined;
     const q = target.getBoundingClientRect(), hp = $('tFill').parentElement!.getBoundingClientRect();
-    return { top, left: q.left, width: q.width, soft: Math.floor(hp.top - 1 - top) - this.headDown };
+    return { top, left: q.left, width: q.width, soft: Math.floor(hp.top - 1 - top) - this.headDown, row: Math.ceil(hp.top - q.top) };
   }
 
-  /** How far (px) the foe frame steps down for what speaks over it (sayHead). */
+  /** How far (px) the foe frame steps down for what speaks over it (sayHead); below 0 it is drawn up. */
   private headDown = 0;
+  /** How far (px) the frame is drawn up now: the camera keeps to where it hangs at rest, so a call doesn't move the view. */
+  get headLift(): number { return Math.max(0, -this.headDown); }
+  /** Something speaks from the top HUD now: a banner, a big word or an order. */
+  get topSpeaks(): boolean { return this.headOrder || $('target').classList.contains('said') || ($('banner').classList.contains('show') && !$('banner').classList.contains('hush')); }
   /** An order chip speaks over the foe frame (oneMessage): it takes the room of the foe's name. */
   private headOrder = false;
 
@@ -1071,6 +1076,8 @@ export class Hud {
    * Batch 16 step 5zzzy (casual and small phone, 5zzzt panel: banners over Cousin Fork's name and at times her health bar):
    * while a banner, a big word or an order speaks from the top HUD, the foe's name moves onto its health bar, and a frame
    * the words would reach into steps down, so whose bar it is and how full it is always stay in sight.
+   * Batch 16 step 5zzzzh (both small phones, 5zzzzg panel: a one-line call in a box nearly 90 px tall): the box is as tall as
+   * its words. The chips behind it wait, and the frame is drawn up to it, so a short call shows more of the fight, not less.
    */
   private sayHead(): void {
     const box = $('target'), slot = this.headSlot();
@@ -1079,12 +1086,14 @@ export class Hud {
       const b = $('banner'), d = $('ding');
       const banner = b.classList.contains('show') && !b.classList.contains('hush') && b.classList.contains('head');
       const ding = d.classList.contains('show') && d.classList.contains('head') && performance.now() - this.dingAt < DING_LIFE;
-      const el = banner ? b : ding ? d : undefined;
+      const p = document.getElementById('ipop'), pop = !!p && !p.hidden && p.classList.contains('head');
+      const el = pop ? p : banner ? b : ding ? d : undefined;
       said = !!el || this.headOrder;
-      if (el === d) d.style.minHeight = `${slot.soft}px`; // chips came or went under it
-      if (el) down = Math.max(0, el.offsetHeight - slot.soft);
+      if (el === d) d.style.minHeight = `${slot.row}px`;
+      if (el) down = el.offsetHeight - slot.soft;
     }
     box.classList.toggle('said', said);
+    $('fxRow').classList.toggle('wait', said && !this.headOrder);
     box.classList.toggle('order', this.headOrder);
     box.classList.toggle('slim', this.headOrder || down > 0 || (said && !$('tCast').hidden));
     if (down === this.headDown) return;
@@ -1103,10 +1112,10 @@ export class Hud {
     if (slot) {
       b.classList.add('head');
       b.classList.remove('beside');
-      const key = `head|${slot.top}|${slot.left}|${slot.width}|${slot.soft}`;
+      const key = `head|${slot.top}|${slot.left}|${slot.width}|${slot.row}`;
       if (key !== this.bannerTop) {
         this.bannerTop = key;
-        Object.assign(b.style, { top: `${slot.top}px`, bottom: 'auto', left: `${slot.left}px`, right: 'auto', width: `${slot.width}px`, maxWidth: 'none', minHeight: `${slot.soft}px` });
+        Object.assign(b.style, { top: `${slot.top}px`, bottom: 'auto', left: `${slot.left}px`, right: 'auto', width: `${slot.width}px`, maxWidth: 'none', minHeight: `${slot.row}px` });
         if (this.fittedLeft !== b.style.left && !this.fitting && !b.classList.contains('brief')) this.fitBanner();
       }
       if (b.offsetHeight <= slot.soft + HEAD_DOWN) { this.placeDing(); return true; }
@@ -1495,15 +1504,19 @@ export class Hud {
     setTip(more, () => `<b>${CHIP_TIPS.more}</b>${tips.map((t) => `<br>${esc(t)}`).join('')}`);
   }
 
-  /** Loot toast: what dropped and whether it was worn right away. */
-  toast(it: Item, equipped: boolean, delta: number): void {
+  /**
+   * Loot toast: what dropped and whether it was worn right away.
+   * Batch 16 step 5zzzzj (small phone: "Bed Warmer ▲ +5" while max health fell 259 to 238): `hpLoss` is said beside the arrow.
+   */
+  toast(it: Item, equipped: boolean, delta: number, hpLoss = 0): void {
     const el = document.createElement('div');
     el.className = 'toast' + (equipped ? ' up' : '');
     el.style.setProperty('--rc', RARITY[it.rarity].color);
     // Phones show the short form on one line (".ts"); the rarity is in the colour.
+    const cost = equipped && hpLoss > 0 ? ` <span class="cost">-${hpLoss} health</span>` : '';
     el.innerHTML = `<b>${it.name}</b> <span class="sub tr">${RARITY[it.rarity].name}</span>`
-      + `<div class="sub tl">${equipped ? `Equipped, upgrade +${delta}` : 'Sent to your bags'}</div>`
-      + `<span class="sub ts">${equipped ? `\u25B2 +${delta}` : 'to bags'}</span>`;
+      + `<div class="sub tl">${equipped ? `Equipped, upgrade +${delta}${cost}` : 'Sent to your bags'}</div>`
+      + `<span class="sub ts">${equipped ? `\u25B2 +${delta}${cost}` : 'to bags'}</span>`;
     const box = $('toasts');
     box.prepend(el);
     while (box.children.length > 4) box.lastChild!.remove();
@@ -1563,7 +1576,7 @@ export class Hud {
     d.classList.toggle('head', !!slot);
     d.style.left = d.style.width = d.style.minHeight = '';
     if (slot) {
-      Object.assign(d.style, { visibility: '', top: `${slot.top}px`, left: `${slot.left}px`, width: `${slot.width}px`, minHeight: `${slot.soft}px` });
+      Object.assign(d.style, { visibility: '', top: `${slot.top}px`, left: `${slot.left}px`, width: `${slot.width}px`, minHeight: `${slot.row}px` });
       return;
     }
     this.dingTop();
@@ -1973,6 +1986,20 @@ export class Hud {
   private placePop(): void {
     const el = document.getElementById('ipop');
     if (!el || el.hidden) { this.popBox = undefined; return; }
+    // Batch 16 step 5zzzzh ("Stand in the green!" lay across the Kiln Mother's bellows at 320, step 5zzzzi): on a small phone
+    // an order in a fight speaks from the top HUD, over the foe's name, as the banners do.
+    const slot = el.classList.contains('good') && this.shortPhone() ? this.headSlot() : undefined;
+    const was = el.classList.contains('head');
+    el.classList.toggle('head', !!slot);
+    if (slot) {
+      el.classList.remove('beside');
+      Object.assign(el.style, { top: `${slot.top}px`, left: `${slot.left}px`, right: 'auto', width: `${slot.width}px`, minHeight: `${slot.row}px` });
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      this.popBox = { left, top, right, bottom };
+      this.sayHead();
+      return;
+    }
+    if (was) el.style.width = el.style.minHeight = '';
     const portrait = innerHeight > innerWidth || !this.compact;
     const [b, span] = [el.children[0] as HTMLElement, el.children[1] as HTMLElement];
     const seen = (id: string): DOMRect | undefined => { const q = $(id); const r = q.hidden ? undefined : q.getBoundingClientRect(); return r && r.height > 0 ? r : undefined; };
@@ -2555,7 +2582,7 @@ export class Hud {
       // Batch L step L2b: a copy that gave the held one a better roll says so (it pays no embers when the Treasure is maxed).
       const where = (n: { treasure: keyof typeof TREASURES }) => wornT(n) ? `Your ${tName(n)}` : `${tName(n)} (Bags)`;
       bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.roll || n.embers === undefined)
-        .map((n) => n.ilvl ? `${where(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `${where(n)}: better roll, ${rollWords(n)}` : `Your ${tName(n)} is now rank ${n.rank}`);
+        .map((n) => n.ilvl ? `${where(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n)}` : n.roll ? `${where(n)}: better roll, ${rollWords(n)}` : `Your ${tName(n)} is now rank ${n.rank}`);
       bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl && !n.roll).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
       for (const l of treasureLines(rewards.treasures ?? [], hero)) notes.push(`<b>${l}</b>`);
