@@ -73,3 +73,12 @@ export function castLine(w: World, castName: string, touch: boolean): string {
   if (cd > AB_NOTE_WAIT) return `${castName} · ${a.name} in ${Math.ceil(cd)} s`;
   return `${castName} · ${a.name} needs ${cost} ${w.classDef.resource}`;
 }
+
+/**
+ * Batch 16 step 5zzzzs (veteran, 5zzzzm panel: "Casts: Quench it mid-cast" beside a gold bar, and Quench answered "Too soon:
+ * wait for blue"): a caster's job line while a cast is up that Quench can't stop now. Undefined: the usual line is true.
+ */
+export function castJob(w: World, e: World['enemies'][number]): string | undefined {
+  if (!e.castId || e.def.title !== 'Caster' || !w.unlocked(INTERRUPT_SLOT) || w.canStop(e)) return undefined;
+  return w.canStop({ interruptible: e.interruptible, def: e.def, castT: Infinity }) ? 'Casts: Quench once blue' : 'This cast can\'t be stopped';
+}

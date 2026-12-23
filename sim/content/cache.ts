@@ -73,5 +73,5 @@ export function cacheRng(taken: number): Rng {
 /** The end-screen line for a win that opened a pick: the week's wins so far and where the pick waits. */
 export function cacheLine(wins: number): string {
   const next = cacheNextAt(wins);
-  return `Weekly Cache opened (${wins} ${wins === 1 ? 'win' : 'wins'} this week): pick your reward at home${next ? `. Next at ${next} wins` : ''}`;
+  return `Weekly Cache opened. Pick your reward at home (${wins} ${wins === 1 ? 'win' : 'wins'} this week)${next ? `. Next at ${next} wins` : ''}`;
 }

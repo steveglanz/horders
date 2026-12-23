@@ -20,6 +20,7 @@ import { MYTHICS } from '../sim/content/items';
 import { effectText } from '../sim/content/ruletext';
 import { CHIP_TIPS } from '../sim/content/chiptips';
 import { INTERRUPT_SLOT } from './icons';
+import { newcomer } from './mystery';
 import { CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 
@@ -30,7 +31,7 @@ const TIPS: Record<string, string> = {
   red: 'Red on the floor is a hit coming. Step out before it fills.',
   gold: 'Gold circles want someone inside. Stand in it until it fills, or it blasts you.',
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
-  nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
+  nokick: 'In a party, bosses shrug off stuns.',
   // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
   // Batch 16 step 5zzv (kid, 5zzr panel: "Stand still" and "Roll away" read as two orders): it says when to do which,
   // as the opening's first room does (coachLine).
@@ -151,13 +152,10 @@ function loadTips(): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem(TIPS_KEY) ?? '[]') as string[]); } catch { return new Set(); }
 }
 /**
- * Batch 16 step 5zzj (Steve, 22 Dec: keep the UI tight; 3 of 8 testers would take the tip box off first; a hero with 372
- * delves was told what Heat is). Tips wait for the fight to end (Coach.queue), and a hero with this many delves gets no
- * beginner lines and no "Drag to move" steps, whatever browser it is on. The rest (gear powers, Ward, stored damage...)
- * can first turn up later, so they still show once.
+ * Batch 16 step 5zzj (Steve, 22 Dec: keep the UI tight): tips wait for the fight to end (Coach.queue). Steve, 23 Dec 2026:
+ * a hero past their first few delves (PAST_RUNS, client/mystery.ts) gets none at all, whatever browser it is on. A new
+ * chip that turns up later still says what it is on a tap.
  */
-export const PAST_RUNS = 10;
-export const BEGINNER: ReadonlySet<string> = new Set(['red', 'gold', 'parry', ...PLANT_KEYS, 'heat', 'heatHow', 'overheat', 'stopsCast', 'omens', 'twist', 'shielded']);
 /** At most this many tips in one quiet stretch between fights. */
 export const TIPS_PER_GAP = 2;
 const askedFor = (k: string) => new URLSearchParams(location.search).get(k) === '1';
@@ -185,7 +183,7 @@ export class Coach {
   private el: HTMLDivElement | null = null;
   private touch = matchMedia('(pointer: coarse)').matches;
 
-  /** Delves this hero has played (Hud.heroRuns): past PAST_RUNS there are no beginner lines. */
+  /** Delves this hero has played (Hud.heroRuns): past the first few the coach says nothing (client/mystery.ts). */
   runs = 0;
   /** Something more pressing is on screen (Hud.oneMessage): the opening's "stand still" line waits for a quiet moment. */
   busy = false;
@@ -243,7 +241,7 @@ export class Coach {
     // Batch 16 step 5zp: the line on what fills the resource, asked for by a tap, shows over the basic coach's steps too.
     this.fightCuts(w);
     if (this.tip === 'heatHow' && this.tipDue(w)) return this.show('tip', this.tipText(w, 'heatHow'));
-    if (this.step === 'done' || (this.runs >= PAST_RUNS && !this.forceSteps)) return this.tickTips(w);
+    if (this.step === 'done' || (!newcomer(this.runs) && !this.forceSteps)) return this.tickTips(w);
     const p = w.player;
     const now = w.time;
     if (!this.start) { this.start = { x: p.x, y: p.y }; this.stepAt = now; }
@@ -373,12 +371,12 @@ export class Coach {
   private saveSeen(): void {
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
   }
-  /** Tip `id` has been said, waits its turn, or is a beginner's line for a hero past them. */
+  /** Tip `id` has been said, waits its turn, or the hero is past their first few delves. */
   private known(id: string): boolean {
-    return this.seenTips.has(id) || this.queued(id) || this.past(id);
+    return this.seenTips.has(id) || this.queued(id) || this.past();
   }
   private queued(id: string): boolean { return this.queue.some((q) => q.id === id); }
-  private past(id: string): boolean { return BEGINNER.has(id) && this.runs >= PAST_RUNS && !this.forceTips; }
+  private past(): boolean { return !newcomer(this.runs) && !this.forceTips; }
   private holdForLater(w: World, id: string): void {
     if (!this.queued(id)) this.queue.push({ id, cls: w.cls });
   }
@@ -424,7 +422,7 @@ export class Coach {
   private findTip(w: World): string {
     const p = w.player;
     // (Said up to three times per browser, so known('plant') alone would stop the later ones: plantDue counts them.)
-    if (!this.past('plant') && !this.queued('plant') && this.plantDue(w)) return 'plant';
+    if (!this.past() && !this.queued('plant') && this.plantDue(w)) return 'plant';
     for (const t of w.telegraphs) {
       if (!t.alive) continue;
       if (t.kind === 'soak' && !this.known('gold')) return 'gold';

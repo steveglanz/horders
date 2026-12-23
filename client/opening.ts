@@ -6,10 +6,13 @@
  * into the opening run. No hub, no class picker and no tier row on the way in. Lines are from the spec
  * (world.md voice: the Hearthkeeper is dry and short, no exclamation marks).
  */
-import { equippedItems, HeroProfile, savedRuns } from '../sim/hero';
+import { characterOf, equippedItems, HeroProfile, savedRuns } from '../sim/hero';
 import { canUpgrade } from '../sim/forge';
 import { Item } from '../sim/content/items';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
+import { CLASS_IDS } from '../sim/content/classes';
+import type { ClassId } from '../sim/content/emberwright';
+import { sealed } from '../sim/content/freepart';
 
 /** The Hearthkeeper's two lines, shown one at a time on the dark scene. */
 export const WAKE_LINES = [
@@ -185,10 +188,11 @@ export function bonusSlots(h: HeroProfile): number[] | undefined {
 
 /**
  * After the opening, until the second delve, the hub shows only Delve and the Forge (opening.md, engineering 4):
- * no class list, tier row, world boss or party. True while the save's only run is the won opening.
+ * no class list, tier row, world boss or party. True while the save's only run is the won opening, whichever class the
+ * player then picked (client/classpick.ts).
  */
 export function homeHub(h: HeroProfile): boolean {
-  return savedRuns(h) === 1 && h.wins === 1 && (h.cls ?? 'emberwright') === 'emberwright';
+  return savedRuns(h) === 1 && characterOf(h, 'emberwright')?.wins === 1;
 }
 
 /**
@@ -198,7 +202,7 @@ export function homeHub(h: HeroProfile): boolean {
  * the opening pays about 45), so no new shop: the hub just points at it.
  */
 export const HOME_HUB_LINES = {
-  next: 'Next: delve again. After it, Wick opens your hero, the other classes and tier 2.',
+  next: 'Next: delve again. After it, Wick opens your hero and tier 2.',
   forge: (name: string, cost: number) => `Your embers can raise your ${name} one item level at the Forge. Upgrade costs ${cost}.`,
   forgeBtn: 'Upgrade it',
   spent: 'Embers raise item levels at the Forge. Delves bring more.',
@@ -219,4 +223,21 @@ export function homeForgeBuy(h: HeroProfile): { item: Item; cost: number } | und
     if (c.ok && (!best || c.cost < best.cost)) best = { item, cost: c.cost };
   }
   return best;
+}
+
+/** The class pick right after the opening (Steve 23 Dec 2026), drawn by client/classpick.ts. */
+export const PICK_TITLE = 'Who goes down next?';
+/** How each class plays, in one line (game voice; Steve may veto). */
+export const PICK_LINES: Record<ClassId, string> = {
+  emberwright: 'Fire from far off. Stand still to shoot.',
+  duskblade: 'Quick blades up close. Strike from behind.',
+  bulwark: 'A big shield. Block the blow, then hit back.',
+  lumen: 'Light that burns foes and heals you, or a party.',
+  slagbinder: 'A slow cannon that shoots through a whole line.',
+};
+export const PICK_FOOT = 'Each is its own hero. Switch in town later.';
+
+/** The classes offered: all of them, or the free ones while the First Seal stands (nothing locked is drawn). */
+export function pickClasses(h: HeroProfile): ClassId[] {
+  return CLASS_IDS.filter((c) => !sealed(h, { cls: c }));
 }

@@ -93,7 +93,7 @@ async function one(b, view, size) {
           const T = window.__t, s = window.__ember.scene(), rows = [], hid = {};
           window.__chip = window.__order = true; // chips of your own, and the order
           s.hud.warn = s.hud.banner = () => {}; s.hud.clearBanner(); // the order alone (her own moves speak too)
-          for (let q = 0; q < 60 && !/step off/.test(document.getElementById('buffs').innerText); q++) await T.wait(50);
+          for (let q = 0; q < 60 && !/Cinder Mark/.test(document.getElementById('buffs').innerText); q++) await T.wait(50);
           // The camera's slide eased by a whole second a frame: a software GPU draws few 3D frames (bossclear5zzo.cjs).
           for (const m of ['bossInView', 'heroBand']) { const f = s[m]; s[m] = (dt, px, py) => f.call(s, 1, px, py); }
           for (const dy of [-80, -110, -140, -170, -200]) {
@@ -104,7 +104,7 @@ async function one(b, view, size) {
           const chips = document.getElementById('buffs').innerText; window.__chip = window.__order = false; window.__dy = -110; delete s.bossInView; delete s.heroBand; delete s.hud.warn; delete s.hud.banner;
           return { chips, hid: Object.keys(hid), worst: rows.reduce((a, q) => (q.share > a.share ? q : a)), rows: rows.map((q) => `${-q.dy}: ${Math.round(100 * q.share)}% (${q.t} under ${q.hud})`).join(', ') };
         }, v3);
-        ok(/step off/.test(r.chips), `order: it is up ${JSON.stringify(r.chips)}`);
+        ok(/Cinder Mark/.test(r.chips), `order: it is up ${JSON.stringify(r.chips)}`);
         ok(!r.hid.length, `order: name and health bar in sight ${JSON.stringify(r.hid)}`);
         ok(r.worst.share <= UP[size], `order: at most ${Math.round(100 * r.worst.share)}% of her under the top HUD (${r.rows}; she stands ${r.worst.t}-${r.worst.b}, HUD to ${r.worst.hud}; allowed ${Math.round(100 * UP[size])}%)`);
       }

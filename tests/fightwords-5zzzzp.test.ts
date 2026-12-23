@@ -1,22 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { castLine, quenchReady } from '../client/abnote';
 import { INTERRUPT_SLOT } from '../client/icons';
 import { KILN_HINT } from '../client/kilnhint';
 import { SEALED_JAR, jarSign } from '../sim/content/sealedjar';
-import { KILN_LOCK_LINE, kilnFrameLine } from '../sim/content/words5e';
+import { KILN_LOCK_LINE } from '../sim/content/words5e';
 import { World } from '../sim/world';
 
 // Batch 16 step 5zzzzp (5zzzzm panel, 23 Dec 2026): one fight order at a time; the screens are in tools/fightwords5zzzzp.cjs.
-describe('the Kiln Mother in her kiln', () => {
-  it('her frame gives one order, or none while another speaks, and always says she cannot be hurt', () => {
-    expect(kilnFrameLine(true)).toBe("<b>Can't be hurt:</b> break the gold-marked bellows");
-    expect(kilnFrameLine(false)).toBe(KILN_LOCK_LINE);
-    expect(kilnFrameLine(false)).not.toMatch(/break|stand|behind/i);
-  });
-  it('a blow on her names the bellows only when that is the order', () => {
-    expect(KILN_HINT.text).toMatch(/bellows/);
-    expect(KILN_HINT.bare).toBe('No effect');
-  });
+it('her kiln says only that she cannot be hurt; the gold mark and the green floor show the rest (docs/design/mystery.md)', () => {
+  expect(KILN_HINT.text).toBe('No effect');
+  expect(KILN_LOCK_LINE).not.toMatch(/break|stand|behind|bellows/i);
 });
 
 it('the coach leaves "Tap to Quench" to the cast bar exactly when the bar asks for it', () => {

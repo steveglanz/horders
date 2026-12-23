@@ -1,11 +1,11 @@
 // Batch 6 step 3 (15 Dec 2026): shoots a busy win and a loss end screen on a phone (320x568 and 430x932) from a real
 // delve with made-up rewards (a level, a new Spark, a Deed, a Journal find, the Weekly Cache, the Key, embers, 3 items),
 // and counts the text lines above the button row on the short screen (headline + #endBrief), plus which blocks show.
-// Batch 15 step 12: the loss missed 4 blue casts, so its short screen must show the Quench tip (#endTip) on the front.
+// The loss's short screen says what felled you and never what to do about it (docs/design/mystery.md).
 // Batch 15 step 13c: no empty band over a third of the screen (the biggest vertical gap between shown blocks, top and
 // bottom edges included), up to 4 brief lines from 700 px high, a level-up win that names the skill it opened
 // ("skill": the hero at level 2, Blink), and the opening's Home card ("home": Victory, hero level, Blink and Combustion).
-// Batch 17 step 4: the loss is said on the loss screen (client/lossflow.ts) over #end: every #endBrief line and the tip
+// Batch 17 step 4: the loss is said on the loss screen (client/lossflow.ts) over #end: every #endBrief line
 // must be on it, uncut, on screen, in the pixel fonts, with no scroll and no empty band over a third.
 // Usage: npx vite build && node tools/endbriefshots.cjs <hero.json> <outDir>
 const { chromium } = require('playwright');
@@ -53,16 +53,13 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
         brief: brief.map((d) => d.textContent), briefCut: brief.filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent),
         shows: Object.fromEntries(['#endCause', '#endMastery', '#endXp .note', '#endXp .meter', '#endParty', '#rewards', '#stats'].map((s) => [s, vis(s)])),
         key: document.querySelector('#endXp .keynote')?.textContent ?? '',
-        // Batch 15 step 12: a loss's tip on the front (#endTip), its lines, and where it sits against the button row.
-        tip: vis('#endTip') ? document.querySelector('#endTip').textContent : '', tipLines: lineCount(document.querySelector('#endTip')),
-        tipAbove: vis('#endTip') && document.querySelector('#endTip').getBoundingClientRect().bottom <= document.querySelector('.end-foot').getBoundingClientRect().top,
         title: document.querySelector('#endTitle').textContent, homeLevel: document.querySelector('#endMastery .m-level')?.innerText.replace(/\n/g, ' / ') ?? '',
       };
     }, [win, kind]);
     // Batch 15 step 13c: the biggest empty band, after the end screen's animations settle (measured on the shot's frame).
     const band = async () => page.evaluate(() => {
       const H = innerHeight;
-      const sel = ['#endTitle', '#endSub', '#endBrief > div', '#endTip', '#endCause', '#endMastery', '#endDeeper', '#stats', '#endXp', '#endBoss', '#endShape', '#endTalents', '#endParty', '#rewards', '.end-foot button'];
+      const sel = ['#endTitle', '#endSub', '#endBrief > div', '#endCause', '#endMastery', '#endDeeper', '#stats', '#endXp', '#endBoss', '#endShape', '#endTalents', '#endParty', '#rewards', '.end-foot button'];
       const boxes = sel.flatMap((q) => [...document.querySelectorAll(q)]).filter((e) => e.offsetParent && getComputedStyle(e).display !== 'none')
         .map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0 && r.bottom > 0 && r.top < H).map((r) => [Math.max(0, r.top), Math.min(H, r.bottom)]).sort((a, b) => a[0] - b[0]);
       let at = 0, gap = 0;
@@ -74,9 +71,9 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     const flow = win ? null : await page.evaluate(() => {
       const root = document.getElementById('lossflow');
       if (!root || root.hidden) return { bad: 'no loss screen' };
-      const shown = [...root.querySelectorAll('.lf-head, .lf-lead, .lf-tip span, .lf-line span, button')].filter((e) => e.getClientRects().length);
+      const shown = [...root.querySelectorAll('.lf-head, .lf-lead, .lf-line span, button')].filter((e) => e.getClientRects().length);
       const texts = shown.map((e) => e.textContent.trim());
-      const lines = [...document.querySelectorAll('#endBrief > div')].filter((d) => d.offsetParent).map((d) => d.textContent.trim()).concat(document.getElementById('endTip').textContent.trim());
+      const lines = [...document.querySelectorAll('#endBrief > div')].filter((d) => d.offsetParent).map((d) => d.textContent.trim());
       const missing = lines.filter((l) => l && !texts.includes(l));
       const cut = shown.filter((e) => { const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1; }).map((e) => e.textContent);
       const fonts = shown.map((e) => getComputedStyle(e).fontFamily.split(',')[0].replace(/"/g, '')).filter((f) => !['Jersey 10', 'Pixelify Sans', 'Silkscreen'].includes(f));
@@ -99,15 +96,13 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     // 13c: a tall phone shows up to 4 brief lines (index.html #endBrief .tall), a short one 2; the headline makes one more.
     const maxLines = 1 + (viewport.height >= 700 ? 4 : 2);
     const gapOk = gap.share <= 1 / 3;
-    // Batch 15 step 12: a loss (here 4 casts missed, none stopped) shows the Quench tip on the front, above the buttons, in at most 2 lines; a win shows none.
-    const tipOk = win ? !res.tip : /Quench/.test(res.tip) && res.tipLines <= 2 && res.tipAbove;
     const ok = kind === 'home'
       ? res.title === 'Victory' && /Hero level 2!/.test(res.homeLevel) && /Blink and Combustion/.test(res.homeLevel) && gapOk && !errs.length
-      : lines <= maxLines && tipOk && !res.briefCut.length && !res.shows['#endXp .note'] && !res.shows['#endMastery'] && gapOk && !errs.length
+      : lines <= maxLines && !res.briefCut.length && !res.shows['#endXp .note'] && !res.shows['#endMastery'] && gapOk && !errs.length
         && (kind !== 'skill' || res.brief.some((l) => /New skill: Blink/.test(l)));
     if (!ok) bad++;
     if (kind === 'home') { console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag}: "${res.title}" "${res.sub}" | ${res.homeLevel} | biggest gap ${gap.px} px (${Math.round(gap.share * 100)}%)${errs.length ? ` ERR ${errs[0]}` : ''}`); await ctx.close(); continue; }
-    console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag}: gap ${gap.px} px (${Math.round(gap.share * 100)}%) | ${lines} lines (headline ${res.subLines} + ${res.brief.length}) "${res.sub}" | ${res.brief.join(' | ')}${res.briefCut.length ? ` CUT: ${res.briefCut}` : ''} | tip: ${res.tip ? `"${res.tip}" (${res.tipLines} lines${res.tipAbove ? '' : ', UNDER the buttons'})` : 'none'} | key pill (More): ${res.key} | ${JSON.stringify(res.shows)}${errs.length ? ` ERR ${errs[0]}` : ''}`);
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${tag}: gap ${gap.px} px (${Math.round(gap.share * 100)}%) | ${lines} lines (headline ${res.subLines} + ${res.brief.length}) "${res.sub}" | ${res.brief.join(' | ')}${res.briefCut.length ? ` CUT: ${res.briefCut}` : ''} | key pill (More): ${res.key} | ${JSON.stringify(res.shows)}${errs.length ? ` ERR ${errs[0]}` : ''}`);
     await ctx.close();
   }
   await b.close(); srv.close();
