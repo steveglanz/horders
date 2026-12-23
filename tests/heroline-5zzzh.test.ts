@@ -1,8 +1,7 @@
 // Batch 16 step 5zzzh: one set of words on your hero. The browser half is tools/bosswords5zzzh.cjs.
 import { describe, expect, it } from 'vitest';
 import { clearSpot, overlaps } from '../client/besidehero';
-import { longNightLine, NAME_HOLD, oneWord, takesName } from '../client/heroline';
-import type { World } from '../sim/world';
+import { NAME_HOLD, oneWord, takesName } from '../client/heroline';
 
 describe('one set of words on the hero', () => {
   it('names the newest hit, but a lighter one waits out a worse one', () => {
@@ -20,15 +19,6 @@ describe('one set of words on the hero', () => {
     expect(oneWord([{ ...name, age: NAME_HOLD }, call])).toBe(call);
     expect(oneWord([{ age: 0.9 }, call])).toBe(call);
     expect(oneWord([])).toBeUndefined();
-  });
-
-  it('the Long Night line says what the coal is, and only what can widen it now', () => {
-    const w = (o: object) => ({ player: { coal: 0.5 }, driftEmbers: [], enemies: [], ...o }) as unknown as World;
-    const snuffers = [{ alive: true, kind: 'snuffer' }];
-    expect(longNightLine(w({ enemies: snuffers }))).toMatch(/light round you.*Kill Snuffers/);
-    expect(longNightLine(w({ enemies: snuffers, driftEmbers: [{ x: 0, y: 0 }] }))).toMatch(/Walk over embers/);
-    expect(longNightLine(w({ enemies: [{ alive: false, kind: 'snuffer' }] }))).not.toMatch(/Snuffers|embers/);
-    expect(longNightLine(w({ enemies: snuffers, player: { coal: 1 } }))).not.toMatch(/Snuffers/);
   });
 });
 

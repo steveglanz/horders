@@ -109,7 +109,7 @@ export const KEEPER_LINES: readonly KeeperLine[] = [
   // Things found and done.
   { id: 'forge', text: "The smith's Forge is warm now. Don't tell her I said thanks.", when: (h) => (h.forged ?? 0) >= 1 },
   { id: 'blueprint', text: 'A new Spark in your pool. Try it before you hate it.', when: (h) => (h.blueprints?.length ?? 0) >= 1 },
-  { id: 'treasure', text: 'That one has a name. Somebody down there will want it back.', when: (h) => heldTreasureRank(h) >= 1 },
+  { id: 'treasure', text: 'That one has a name. Somebody below will want it back.', when: (h) => heldTreasureRank(h) >= 1 },
   { id: 'treasure3', text: "That one's at its last rank. It knows your hands now.", when: (h) => heldTreasureRank(h) >= 3 },
   { id: 'title', text: 'A title. Wear it if you like. Nobody in Wick will call you it.', when: (h) => (h.titles?.length ?? 0) >= 1 },
   { id: 'quick', text: 'Your name went up on the board. Pell read it out twice.', when: (h) => (h.deeds?.bounties ?? 0) >= 1 },

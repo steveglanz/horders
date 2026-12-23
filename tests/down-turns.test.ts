@@ -116,7 +116,7 @@ describe('batch 6 step 5: Downstroke turns', () => {
   it('the HUD says whose turn it is', () => {
     const { w } = party();
     expect(downstrokeLine(w, 0)).toMatch(/your turn/);
-    expect(downstrokeLine(w, 2)).toBe("Downstroke: Cutwick's turn, stay out");
+    expect(downstrokeLine(w, 2)).toBe("Downstroke: Cutwick's turn");
     w.player.pressedT = 3;
     expect(downstrokeLine(w, 0)).toMatch(/Pressed/);
   });

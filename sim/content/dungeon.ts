@@ -209,80 +209,36 @@ export const ENCOUNTERS: Record<EncounterId, EncounterDef> = {
   grandmotherSlag: { id: 'grandmotherSlag', name: 'Grandmother Slag', tip: 'Heal the Ladle burn off the tank, dodge the molten lanes, then fill the vents and spread for the Cinder Marks.', spawns: [{ kind: 'grandmotherSlag', n: 1 }] },
   kilnMother: { id: 'kilnMother', name: 'The Kiln Mother', tip: 'Stand at her side, out of her Swipe, and stamp her eggs.', spawns: [{ kind: 'kilnMother', n: 1 }] },
 };
-/** V8: Nhevra's intro when this run's version brings the Emberdrift from phase 2. */
-export const CREEPING_RIME_TIP = 'Quench her Snuff and kill the Snuffers. A patch of rime creeps after you and smothers your coal: keep moving and lead it away.';
-export const EMBERDRIFT_TIP = 'Quench her Snuff and kill the Snuffers. The cold eats your coal fast, but embers fall: walk over them to keep your coal bright for the Long Night.';
-/** V8: the Lensmother's intro when this run's version brings Glintfall from phase 2. */
-export const CARRIED_LIGHT_TIP = 'She carries the light herself: when a Glare starts, put a pillar between you and her.';
-export const GLINTFALL_TIP = 'Hide from her Glare behind a pillar. Her Glintfall drops light on every pillar: step off your cover until it lands.';
-/** V8: Maelra's intro when this run's version brings the Sluicetide from phase 2. */
-export const SLUICETIDE_TIP = 'Lead her over the steam vents: steam boils off her armor and heals you. The water runs across the room and pushes you: lean into it, and watch for it to turn.';
-/** Phase 12 W2: Ysmeret's intro when this run's Twin Vents wander. */
-/** Phase 15 Y3: Ysmeret's intro when this run's version rolls her vents round her one at a time. */
-export const ROLLING_TIP = 'Her vents open one at a time, three in a row, each further round her than the last: spread round her so someone is always near the next. Never stand together when the Embers mark you.';
-export const WANDER_TIP = 'Two of you stand in her vents, and they drift round her as they fuse: walk with them. Never stand together when the Embers mark you.';
-/** Phase 12 W2: Oskel's intro when this run's version brings Die Cut instead of Rivets. */
-/** Phase 15 Y3: Oskel's intro when this run's version runs Punch Lines out from him. */
-export const PUNCH_TIP = 'Take turns under his Downstroke. His Punch Line runs three rows of punches out from his feet: step off the line, or cross it right behind a punch.';
-export const DIECUT_TIP = 'Take turns under his Downstroke. His Die Cut stamps half the floor: get to the other side, toward the plate.';
-/** Phase 12 W2: Ondrel's intro when this run's version brings Ironload instead of the Choir of Iron. */
-export const IRONLOAD_TIP = 'The tank holds his Anvilfall. His Ironload marks one of you: everyone gather on them before it lands, and share the weight.';
-/** Phase 15 Y3: Ondrel's intro when this run's version throws the Homeward Hammer instead of the Choir of Iron. */
-export const HOMEWARD_TIP = 'The tank holds his Anvilfall. He throws his hammer at whoever stands farthest away: step out of where it lands, then off the straight line back to his hand.';
-/** Phase 12 W1: Hessa's intro when this run's version turns the Ebb around (the Outsurge) from phase 2. */
-export const WHIRL_TIP = 'She holds the drain. Hit her between pulls, and keep a raft afloat. The water swirls round the drain and carries you with it: it turns the other way each time, so watch which way and wade across it to a raft.';
-export const OUTSURGE_TIP = 'She holds the drain. Hit her between pulls, and keep a raft afloat. The water runs the wrong way and throws you out to the rim: the rim burns, so stay on a raft.';
-/** Phase 12 W3: Grandmother Slag's intro when this run's version brings the Brimming (cooling islands) instead of the Pour's lanes. */
-/** Phase 15 Y3: Grandmother Slag's intro when this run's version floods the pit in from the rim (the Overflow). */
-export const OVERFLOW_TIP = 'Heal the Ladle burn off the tank. Later the pit overflows from the rim: when it rises, gather in close to her until it ebbs. Then fill the vents and spread for the Cinder Marks.';
-export const BRIMMING_TIP = 'Heal the Ladle burn off the tank. Later the pit fills: stand on the cooling islands and move before they sink. Then fill the vents and spread for the Cinder Marks.';
-/** Phase 12 W3: Old Vorhulm's intro when this run's version lays Banked Coals instead of spilling embers. */
-/** Phase 15 Y3: Old Vorhulm's intro when this run's version breathes the raid in (Inhale) in place of Ember Feast. */
-export const INHALE_TIP = 'Interrupt his Gorge. When he swallows an ally, break the Craw at his side. In the end he breathes you in: when he Inhales, walk away from his mouth until he stops.';
-export const BANKED_TIP = 'Interrupt his Gorge. When he swallows an ally, break the Craw at his side. In the end, stand on each hot coal as it lands, or he eats it.';
-/** Phase 12 W3: the Cinder Colossus's intro when this run's version shifts his plate instead of Wheeling. */
-/** Phase 15 Y3: the Cinder Colossus's intro when this run's version grinds round (Millstone). */
-export const MILLSTONE_TIP = 'His front is plated: the tank holds it, everyone else hits his back. Step out of the Slag Sweep. When he grinds round, slag pours off him everywhere but his open back: walk round the way he turns to stay behind him, or step well clear.';
-export const PLATE_SHIFT_TIP = 'His front is plated: the tank holds it, everyone else hits his back. Step out of the Slag Sweep. When his plate shifts, it moves to whoever hurt him most: find his open back again.';
-/** Phase 12 W3: the Furnace Regent's intro when this run's version calls a Summons with the Ash Fall. */
-/** Phase 15 Y3: the Furnace Regent's intro when this run's version demands a Tithe. */
-export const TITHE_TIP = 'Its Decree burns whoever holds it: walk it to an ally to pass it on before it bursts. Later, when he demands a Tithe, at least two of you stand in the gold circle to share it, or everyone pays.';
-export const COURT_TIP = 'Its Decree burns whoever holds it: walk it to an ally to pass it on before it bursts. Later, when he calls a Summons, step out of the ash and come close to him before it lands.';
-/** V3: the Kiln Mother's intro when this run's version breathes in (Kiln Draw) from phase 2. */
-export const KILN_DRAW_TIP = 'Stand at her side. When she breathes in, get behind her: the fire comes out her front.';
-/** Phase 15 Y3: the Kiln Mother's intro when this run's version pours Turning Fire from phase 2. */
-export const SEALED_VENTS_TIP = 'Only one vent steams: lead her over it to boil off her armor, and watch for the steam to move.';
-export const TURNING_FIRE_TIP = 'Stand at her side. She pours fire round herself, cone after cone: follow it round.';
 /**
- * V3 (variety, 12 Dec 2026): the remade Kiln Mother's version, named on her boss frame and her entry banner. The first
- * word is her version, the rest says what to do (plain words, a kid reads one line).
+ * V3 (variety, 12 Dec 2026): the remade Kiln Mother's version, named on her boss frame and her entry banner
+ * from the second time a hero meets it (docs/design/mystery.md).
  */
-export const KILN_VERSION: Record<string, { name: string; does: string }> = {
-  cataclysm: { name: 'Brooding', does: 'stamp her eggs' },
-  draw: { name: 'Breathing', does: 'get behind her' },
-  turning: { name: 'Turning', does: 'follow the fire round' },
+export const KILN_VERSION: Record<string, { name: string }> = {
+  cataclysm: { name: 'Brooding' },
+  draw: { name: 'Breathing' },
+  turning: { name: 'Turning' },
 };
 /**
  * Batch 3 step 4 (variety, 14 Dec 2026): every version-rolling boss of the first three places, named on the boss frame
  * and the entry banner the same way. The Dowager Bellows' and the Glass Heir's versions show from phase 1
- * (STAGE1_VERSIONS in sim/world.ts). `base` is the version whose tip is the boss's own tip.
+ * (STAGE1_VERSIONS in sim/world.ts). `base` is the version a hero has met once they have met the boss.
  */
-export const BOSS_VERSION: Record<string, { base: string; v: Record<string, { name: string; does: string }> }> = {
+export const BOSS_VERSION: Record<string, { base: string; v: Record<string, { name: string }> }> = {
   kilnMother: { base: 'cataclysm', v: KILN_VERSION },
   maelra: {
     base: 'water',
     v: {
-      water: { name: 'Rising', does: 'lead her over the vents' },
-      tide: { name: 'Flowing', does: 'lean into the tide' },
-      seal: { name: 'Sealed', does: 'lead her to the steam' },
+      water: { name: 'Rising' },
+      tide: { name: 'Flowing' },
+      seal: { name: 'Sealed' },
     },
   },
   lensmother: {
     base: 'brand',
     v: {
-      brand: { name: 'Branding', does: 'burst in the open' },
-      glint: { name: 'Glinting', does: 'step off your pillar' },
-      walk: { name: 'Carrying', does: 'hide from her light' },
+      brand: { name: 'Branding' },
+      glint: { name: 'Glinting' },
+      walk: { name: 'Carrying' },
     },
   },
   // Batch 4 step 3 (design, 15 Dec 2026): the last three places' bosses, named the same way (names for Steve's veto).
@@ -290,25 +246,25 @@ export const BOSS_VERSION: Record<string, { base: string; v: Record<string, { na
   nhevra: {
     base: 'ice',
     v: {
-      ice: { name: 'Cracking', does: 'keep off the open water' },
-      drift: { name: 'Drifting', does: 'grab the falling embers' },
-      rime: { name: 'Creeping', does: 'keep ahead of the frost' },
+      ice: { name: 'Cracking' },
+      drift: { name: 'Drifting' },
+      rime: { name: 'Creeping' },
     },
   },
   hessa: {
     base: 'riptide',
     v: {
-      riptide: { name: 'Racing', does: 'keep up with the rafts' },
-      outsurge: { name: 'Surging', does: 'stay off the edge' },
-      whirl: { name: 'Whirling', does: 'walk out of the swirl' },
+      riptide: { name: 'Racing' },
+      outsurge: { name: 'Surging' },
+      whirl: { name: 'Whirling' },
     },
   },
   ondrel: {
     base: 'choir',
     v: {
-      choir: { name: 'Ringing', does: 'heal through the ring' },
-      load: { name: 'Heavy', does: 'stand with the marked one' },
-      home: { name: 'Homeward', does: 'step off its way back' },
+      choir: { name: 'Ringing' },
+      load: { name: 'Heavy' },
+      home: { name: 'Homeward' },
     },
   },
 };
@@ -317,13 +273,8 @@ export const BOSS_VERSION: Record<string, { base: string; v: Record<string, { na
  * casual tester didn't read the bare word as one.
  */
 export const versionTitle = (bossName: string, ver: { name: string }): string => `${bossName} · ${ver.name} version`;
-/**
- * Batch 16 step 5q (small phone, 20 Dec: "Cracking version" was a name she couldn't place; the short banner drops the
- * boss's name): the short title reads like the Omens' "Foe trick: Warded" beside it, "Trick: Cracking" (no longer than "Cracking version", so it fits at 320).
- */
-export const bossTrickTitle = (ver: { name: string }): string => `Trick: ${ver.name}`;
 /** This boss's named version, or undefined (the Kiln Mother's only in her remade fight, `kmStage` > 0). */
-export const bossVersion = (kind: string, variant: string, kmStage: number): { name: string; does: string } | undefined =>
+export const bossVersion = (kind: string, variant: string, kmStage: number): { name: string } | undefined =>
   kind === 'kilnMother' && !kmStage ? undefined : BOSS_VERSION[kind]?.v[variant];
 
 
@@ -357,6 +308,7 @@ export interface DungeonDef {
    */
   openLevel?: number;
   /** Shown in the hub. */
+  /** One line of the place's own air. It names no boss and no move (Steve, 23 Dec 2026; docs/design/mystery.md). */
   blurb: string;
   /**
    * 'solo': any party, 1 to 4 heroes, any classes. 'group': a party of at least
@@ -379,7 +331,7 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     // 1.0 CP3 (docs/design/kiln-foes.md): five jobs and one twist, in packs no other place uses. The Ashbuck (a second
     // charger) and the Ashwall (the shielder, now the Foundry's) left the Kiln.
     openers: ['houndSpout', 'urnHounds', 'urnSpouts', 'crackHounds', 'crackUrn'], named: ['brute', 'ashmaw', 'spitterBrute', 'crockHounds'], hard: ['acolytes', 'ashmaw'],
-    blurb: 'Dodge, interrupt and soak your way to the Kiln Mother.', style: 'solo', minParty: 1,
+    blurb: 'The mouth of the Hoard. Hot, close, and lit from below.', style: 'solo', minParty: 1,
   },
   foundry: {
     id: 'foundry', name: 'The Drowned Foundry', boss: 'maelra', unlockTier: 2, tunedTier: 4,
@@ -388,7 +340,7 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     // 1.0 CP5 (docs/design/foundry-foes.md): five jobs and one twist, in packs of two jobs no other place uses. The Kiln's
     // Hounds, Spouts, Crock and Censer left the Foundry.
     openers: ['twinsKettle', 'glassKettle', 'crawlerCharge', 'ashwall', 'ballast'], named: ['glassBallast', 'tidepair', 'platterKettles'], hard: ['twinsGlass', 'tidepair'],
-    blurb: 'Mirrors, twins and rising water. Lead Dowager Bellows through the steam.', style: 'solo', minParty: 1,
+    blurb: 'The river broke in years ago. The bellows are still going.', style: 'solo', minParty: 1,
   },
   glarewell: {
     id: 'glarewell', name: 'The Glarewell', boss: 'lensmother', unlockTier: 3, tunedTier: 7,
@@ -399,66 +351,66 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     // 1.0 CP5 (docs/design/glarewell-foes.md): four jobs and one twist, in packs of two jobs no other place uses. The
     // Kiln's Spouts and Wall Crack and the Foundry's Kettle left the Glarewell; it keeps no charger (its Inkpots lunge).
     openers: ['lensbearer', 'brandkeeper', 'lampeye', 'lampsInk', 'lampeyeBrand'], named: ['lampeyeBrand', 'lamps', 'brandShades'], hard: ['lensShades', 'lamps'],
-    blurb: 'A sunken observatory. Hide behind pillars from the Glare; burst Brands in the open.', style: 'solo', minParty: 1,
+    blurb: 'A tower of lenses, built down instead of up.', style: 'solo', minParty: 1,
   },
   coldmarrow: {
     id: 'coldmarrow', name: 'The Coldmarrow', boss: 'nhevra', unlockTier: 4, tunedTier: 10,
     // 1.0 CP5 (docs/design/coldmarrow-foes.md): four jobs and one twist (the Dimhorn), in packs of two jobs no other place
     // uses. The one-job packs (rimepack, frostwardens) left its lists; snuffers is a hard fight only.
     openers: ['snufferPack', 'wardenPack', 'weaverSnuffers', 'dimhorn', 'jarSnuffers'], named: ['weaver', 'wardenPack', 'twoWeavers'], hard: ['weaverWardens', 'snuffers'],
-    blurb: 'The deep under the Kiln, where the fires went out. Keep your Hearthcoal alive: it is the only warmth down here.', style: 'solo', minParty: 1,
+    blurb: 'The bottom, where the fires went out. Dark, and getting colder.', style: 'solo', minParty: 1,
   },
   wrackline: {
     id: 'wrackline', name: 'The Wrackline', boss: 'hessa', unlockTier: 5, tunedTier: 13,
     // 1.0 CP5 (docs/design/wrackline-foes.md): four jobs and one twist (the Conchblower), in packs of two jobs no other
     // place uses. lurkers (Hounds), quayCharge (Kettles) and shoalRift (Wall Crack) left its lists.
     openers: ['haulers', 'wardenShoal', 'quaySpitters', 'conch', 'bollardPots'], named: ['twoHaulers', 'wardenShoal', 'haulerSpitters'], hard: ['haulerWarden', 'twoHaulers'],
-    blurb: 'A wrecked quay where the Ebb drags everything to the drain. Ride the rafts when the water pulls.', style: 'solo', minParty: 1,
+    blurb: 'The quay where Wick\'s stolen fire came in by barge.', style: 'solo', minParty: 1,
   },
   hammerdeep: {
     id: 'hammerdeep', name: 'The Hammerdeep', boss: 'ondrel', unlockTier: 4,
     openers: ['jarAndirons', 'jarsAndiron', 'solderJars', 'scrapBin', 'binJar', 'solderAndirons'], named: ['anvilGuards', 'guardJar', 'guardAndirons'], hard: ['guardSolder', 'anvilGuards'],
-    blurb: 'A group dungeon. A tank holds the Iron Uncle\'s Anvilfall, a healer keeps the party standing.', style: 'group', minParty: 2,
+    blurb: 'Stolen iron, stacked to the roof. Somewhere behind it, a hammer.', style: 'group', minParty: 2,
   },
   ashvents: {
     id: 'ashvents', name: 'The Ashvents', boss: 'ysmeret', unlockTier: 7, openLevel: 9,
     // Batch 5 step 1 (docs/design/ashvents-foes.md): its own foes, in packs of two jobs no other place uses (was the old
     // shared glass/crawlers/warpack/riftfall/glassSpitters/spitters lists).
     openers: ['screenClinkers', 'smokerClinkers', 'chimneyClinkers', 'screenChimneys', 'splitClinkers', 'smokerChimneys'], named: ['twoFireboxes', 'twoSmokers', 'fireboxChimneys'], hard: ['fireboxScreen', 'splitScreen'],
-    blurb: 'A group dungeon. Split up to cover both of Cousin Fork\'s vents, and never stand together when the Embers mark you.', style: 'group', minParty: 2,
+    blurb: 'Warm stone, bad air, and ash to the knee.', style: 'group', minParty: 2,
   },
   pressworks: {
     id: 'pressworks', name: 'The Pressworks', boss: 'oskel', unlockTier: 10, openLevel: 12,
     // Batch 5 step 1 (docs/design/pressworks-foes.md): its own foes, in packs of two jobs no other place uses.
     openers: ['weightMallet', 'twoWeights', 'mouldMallet', 'mouldWeight', 'greaseWeight', 'malletsGrease'], named: ['twoPresses', 'pressAndWeight', 'pressMallet'], hard: ['pressGrease', 'twoPresses'],
-    blurb: 'A group dungeon. Cousin Stamp\'s Downstroke needs a hero under it every time, and nobody can take two in a row: take turns.', style: 'group', minParty: 2,
+    blurb: 'Everything that goes in here comes out flat.', style: 'group', minParty: 2,
   },
   crucible: {
     id: 'crucible', name: 'The Crucible', boss: 'grandmotherSlag', unlockTier: 8, openLevel: 15,
     // Batch 5 step 2 (docs/design/raid-foes.md): its own foes, three jobs and a twist, in packs no other place uses.
     openers: ['skimDross', 'skimsDross', 'spillDross', 'spillSkim'], named: ['twoStirrers', 'stirrerSkim', 'stirrerDross'], hard: [],
-    blurb: 'The raid. Four heroes face Grandmother Slag herself, and while she is the live world boss, every hit on her counts triple toward it.', style: 'group', minParty: 4, raid: true,
+    blurb: 'The oldest fire in the Hoard, in one pot.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'Grandmother Slag',
   },
   hoard: {
     id: 'hoard', name: 'The Strongroom', boss: 'vorhulm', unlockTier: 9, openLevel: 16,
     // Batch 5 step 2 (docs/design/raid-foes.md): its own foes, three jobs and a twist, in packs no other place uses.
     openers: ['scuttleTally', 'scuttlesTally', 'titheScuttle', 'titheTally'], named: ['twoStrongJars', 'strongTallies', 'strongScuttle'], hard: [],
-    blurb: 'The second raid. Four heroes face Uncle Glut in his Strongroom. When he swallows one of you, the rest break the Craw to get them out. While he is the live world boss, every hit on him counts triple toward it.', style: 'group', minParty: 4, raid: true,
+    blurb: 'The Court\'s embers, all of them, under one lock.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'Old Vorhulm',
   },
   smeltery: {
     id: 'smeltery', name: 'The Smeltery', boss: 'colossus', unlockTier: 10, openLevel: 17,
     // Batch 5 step 2 (docs/design/raid-foes.md): its own foes, three jobs and a twist, in packs no other place uses.
     openers: ['tapBillet', 'billetsTap', 'flywheelBillet', 'flywheelTaps'], named: ['twoPlatehands', 'platehandTaps', 'platehandBillet'], hard: [],
-    blurb: 'The third raid. Four heroes face the Colossus. His front is plated, so the tank holds it and the rest work his back. While he is the live world boss, every hit on him counts triple toward it.', style: 'group', minParty: 4, raid: true,
+    blurb: 'The largest thing the kilns ever fired is still standing in here.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'The Cinder Colossus',
   },
   flue: {
     id: 'flue', name: 'The Flue', boss: 'regent', unlockTier: 11, openLevel: 18,
     // Batch 5 step 2 (docs/design/raid-foes.md): its own foes, three jobs and a twist, in packs no other place uses.
     openers: ['crierBrushes', 'brushesCrier', 'dampersBrush', 'dampersBrushes'], named: ['twoBeadles', 'beadleCrier', 'beadleBrushes'], hard: [],
-    blurb: 'The fourth raid. Four heroes face the Furnace Regent. Its Decree burns whoever holds it, so pass it on before it bursts. While it is the live world boss, every hit on it counts triple toward it.', style: 'group', minParty: 4, raid: true,
+    blurb: 'The great chimney. Every fire in the Court draws up through it.', style: 'group', minParty: 4, raid: true,
     worldBoss: 'The Furnace Regent',
   },
 };
@@ -537,31 +489,23 @@ export function rollFork(
 export type VisitorId = 'kettles' | 'twinJugs' | 'andirons' | 'spouts' | 'hounds';
 /** `knows`: foe kinds whose fight tip already teaches this visitor's move. A room with one of them skips the visitor's tip (it said the same). */
 /** `short`: the tip in a few words for a short phone's one-line banner (13 Dec). */
-export interface VisitorDef { id: VisitorId; from: DungeonId; kind: EnemyKind; n: number; name: string; tip: string; short: string; knows: EnemyKind[] }
+export interface VisitorDef { id: VisitorId; from: DungeonId; kind: EnemyKind; n: number; name: string }
 export const VISITORS: Record<VisitorId, VisitorDef> = {
-  kettles: { id: 'kettles', from: 'foundry', kind: 'ashbuck', n: 2, name: 'Kettles', tip: 'A Kettle shows its lane, then charges: step to the side.', short: 'step out of their lanes.', knows: ['ashbuck'] },
-  twinJugs: { id: 'twinJugs', from: 'foundry', kind: 'emberTwin', n: 2, name: 'Twin Jugs', tip: 'Break both close together, or Quench the Rekindle.', short: 'kill both close together.', knows: ['emberTwin'] },
-  andirons: { id: 'andirons', from: 'hammerdeep', kind: 'andiron', n: 2, name: 'Andirons', tip: 'Iron hounds: a red line is a lunge, step to the side.', short: 'step aside on a red line.', knows: ['cinderhound', 'andiron'] },
-  spouts: { id: 'spouts', from: 'kiln', kind: 'emberSpitter', n: 2, name: 'Spouts', tip: 'They lob fire from the back: run them down.', short: 'run them down.', knows: ['emberSpitter'] },
-  hounds: { id: 'hounds', from: 'kiln', kind: 'cinderhound', n: 2, name: 'Hounds', tip: 'A red line is a hound about to lunge: step to the side.', short: 'step aside on a red line.', knows: ['cinderhound', 'andiron'] },
+  kettles: { id: 'kettles', from: 'foundry', kind: 'ashbuck', n: 2, name: 'Kettles' },
+  twinJugs: { id: 'twinJugs', from: 'foundry', kind: 'emberTwin', n: 2, name: 'Twin Jugs' },
+  andirons: { id: 'andirons', from: 'hammerdeep', kind: 'andiron', n: 2, name: 'Andirons' },
+  spouts: { id: 'spouts', from: 'kiln', kind: 'emberSpitter', n: 2, name: 'Spouts' },
+  hounds: { id: 'hounds', from: 'kiln', kind: 'cinderhound', n: 2, name: 'Hounds' },
 };
 /** The banner line for visitor `id`: where they come from and how many. */
 export function visitorLine(id: VisitorId): string {
   const v = VISITORS[id];
   return `Visitors from ${DUNGEONS[v.from].name.replace(/^The /, 'the ')}: ${v.n} ${v.name}.`;
 }
-/**
- * The visitors' own short banner (V5 follow-up, 12 Dec: the visitor line sat at the end of a 4-line fight banner and
- * repeated the hound tip). Title "Visitors", sub where from and how many, plus the tip only when `tip` is true and the
- * room's own fight (`encounter`) has no foe whose tip already teaches the same move.
- */
-export function visitorBanner(id: VisitorId, encounter: EncounterId, tip: boolean): { title: string; sub: string; short: string; tipShown: boolean } {
+/** The visitors' own short banner after the fight's: who they are and where from. */
+export function visitorBanner(id: VisitorId): { title: string; sub: string } {
   const v = VISITORS[id];
-  const taught = ENCOUNTERS[encounter]?.spawns.some((s) => v.knows.includes(s.kind)) ?? false;
-  const tipShown = tip && !taught;
-  const from = `${v.n} ${v.name} from ${DUNGEONS[v.from].name.replace(/^The /, 'the ')}.`;
-  // A short phone's one-line banner: the tip in a few words when it shows, else where they come from (13 Dec).
-  return { title: 'Visitors', sub: `${from}${tipShown ? ` ${v.tip}` : ''}`, short: tipShown ? `${v.n} ${v.name}: ${v.short}` : from, tipShown };
+  return { title: 'Visitors', sub: `${v.n} ${v.name} from ${DUNGEONS[v.from].name.replace(/^The /, 'the ')}.` };
 }
 /** Which visitors each solo place can get. A place not listed gets none (group dungeons, raids). */
 export const PLACE_VISITORS: Partial<Record<DungeonId, VisitorId[]>> = {
