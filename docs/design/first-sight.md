@@ -834,3 +834,30 @@ Check: `npm run build && node tools/smallthings5zzzs.cjs <out>` (320x568 with La
 | "Reviving 3.7" cut at the screen's edge | It slides in until it is whole, 2D and 3D |
 | "none better", then "Gear score +0.4" on the same piece in Bags | The piece is tagged "Higher iLvl, weaker stats" on the end screen, and Bags adds "gear score counts iLvl only" |
 | Town signs 26 px tall at 320 | No change: the board is 26 px, but it answers a tap over 52 px (61 px at 430), more than the 44 a thumb needs. The tester read the board's size |
+
+## Batch 16 step 5zzzv (23 Dec 2026): how to live through the big hit
+
+Checks: `npx tsx tools/tankhits.ts` (bot parties, seat 0 by how it uses its guard; `PLACE=`, `TIER=`, `HERO=`, `SEEDS=`, `POLICY=`), `npx vite build && node tools/herowords17s11e.cjs <out>` (`KINDS=call,loss` for this step, `CLS=`, `SIZES=`; main fails `loss`, branch ALL PASS) and `tests/tank-hits-5zzzv.test.ts`. No damage number changed. **The words, and the design call marked (call), are open to Steve's veto.**
+
+The big hits are Bellow Slam (Cousin Fork), Anvilfall (the Iron Uncle), Stamp (Cousin Stamp) and Ladle Pour (Grandmother Slag). They land on whoever holds the boss, through rolls and shields.
+
+**Is saving the guard enough? Mostly.** Bot parties at average skill with a Bulwark in seat 0, 24 fights each way: Ashvents t9 (the casual's own save, 12), Hammerdeep t6, Pressworks t10 and Crucible t8 (4 each).
+
+| Anvil Skin is | Big hits on the Bulwark | Met Anvil Skin | Felled by one | Won |
+|---|---|---|---|---|
+| kept for the big hit | 128 | 67 | 6 | 17 |
+| pressed whenever it is ready | 134 | 40 | 12 | 17 |
+| never pressed | 136 | 0 | 19 | 16 |
+
+- A Bellow Slam takes about 24% of the casual's full health bare and 10% through Anvil Skin. The hardest one a tank lived through took 44% (Ladle Pour). The size of a hit that felled one was not measured: only the health it had left is booked.
+- Anvil Skin is ready for only about half of them (20 s against one every 9-12 s). The rest are lived through on health, so the words name the healer too.
+- It did not change how often the party wins (16 or 17 of 24), only how often the tank goes down. So no number moved.
+
+| Where | Was | Now |
+|---|---|---|
+| The warning, on you, guard cooling | "It's on you: stay near your healer" | "It's on you: stay near your healer. Save Anvil Skin for these" (your own bar's guard: Cooling Shell, Muster, Canopy or Gather for others) |
+| The same, no healer up | "It's on you: a huge hit" | "It's on you: save Anvil Skin for these"; with no guard on your bar, "It's on you: can't dodge it, so heal up" |
+| Bellow Slam after its first time | Silent for the rest of the fight (5zzzq) | (call) Speaks again only when it is on you and your guard is ready: "It's on you: Anvil Skin now" |
+| On a friend, and you can take the boss | "take her back" | "Shield Toss takes her back", or Charge when that is the one ready |
+| Loss screen, felled by one | "Red ground lands where it shows. Walk out, or roll through it." | "You can't dodge Bellow Slam. Save Anvil Skin for it, and stay near your healer while it cools down." A red mark of the same cast keeps the red ground line |
+| Loss screen, one of them took the most | "Watch Cousin Fork, Bellow Slam most of all: it took 60% of your health." | "Watch Cousin Fork, Bellow Slam most of all: save Anvil Skin for it." |

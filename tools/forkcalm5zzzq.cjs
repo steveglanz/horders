@@ -67,10 +67,11 @@ async function one(b, size) {
   });
   await page.waitForFunction((n) => { const s = window.__ember.scene(); return s.world.time - window.__q.from > n || s.world.state === 'ended'; }, SECS, { timeout: 240000, polling: 250 });
   const q = await page.evaluate(() => window.__q);
+  // Bellow Slam on you says "Anvil Skin now" each time that is ready to press (step 5zzzv).
   // A move that just took a big hit out of you says its answer again, so a bot that is hit may hear one twice.
   const FORK = ['Bellow Slam', 'Scatter Embers', 'Split Flame', 'Third Tine', 'Flame Bridge', 'Tine Lash'];
   ok(Object.keys(q.met).length >= 6 && q.most === 1, `turns: one of her moves up at a time (most ${q.most}; met ${Object.keys(q.met).join(', ')}; piles ${JSON.stringify(q.pile)})`);
-  ok(FORK.every((k) => q.said[k] >= 1 && q.said[k] <= 2) && !q.cut.length, `words: each move says its answer, once or once more after a big hit, whole ${JSON.stringify(q.said)} cut: ${q.cut.join(', ') || 'none'}`);
+  ok(FORK.every((k) => q.said[k] >= 1 && q.said[k] <= (k === 'Bellow Slam' ? 9 : 2)) && !q.cut.length, `words: each move says its answer, once or once more after a big hit, whole ${JSON.stringify(q.said)} cut: ${q.cut.join(', ') || 'none'}`);
   ok(!errs.length, `no page errors ${errs.slice(0, 2).join(' | ')}`);
   await ctx.close();
   return res;

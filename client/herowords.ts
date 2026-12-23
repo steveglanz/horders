@@ -16,6 +16,14 @@ export const myRole = (w: World) => roleAt(w, w.acting);
 
 /** Skills that make a tank blow land softer on yourself (hurtPlayer: these cut an unblockable hit too; shields and dodges don't). */
 const GUARDS_ME = ['Anvil Skin', 'Cooling Shell', 'Muster', 'Canopy', 'Gather'];
+/**
+ * Batch 16 step 5zzzv: the skill on this hero's bar to keep for a boss's big blow, ready or not (undefined: none). Muster
+ * cuts nothing for a hero alone.
+ */
+export const myGuard = (w: World): string | undefined => GUARDS_ME.find((n) => {
+  const slot = w.abilities.findIndex((a) => a.name === n);
+  return slot >= 0 && w.unlocked(slot) && (n !== 'Muster' || w.heroes.length > 1);
+});
 /** ...and those that cover a friend close to you. */
 const GUARDS_FRIEND = ['Cooling Shell', 'Muster', 'Canopy'];
 /** The first of `names` on this hero's bar that can be used right now. */
@@ -23,19 +31,27 @@ const lit = (w: World, names: string[]): string | undefined => names.find((n) =>
   const slot = w.abilities.findIndex((a) => a.name === n);
   return slot >= 0 && w.canCast(slot);
 });
+/** The guard this hero can raise right now. */
+export const guardLit = (w: World): string | undefined => lit(w, GUARDS_ME.filter((n) => n !== 'Muster' || w.heroes.length > 1));
 const healerBeside = (w: World): boolean => w.heroes.some((_, i) => i !== w.acting && w.heroData(i).player.hp > 0 && roleAt(w, i) === 'healer');
+/** Whether a friend in this party heals, up or down (the loss screen: everyone is down). */
+export const hasHealer = (w: World): boolean => w.heroes.some((_, i) => i !== w.acting && roleAt(w, i) === 'healer');
 
-/** A boss winds up a huge blow on one hero (Anvilfall, Stamp, Ladle Pour): what you do about it. */
+/** A boss winds up a huge blow on one hero (sim/mastery.ts TANK_HITS): what you do about it. Batch 16 step 5zzzv (5zzzt
+ *  casual, felled by Bellow Slam: only ever told "stay near your healer"): a guard that isn't ready is worth keeping for the next one. */
 export function tankHitLine(w: World, target: number, boss: 'him' | 'her', burn = false): string {
   if (target === w.acting) {
-    const guard = lit(w, GUARDS_ME);
+    const guard = guardLit(w);
     if (guard) return `It's on you: ${guard} now`;
-    return healerBeside(w) ? "It's on you: stay near your healer" : "It's on you: a huge hit";
+    const keep = myGuard(w), heal = healerBeside(w) ? 'stay near your healer' : '';
+    if (keep) return heal ? `It's on you: ${heal}. Save ${keep} for these` : `It's on you: save ${keep} for these`;
+    return `It's on you: ${heal || "can't dodge it, so heal up"}`;
   }
   const who = w.heroes[target] ? shown(w.heroes[target].name) : 'your tank';
   if (myRole(w) === 'healer') return burn ? `It's on ${who}: heal the burn off them` : `It's on ${who}: heal them`;
   // The boss is on someone else and this tank can take it back (World.tauntCue).
-  if (w.tauntCue) return `It's on ${who}: take ${boss} back`;
+  // Step 5zzzv: "take her back" named no button, and the casual found none that says so.
+  if (w.tauntCue) return `It's on ${who}: ${w.abilities[w.canCast(3) ? 3 : 1].name} takes ${boss} back`;
   const cover = lit(w, GUARDS_FRIEND);
   return cover ? `It's on ${who}: ${cover} beside them` : `It's on ${who}: keep hitting ${boss}`;
 }
