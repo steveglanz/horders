@@ -1,4 +1,5 @@
 import type { Player } from './world';
+import { worstMove } from './hurtrecap';
 import type { TryMark } from './hero';
 import { ENEMIES } from './content/enemies';
 import { OMENS } from './content/omens';
@@ -12,7 +13,7 @@ import { MAX_TIER } from './content/scaling';
  */
 export interface MasteryInput {
   victory: boolean;
-  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy' | 'lastBlow' | 'lastSwing'>;
+  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'hurtMoves' | 'lastHurtBy' | 'lastBlow' | 'lastSwing'>;
   /** The class's F is a Kick (an interrupt), and its name ("Quench", "Kick"). */
   kick: boolean;
   fName: string;
@@ -221,8 +222,9 @@ export function mastery(m: MasteryInput): Mastery {
   else if (!m.victory) {
     const by = Object.entries(p.hurtBy ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const total = by.reduce((s, [, v]) => s + v, 0);
+    const worst = by.length ? worstMove(p, by[0][0]) : '';
     lesson = total > 0
-      ? `Watch ${short(by[0][0])}: it took ${Math.round((100 * by[0][1]) / total)}% of your health.`
+      ? `Watch ${short(by[0][0])}${worst ? `, ${worst} most of all` : ''}: it took ${Math.round((100 * by[0][1]) / total)}% of your health.`
       : LESSON_CARRY;
   } else {
     // Batch L step L7c (21 Dec panel): at tier 15 there is no next tier ("Tier 15 is the top"), and a Key win's next
