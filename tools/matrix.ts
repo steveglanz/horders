@@ -32,7 +32,7 @@
  *      not drop under it, and one already under may not fall further (ratio down by more than 0.1);
  *   4. a boss fight inside its budget may not get more than 20% (and 5 s) slower than the baseline, so a slower boss
  *      fails even while it stays under 90 s (batch 4 step 1: most bosses at these tiers run 15-60 s).
- *   5. a bot-party place (one `lead` cell, batch 7 step 4) has no floor; its wins may not fall by more than WORSE_WINS.
+ *   5. a bot-party cell (one `lead` per place and tier, batch 7 step 4; the raids also at tier 15, RAID_TOP) has no floor; its wins may not fall by more than WORSE_WINS.
  *   6. the boss budget's floor (batch 12 step 2): a boss cell at or over 60 s may not go under it, and one already under
  *      (the baseline says so) may not get more than 10% shorter. A boss is a fight, not a speed bump; trash and named
  *      keep their ceilings only.
@@ -73,6 +73,18 @@ export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: Cla
   { place: 'hoard', tier: 12, hero: 'hero-t13', lead: 'lumen' },
   { place: 'smeltery', tier: 12, hero: 'hero-t13', lead: 'lumen' },
   { place: 'flue', tier: 12, hero: 'hero-t13', lead: 'lumen' },
+];
+/**
+ * Batch 17 step 11m: the raids where a player first meets them. Their doors open by hero level (15-18) and a hero of that
+ * level holds tier 15, so each raid also plays one Emberwright-led bot party there, with a hero of the door's own level
+ * (hero-l15 to l18: tools/progression.ts played to that level). The class differs from the row in PLACES, so a cell's
+ * place/class key stays its own.
+ */
+export const RAID_TOP: typeof PLACES = [
+  { place: 'crucible', tier: MAX_TIER, hero: 'hero-l15', lead: 'emberwright' },
+  { place: 'hoard', tier: MAX_TIER, hero: 'hero-l16', lead: 'emberwright' },
+  { place: 'smeltery', tier: MAX_TIER, hero: 'hero-l17', lead: 'emberwright' },
+  { place: 'flue', tier: MAX_TIER, hero: 'hero-l18', lead: 'emberwright' },
 ];
 /**
  * Batch 13 step 2: the tier sweep. The gate plays one tier per place; a solo door offers every tier from the place's
@@ -291,11 +303,14 @@ export function playCell(place: DungeonId, tier: number, cls: ClassId, seeds: nu
   };
 }
 
-/** Each class's wins as a share of the best class's wins in that place (1 if nobody wins). */
+/** Cells that are compared with each other: the same place at the same tier. */
+const rowOf = (c: Cell) => `${c.place}:${c.tier}`;
+
+/** Each class's wins as a share of the best class's wins in that place and tier (1 if nobody wins). */
 export function floorRatios(cells: Cell[]): Map<string, number> {
   const out = new Map<string, number>();
-  for (const place of new Set(cells.map((c) => c.place))) {
-    const here = cells.filter((c) => c.place === place);
+  for (const row of new Set(cells.map(rowOf))) {
+    const here = cells.filter((c) => rowOf(c) === row);
     const best = Math.max(...here.map((c) => c.wins / c.seeds));
     for (const c of here) out.set(`${c.place}/${c.cls}`, best > 0 ? c.wins / c.seeds / best : 1);
   }
@@ -325,8 +340,8 @@ export function gate(now: Cell[], base: Cell[]): string[] {
         else if (k === 'boss' && tb !== null && t > Math.max(tb * WORSE_BOSS, tb + BOSS_SLACK_S)) fails.push(`${key(c)} boss: median ${t} s is more than ${Math.round((WORSE_BOSS - 1) * 100)}% slower than the baseline's ${tb} s`);
       } else if (t > tb * WORSE_TIME) fails.push(`${key(c)} ${k}: median ${t} s, already over budget at ${tb} s, is more than ${Math.round((WORSE_TIME - 1) * 100)}% slower`);
     }
-    // Rule 5: a place with one cell (a bot-party place) has no floor to hold; its wins may not fall by more than WORSE_WINS.
-    if (now.filter((o) => o.place === c.place).length === 1 && base.filter((o) => o.place === c.place).length === 1) {
+    // Rule 5: a place and tier with one cell (a bot-party place) has no floor to hold; its wins may not fall by more than WORSE_WINS.
+    if (now.filter((o) => rowOf(o) === rowOf(c)).length === 1 && base.filter((o) => rowOf(o) === rowOf(b)).length === 1) {
       if (c.wins < b.wins - WORSE_WINS) fails.push(`${key(c)} wins: ${c.wins}/${c.seeds}, down more than ${WORSE_WINS} from the baseline's ${b.wins}/${b.seeds}`);
       continue;
     }
@@ -434,7 +449,8 @@ function main(): void {
   }
   const mode = env.MATRIX === 'full' ? 'full' : 'fast';
   const seeds = range(env.SEEDS ?? SEEDS[mode]);
-  const places = env.PLACES ? PLACES.filter((p) => env.PLACES!.split(',').includes(p.place)) : PLACES;
+  const all = [...PLACES, ...RAID_TOP];
+  const places = env.PLACES ? all.filter((p) => env.PLACES!.split(',').includes(p.place)) : all;
   const classes = env.CLASSES ? (env.CLASSES.split(',') as ClassId[]) : CLASSES;
   const cells: Cell[] = [];
   const t0 = Date.now();

@@ -584,6 +584,24 @@
   },
   {
    "place": "crucible",
+   "tier": 15,
+   "cls": "emberwright",
+   "seeds": 6,
+   "wins": 5,
+   "median": {
+    "trash": 13,
+    "named": 35,
+    "boss": 76
+   },
+   "n": {
+    "trash": 3,
+    "named": 9,
+    "boss": 5
+   },
+   "delve": 154
+  },
+  {
+   "place": "crucible",
    "tier": 12,
    "cls": "lumen",
    "seeds": 6,
@@ -599,6 +617,24 @@
     "boss": 4
    },
    "delve": 143
+  },
+  {
+   "place": "hoard",
+   "tier": 15,
+   "cls": "emberwright",
+   "seeds": 6,
+   "wins": 6,
+   "median": {
+    "trash": 9,
+    "named": 29,
+    "boss": 73
+   },
+   "n": {
+    "trash": 3,
+    "named": 9,
+    "boss": 6
+   },
+   "delve": 136
   },
   {
    "place": "hoard",
@@ -620,6 +656,24 @@
   },
   {
    "place": "smeltery",
+   "tier": 15,
+   "cls": "emberwright",
+   "seeds": 6,
+   "wins": 3,
+   "median": {
+    "trash": 11,
+    "named": 27,
+    "boss": 66
+   },
+   "n": {
+    "trash": 3,
+    "named": 9,
+    "boss": 3
+   },
+   "delve": 115
+  },
+  {
+   "place": "smeltery",
    "tier": 12,
    "cls": "lumen",
    "seeds": 6,
@@ -635,6 +689,24 @@
     "boss": 4
    },
    "delve": 154
+  },
+  {
+   "place": "flue",
+   "tier": 15,
+   "cls": "emberwright",
+   "seeds": 6,
+   "wins": 6,
+   "median": {
+    "trash": 10,
+    "named": 26,
+    "boss": 71
+   },
+   "n": {
+    "trash": 3,
+    "named": 9,
+    "boss": 6
+   },
+   "delve": 130
   },
   {
    "place": "flue",

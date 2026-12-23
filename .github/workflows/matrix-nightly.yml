@@ -36,6 +36,11 @@ jobs:
           - { place: hoard, cls: lumen }
           - { place: smeltery, cls: lumen }
           - { place: flue, cls: lumen }
+          # Batch 17 step 11m: the raids at tier 15, led by an Emberwright (RAID_TOP).
+          - { place: crucible, cls: emberwright }
+          - { place: hoard, cls: emberwright }
+          - { place: smeltery, cls: emberwright }
+          - { place: flue, cls: emberwright }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
