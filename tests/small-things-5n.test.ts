@@ -26,7 +26,8 @@ describe('batch 16 step 5n', () => {
         expect(w.state).toBe('draft');
       }
     }
-    expect(levels).toBeGreaterThanOrEqual(2);
+    // One room clear pays levels; the door guard's comes at the entrance (step 5zzzr), so its clear opens the Relic alone.
+    expect(levels).toBeGreaterThanOrEqual(1);
   });
 
   it('the capstone banner names the Spark taken, not only "Stronger cards"', () => {
