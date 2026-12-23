@@ -46,12 +46,15 @@ import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyFxSheetLine, keyLootLine, keyLossHeld } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
-import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, HOME_TAP_LINES, litKey, SKY_CROP, townScale, townState, type TownState } from './town';
+import { placePix, townPix } from './townicons';
+import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, drawTownWings, HOME_TAP_LINES, litKey, SKY_CROP, SIDE_CROP, townScale, townState, type TownState } from './town';
 import { setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
 import { FIRST_SIGHT, HELP } from '../sim/content/help';
-import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon } from './icons';
+import { BOOK_ICON, BOT_ICON, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, WEAPON_FX_ICON, heatTile, omenTile, seenIcon } from './icons';
+import { gridSvg, pix, PIX, type PixId } from './pixicons';
+import { ICONS as PIECES, IPAL } from './winflow';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** CP6: set once the Journal has been opened (its "New" mark and the Hearthkeeper's first line go away). */
@@ -126,7 +129,12 @@ const SLOT_LABEL: Record<Slot, string> = { weapon: 'Weapon', head: 'Head', chest
 /** A role's class glyph in a small tinted tile (the Bulwark is the tank, the Lumen the healer). */
 function roleTile(cls: 'bulwark' | 'lumen', size: number): string {
   const ic = CLASS_ICON[cls];
-  return `<span class="gtile" style="--gc:${ic.color}">${glyph(ic.d, size)}</span>`;
+  return `<span class="gtile" style="--gc:${ic.color}">${pix(ic.px, size)}</span>`;
+}
+
+/** A gear slot's picture in the bags: the same piece that rises out of the win screen's chest. */
+function pieceIcon(slot: Slot, size: number): string {
+  return gridSvg(PIECES[slot], size, IPAL, false);
 }
 
 /** The shared bottom sheet (docs/design/mobile-ux.md §3.6). Content is game data only. */
@@ -213,6 +221,10 @@ export class Hub {
     };
     this.tabs?.addEventListener('change', apply);
     document.body.classList.toggle('tabs', !!this.tabs?.matches);
+    document.querySelectorAll<HTMLElement>('.pic[data-pix]').forEach((el) => {
+      const id = el.dataset.pix!;
+      el.innerHTML = id in PIX ? pix(id as PixId, 24) : pieceIcon(id as Slot, 24);
+    });
     $('tabbar').querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => this.go(b.dataset.tab as HubTab)));
     const follow = () => { $('tabbar').hidden = $('title').hidden && $('bag').hidden; this.syncTabbar(); };
@@ -399,6 +411,13 @@ export class Hub {
   private townTour: number | null = null;
 
   private bindTown(): void {
+    // Batch 17 step 6: the top bar's pictures are drawn by hand, as the win screen's are (client/townicons.ts).
+    const top = $('title').querySelector<HTMLElement>('.hub-top')!;
+    top.querySelector('.coin')!.innerHTML = townPix('flame');
+    $('setBtn').innerHTML = townPix('gear');
+    $('townBack').firstElementChild!.innerHTML = townPix('back');
+    // The plates are measured (nudgePlates), so measure them again once their font is in.
+    document.fonts?.addEventListener?.('loadingdone', () => this.layoutTown());
     $('townBack').addEventListener('click', () => this.go('town'));
     // Batch 15 step 13d: on the home hub the pill did nothing (new player, kid). The Hearthkeeper says when it opens.
     $('placePill').addEventListener('click', () => {
@@ -519,7 +538,7 @@ export class Hub {
     hub.classList.add('townmode');
     hub.classList.toggle('townwide', this.wide());
     $('townBack').hidden = this.tab === this.homeTab();
-    $('townBack').lastElementChild!.textContent = this.wide() ? 'Delve' : 'Wick';
+    $('townBack').lastElementChild!.textContent = this.wide() ? 'Back to delves' : 'Back to town';
     $('townBack').setAttribute('aria-label', this.wide() ? 'Back to the Delve pane' : 'Back to Wick');
     $('heroChip').hidden = false;
     const home = homeHub(h);
@@ -540,7 +559,7 @@ export class Hub {
     // Hero chip: class glyph, class name (dropped below 360 px by CSS), level.
     const cls = h.cls ?? 'emberwright';
     const ci = CLASS_ICON[cls];
-    $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 18)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
+    $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${pix(ci.px, 16)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
     // Batch 16 step 5zp (5zl panel, new player: "the chip looks tappable and gives no tap feedback"): until the hero page
     // opens the chip is drawn shut (dimmed, dashed edge); a tap still has the Hearthkeeper say when it opens.
     $('heroChip').classList.toggle('shut', !st.lit.trade);
@@ -551,8 +570,8 @@ export class Hub {
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
     const d = DUNGEONS[home ? 'kiln' : this.dungeon];
     const freshPlace = !home && this.newPick === this.dungeon;
-    $('placePill').innerHTML = `${freshPlace ? '<b class="tp-new">New</b>' : ''}<b>${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
-      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : '<i class="tp-arrow" aria-hidden="true">▾</i>')
+    $('placePill').innerHTML = `${freshPlace ? '<b class="tp-new">New</b>' : ''}<b class="tp-name">${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
+      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : `<i class="tp-arrow" aria-hidden="true">${townPix('down')}</i>`)
       // Clear-phones pass 2 (12 Dec, Steve's son's playtest): what a tier and an Omen are, on the pill, without a tap.
       + (home ? '' : `<small class="tp-does"><span>Higher tier: tougher foes, more loot</span>${omens ? ' <span>· Omens: foe tricks</span>' : ''}</small>`);
     $('placePill').classList.toggle('still', home);
@@ -620,8 +639,7 @@ export class Hub {
     // Batch 16 step 5zd: an upright phone (the scene pinned to the foot) may lose some sky to keep its scale.
     // (A phone on its side centres the scene in a full-height box, clay.css batch 14 fix 5a: no crop there.)
     const upright = !this.wide() && !matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
-    const s = townScale(w, hh, upright ? SKY_CROP : 0);
-    box.classList.toggle('skycrop', upright && TOWN_H * s > hh);
+    const s = townScale(w, hh, upright ? SKY_CROP : 0, upright ? SIDE_CROP : 0);
     const scene = $('townScene');
     scene.style.width = `${TOWN_W * s}px`;
     scene.style.height = `${TOWN_H * s}px`;
@@ -635,8 +653,30 @@ export class Hub {
       const hp = $('townPlates').querySelector<HTMLElement>('[data-spot="hearth"]');
       if (hp) { hp.style.left = `${HEARTH_PLATE.px * s}px`; hp.style.top = `${HEARTH_PLATE.py * s}px`; }
     }
+    this.layoutWings(s, upright);
     this.nudgePlates();
     this.paintTown(true);
+  }
+
+  private wingsKey = '';
+  /**
+   * The night and the square past the scene's edges (town.ts drawTownWings): on a phone held upright to the screen's
+   * sides and top, behind the top bar; elsewhere to the edges of the scene's own box. Redrawn only when the room changes.
+   */
+  private layoutWings(s: number, upright: boolean): void {
+    const cv = $('townWings') as HTMLCanvasElement;
+    const sc = $('townScene').getBoundingClientRect(), box = $('town').getBoundingClientRect();
+    const left = upright ? sc.left : sc.left - box.left;
+    const padX = Math.max(0, Math.ceil(left / s)), padTop = Math.max(0, Math.ceil((upright ? sc.top + window.scrollY : sc.top - box.top) / s));
+    const key = `${s},${padX},${padTop}`;
+    if (key === this.wingsKey) return;
+    this.wingsKey = key;
+    cv.width = TOWN_W + 2 * padX; cv.height = TOWN_H + padTop;
+    cv.style.cssText = `left:${-padX * s}px;top:${-padTop * s}px;width:${cv.width * s}px;height:${cv.height * s}px`;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    ctx.translate(padX, padTop);
+    drawTownWings(ctx, padX, padTop);
   }
 
   /**
@@ -772,7 +812,7 @@ export class Hub {
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${glyph(SET_ICON[it.set], 11)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span></button>`
+        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span></button>`
         : `<div class="slot empty"><div class="sl"><span>${SLOT_LABEL[slot]}</span></div><div class="nm">Empty</div></div>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
@@ -795,7 +835,7 @@ export class Hub {
     const worn = items.length;
     const sheet = heroSheet(h);
     $('heroCard').innerHTML = `
-      <div class="who"><span class="gtile${glow ? ' glowing' : ''}" style="--gc:${ci.color}${glow ? `;--glow:${glow.color}` : ''}"${glow ? ` title="Wearing ${glow.name}"` : ''}>${glyph(ci.d, 30)}</span>
+      <div class="who"><span class="gtile${glow ? ' glowing' : ''}" style="--gc:${ci.color}${glow ? `;--glow:${glow.color}` : ''}"${glow ? ` title="Wearing ${glow.name}"` : ''}>${pix(ci.px, 32)}</span>
         <div><b>${CLASSES[cls].name}</b>${h.wear?.title ? `<div class="worn-title">${h.wear.title}</div>` : ''}<div class="sub"><span class="lv">Lv ${h.level}</span><span>${CLASSES[cls].role}</span></div></div></div>
       <div class="meter" title="Hero experience"><div style="width:${xpPct}%"></div></div>
       <div class="kv"><span>${atCap ? 'Max level' : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</span><span class="xp">${atCap ? '' : `${(need - h.xp).toLocaleString()} to Lv ${h.level + 1}`}</span></div>
@@ -834,7 +874,7 @@ export class Hub {
       el.addEventListener('click', () => toggleTip(el));
     });
     // Delve tab's hero strip: class, level and XP in one row; tap for the Hero tab.
-    $('heroStrip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 22)}</span>`
+    $('heroStrip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${pix(ci.px, 24)}</span>`
       + `<span class="hs-main"><span class="hs-name"><b>${CLASSES[cls].name}</b><span class="lv">Lv ${h.level}</span></span>`
       + `<span class="meter" style="display:block"><span style="display:block;width:${xpPct}%"></span></span></span>`
       + (pts ? `<span class="hs-pts" title="${pts} talent ${pts === 1 ? 'point' : 'points'} to spend">${pts}<span class="hs-pw"> ${pts === 1 ? 'point' : 'points'}</span></span>` : '') + '<i class="chev" aria-hidden="true"></i>';
@@ -887,7 +927,7 @@ export class Hub {
       // Batch 10 step 2: a class behind the First Seal can't be picked (its screens, unlit in the Trade Hall, are step 3).
       const shut = sealed(h, { cls: id });
       return `<button class="cls ${id === cls ? 'active' : ''}" style="--gc:${ic.color}" aria-pressed="${id === cls}" data-cls="${id}"${shut ? ' disabled data-sealed' : ''} title="${c.role}. ${c.blurb}">`
-        + `<span class="gtile" style="width:40px;height:40px">${glyph(ic.d, 24)}</span><b>${c.name}</b><span class="cl">${shut ? 'Sealed' : ch ? `Lv ${ch.level}` : c.role}</span></button>`;
+        + `<span class="gtile" style="width:40px;height:40px">${pix(ic.px, 24)}</span><b>${c.name}</b><span class="cl">${shut ? 'Sealed' : ch ? `Lv ${ch.level}` : c.role}</span></button>`;
     }).join('')
       // Batch 10 step 3: the classes behind the First Seal stay unlit, and one line says where they went.
       + (CLASS_IDS.some((id) => sealed(h, { cls: id }))
@@ -987,25 +1027,25 @@ export class Hub {
       const fresh = !lock && !fw && !fire && id !== 'kiln' && !been.includes(id);
       // Batch 7 fix step 5c: a place entered before that still holds Treasures this hero can find says how many.
       const left = !lock && !fw && !fire && !fresh ? treasuresLeft(h, have, id, h.cls) : 0;
-      const tag = lock ? `<span class="lock">${lock}</span>` : fw ? `<span class="lock firstwin">First win: ${firstWinRarity}</span>` : fire ? '<span class="lock firstwin">Fire built up</span>' : fresh ? '<span class="lock firstwin new">New</span>' : left ? `<span class="lock left">${left} ${left === 1 ? 'Treasure' : 'Treasures'} left</span>` : '';
+      const tag = lock ? `<span class="lock">${lock}</span>` : fw ? '<span class="lock firstwin">First win</span>' : fire ? '<span class="lock firstwin">Fire built up</span>' : fresh ? '<span class="lock firstwin new">New</span>' : left ? `<span class="lock left">${left} to find</span>` : '';
       // Batch 14 fix 7g: a locked door is aria-disabled, not disabled, so a tap can say what opens it (the line under the rows).
       return `<button data-d="${id}" class="dg ${id === this.dungeon ? 'on' : ''}${lock ? ' locked' : ''}" ${lock ? `aria-disabled="true" data-lock="${lock}"` : ''}${fw ? ' data-firstwin="1"' : ''}${fire ? ' data-grown="1"' : ''}${fresh ? ' data-new="1"' : ''}${left ? ` data-left="${left}"` : ''} aria-pressed="${id === this.dungeon}" title="${d.name}: ${d.blurb}${lock ? ` Opens at ${lock.toLowerCase()}.` : ''}${fw ? ` First win here at tier ${this.tier}: a sure ${firstWinRarity}.` : ''}${fire ? ` Fire has built up here: a win pays +${grownEmbers(h)} embers.` : ''}${left ? ` ${left} of its Treasures you haven't found yet.${GROUP_HOARD.includes(id) ? ' A win here brings one (one an hour or so).' : ''}` : ''}">`
-        + `<b>${TILE_NAME[id] ?? d.name.replace(/^The /, '')}</b>${tag}</button>`;
+        + `${placePix(id)}<b>${TILE_NAME[id] ?? d.name.replace(/^The /, '')}</b>${tag}</button>`;
     };
     const picked = DUNGEONS[this.dungeon];
     const why = this.lockTap ? placeLockWhy(h, this.lockTap) : '';
     const { label } = partyLabel(this.dungeon, this.members());
     const dungeons = home
       // The home hub (one way down, the Kiln) keeps its one big card.
-      ? `<button data-d="kiln" class="dg on" aria-pressed="true"><b>${DUNGEONS.kiln.name}</b><span>${DUNGEONS.kiln.blurb}</span></button>`
+      ? `<button data-d="kiln" class="dg on" aria-pressed="true">${placePix('kiln', 4)}<b>${DUNGEONS.kiln.name}</b><span>${DUNGEONS.kiln.blurb}</span></button>`
       : PICKER_ROWS.map((r) => {
         const ids = shown.filter(r.has);
         return ids.length ? `<div class="dg-row" role="group" aria-label="${r.name} places"><span class="dg-rowh">${r.name}</span><div class="dg-cells">${ids.map(cell).join('')}</div></div>` : '';
       }).join('')
         + (why && this.lockTap
-          ? `<div class="dg-info lockwhy" data-d="${this.lockTap}" role="status"><b>${DUNGEONS[this.lockTap].name}</b><span>${why}</span></div>`
-          : `<div class="dg-info" data-d="${this.dungeon}"><b>${picked.name}</b><span>${picked.blurb}</span>`
-          + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`)
+          ? `<div class="dg-info lockwhy" data-d="${this.lockTap}" role="status">${placePix(this.lockTap)}<b>${DUNGEONS[this.lockTap].name}</b><span>${why}</span></div>`
+          : `<div class="dg-info" data-d="${this.dungeon}">${placePix(this.dungeon)}<b>${picked.name}</b><span>${picked.blurb}</span>`
+          + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 16)}${roleTile('lumen', 16)}</span>` : ''}<span class="slbl">${label}</span></span></div>`)
         // Batch 10 step 3 (free-part.md 1): at the Seal, one row under the places opens what's behind it.
         + (atSeal(h) ? `<button class="seal-row-btn" data-seal-open data-sfx="open"><b>${SEAL_NAME}</b><span>See what's behind <span aria-hidden="true">›</span></span></button>` : '');
     const tiers: string[] = [];
@@ -1020,6 +1060,7 @@ export class Hub {
       + `<div class="tierbar"><span class="dg-rowh" aria-hidden="true">Tier</span><div class="tierrow">${tiers.join('')}</div></div>` + this.tierRuleLine()
       // Batch 6 fix step 6c: one line naming the place worth going back to (its door says "Fire built up").
       + (grown ? `<div class="hint firstwin-hint">Fire has built up in ${DUNGEONS[grown].name.replace(/^The /, 'the ')}: win there${fireNow ? '' : ` at tier ${keyTier(h.maxTier)}`} or with a Key for +${grownEmbers(h)} embers.</div>` : '')
+      + (firstWin.places.length && this.tier === firstWin.tier ? `<div class="hint firstwin-hint">First win: a sure ${firstWinRarity}.</div>` : '')
       + (firstWin.places.length && this.tier !== firstWin.tier ? `<div class="hint firstwin-hint">Tier ${firstWin.tier}: a sure ${firstWinRarity} for your first win in ${firstWin.places.length === 1 ? DUNGEONS[firstWin.places[0]].name : `${firstWin.places.length} older places`}.</div>` : '')
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : `${FIRST_SIGHT.tier} Win your top tier to open the next.`}</div>` : '') + '</div>'
@@ -1068,7 +1109,10 @@ export class Hub {
     // A solo hero in a group dungeon: point at Fill with bots, which sits well above this button on a phone.
     // Batch 6 step 2: the once-only new place says so on the button (the place pill says it too).
     const fresh = this.newPick === this.dungeon ? 'New: ' : '';
-    start.textContent = (blocked && this.canFill() ? 'Needs a party or bots' : blocked) || `Delve · ${fresh}${DUNGEONS[this.dungeon].name.replace(/^The /, '')} ${this.tier}`;
+    const wait = blocked && this.canFill() ? 'Needs a party or bots' : blocked;
+    // Batch 17 step 6: the action big, where it goes beside it. The dot is for screen readers and tools; the look drops it.
+    if (wait) start.textContent = wait;
+    else start.innerHTML = `<span class="go-do">Delve</span><span class="go-dot"> · </span><span class="go-at">${fresh}${DUNGEONS[this.dungeon].name.replace(/^The /, '')} ${this.tier}</span>`;
     this.renderBoss();
     this.renderTabs();
   }
@@ -1162,7 +1206,7 @@ export class Hub {
     // Top ten step 13: Dares, the Omens a hero turns on for more loot.
     if (this.dareOpen()) {
       const n = this.daresOn(omens).length;
-      chips.push(`<button class="prep-chip dare-chip${n ? ' on' : ''}" data-prep="dares" data-sfx="open" aria-label="Dares: ${n} on"><span class="star" aria-hidden="true">✕</span><span>Dares${n ? ` <b>${n}</b>` : ''}</span></button>`);
+      chips.push(`<button class="prep-chip dare-chip${n ? ' on' : ''}" data-prep="dares" data-sfx="open" aria-label="Dares: ${n} on"><span class="star" aria-hidden="true">${townPix('dare')}</span><span>Dares${n ? ` <b>${n}</b>` : ''}</span></button>`);
     }
     // 1.0 CP6: the Notice Board (docs/design/quick-delve.md) holds Quick Delve and the Weekly Cache, after 3 delves.
     if (boardOpen(h)) {
@@ -1171,22 +1215,22 @@ export class Hub {
       const st = h.cache ? cacheState(h.cache, weekOf(Date.now())) : undefined;
       const fresh = !readFlag(BOARD_READ_KEY);
       const tag = fresh ? '<b>New</b>' : st?.pending ? `<b>pick ${st.pending}</b>` : paid ? '' : `<b>+${bountyEmbers(bountyFor(day, h.maxTier).tier)}</b>`;
-      chips.push(`<button class="prep-chip board-chip ${fresh || st?.pending ? 'on' : ''}" data-prep="board" data-sfx="open" aria-label="Notice Board: Quick Delve${paid ? ', paid today' : ''}${st?.pending ? `, ${st.pending} Weekly Cache ${st.pending === 1 ? 'pick' : 'picks'} waiting` : ''}"><span class="star" aria-hidden="true">★</span>`
+      chips.push(`<button class="prep-chip board-chip ${fresh || st?.pending ? 'on' : ''}" data-prep="board" data-sfx="open" aria-label="Notice Board: Quick Delve${paid ? ', paid today' : ''}${st?.pending ? `, ${st.pending} Weekly Cache ${st.pending === 1 ? 'pick' : 'picks'} waiting` : ''}"><span class="star" aria-hidden="true">${townPix('star')}</span>`
         + `<span>Notice Board${tag ? ` ${tag}` : ''}</span></button>`);
     }
     if (this.keyOpen()) {
-      chips.push(`<button class="prep-chip" data-prep="key" data-sfx="open"><span class="star" aria-hidden="true">⚿</span>`
+      chips.push(`<button class="prep-chip" data-prep="key" data-sfx="open"><span class="star" aria-hidden="true">${townPix('key')}</span>`
         + `<span>Key <b>+${keyPlayed(h, this.dungeon)}</b></span></button>`);
     } else if (keysOpen(h)) {
       // Batch 16 step 5zzd (5zza panel: on the Pressworks the Key chip was gone with no word, and Delve started a plain
       // delve when the tester meant a Key): a dim chip says why there is no Key here.
-      chips.push(`<button class="prep-chip off" data-prep="nokey" data-sfx="open" aria-label="No Key here"><span class="star" aria-hidden="true">⚿</span><span>No Key here</span></button>`);
+      chips.push(`<button class="prep-chip off" data-prep="nokey" data-sfx="open" aria-label="No Key here"><span class="star" aria-hidden="true">${townPix('key')}</span><span>No Key here</span></button>`);
     }
     // CP6: the Seen log moved into the Journal's Places page (docs/design/journal.md), so delve prep no longer shows it.
     // Seasons are off at launch (roadmap "Next batch" step 5): no season chip, sheet or In season badge.
     // In a party: a chip with the head count that opens the Group tab.
     if (this.partyClasses.length > 1) {
-      chips.unshift(`<button class="prep-chip on" data-group data-sfx="open"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M15 14.6c3 .1 5.2 1.9 5.8 5.4"/></svg><span>Party <b>${this.partyClasses.length}/4</b></span></button>`);
+      chips.unshift(`<button class="prep-chip on" data-group data-sfx="open">${townPix('party')}<span>Party <b>${this.partyClasses.length}/4</b></span></button>`);
     }
     return `<div class="prep">${chips.join('')}</div>`;
   }
@@ -1317,7 +1361,7 @@ export class Hub {
     const par = clock(parT);
     const fast = clock(parT * KEYS.fast);
     // A key badge with its level, the run it opens, what each level adds, and how the key moves.
-    return `<div class="key-head"><div class="key-badge" aria-hidden="true"><span class="kg">⚿</span><b>+${level}</b></div>`
+    return `<div class="key-head"><div class="key-badge" aria-hidden="true"><span class="kg">${townPix('key')}</span><b>+${level}</b></div>`
       + `<div class="key-run"><div class="ttl">${DUNGEONS[this.dungeon].name} +${level}</div>`
       + `<div class="key-sub">Tier ${tier} · ${om.length} Omens ${om.map((o) => omenTile(o, 20)).join('')}</div>${from ? `<div class="key-from">${from}</div>` : ''}</div></div>`
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par}</b></span></div>`
@@ -1368,7 +1412,7 @@ export class Hub {
   /** CP6: the hero card's one Journal button (docs/design/journal.md), once the Journal is lit. "New" until first opened. */
   private journalButton(): string {
     const fresh = !readFlag(JOURNAL_READ_KEY);
-    return `<button class="bookbtn" data-journal data-sfx="open"><span class="crest" aria-hidden="true">${glyph(BOOK_ICON, 16)}</span><span>Journal</span>`
+    return `<button class="bookbtn" data-journal data-sfx="open"><span class="crest" aria-hidden="true">${pix(BOOK_ICON, 16)}</span><span>Journal</span>`
       + `${fresh ? '<b class="jr-new">New</b>' : ''}<i class="chev" aria-hidden="true"></i></button>`;
   }
 
@@ -1435,17 +1479,17 @@ export class Hub {
     const h = this.hero();
     const have = collectionOf(h);
     const book = journalTreasures(h, have);
-    const icon = (t: TreasureDef): string => 'mythic' in t.rule ? MYTHIC_ICON[t.rule.mythic] : 'weaponFx' in t.rule ? WEAPON_FX_ICON[t.rule.weaponFx] : SET_ICON[t.rule.set];
+    const icon = (t: TreasureDef): PixId => 'mythic' in t.rule ? MYTHIC_ICON[t.rule.mythic] : 'weaponFx' in t.rule ? WEAPON_FX_ICON[t.rule.weaponFx] : SET_ICON[t.rule.set];
     const ruleText = (t: TreasureDef): string => 'mythic' in t.rule ? MYTHICS[t.rule.mythic].text : 'weaponFx' in t.rule ? WEAPON_FX[t.rule.weaponFx].text
       : `2 pieces: ${SETS[t.rule.set].bonus[0]} 3 pieces: ${SETS[t.rule.set].bonus[1]}`;
     const row = ({ def: t, found, rank }: JournalTreasure): string => {
       const who = `${SLOT_LABEL[t.slot]} · ${t.cls ? CLASSES[t.cls].name : 'Any class'}`;
       const color = t.cls ? CLASS_ICON[t.cls].color : 'var(--gold)';
-      if (!found) return `<div class="tr-row" style="--gc:${color}"><span class="gtile">${glyph(icon(t), 17)}</span><span class="tr-txt"><b>Not found yet</b><span class="muted">${who}</span></span></div>`;
+      if (!found) return `<div class="tr-row" style="--gc:${color}"><span class="gtile">${pix(icon(t), 24)}</span><span class="tr-txt"><b>Not found yet</b><span class="muted">${who}</span></span></div>`;
       const pips = rank ? `<span class="tr-rank" role="img" aria-label="Rank ${rank} of ${TREASURE_MAX_RANK}">${[1, 2, 3].map((n) => `<i class="${n <= rank ? 'on' : ''}"></i>`).join('')}</span>` : '';
       const now = rank ? t.rankText[rank - 1] : 'Not in your bags';
       const line = ITEM_LINES[t.name];
-      return `<details class="tr-row on" style="--gc:${color}"><summary><span class="gtile">${glyph(icon(t), 17)}</span>`
+      return `<details class="tr-row on" style="--gc:${color}"><summary><span class="gtile">${pix(icon(t), 24)}</span>`
         + `<span class="tr-txt"><b>${t.name}</b><span class="muted">${who} · ${now}</span></span>${pips}<i class="chev" aria-hidden="true"></i></summary>`
         + `<div class="tr-more">${line ? `<p class="tr-line">${line}</p>` : ''}<p>${ruleText(t)}</p>`
         + `<ol class="tr-ladder">${t.rankText.map((x, i) => `<li class="${i + 1 === rank ? 'on' : ''}"><b>Rank ${i + 1}</b> ${x}</li>`).join('')}</ol></div></details>`;
@@ -1627,7 +1671,7 @@ export class Hub {
     const { missing } = partyLabel(this.dungeon, this.members());
     const chip = (role: 'tank' | 'healer', cls: 'bulwark' | 'lumen', name: string): string => {
       const ok = !missing.includes(role);
-      return `<span class="rolechip ${ok ? 'ok' : 'need'}" style="--gc:${CLASS_ICON[cls].color}">${roleTile(cls, 14)}${name} ${ok ? '✓' : '✗'}</span>`;
+      return `<span class="rolechip ${ok ? 'ok' : 'need'}" role="img" aria-label="${name}: ${ok ? 'ready' : 'missing'}" style="--gc:${CLASS_ICON[cls].color}">${roleTile(cls, 16)}${name}${townPix(ok ? 'tick' : 'dare', 1)}</span>`;
     };
     const need = missing.length ? `Needs: ${missing.map((r) => (r === 'tank' ? 'Tank' : 'Healer')).join(' and ')}. ` : '';
     // A full party has nobody left to invite.
@@ -1645,7 +1689,7 @@ export class Hub {
     const raid = DUNGEONS[this.dungeon].raid ? ' In the raid, a party with bots counts once toward the world boss, not triple.' : '';
     const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without the special powers of Mythic gear, weapons or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.${raid}`;
     const on = this.fillOn();
-    return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${glyph(BOT_GLYPH, 15)}Fill with bots${on ? ' ✓' : ''}</button>`;
+    return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${pix(BOT_ICON, 16)}Fill with bots${on ? townPix('tick') : ''}</button>`;
   }
 
   private gritLine(): string {
@@ -1696,7 +1740,7 @@ export class Hub {
       + sn.entries.filter((e) => e.kind === k).map((e) => {
         // Y6: a met entry carries its own glyph (the trait's badge, the event's mark, the Heat's glyph, a crown for a boss version).
         const ic = e.seen ? seenIcon(e.kind, e.id) : null;
-        return `<span class="seen-e ${e.seen ? 'met' : ''}" title="${e.seen ? e.tip : 'Not met yet'}"${ic ? ` style="--gc:${ic.color}"` : ''}>${ic ? glyph(ic.d, 14) : e.seen ? '' : '<i aria-hidden="true">?</i>'}${e.name}</span>`;
+        return `<span class="seen-e ${e.seen ? 'met' : ''}" title="${e.seen ? e.tip : 'Not met yet'}"${ic ? ` style="--gc:${ic.color}"` : ''}>${ic ? pix(ic.px, 16) : e.seen ? '' : '<i aria-hidden="true">?</i>'}${e.name}</span>`;
       }).join('')
       + '</div>').join('');
     return `<div class="seen">${rows}</div>`
@@ -2219,8 +2263,8 @@ export class Hub {
     const rank = it.treasure ? Math.min(TREASURE_MAX_RANK, it.rank ?? 1) : 0;
     const pips = rank ? `<span class="itr" aria-hidden="true">${Array.from({ length: TREASURE_MAX_RANK }, (_, k) => `<i${k < rank ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
     return `<${tag} class="itile${isWorn ? ' worn' : ''}${rank ? ' tr' : ''}"${tap ? ` data-i="${it.id}"` : ` data-ti="${it.id}" role="img"`} style="--rc:${r.color}" aria-label="${it.name}, ${r.name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}${rank ? `, Treasure rank ${rank} of ${TREASURE_MAX_RANK}` : ''}${it.set ? `, ${SETS[it.set].name} set piece` : ''}${isWorn ? ', equipped' : ''}">`
-      + `<span class="ig">${glyph(SLOT_ICON[it.slot], 26)}</span><span class="il">${it.ilvl}</span>${pips}`
-      + (it.set ? `<span class="is" style="color:${SET_COLOR}">${glyph(SET_ICON[it.set], 11)}</span>` : '')
+      + `<span class="ig">${pieceIcon(it.slot, 32)}</span><span class="il">${it.ilvl}</span>${pips}`
+      + (it.set ? `<span class="is" style="color:${SET_COLOR}">${pix(SET_ICON[it.set], 16)}</span>` : '')
       + (isWorn ? '<span class="ie">E</span>' : '') + (tap && this.freshIds.has(it.id) ? '<i class="inew" aria-hidden="true"></i>' : '') + `</${tag}>`;
   }
 

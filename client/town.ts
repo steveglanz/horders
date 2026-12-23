@@ -119,10 +119,14 @@ export const HEARTH_PLATE = { px: 62, py: 104, name: 'Hearth', does: 'Pick a del
  * its top (the Long Hall's roof starts at y 30) to keep the bigger scale; the box clips the sky (clay.css #town).
  */
 export const SKY_CROP = 26;
+/** Batch 17 step 6: an upright phone may also lose this many logical px of width (half each side, bare cobbles and an
+ * eave), so a 375 px phone gets the same x3 scene as a 390 one. */
+export const SIDE_CROP = 4;
 /** The whole-number scale that fits the scene in a box (town.md: 390x844 gives x3, 320x568 gives x2). `crop`: logical
- * px of sky the box may cut off the scene's top (SKY_CROP on an upright phone, 0 elsewhere). */
-export function townScale(boxW: number, boxH: number, crop = 0): number {
-  return Math.max(1, Math.floor(Math.min(boxW / TOWN_W, boxH / (TOWN_H - crop))));
+ * px of sky the box may cut off the scene's top, `side` of its width (SKY_CROP and SIDE_CROP on an upright phone, 0
+ * elsewhere). */
+export function townScale(boxW: number, boxH: number, crop = 0, side = 0): number {
+  return Math.max(1, Math.floor(Math.min(boxW / (TOWN_W - side), boxH / (TOWN_H - crop))));
 }
 
 // Glaze ramps (tools/kit/glaze.py RAMPS), only the steps the town uses.
@@ -182,29 +186,60 @@ class Pen {
   }
 }
 
+/** Night sky (ink with the 2 px checker the screens use) from row `y0` down, and the far hills, between two columns. */
+function skyAndHills(p: Pen, x0: number, x1: number, y0: number): void {
+  p.r(x0, y0, x1 - x0, TOWN_H - y0, C.i0);
+  p.d(x0, y0, x1 - x0, 60 - y0, C.k0, 2);
+  for (let i = x0; i < x1; i++) {
+    const hh = Math.round(38 + 5 * Math.sin(i / 9) + 3 * Math.sin(i / 4 + 1));
+    p.r(i, hh, 1, 70 - hh, C.i1);
+  }
+}
+
+/** The square's cobbles, between two columns. */
+function cobbles(p: Pen, x0: number, x1: number): void {
+  p.r(x0, 62, x1 - x0, TOWN_H - 62, C.a0);
+  p.d(x0, 62, x1 - x0, TOWN_H - 62, C.i1, 3);
+  for (let j = 66; j < TOWN_H; j += 4) {
+    const at = (j >> 2) % 2 ? 1 : 3;
+    for (let i = at + Math.ceil((x0 - at) / 5) * 5; i < x1; i += 5) p.p(i, j, C.a1);
+  }
+}
+
+/**
+ * Batch 17 step 6: the night and the square go on past the scene's edges, so the town fills the screen instead of
+ * standing on it as a dark box. Drawn behind the scene on its own canvas, `padX` logical px wider on each side and
+ * `padTop` taller; (0, 0) stays the scene's corner. Nothing here can be tapped.
+ */
+export function drawTownWings(ctx: Paint, padX: number, padTop: number): void {
+  const p = new Pen(ctx);
+  const x0 = -padX, x1 = TOWN_W + padX;
+  skyAndHills(p, x0, x1, -padTop);
+  // Stars on a loose lattice, each nudged off it so they don't read as a pattern.
+  for (let cy = -padTop + 5; cy < 34; cy += 13) for (let cx = x0 + 4; cx < x1; cx += 19) {
+    const n = Math.abs(Math.round(Math.sin(cx * 12.9 + cy * 78.2) * 1000));
+    if (n % 5 < 2) continue;
+    p.p(cx + (n % 14), cy + (n % 9), n % 7 === 0 ? C.a4 : C.a2);
+  }
+  cobbles(p, x0, x1);
+}
+
 /** The static part of the scene (everything but the fire, embers and smoke). */
 export function drawTownBase(ctx: Paint, st: TownState): void {
   const p = new Pen(ctx);
   const L = st.lit;
-  // Night sky: ink with the 2 px checker the screens use, a few stars, a thin moon.
-  p.r(0, 0, TOWN_W, TOWN_H, C.i0);
-  p.d(0, 0, TOWN_W, 60, C.k0, 2);
+  // Night sky, a few stars, a thin moon.
+  skyAndHills(p, 0, TOWN_W, 0);
   for (const [x, y] of [[8, 6], [23, 14], [40, 4], [61, 10], [77, 3], [96, 12], [113, 6], [120, 20], [5, 26], [52, 22], [88, 24], [30, 30], [104, 32]]) p.p(x, y, C.a2);
   p.p(70, 16, C.a4); p.p(17, 20, C.a3);
   // A thin crescent moon.
   p.r(107, 7, 2, 1, C.a4); p.r(106, 8, 1, 4, C.a4); p.r(107, 8, 1, 4, C.a3); p.r(107, 12, 2, 1, C.a4);
-  // Far hills and the slag heaps of the old works, then the town wall's broken line.
-  for (let i = 0; i < TOWN_W; i++) {
-    const hh = Math.round(38 + 5 * Math.sin(i / 9) + 3 * Math.sin(i / 4 + 1));
-    p.r(i, hh, 1, 70 - hh, C.i1);
-  }
+  // The town wall's broken line on the hills.
   for (const [x, w, hh] of [[12, 3, 9], [46, 2, 6], [98, 3, 11], [118, 2, 7]] as const) {
     p.r(x, 44 - hh, w, hh, C.i0); p.p(x, 44 - hh - 1, C.a0);
   }
   // The square: cobbles on a slope down to the Hoard.
-  p.r(0, 62, TOWN_W, TOWN_H - 62, C.a0);
-  p.d(0, 62, TOWN_W, TOWN_H - 62, C.i1, 3);
-  for (let j = 66; j < TOWN_H; j += 4) for (let i = (j >> 2) % 2 ? 1 : 3; i < TOWN_W; i += 5) p.p(i, j, C.a1);
+  cobbles(p, 0, TOWN_W);
   // The path down: wider and lighter as it nears the mouth.
   for (let j = 114; j < TOWN_H; j++) {
     const w = 9 + Math.floor((j - 114) / 3);

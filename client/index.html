@@ -156,7 +156,7 @@
   /* Fill with bots: the bot mark on the class tile's corner, in a dark disc ringed in the class colour. */
   .pf.bot .gtile { position: relative; overflow: visible; }
   .pfbot { position: absolute; right: -4px; bottom: -4px; width: 13px; height: 13px; display: grid; place-items: center; border-radius: 50%; background: #120a08; border: 1px solid var(--gc); color: var(--gc); }
-  .pf .gtile .pfbot svg { width: 9px; height: 9px; }
+  .pf .gtile .pfbot svg { width: 8px; height: 8px; }
   .pf.down .pfbot { opacity: 0.5; }
   /* Batch 15 step 13f (co-op duo): a heal that lands on an ally flashes their row and floats the amount (ui.ts tickParty). */
   .pf { position: relative; }
@@ -418,7 +418,7 @@
   .card.deep { background: linear-gradient(180deg, color-mix(in srgb, var(--branch) 18%, transparent), rgba(0,0,0,0.42) 70%), repeating-linear-gradient(135deg, color-mix(in srgb, var(--branch) 7%, transparent) 0 2px, transparent 2px 9px); border-bottom: 2px solid color-mix(in srgb, var(--branch) 55%, transparent); }
   /* Party cards: a deep card for parties only, marked with a two-hero badge and a warm "Party" tag. */
   .card .tglyph .pbadge { position: absolute; right: -6px; bottom: -6px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; background: #1a0f0b; color: #ffc861; box-shadow: 0 0 0 1.5px #ffc861; }
-  .card .tglyph .pbadge svg { width: 11px !important; height: 11px !important; }
+  .card .tglyph .pbadge svg { width: 14px !important; height: 14px !important; }
   /* The branch name stays on one line; a tag that won't fit beside it drops below. */
   .card .branch { flex-wrap: wrap; row-gap: 3px; } .card .branch .bn { white-space: nowrap; }
   .card .deeptag.party { color: #ffc861; border-color: rgba(255,200,97,0.6); letter-spacing: 0.06em; }
@@ -1197,7 +1197,7 @@
     .hero { padding: 12px 14px; }
     .hero .who { gap: 10px; }
     .hero .who .gtile { width: 40px; height: 40px; border-radius: 12px; }
-    .hero .who .gtile svg { width: 24px; height: 24px; }
+    .hero .who .gtile svg { width: 32px; height: 32px; }
     .hero .who b { font-size: 18px; }
     .hero .who .sub { margin-top: 2px; font-size: 12px; }
     .hero .meter { margin-top: 10px; height: 6px; }
@@ -1207,7 +1207,7 @@
     .sec-h.big { font-size: 20px; }
     .cls { min-height: 0; gap: 2px; padding: 8px 2px 7px; }
     .cls .gtile { width: 30px !important; height: 30px !important; border-radius: 9px; }
-    .cls .gtile svg { width: 18px; height: 18px; }
+    .cls .gtile svg { width: 24px; height: 24px; }
     .cls b { font-size: clamp(10.5px, 2.8vw, 12px); letter-spacing: -0.03em; max-width: 100%; padding: 0 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cls .cl { font-size: 11px; }
     .dg { min-height: 96px; padding: 12px; }
@@ -1259,7 +1259,7 @@
     body.text-large #party { width: 168px; }
     .pf { padding: 3px 6px 4px 3px; gap: 5px; }
     .pf .gtile { width: 20px; height: 20px; }
-    .pf .gtile svg { width: 13px; height: 13px; }
+    .pf .gtile svg { width: 16px; height: 16px; }
     .pfbot { right: -4px; bottom: -4px; width: 12px; height: 12px; }
     .pf .gtile .pfbot svg { width: 8px; height: 8px; }
     #bannerTitle { font-size: 22px; }
@@ -1406,7 +1406,7 @@
     .card .name { font-size: 17px; margin: 2px 0 4px; }
     .card .text { font-size: 13px; }
     .card .tglyph { top: 22px; right: 10px; width: 28px !important; height: 28px !important; }
-    .card .tglyph svg { width: 17px; height: 17px; }
+    .card .tglyph svg { width: 24px; height: 24px; }
     .card .name, .card .text { padding-right: 36px; }
   }
   /* Narrow phones: the talent glyph sits beside the branch and name only, so the text gets the
@@ -1420,7 +1420,7 @@
     .card .rank:not(:empty) + .progress::before { content: ' · '; color: var(--muted); }
     .card .progress .pb { display: none; }
     #draft h2 { font-size: 26px; }
-    .card .tglyph svg { width: 19px; height: 19px; }
+    .card .tglyph svg { width: 24px; height: 24px; }
     .card .name, .card .branch { padding-right: 40px; }
     .card .text { padding-right: 0; }
   }
@@ -1483,7 +1483,10 @@
   #tabbar { display: none; }
   body.tabs #tabbar:not([hidden]) { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr); height: calc(var(--tabh) + env(safe-area-inset-bottom)); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: rgba(16,9,8,0.97); border-top: 1px solid var(--card-line); box-shadow: 0 -6px 24px rgba(0,0,0,0.45); }
   #tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 44px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--muted); font: 600 11px var(--sans); letter-spacing: 0.02em; }
-  #tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .pic { display: block; line-height: 0; }
+  /* Hand-pixeled icons keep their own colours, so a tab, medal or Treasure that is off goes grey instead (client/pixicons.ts). */
+  #tabbar button:not(.on) .px, .medal:not(.won) .px, div.tr-row .gtile .px, .bk-item:not(.on) .gtile .px { filter: grayscale(0.85); }
+  #tabbar button:not(.on) .px { opacity: 0.75; }
   #tabbar button.on { color: var(--gold); }
   #tabbar button.on::before { content: ""; position: absolute; top: 0; left: 30%; right: 30%; height: 2px; border-radius: 0 0 2px 2px; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
   #tabbar .badge { position: absolute; top: 7px; left: calc(50% + 8px); width: 9px; height: 9px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px var(--gold); }
@@ -1657,7 +1660,7 @@
   .seen-e.met { border-style: solid; border-color: color-mix(in srgb, var(--gold) 55%, transparent); color: var(--ink); }
   /* Y6: a met entry's glyph in its own colour (the trait badge, event mark, Heat glyph or boss crown), and its border tinted to match. */
   .seen-e.met[style] { border-color: color-mix(in srgb, var(--gc) 55%, transparent); }
-  .seen-e svg { flex: none; color: var(--gc, var(--gold)); stroke-width: 2.6; }
+  .seen-e svg { flex: none; color: var(--gc, var(--gold)); }
   .prep-chip .seen-eye { display: inline-flex; }
   /* 1.0 CP4 step 2: the Forge's Blueprints list. Phone-first: three chips a row, the played class on top, empty classes one line. */
   .bp { display: flex; flex-direction: column; gap: 8px; }
@@ -2087,9 +2090,9 @@
     body.text-large #party { width: 152px; }
     .pf { padding: 2px 6px 2px 2px; gap: 5px; border-radius: 8px; }
     .pf .gtile { width: 16px; height: 16px; border-radius: 5px; }
-    .pf .gtile svg { width: 11px; height: 11px; }
+    .pf .gtile svg { width: 16px; height: 16px; }
     .pfbot { right: -3px; bottom: -3px; width: 10px; height: 10px; }
-    .pf .gtile .pfbot svg { width: 7px; height: 7px; }
+    .pf .gtile .pfbot svg { width: 8px; height: 8px; }
     .pfb { display: flex; align-items: center; gap: 5px; }
     .pfn { flex: 0 1 auto; max-width: 64px; min-width: 0; font-size: 10px; }
     .pfn i { margin-left: 0; font-size: 9px; }
@@ -2137,7 +2140,7 @@
   .sa-pay { display: inline-flex; align-items: center; gap: 6px; color: var(--ember); font-weight: 700; font-variant-numeric: tabular-nums; }
   .sa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; max-height: 38vh; overflow-y: auto; }
   .sa-grid .itile { min-height: 44px; border-radius: 10px; }
-  .sa-grid .itile .ig svg { width: 20px; height: 20px; }
+  .sa-grid .itile .ig svg { width: 24px; height: 24px; }
   .sheet-acts .sbtn.sa-go { flex: 2 1 55%; flex-basis: auto; }
   .start-over { display: grid; gap: 8px; text-align: left; }
   .so-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -2304,13 +2307,13 @@
       </div>
       <div class="logo"><h1>Horders</h1><div class="tag">Hold back the Hollow Tide</div></div>
       <button class="pill" id="bagBtn">Bags <b id="bagCount">0</b></button>
-      <button class="round setbtn" id="setBtn" aria-label="Settings" data-sfx="open"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>
+      <button class="round setbtn" id="setBtn" aria-label="Settings" data-sfx="open"><b class="pic" data-pix="gear"></b></button>
     </header>
     <!-- Roadmap "Next batch" step 7 (docs/design/town.md): on phones the hub is the town of Wick at night. A building
          lights when its system unlocks; its plate opens what the old tab or chip opened (client/town.ts). -->
-    <button id="townBack" class="town-back" aria-label="Back to Wick" data-sfx="select" hidden><span aria-hidden="true">&larr;</span><span>Wick</span></button>
+    <button id="townBack" class="town-back" aria-label="Back to Wick" data-sfx="select" hidden><span aria-hidden="true">&larr;</span><span>Back to town</span></button>
     <div id="town" class="town" aria-label="The town of Wick">
-      <div class="town-scene" id="townScene"><canvas id="townCanvas" width="128" height="160" aria-hidden="true"></canvas><div id="townPlates" class="town-plates"></div></div>
+      <div class="town-scene" id="townScene"><canvas id="townWings" width="128" height="160" aria-hidden="true"></canvas><canvas id="townCanvas" width="128" height="160" aria-hidden="true"></canvas><div id="townPlates" class="town-plates"></div></div>
     </div>
     <div class="hub-grid">
       <section class="hub-hero" data-pane="hero">
@@ -2429,10 +2432,10 @@
 </div>
 
 <nav id="tabbar" hidden aria-label="Hub">
-  <button data-tab="delve" data-sfx="select"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 17.5 3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2"/></svg><span>Delve</span></button>
-  <button data-tab="hero" data-sfx="select"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/></svg><span>Hero</span><i class="badge" id="heroBadge" hidden></i></button>
-  <button data-tab="bags" data-sfx="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>Bags</span><i class="badge num" id="bagBadge" hidden></i></button>
-  <button data-tab="group" data-sfx="select"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M15 14.6c3 .1 5.2 1.9 5.8 5.4"/></svg><span>Group</span><i class="badge" id="groupBadge" hidden></i></button>
+  <button data-tab="delve" data-sfx="select"><b class="pic" data-pix="weapon"></b><span>Delve</span></button>
+  <button data-tab="hero" data-sfx="select"><b class="pic" data-pix="head"></b><span>Hero</span><i class="badge" id="heroBadge" hidden></i></button>
+  <button data-tab="bags" data-sfx="open"><b class="pic" data-pix="pack"></b><span>Bags</span><i class="badge num" id="bagBadge" hidden></i></button>
+  <button data-tab="group" data-sfx="select"><b class="pic" data-pix="party"></b><span>Group</span><i class="badge" id="groupBadge" hidden></i></button>
 </nav>
 
 <div id="bag" class="overlay screen" hidden>
