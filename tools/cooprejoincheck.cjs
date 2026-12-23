@@ -16,6 +16,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   const url = `http://127.0.0.1:${srv.address().port}/?localparty=1&seed=5`;
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 900, height: 700 } });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   // A hero who has delved before (a new save opens on the opening's title, not the hub). Host and guest share it.
   const hero = fs.readFileSync(path.resolve('tools/heroes/hero-t4.json'), 'utf8');
   await ctx.addInitScript((h) => { if (!localStorage.getItem('horders.hero.v1')) localStorage.setItem('horders.hero.v1', h); }, hero);

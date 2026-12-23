@@ -12,6 +12,8 @@ const url = 'file://' + path.resolve('dist/index.html') + '?seed=7&god=1';
   const open = async (cls, dungeon) => {
     const ctx = phone ? await browser.newContext({ ...devices['iPhone 13'] }) : await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const page = await ctx.newPage();
+    // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+    await ctx.route('https://*.supabase.co/**', (r) => r.abort());
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(url);
     await page.evaluate(() => { const h = window.__ember.hero(); h.maxTier = Math.max(h.maxTier, 4); localStorage.setItem('horders.hero.v1', JSON.stringify(h)); });

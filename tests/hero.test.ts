@@ -54,6 +54,21 @@ describe('hero', () => {
 });
 
 describe('world boss rewards', () => {
+  it('one hero earns a world boss\'s Epic alone, once a boss, and keeps that through a reset', async () => {
+    const { BOSS_SHARE, bossRewards, bossShare, grantBossReward, newHero, resetProgress } = await import('../sim/hero');
+    const h = newHero();
+    const boss = { id: 7, my_damage: BOSS_SHARE - 1, unclaimed: [{ boss_id: 6 }] };
+    expect(bossShare(h, boss)).toBe('open');
+    expect(bossRewards(h, boss)).toEqual({ fallen: [{ boss_id: 6 }], share: false });
+    boss.my_damage = BOSS_SHARE;
+    expect(bossRewards(h, boss).share).toBe(true);
+    grantBossReward(h, 7, boss.my_damage);
+    expect(bossShare(h, boss)).toBe('paid');
+    // It falls later: the server lists it, but it was already paid.
+    expect(bossRewards(h, { id: 8, my_damage: 0, unclaimed: [{ boss_id: 7 }, { boss_id: 6 }] }).fallen).toEqual([{ boss_id: 6 }]);
+    expect(bossShare(resetProgress(h), boss)).toBe('paid');
+  });
+
   it('grants an Epic or better and embers, once per call', async () => {
     const { grantBossReward } = await import('../sim/hero');
     const h = newHero();
