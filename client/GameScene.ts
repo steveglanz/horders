@@ -340,7 +340,7 @@ const SOAK_WORD = '#ffe08a', PLATE_FRIEND_WORD = '#f0ebe0', PLATE_FRIEND = 0xcfc
  * it over which the camera lets go; px kept clear of the bars; a body's half width against its radius (the art is wider
  * than the hit circle); px for the "Stand here" words under a circle; px of HERO_BAND your hero gives up for them.
  */
-const WATCH = { reach: 340, fade: 60, gap: 8, wide: 1.35, label: 20, give: 16 };
+const WATCH = { reach: 340, fade: 60, gap: 8, wide: 1.35, label: 20, give: 16, bellowsReach: 540, bellowsWide: 2.9 };
 
 export class GameScene extends Phaser.Scene {
   world!: World;
@@ -7021,7 +7021,10 @@ export class GameScene extends Phaser.Scene {
     // a Dimhorn mid Dark Call counts too, and comes before the foe in the frame: it is what the warning sends you to.
     const near = (x: number, y: number): number => Math.max(0, Math.min(1, (WATCH.reach + WATCH.fade - Math.hypot(x - px, y - py)) / WATCH.fade));
     const shown = this.hud.targetShown;
-    const foe = !fight ? -1 : w.enemies.findIndex((e, i) => e.alive && (e.def.rank === 'boss' || (i === shown && e.def.rank !== 'normal' && near(e.x, e.y) > 0)));
+    // Batch 16 step 5zzzzi (5zzzzg panel, both veterans): in the Kiln Mother's kiln stage she can't be hurt, so the camera
+    // makes room for the bellows to break instead of for her. It stands 380 from the middle, past WATCH.reach.
+    const kiln = w.kmStage === 2;
+    const foe = !fight ? -1 : kiln ? w.enemies.findIndex((e) => e.alive && e.kind === 'kilnBellows') : w.enemies.findIndex((e, i) => e.alive && (e.def.rank === 'boss' || (i === shown && e.def.rank !== 'normal' && near(e.x, e.y) > 0)));
     const caller = !fight ? -1 : w.enemies.findIndex((e, i) => i !== foe && e.alive && e.castId === 'darkCall' && near(e.x, e.y) > 0);
     // Batch 17 step 7: the nearest other tough foe counts too, last of all: neither in the frame nor calling, it could
     // stand behind the buttons. (A small foe there gets a mark at their edge: client/underbar.ts.)
@@ -7029,7 +7032,7 @@ export class GameScene extends Phaser.Scene {
     if (fight) {
       let best = Infinity;
       w.enemies.forEach((e, i) => {
-        if (!e.alive || i === foe || i === caller || e.def.rank === 'normal' || !near(e.x, e.y)) return;
+        if (!e.alive || i === foe || i === caller || e.def.rank === 'normal' || (kiln && i === w.bossIndex) || !near(e.x, e.y)) return;
         const d = Math.hypot(e.x - px, e.y - py) - (i === this.watchOther ? 40 : 0);
         if (d < best) { best = d; other = i; }
       });
@@ -7070,10 +7073,11 @@ export class GameScene extends Phaser.Scene {
       const boxes: Box[] = []; // least pressing first: each later one may move the camera again
       const body = (i: number): void => {
         if (i < 0) return;
-        const e = w.enemies[i], rad = e.def.radius ?? 30;
-        const l = at(e.x - rad * WATCH.wide, e.y), r = at(e.x + rad * WATCH.wide, e.y), b = at(e.x, e.y + rad);
+        const e = w.enemies[i], rad = e.def.radius ?? 30, bellows = kiln && i === foe;
+        const wide = rad * (bellows ? WATCH.bellowsWide : WATCH.wide); // (the bellows is drawn wider than its body)
+        const l = at(e.x - wide, e.y), r = at(e.x + wide, e.y), b = at(e.x, e.y + rad);
         const head = view?.foeHead?.(i), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
-        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: near(e.x, e.y) });
+        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: bellows ? Math.max(0, Math.min(1, (WATCH.bellowsReach + WATCH.fade - Math.hypot(e.x - px, e.y - py)) / WATCH.fade)) : near(e.x, e.y) });
       };
       body(other);
       if (ring) {

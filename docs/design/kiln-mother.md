@@ -117,3 +117,22 @@ Every boss, not only the Kiln Mother (`AUTO_BEAT` in sim/world.ts). The Doc aske
 - A Crack's double and its cap still apply to each hit before it goes into the bank.
 
 Measured with a small probe (the boss's auto hit numbers as % of its bar, average skill, 10 seeds, no gear; main cb8c856, then this change). Median auto number: opening Ember 0.19% -> 0.56%; Kiln t1 Ember 0.12 -> 0.36, Cutwick 1.04 -> 2.78, Bulwark 1.48 -> 2.96; Foundry t4 Ember 0.05 -> 0.22, Cutwick 0.35 -> 1.08, Bulwark 0.46 -> 0.68. Fight length moved by 0-3 s in every cell, and wins by at most 1 of 10. The fight-budget gate (CHECK=1 tools/matrix.ts) passes.
+
+## The bellows in the open (batch 16 step 5zzzzi, 23 Dec 2026)
+
+Both veterans of the 5zzzzg panel: as she goes into the kiln, the bellows to break was cut by the screen's edge or stood behind the buttons, and it looked like an unfinished, see-through box.
+
+- **The call:** move the camera, not the fight. In the kiln stage she can't be hurt, so the camera makes room for the live bellows instead of for her (`GameScene.bossInView`, `WATCH.bellowsReach`). Your hero stays at least 40 px from the side. Nothing in the sim changed, so no fight number moved.
+- **Where it can't fit** (you stand across the room from it, or on a small phone), its gold chevron waits at the edge of the clear view and points at it (`edgeMark` in client/kilnhint.ts). The green arrow at your feet still points to the green quarter. Before, the chevron hid.
+- **The prop:** two pear-shaped oak boards, folded leather, brass studs, an iron nozzle and a pull handle on a low stand, in a dark line (`bellowsParts`, `fightBellows` in client/hd2d/hallsthemes.ts). It is one mesh, as before, and only this fight draws it: the Kiln's rooms have their own dressing, not the hall props.
+- **Why it looked see-through:** a steady pale glow on the material lifted its darkest parts to pink. It glows now only when hit.
+
+Check: `npm run build && node tools/bellows5zzzzi.cjs <out>` (`KINDS=spots,play`, `VIEWS=3d,2d`, `SIZES=`, `DIST=` split it up; the two kinds run side by side). It stands the bellows in each quarter with your hero in 5 places, then lets the autopilot play the stage.
+
+| In the open, or pointed at (of 20 places, 3D) | Main | Now |
+|---|---|---|
+| 430x932 | 13 | 20 (18 in the open) |
+| 320x568 | 10 | 20 (15 in the open) |
+| Most draw calls, 430 / 320 | 51 / 49 | 51 / 49 |
+
+Pictures: docs/art/kiln-bellows/ (main left, now right, for each pair). Left for 5zzzzh: at 320x568 "Stand in the green!" still lies across the middle of the view, over the bellows when it is level with your hero. The testers have not seen this yet; 5zzzzm asks them.
