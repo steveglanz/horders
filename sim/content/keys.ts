@@ -43,7 +43,7 @@ export const KEYS = {
    * 7, 8, 10), top Key +76 / +88 / +99, 5 / 1 / 0 dry stretches; 0.23 58% / 71% (7 / 2 dry); 0.255 67% / 61% (3 / 18 dry).
    * docs/design/loot-chase.md section 29.
    * Batch 16 step 5zzzz (23 Dec 2026): 0.22/0.11, set together with longer Key bosses (bossFull below), par +60 s and the
-   * Mirror Ward cap (#1633), which made Keys easier. 20-hour runs, Key wins hours 14-20: 69% / 77% / 60% (seeds 7, 8, 1007). Runs: docs/design/loot-chase.md section 40.
+   * Mirror Ward cap (#1633), which made Keys easier. 20-hour runs, Key wins hours 14-20: 69% / 77% / 64% (seeds 7, 8, 1007). Runs: docs/design/loot-chase.md section 40.
    */
   hpPerLevel: 0.22,
   dmgPerLevel: 0.11,
