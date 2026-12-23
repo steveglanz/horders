@@ -1130,7 +1130,8 @@ el('quitBtn').addEventListener('click', () => {
   reloadForLook();
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter') return;
+  // The class pick lies over the town: a focused row takes its own Enter, and nothing starts under it.
+  if (e.key !== 'Enter' || !el('classPick').hidden) return;
   if (!el('title').hidden && el('bag').hidden) startRun();
   // Enter on the end screen presses its big button, so it goes where the button does. A focused button takes its own Enter,
   // and the win's chest layer (client/winflow.ts) the one that opens the chest.
