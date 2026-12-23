@@ -20,7 +20,7 @@ import './winflow.css';
 import type { World } from '../sim/world';
 import { asWorn } from '../sim/forge';
 import { keyFxFindLine } from '../sim/progressline';
-import { addMoves, gearUpgrades, statUpgrades, rollWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { addMoves, gearUpgrades, effectLed, statUpgrades, rollWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { ITEM_LINES, keyFxLine, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
@@ -442,7 +442,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const up = w && w.id === it.id ? `You are wearing it: ${from === undefined ? '' : from > it.ilvl ? `stronger stats, iLvl ${from} to ` : from < it.ilvl ? `iLvl ${from} to ` : 'stronger stats, same '}${from !== undefined && from !== it.ilvl ? it.ilvl : `iLvl ${it.ilvl}`}`
       : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${asIlvl}`
         : upgrade ? `Fills your empty ${SLOT_WORD[it.slot]} slot: iLvl ${it.ilvl}`
-          : stronger && w ? `Stronger stats than your worn ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `iLvl ${w.ilvl} to ${asIlvl}` : `the same iLvl ${asIlvl}`}`
+          : stronger && w ? `Stronger ${effectLed(hero!, asWorn(hero!, it), w) ? 'effect' : 'stats'} than your worn ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `iLvl ${w.ilvl} to ${asIlvl}` : `the same iLvl ${asIlvl}`}`
             : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
     const found = !!rewards?.chest && !inChest.has(it.id);
     return finish({
