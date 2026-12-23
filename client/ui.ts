@@ -18,11 +18,12 @@ import { chestPick, hideWinFlow } from './winflow';
 import { hideLossFlow, showEndCard, showLossFlow, type LossArt } from './lossflow';
 import { deeperView, openingView, rushView } from './endcards';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
-import { BLUEPRINT_WORD, KILN_FRAME_LINE, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
+import { BLUEPRINT_WORD, kilnFrameLine, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
-import { castLine } from './abnote';
+import { castLine, quenchReady } from './abnote';
+import { JAR_BANNER } from '../sim/content/sealedjar';
 import { effectText, setBonusText, setShare } from '../sim/content/ruletext';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { pix } from './pixicons';
@@ -862,6 +863,8 @@ export class Hud {
     this.tickOmens(fight);
     this.coach.runs = this.heroRuns?.() ?? 0;
     this.coach.busy = this.speaking !== undefined && this.speaking !== 'coach';
+    this.coach.barAsks = this.barAsksQuench(w);
+    this.coach.jarSaid = this.jarSaid;
     if (!$('pause').hidden || !$('draft').hidden) this.coach.hide();
     else this.coach.tick(w, this.abButtons, this.rollButton);
 
@@ -1192,6 +1195,11 @@ export class Hud {
   private healedUntil = -1;
   private healedWord = '';
 
+  /** Batch 16 step 5zzzzp: "break the bellows" is the order in the kiln: one stands, and nothing more pressing ("Stand in the green!", a warning) is up. A taunt or a title is no order. */
+  kilnOrder(w: World): boolean {
+    return (!this.speaking || this.speaking === 'coach' || this.speaking === 'banner') && w.enemies.some((e) => e.alive && e.kind === 'kilnBellows');
+  }
+
   private updateTarget(w: World): void {
     const i = this.targetIndex(w);
     this.targetShown = i;
@@ -1214,16 +1222,18 @@ export class Hud {
     // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
     // Batch 3 step 4: the Dowager Bellows and the Glass Heir name theirs too ("Flowing · lean into the tide").
     const kmVer = bossVersion(e.kind, w.bossVariant, w.kmStage);
+    // Batch 16 step 5zzzzp (both veterans, 5zzzzm panel: "Get behind her", "Break the gold-marked bellows" and "Stand in the
+    // green!" at once): in the kiln she has no breath to get behind, so her version's order waits until she is out.
+    const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
     // Step 5zzza: a Warded one with its shield up is "Named", and the state word (WARD_WORD) speaks of the shield.
-    $('tTitle').textContent = e.named >= 0 ? (e.ward > 0 && AFFIXES[e.affix] === 'Warded' ? 'Named' : `Named · ${AFFIXES[e.affix]}`) : kmVer ? `${kmVer.name} · ${kmVer.does}` 
+    $('tTitle').textContent = e.named >= 0 ? (e.ward > 0 && AFFIXES[e.affix] === 'Warded' ? 'Named' : `Named · ${AFFIXES[e.affix]}`) : inKiln ? '' : kmVer ? `${kmVer.name} · ${kmVer.does}` 
       // Batch 15 step 13e: a job word ("CHARGER") says what the foe does and the answer instead (JOB_LINE).
       // One order at a time (step 5zzza): with its shield up the state word is the order, unless it is casting.
       : e.ward > 0 && !e.castId ? '' : jobLine(e.def.title) ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
-    // Batch 16 step 5e (min-maxer: "break the bellows" with no marker found): the line names the gold mark they wear.
-    const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
-    const extra = inKiln ? KILN_FRAME_LINE : e.kind === 'maelra' && w.temper > 0 ? `Armor ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? MIRROR_WORD : e.ward > 0 ? WARD_WORD : '';
+    // (Step 5zzzzp: that is one line, #tNext below.)
+    const extra = e.kind === 'maelra' && w.temper > 0 ? `Armor ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? MIRROR_WORD : e.ward > 0 ? WARD_WORD : '';
     const phases = w.kmOpen && e.kind === 'kilnMother' ? 2 : BOSS_PHASES[e.kind] ?? 3; // the opening's short Kiln Mother has 2
     // YSMERETV2 stage 2: two flames, one bar (they share their health), and the frame says so.
     // Full-build playtest 13 Dec: the first second the Boil-over countdown shows, one banner says it's a deadline.
@@ -1268,11 +1278,11 @@ export class Hud {
     const next = $('tNext');
     // Batch 16 step 5zz part 2 (5zv panel, min-maxer at Kiln t15: her bar sat at 60% for 19 s and "No effect" read as small
     // print, so she looked like she was tanking it): in the kiln her bar greys over and this line, in the frame's own
-    // bigger gold, says she can't be hurt there. It takes the "Next at" line's place (no Fury step lands in the kiln).
+    // bigger gold, says she can't be hurt there, and to break the bellows unless another order speaks (step 5zzzzp). It takes the "Next at" line's place (no Fury step lands in the kiln).
     $('target').classList.toggle('kilnLock', inKiln);
     next.hidden = !showNext && !inKiln;
     if (inKiln || (showNext && plan?.next)) {
-      const html = inKiln ? KILN_LOCK_LINE : `Next at ${Math.round(plan!.next!.at * 100)}%: <b>${plan!.next!.name}</b>`;
+      const html = inKiln ? kilnFrameLine(this.kilnOrder(w)) : `Next at ${Math.round(plan!.next!.at * 100)}%: <b>${plan!.next!.name}</b>`;
       if (next.innerHTML !== html) next.innerHTML = html;
     }
     // QA 11 Dec (phone): a Warded boss sat at 49% for 12 s with only "Warded" in small text. Show the shield on the bar,
@@ -1920,6 +1930,15 @@ export class Hud {
     const cur: BannerNext | undefined = shown ? { ...(this.bannerCur ?? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '' }), next: this.bannerNext } : this.bannerNext;
     this.warn(title, sub, cur && cur.title !== title ? cur : undefined, cast);
   }
+
+  /** Batch 16 step 5zzzzp: the frame's cast bar says "tap Quench!" (updateTarget), so the coach needn't say it over your hero. */
+  private barAsksQuench(w: World): boolean {
+    const i = this.targetIndex(w), e = i >= 0 ? w.enemies[i] : undefined;
+    return !!e?.castId && w.canStop(e) && !inside(w) && quenchReady(w);
+  }
+
+  /** Batch 16 step 5zzzzp: the Sealed Jar's own banner is up (it names the jar and says how to break it). */
+  get jarSaid(): boolean { return $('banner').classList.contains('show') && this.bannerCur?.title === JAR_BANNER; }
 
   /**
    * Batch 16 step 5zzo (casual, 5zzl panel, would take off "the mid-screen banner that repeats the top warning"): true

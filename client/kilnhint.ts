@@ -13,6 +13,8 @@ import type { SimEvent, World } from '../sim/world';
 
 export const KILN_HINT = {
   text: 'No effect: break the bellows',
+  /** While another order speaks ("Stand in the green!"): one order at a time (batch 16 step 5zzzzp, Hud.kilnOrder). */
+  bare: 'No effect',
   /** Seconds (sim time) between two floats. */
   every: 1,
   /** World units added to her radius when reading a blow as "on her" (a blow's edge is soft). */

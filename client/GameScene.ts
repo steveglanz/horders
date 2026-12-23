@@ -10,7 +10,7 @@ import { forkLine } from './forkline';
 /** The easy door's sign for each job room (top ten idea 6). */
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
 import { OMENS } from '../sim/content/omens';
-import { JAR_TEXT, SEALED_JAR, jarSign } from '../sim/content/sealedjar';
+import { JAR_BANNER, JAR_TEXT, SEALED_JAR, jarSign } from '../sim/content/sealedjar';
 import { inside, INSIDE_NOTE, SWALLOW_BANNER } from './inside';
 import { asShown } from './cbwords';
 import { AB_NOTES, deniedNote, missNote, quenchMissed } from './abnote';
@@ -340,6 +340,8 @@ const SOAK_WORD = '#ffe08a', PLATE_FRIEND_WORD = '#f0ebe0', PLATE_FRIEND = 0xcfc
  * it over which the camera lets go; px kept clear of the bars; a body's half width against its radius (the art is wider
  * than the hit circle); px for the "Stand here" words under a circle; px of HERO_BAND your hero gives up for them.
  */
+/** Batch 16 step 5zzzzp (small phone, 5zzzzm panel: the odds were bare text on the scenery): the dark plate behind the Sealed Jar's sign. */
+const JAR_PLATE = 'rgba(20,12,10,0.88)';
 const WATCH = { reach: 340, fade: 60, gap: 8, wide: 1.35, label: 20, give: 16, bellowsReach: 540, bellowsWide: 2.9 };
 
 export class GameScene extends Phaser.Scene {
@@ -876,7 +878,7 @@ export class GameScene extends Phaser.Scene {
     for (let k = 0; k < 2; k++) this.gateTexts.push(this.add.text(0, 0, '', { ...plateStyle, fontSize: '13px', align: 'center' }).setOrigin(0.5, 1).setVisible(false).setDepth(9.5));
     this.soakText = this.add.text(0, 0, 'Stand here', { ...plateStyle, fontSize: '13px', color: '#ffe08a' }).setOrigin(0.5, 0).setVisible(false).setDepth(9.5);
     this.reviveText = this.add.text(0, 0, '', { ...plateStyle, fontSize: '13px', color: '#c8ffd0' }).setOrigin(0.5, 0).setVisible(false).setDepth(9.5);
-    this.jarText = this.add.text(0, 0, '', { ...plateStyle, fontSize: '13px', align: 'center', color: '#ffe2a0' }).setOrigin(0.5, 1).setVisible(false).setDepth(9.5);
+    this.jarText = this.add.text(0, 0, '', { ...plateStyle, fontSize: '13px', align: 'center', color: '#ffe2a0', backgroundColor: JAR_PLATE, padding: { x: 6, y: 3 } }).setOrigin(0.5, 1).setVisible(false).setDepth(9.5);
     this.decreeImgs = [];
     this.spentImgs = [];
     if (w.dungeonId === 'flue') {
@@ -1076,7 +1078,7 @@ export class GameScene extends Phaser.Scene {
       this.prop('paJar', 0, j.x + shake, j.y + 20, { up: true });
       const z = this.cameras.main.zoom;
       const up = Math.max(1, 15 / (13 * this.textK * z));
-      this.jarText.setVisible(true).setText(jarSign(this.hud.compact)).setPosition(j.x, j.y - (this.bridge ? 110 : 60)).setScale(up);
+      this.jarText.setVisible(true).setText(jarSign(this.hud.compact, this.hud.compact && this.hud.jarSaid)).setPosition(j.x, j.y - (this.bridge ? 110 : 60)).setScale(up);
       // Playtest 11 Dec (phone): a jar near the room's edge pushed its sign off the screen. In 2D the sign slides back
       // in (3D clamps it where it draws, drawLabels3d).
       this.intoView(this.jarText);
@@ -2186,7 +2188,7 @@ export class GameScene extends Phaser.Scene {
     const w = this.world;
     // Batch 8 fix 9a: a blow on the Kiln Mother in the kiln does nothing; say so, and what does (client/kilnhint.ts).
     const shut = this.kilnHint.step(w, events);
-    if (shut) this.floatText(shut.x, shut.y - 56, KILN_HINT.text, '#ffe2b0', 18);
+    if (shut) this.floatText(shut.x, shut.y - 56, this.hud.kilnOrder(w) ? KILN_HINT.text : KILN_HINT.bare, '#ffe2b0', 18);
     // The play event log (client/telemetry.ts) follows the live run's fights; between runs it does nothing.
     if (this.coop?.role !== 'guest') telemetry.watch(w);
     // The raid: Ladle Pour Seared the other tank, so this tank takes the boss.
@@ -2795,7 +2797,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'sealedJar':
           // Top ten step 5: one line when it shows, one for what came out (the sign over it carries the odds).
-          if (ev.stage === 'ready') this.hud.banner('A Sealed Jar', this.hud.compact ? 'Stand on it to break it, or walk on. Odds on its sign.' : 'Stand on it to break it, or walk on to the boss door. The odds are on its sign: a Spark, a Relic swap, double embers, or Cracked.');
+          if (ev.stage === 'ready') this.hud.banner(JAR_BANNER, this.hud.compact ? 'Stand on it to break it, or walk on. Odds on its sign.' : 'Stand on it to break it, or walk on to the boss door. The odds are on its sign: a Spark, a Relic swap, double embers, or Cracked.');
           else if (ev.result) {
             this.hud.ding(JAR_TEXT[ev.result].line + (ev.omen ? ` Omen: ${OMENS[ev.omen].name}.` : ''));
             this.ring(ev.x, ev.y, 90, ev.result === 'cracked' ? 0xc2410c : 0xffc861, 0.6);
@@ -2928,7 +2930,7 @@ export class GameScene extends Phaser.Scene {
             // The opening's short Kiln Mother (opening.md): her stage-change line is the banner (a bossSay), no stage title.
           } else if (w.kmStage && ev.phase === 2) {
             // CP3 Kiln Mother remake (docs/design/kiln-mother.md): one line per stage. The old fight's Acolytes are gone.
-            this.hud.banner('Stage 2: Into the kiln', 'Stand in the cool quarter. Break each bellows as it appears');
+            this.hud.banner('Stage 2: Into the kiln', 'Break each bellows as it appears to get her out');
           } else if (w.kmStage) {
             const sig = w.bossVariant === 'draw' ? 'Kiln Draw: get behind her' : w.bossVariant === 'turning' ? 'Turning Fire: follow it round her' : 'Fire Rings: stand in a gap';
             this.hud.banner('Stage 3: The last fire', `${sig}. Stand in the gold circle at her side`);
@@ -6611,11 +6613,15 @@ export class GameScene extends Phaser.Scene {
         if (W > 2 * half) p = { x: Math.min(Math.max(p.x, half), W - half), y: p.y };
         if (t === this.jarText) {
           // Step 5zzzzf: clear of the buttons, the way-on arrow and the banner, or left off, as in 2D.
-          const d = this.jarSignLift({ l: p.x - half + 6, r: p.x + half - 6, t: p.y - lines.length * lh, b: p.y }, this.signTaken().map((q) => ({ l: q.l - cr.left, r: q.r - cr.left, t: q.t - cr.top, b: q.b - cr.top })), me ?? undefined, Math.max(top, (this.hudCover.fx?.bottom ?? 0) - cr.top), H);
+          const d = this.jarSignLift({ l: p.x - half, r: p.x + half, t: p.y - lines.length * lh - 1, b: p.y + 3 }, this.signTaken().map((q) => ({ l: q.l - cr.left, r: q.r - cr.left, t: q.t - cr.top, b: q.b - cr.top })), me ?? undefined, Math.max(top, (this.hudCover.fx?.bottom ?? 0) - cr.top), H);
           if (d === undefined) continue;
           p = { x: p.x, y: p.y + d };
         }
-        if (t === this.jarText) nums.push({ l: p.x - half + 6, r: p.x + half - 6, t: p.y - lines.length * lh, b: p.y });
+        if (t === this.jarText) { // its plate (2D: the text's own background)
+          g.fillStyle = JAR_PLATE;
+          g.fillRect(p.x - half, p.y - lines.length * lh - 1, 2 * half, lines.length * lh + 4);
+          nums.push({ l: p.x - half, r: p.x + half, t: p.y - lines.length * lh - 1, b: p.y + 3 });
+        }
         // Batch 16 step 5ze: the two fork signs slid to one edge stand side by side, not over each other.
         if (this.gateTexts.includes(t)) {
           const box: SignBox = { x: p.x, y: p.y, half: half - 6, h: lines.length * lh };
