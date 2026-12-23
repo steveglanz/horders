@@ -39,17 +39,18 @@ const srv = http.createServer((q, r) => {
     await page.evaluate(() => document.querySelector('[data-prep="board"]')?.click());
     await page.waitForTimeout(400);
     const box = await page.evaluate(() => { const r = document.querySelector('[data-rush]'); r?.scrollIntoView({ block: 'center' }); return r?.closest('.box')?.textContent ?? null; });
-    check(tag, `board box: ${box}`, !!box && /3 bosses back to back, tier 4/.test(box));
+    check(tag, `board box: ${box}`, !!box && /\d bosses back to back, tier 4/.test(box));
+    const N = Number(box?.match(/(\d) bosses/)?.[1] ?? 3); // the places open at tier 4 (three when this was written, five since)
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${out}/${tag}-1-board.png` });
     await page.evaluate(() => document.querySelector('[data-rush]').click());
-    for (let leg = 0; leg < 3; leg++) {
+    for (let leg = 0; leg < N; leg++) {
       await page.waitForFunction((leg) => { const w = window.__ember.scene()?.world; return w?.rush?.leg === leg && w.state === 'draft'; }, leg, { timeout: 60000 }).catch(async (e) => {
         console.log(await page.evaluate(() => { const w = window.__ember.scene()?.world; return JSON.stringify({ st: w?.state, ph: w?.phase, t: w?.time, leg: w?.rush?.leg, v: w?.victory, end: !document.getElementById('end').hidden, cls: document.getElementById('end').className }); }));
         throw e; });
       await page.waitForTimeout(700);
       const head = await page.evaluate(() => document.getElementById('draftLevel')?.textContent);
-      check(tag, `leg ${leg + 1} door: ${head}`, head?.startsWith(`Boss Rush · boss ${leg + 1} of 3`));
+      check(tag, `leg ${leg + 1} door: ${head}`, head?.startsWith(`Boss Rush · boss ${leg + 1} of ${N}`));
       await page.screenshot({ path: `${out}/${tag}-${leg + 2}-door.png` });
       // Take the picks, then cut the boss to 1 health once it is up.
       await page.evaluate((leg) => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 3; window.__rushLeg = leg; }, leg);
@@ -64,7 +65,8 @@ const srv = http.createServer((q, r) => {
     await page.waitForFunction(() => !document.getElementById('end').hidden && document.getElementById('end').classList.contains('rush'), null, { timeout: 30000 });
     await page.waitForTimeout(800);
     const end = await page.evaluate(() => ({ t: document.getElementById('endTitle').textContent, sub: document.getElementById('endSub').textContent, m: document.getElementById('endMastery').textContent, again: document.getElementById('againBtn').textContent, best: window.__ember.hero().rushBest }));
-    check(tag, `end: ${JSON.stringify(end)}`, end.t === 'Boss Rush done' && end.again === 'Rush again' && end.best?.['3'] > 0);
+    check(tag, `end: ${JSON.stringify(end)}`, end.t === 'Boss Rush done' && end.again === 'Rush again' && end.best?.[String(N)] > 0);
+    check(tag, 'the end is in the hand-made look', await page.evaluate(() => !document.getElementById('lossflow').hidden && document.getElementById('lossflow').classList.contains('won')));
     await page.screenshot({ path: `${out}/${tag}-4-end.png` });
     // QA 11 Dec: a plain delve after a Rush ended on "Rush again" (the label stuck from the Rush's end screen).
     await page.evaluate(() => document.getElementById('menuBtn').click());

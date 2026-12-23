@@ -11,9 +11,13 @@
  * It lies over the end screen like client/winflow.ts does: every button presses the end screen's own, so their rules
  * stay in one place, and More lifts this layer off. It chooses no words of its own beyond "Next time" and the kept
  * embers, XP and pieces: Hud.showEnd hands it what the end screen says.
+ *
+ * The same layer draws the three small end screens (batch 17 step 6c, words in client/endcards.ts): the opening's lost
+ * fight, a Boss Rush and the Deeper Door's room. A won one is in gold: your hero standing before the broken boss, or
+ * beside the piece the room gave.
  */
 import './lossflow.css';
-import { ART_W, C, IPAL, P, drawWord, drawWordDrop, opaqueBox, rampOf, reduced, rng, setShakeOff, type Ctx } from './winflow';
+import { ART_W, C, GOLD, ICONS, IPAL, P, cooled, drawIcon, drawWord, drawWordDrop, opaqueBox, rampOf, reduced, rng, setShakeOff, shade, wordWidth, type Ctx } from './winflow';
 
 /** The figures, from main.ts. */
 export interface LossArt {
@@ -45,7 +49,46 @@ export interface LossFlowInput extends LossArt {
   cause?: string;
 }
 
-export interface LossRow { icon: string; text: string; /** May give way on a short phone. */ spare?: boolean }
+export interface LossRow {
+  /** Its icon (LOSS_ICONS), or `num` for a boss's place in a Rush. */
+  icon?: string;
+  num?: number;
+  text: string;
+  /** The row's number, at its right end. */
+  value?: string;
+  tone?: 'new' | 'felled' | 'stopped' | 'unseen';
+  /** May give way on a short phone. */
+  spare?: boolean;
+}
+
+/** What the screen says: the drawn word, `head` over the big `lead`, the plate's meter and rows, and a line of voice. */
+export interface LossView {
+  word: string[]; head: string; lead: string; rows: LossRow[];
+  meter?: { name: string; text: string; share: number };
+  voice?: string;
+}
+
+/** Everything one showing needs: the words, the figures, and which ways on it has. */
+export interface EndCard extends LossArt {
+  title: string;
+  view: LossView;
+  tip?: string;
+  /** The small word over the tip ("Next time"). */
+  tipHead?: string;
+  better?: number;
+  /** The row that gives way to the Wear button on a phone on its side. */
+  pieces?: string;
+  xp?: LossFlowInput['xp'];
+  cause?: string;
+  /** Won: gold letters, your hero on their feet, the foe broken (cooled dark). */
+  won?: boolean;
+  /** The piece a won room gave: its picture (winflow.ts ICONS) and its rarity's colour, which its name wears too. */
+  prize?: { icon: string; color: string };
+  /** The button that lifts this layer off the end screen; false when that screen says nothing more. */
+  more?: string | false;
+  /** False leaves the one big button alone (the opening has no town to go back to yet). */
+  back?: boolean;
+}
 
 /** Icons for the kept lines, one character a pixel, drawn by hand on their own grid (winflow.ts IPAL's colours). */
 export const LOSS_ICONS: Record<string, string[]> = {
@@ -80,7 +123,7 @@ const KEEP_LINES = 2;
  * What the screen says: `head` over the big `lead` (what felled you), then the kept rows. Every line of endbrief.ts is
  * there once; the embers and the pieces always are, since they are what a loss keeps.
  */
-export function lossView(i: LossFlowInput): { word: string[]; head: string; lead: string; rows: LossRow[] } {
+export function lossView(i: LossFlowInput): LossView {
   // The Foundry's "The Tide took you" is too wide for one line of the drawn letters.
   const up = i.title.toUpperCase();
   const word = up === 'THE TIDE TOOK YOU' ? ['THE TIDE', 'TOOK YOU'] : [up];
@@ -134,16 +177,29 @@ function icon(name: string): HTMLCanvasElement {
   return cv;
 }
 
+function make(tag: string, text: string, cls = ''): HTMLElement {
+  return Object.assign(document.createElement(tag), { textContent: text, className: cls });
+}
+
+/** A name, a number and a bar under them (`share` 0 to 1). */
+function bar(cls: string, name: string, text: string, share: number): HTMLElement {
+  const d = make('div', '', cls), i = document.createElement('i');
+  i.style.setProperty('--w', `${Math.round(Math.max(0, Math.min(1, share)) * 100)}%`);
+  d.append(make('span', name), make('b', text), i);
+  return d;
+}
+
 class LossFlow {
   private root: HTMLElement;
   private cv: HTMLCanvasElement;
   private ctx: Ctx;
   private raf = 0;
   private t0 = 0;
-  private input: LossFlowInput | null = null;
+  private input: EndCard | null = null;
   private word: string[] = [];
   private down: HTMLCanvasElement | null = null;
   private foe: HTMLCanvasElement | null = null;
+  private prize: HTMLCanvasElement | null = null;
   /** The first row of the grid the canvas shows: a low scene drops the empty air over it. */
   private top = 0;
   private watch: MutationObserver | null = null;
@@ -161,6 +217,7 @@ class LossFlow {
         <p class="lf-head"></p><p class="lf-lead"></p>
         <p class="lf-tip"><b>Next time</b><span></span></p>
         <div class="lf-kept"></div>
+        <p class="lf-voice"></p>
         <button type="button" class="lf-wear" data-sfx="equip" hidden></button>
         <div class="lf-after">
           <button type="button" class="lf-go" data-sfx="confirm">Delve again</button>
@@ -200,45 +257,56 @@ class LossFlow {
     b.textContent = (this.input?.better ?? 1) > 1 ? 'Wearing them now' : 'Wearing it now';
   }
 
-  show(input: LossFlowInput): void {
+  show(input: EndCard): void {
     this.input = input;
     setShakeOff(!!input.still);
-    this.foe = input.foe ? figure(input.foe, 104, 124) : null;
-    this.down = input.heroArt ? figure(input.heroArt, 84, 50, { lay: input.lay }) : null;
-    const v = lossView(input);
+    const v = input.view, won = !!input.won;
+    this.foe = input.foe ? figure(won ? cooled(input.foe) : input.foe, 104, 124) : null;
+    this.down = input.heroArt ? figure(input.heroArt, won ? 40 : 84, won ? 56 : 50, { lay: input.lay }) : null;
+    this.prize = null;
+    if (input.prize) {
+      const g = ICONS[input.prize.icon] ? input.prize.icon : 'ring', c = document.createElement('canvas');
+      c.width = ICONS[g][0].length; c.height = ICONS[g].length;
+      drawIcon(c.getContext('2d')!, g, 0, 0);
+      this.prize = c;
+    }
     this.word = v.word;
-    this.cv.width = this.foe && this.foe.width + Math.min(40, this.down?.width ?? 0) <= NEAR_W - 8 && this.foe.height <= 72 ? NEAR_W : ART_W;
+    const near = this.foe ? this.foe.width + Math.min(40, this.down?.width ?? 0) <= NEAR_W - 8 && this.foe.height <= 72 : won;
+    this.cv.width = near && Math.max(...v.word.map(wordWidth)) <= NEAR_W - 6 ? NEAR_W : ART_W;
     this.top = FLOOR - Math.max(this.foe?.height ?? 62, this.down?.height ?? 0) - 12;
     this.cv.height = FLOOR - this.top + UNDER + LINE_H * (v.word.length - 1);
     this.ctx.imageSmoothingEnabled = false;
     this.root.setAttribute('aria-label', input.title);
+    this.root.classList.toggle('won', won);
+    this.root.style.setProperty('--rc', input.prize?.color ?? '');
     this.q('.lf-head').textContent = v.head;
     this.q('.lf-lead').textContent = v.lead;
     this.q('.lf-tip').hidden = !input.tip;
-    this.q('.lf-tip span').textContent = input.tip;
+    this.q('.lf-tip b').textContent = input.tipHead ?? 'Next time';
+    this.q('.lf-tip span').textContent = input.tip ?? '';
+    this.q('.lf-voice').textContent = v.voice ?? '';
     const kept = this.q('.lf-kept');
     kept.replaceChildren(...v.rows.map((r) => {
       const d = document.createElement('div');
-      d.className = `lf-line${r.spare ? ' spare' : ''}${r.text === input.pieces ? ' pieces' : ''}`;
-      d.append(icon(r.icon), Object.assign(document.createElement('span'), { textContent: r.text }));
+      d.className = `lf-line${r.spare ? ' spare' : ''}${r.text === input.pieces ? ' pieces' : ''}${r.tone ? ` ${r.tone}` : ''}`;
+      d.append(r.num ? make('b', String(r.num), 'lf-num') : icon(r.icon ?? 'spark'), make('span', r.text));
+      if (r.value) d.append(make('em', r.value));
       return d;
     }));
-    if (input.xp) {
-      const d = document.createElement('div');
-      d.className = 'lf-xp';
-      d.append(Object.assign(document.createElement('span'), { textContent: `Hero level ${input.xp.level}` }), Object.assign(document.createElement('b'), { textContent: `+${input.xp.gained.toLocaleString()} XP` }));
-      const bar = document.createElement('i');
-      bar.style.setProperty('--w', `${Math.round(Math.max(0, Math.min(1, input.xp.share)) * 100)}%`);
-      d.append(bar);
-      kept.append(d);
-    }
+    if (v.meter) kept.prepend(bar('lf-xp lf-foe', v.meter.name, v.meter.text, v.meter.share));
+    if (input.xp) kept.append(bar('lf-xp', `Hero level ${input.xp.level}`, `+${input.xp.gained.toLocaleString()} XP`, input.xp.share));
     kept.hidden = !kept.childElementCount;
     const wear = this.q<HTMLButtonElement>('.lf-wear');
     wear.hidden = !input.better || !document.querySelector('#rewards .eqUp');
     wear.disabled = false;
     wear.textContent = input.better === 1 ? 'Wear the better piece' : `Wear all ${input.better} better pieces`;
 
+    this.q('.lf-back').hidden = input.back === false;
+    this.q('.lf-more').hidden = input.more === false;
+
     const end = document.getElementById('end')!;
+    this.watch?.disconnect();
+    this.feet?.disconnect();
     end.classList.add('flowing');
     document.body.classList.add('lf-on');
     // Whatever leaves the end screen (Delve again, Back to town, Android's back) takes this layer with it.
@@ -269,6 +337,7 @@ class LossFlow {
     }
     // Three ways on share a 320 px row, so More goes short then (its full name stays for screen readers).
     const more = this.q('.lf-more');
+    if (this.input?.more) { more.textContent = this.input.more; more.setAttribute('aria-label', this.input.more); return; }
     more.textContent = this.q('.lf-lower').hidden ? 'More about this delve' : 'See more';
     more.setAttribute('aria-label', 'See more about this delve');
   }
@@ -330,6 +399,7 @@ class LossFlow {
     c.setTransform(1, 0, 0, 1, 0, -this.top);
     P(c, 5, FLOOR, W - 10, 1, C.ash);
     P(c, 9, FLOOR + 1, W - 18, 5, C.ink);
+    if (i.won) { this.drawWon(c, W, t, still); return; }
     const water = /water|Tide|Frozen/.test(i.cause ?? '');
     // Your hero lies in front, to the right of a foe (over its feet when both are long), or in the middle of a hazard.
     const hw = down?.width ?? 0;
@@ -358,6 +428,38 @@ class LossFlow {
       const y = FLOOR + 9 + LINE_H * k;
       if (still) drawWord(c, s, W / 2, y, RED);
       else drawWordDrop(c, s, W / 2, y, u - HIT_MS + 80 - k * 160, RED);
+    });
+  }
+
+  /** Won: the broken boss behind your hero, or the room's piece hanging in its own light beside them. */
+  private drawWon(c: Ctx, W: number, t: number, still: boolean): void {
+    const { foe, down, prize } = this, col = this.input?.prize?.color ?? C.gold2;
+    if (foe) c.drawImage(foe, Math.max(4, Math.round(W * 0.38 - foe.width / 2)), FLOOR + 1 - foe.height);
+    if (prize) {
+      const x = Math.round(W * 0.68), y = FLOOR - 40 + (still ? 0 : Math.round(Math.sin(t / 320))), grow = still ? 1 : Math.min(1, t / 300);
+      // The light it stands in, fainter towards the top, as over the chest (winflow.ts).
+      for (let b = 0; b < 4; b++) {
+        const h = (FLOOR - this.top) / 4, y0 = Math.round(this.top + h * b), y1 = Math.round(this.top + h * (b + 1));
+        for (const [w, a, tint] of [[22, 0.14, col], [12, 0.22, shade(col, 0.4)]] as const) {
+          c.globalAlpha = a * (0.4 + 0.2 * b) * grow;
+          P(c, Math.round(x - (w * grow) / 2), y0, Math.round(w * grow), y1 - y0, tint);
+        }
+      }
+      c.globalAlpha = 1;
+      const r = rng(11);
+      for (let j = -14; j <= 14; j++) for (let k = -14; k <= 14; k++) {
+        const d = Math.hypot(j, k);
+        if (d < 14 * grow && r() < 0.42 - d / 38) P(c, x + k, y + 7 + j, 1, 1, shade(col, d < 8 ? 0.5 : 0.1));
+      }
+      c.drawImage(prize, Math.round(x - prize.width / 2), y);
+    }
+    const r = rng(3 + (still ? 0 : Math.floor(t / 140)));
+    for (let k = 0; k < 10; k++) P(c, 8 + Math.floor(r() * (W - 16)), FLOOR - 4 - Math.floor(r() * (FLOOR - this.top - 6)), 1, 1, r() < 0.5 ? C.ember2 : C.ember);
+    if (down) c.drawImage(down, Math.round((foe ? Math.min(W - 6 - down.width, W * 0.78 - down.width / 2) : prize ? W * 0.32 - down.width / 2 : (W - down.width) / 2)), FLOOR + (foe ? 4 : 2) - down.height);
+    this.word.forEach((s, k) => {
+      const y = FLOOR + 9 + LINE_H * k;
+      if (still) drawWord(c, s, W / 2, y, GOLD);
+      else drawWordDrop(c, s, W / 2, y, t - k * 160, GOLD);
     });
   }
 
@@ -399,8 +501,13 @@ let flow: LossFlow | null = null;
 
 /** Shows the loss screen over the end screen (Hud.showEnd). */
 export function showLossFlow(input: LossFlowInput): void {
+  showEndCard({ ...input, view: lossView(input) });
+}
+
+/** Shows one of the small end screens in the same hand (client/endcards.ts has their words). */
+export function showEndCard(card: EndCard): void {
   flow ??= new LossFlow();
-  flow.show(input);
+  flow.show(card);
 }
 
 /** Takes it away (a new result, or the end screen left by any way). */

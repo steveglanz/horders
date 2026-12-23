@@ -14,8 +14,9 @@ import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpar
 import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
-import { hideWinFlow } from './winflow';
-import { hideLossFlow, showLossFlow, type LossArt } from './lossflow';
+import { chestPick, hideWinFlow } from './winflow';
+import { hideLossFlow, showEndCard, showLossFlow, type LossArt } from './lossflow';
+import { deeperView, openingView, rushView } from './endcards';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
@@ -197,6 +198,12 @@ export function boilState(steps: number): string {
  * The opening's two answer tiles (Rolled N, Quenched N) for its Home and lost cards. Kid playtest 13 Dec: a "0" tile read
  * as "you did it wrong", so a tile shows only once its count is above 0 (no tiles, no row).
  */
+/** A boss's health left, in whole percent, never 0 while it stands. */
+const bossLeft = (e: { hp: number; maxHp: number }): number => Math.max(1, Math.round((100 * Math.max(0, e.hp)) / e.maxHp));
+
+/** Whose picture an end screen wants: what felled you, the boss on its feet, the boss broken, or your hero alone. */
+export type EndArt = 'felled' | 'boss' | 'broken' | 'alone';
+
 function answerTiles(w: World): string[] {
   const tiles: string[] = [];
   const rolls = w.player.rolls ?? 0;
@@ -2505,7 +2512,9 @@ export class Hud {
     this.homeCard(w, rewards, hero);
     $('end').hidden = false;
     // Batch 17 step 4: a lost delve opens on the hand-made loss screen over this one (client/lossflow.ts), with the lines
-    // chosen above. Not the opening's own card, a Boss Rush or the Deeper Door (they pass no rewards).
+    // chosen above. The opening's lost fight, a Boss Rush and the Deeper Door have their own words for it (step 6c,
+    // client/endcards.ts; the last two pass no rewards and show theirs once their screen is written).
+    if ($('end').classList.contains('openloss')) this.openingLossFlow(w);
     if (!s.victory && rewards && hero && !$('end').classList.contains('home')) {
       const better = gearUpgrades(hero, rewards.items).length;
       const worn = rewards.items.filter((it) => Object.values(hero.equipped).includes(it.id)).length;
@@ -2522,7 +2531,23 @@ export class Hud {
   }
 
   /** The loss screen's figures and stillness, set by main.ts (the HUD doesn't know the scene or the 3D look). */
-  lossArt?: () => LossArt;
+  lossArt?: (who?: EndArt) => LossArt;
+
+  /** The opening's lost fight in the loss screen's hand, over openingLossCard. */
+  private openingLossFlow(w: World): void {
+    const up = w.classDef.abilities[FIRST_DELVE.upgrade.slot];
+    const boss = w.enemies.find((e) => e.def.rank === 'boss');
+    const stands = !!boss && boss.hp > 0;
+    showEndCard({
+      title: $('endTitle').textContent ?? '', more: false, back: false, cause: w.player.lastHurtBy,
+      view: openingView({
+        boiled: w.boilStart >= 0, first: w.rematch === 0, kept: w.midFireAt >= 0, skill: up.name, key: matchMedia('(pointer: coarse)').matches ? '' : up.key,
+        boss: stands ? boss.def.name : undefined, left: stands ? bossLeft(boss) : 0,
+        rolls: w.player.rolls ?? 0, stops: slotOpen(3, w.player.unlockLevel) ? w.player.interrupts ?? 0 : 0,
+      }),
+      ...(this.lossArt?.('boss') ?? {}),
+    });
+  }
 
   /**
    * Top ten step 16, "Look at your party": with company (co-op or bots) the end screen lists the other heroes; a tap
@@ -2633,6 +2658,10 @@ export class Hud {
     $('againBtn').textContent = 'Rush again';
     // Its embers and a new best time get their chimes after the last leg's sting (client/audio/rewards.ts rushCues).
     audio.rushRewards(res);
+    showEndCard({
+      title: $('endTitle').textContent ?? '', view: rushView(r, res, names, hero.embers), won: done, more: $('endTalents').childElementCount ? 'See your Sparks' : false,
+      ...(this.lossArt?.(done ? 'broken' : 'boss') ?? {}),
+    });
   }
 
   showDeeperEnd(w: World, res: DeeperResult, hero: HeroProfile): void {
@@ -2658,6 +2687,14 @@ export class Hud {
       ? (res.won ? '<div class="top"><b>From the deep</b><span>No item this time</span></div>' : '')
       : `<div class="top"><b>From the deep</b><span>${res.items.length} ${res.items.length === 1 ? 'item' : 'items'}</span></div>`
       + res.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : '', setsWorn(hero))}</div>`).join('');
+    const pick = res.won && (res.items.length || res.treasures?.length) ? chestPick({ items: res.items, treasures: res.treasures } as RunRewards, hero) : undefined;
+    const n = res.items.length;
+    showEndCard({
+      title: $('endTitle').textContent ?? '', view: deeperView(res, hero.embers, pick, tl), won: res.won, cause: w.player.lastHurtBy,
+      tip: pick?.up, tipHead: pick?.kind, prize: pick && { icon: pick.icon, color: pick.rarity ? RARITY[pick.rarity].color : '#ddb255' },
+      more: n ? (n === 1 ? 'See its stats' : 'See their stats') : false,
+      ...(this.lossArt?.(res.won ? 'alone' : 'felled') ?? {}),
+    });
   }
 
   /**
@@ -2714,7 +2751,7 @@ export class Hud {
     // Playtest 11 Dec (phone): this card was two lines over ~700 px of black. It now says how close the fight was
     // (her health left, your rolls and Quenches), and the cards sit in the middle (#end.home).
     const boss = w.enemies.find((e) => e.def.rank === 'boss');
-    const left = boss ? Math.max(1, Math.round((100 * Math.max(0, boss.hp)) / boss.maxHp)) : 0;
+    const left = boss ? bossLeft(boss) : 0;
     const tiles = answerTiles(w);
     const close = boss && boss.hp > 0 ? `<div class="ol-left"><div class="top"><b>${boss.def.name}</b><span>${left}% left</span></div>`
       + `<div class="meter danger"><div style="width:${left}%"></div></div></div>` : '';
