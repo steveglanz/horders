@@ -9,8 +9,10 @@
  *   5. D1 and D7 by first-open week    tools/cp7numbers.ts's day-N rules, split by the week (Monday, UTC) of the first open
  *   6. Crash-free sessions by build    tools/cp7numbers.ts's crash rule, on the week's session_end rows
  *   7. Tutorial finishers who buy      Checkpoint 8's buy rate (target 5%+; batch 10 step 5)
+ *   8. The loot chase                  chests by kind and how often one beat what was worn, Delver's Craft ranks, Refires
+ *   9. Keys                            Key runs won and their median level, by place, own Key or a lower pick
  *
- * The week: sections 2, 3, 4 and 6 read rows in the 7 days up to the report time (after now - 7 days, up to now).
+ * The week: sections 2, 3, 4, 6, 8 and 9 read rows in the 7 days up to the report time (after now - 7 days, up to now).
  * Sections 1 and 5 read every row up to the report time, as players are counted from their first open.
  * The rules, so tools/weeklyreport.sql says the same thing (tools/weeklysqlcheck.sh compares the two on the fixture):
  * - Deaths: run_end with won false and a `cause` (a run left with Leave delve has none and is not a death). A run_end
@@ -23,6 +25,10 @@
  * - Buy rate: of the new players who finished the tutorial (section 1's rules), those with a `purchase` row of kind
  *   `broken` (the First Seal bought here, client/seal.ts) up to the report time. A later refund doesn't undo it and
  *   `restored` is not a buy. All rows up to the report time, like section 1.
+ * - Loot (batch 17 step 8): chests are won run_ends with a `chest`, placed by their run_start as above, Key runs apart from
+ *   every other mode; n = those whose `better` is true. Craft: each player's highest `craft` on the week's run_starts, of the
+ *   players who sent one (older builds send none). Refires: the run_starts with `refires`, of those with a `craft`, and the sum.
+ * - Keys: run_ends placed by a run_start with a `key`; lower = its `keyLower`. The median level counts won and lost runs.
  * - Builds: a session is in the week when it has a session_end row in the week; its build is its earliest such row's
  *   (ties by name), crashed when any of those rows shows an error, rejection, lost WebGL or gone (a stall is not a crash).
  *
@@ -53,6 +59,10 @@ export interface Weekly {
   cohorts: { week: string; players: number; day1: Measure; day7: Measure }[];
   builds: { build: string; sessions: number; crashFree: number; pct: number }[];
   buy: Measure;
+  chests: { mode: 'keys' | 'other'; kind: string; better: number; of: number; pct: number | null }[];
+  craft: { rank: number; players: number; of: number; pct: number | null }[];
+  refires: { delves: number; of: number; total: number };
+  keys: { place: string; pick: 'own' | 'lower'; won: number; of: number; level: number }[];
 }
 
 function dataOf(r: EventRow): Record<string, unknown> {
@@ -98,12 +108,12 @@ export function weeklyReport(all: EventRow[], nowIso?: string): Weekly {
   const gates = cp7Numbers(rows, new Date(now).toISOString());
 
   // Where each run was: run_start rows up to the report time, keyed by player and run.
-  const starts = new Map<string, { place: string; cls: string }>();
+  const starts = new Map<string, { place: string; cls: string; mode: string; key: number; lower: boolean }>();
   for (const r of rows) {
     if (r.event !== 'run_start') continue;
     const d = dataOf(r);
     const run = str(d.run);
-    if (run && !starts.has(`${r.user_id}|${run}`)) starts.set(`${r.user_id}|${run}`, { place: str(d.dungeon) ?? '', cls: str(d.cls) ?? '' });
+    if (run && !starts.has(`${r.user_id}|${run}`)) starts.set(`${r.user_id}|${run}`, { place: str(d.dungeon) ?? '', cls: str(d.cls) ?? '', mode: str(d.mode) ?? '', key: num(d.key), lower: yes(d.keyLower) });
   }
   const startOf = (r: EventRow, d: Record<string, unknown>) => (str(d.run) ? starts.get(`${r.user_id}|${str(d.run)}`) : undefined);
 
@@ -111,13 +121,38 @@ export function weeklyReport(all: EventRow[], nowIso?: string): Weekly {
   const offered = new Map<string, number>();
   const picked = new Map<string, number>();
   const fightRows = new Map<string, { place: string; cls: string; kind: string; won: number[]; of: number }>();
+  const chestRows = new Map<string, Weekly['chests'][number]>();
+  const keyRows = new Map<string, { place: string; pick: 'own' | 'lower'; won: number; levels: number[] }>();
+  const craftOf = new Map<string, number>();
+  const refires = { delves: 0, of: 0, total: 0 };
   const sessions = new Map<string, { build: string; at: number; crashed: boolean }>();
 
   for (const r of week) {
     const d = dataOf(r);
-    if (r.event === 'run_end') {
+    if (r.event === 'run_start') {
+      if (d.craft === undefined || d.craft === null) continue;
+      craftOf.set(r.user_id, Math.max(craftOf.get(r.user_id) ?? 0, num(d.craft)));
+      refires.of++;
+      if (num(d.refires) > 0) { refires.delves++; refires.total += num(d.refires); }
+    } else if (r.event === 'run_end') {
       const cause = str(d.cause);
       const s = startOf(r, d);
+      const kind = str(d.chest);
+      if (s && kind && yes(d.won)) {
+        const mode = s.mode === 'keys' ? 'keys' : 'other';
+        const c = chestRows.get(`${mode} ${kind}`) ?? { mode, kind, better: 0, of: 0, pct: null };
+        c.of++;
+        if (yes(d.better)) c.better++;
+        c.pct = pctOf(c.better, c.of);
+        chestRows.set(`${mode} ${kind}`, c);
+      }
+      if (s && s.key > 0) {
+        const pick = s.lower ? 'lower' : 'own';
+        const k = keyRows.get(`${s.place} ${pick}`) ?? { place: s.place, pick, won: 0, levels: [] };
+        k.levels.push(s.key);
+        if (yes(d.won)) k.won++;
+        keyRows.set(`${s.place} ${pick}`, k);
+      }
       if (yes(d.won) || !cause || !s) continue;
       const m = deathCount.get(s.place) ?? new Map<string, number>();
       m.set(cause, (m.get(cause) ?? 0) + 1);
@@ -205,6 +240,15 @@ export function weeklyReport(all: EventRow[], nowIso?: string): Weekly {
   const buyers = finishers.filter((u) => bought.has(u)).length;
   const buy: Measure = { name: 'Tutorial finishers who buy', hit: buyers, of: finishers.length, pct: pctOf(buyers, finishers.length), target: CP8_BUY_TARGET };
 
+  const chests = [...chestRows.entries()].sort((a, b) => cmp(a[0], b[0])).map(([, c]) => c);
+  const keys = [...keyRows.entries()].sort((a, b) => cmp(a[0], b[0]))
+    .map(([, k]) => ({ place: k.place, pick: k.pick, won: k.won, of: k.levels.length, level: median(k.levels)! }));
+  const ranks = [...craftOf.values()];
+  const craft = [...new Set(ranks)].sort((a, b) => a - b).map((rank) => {
+    const players = ranks.filter((x) => x === rank).length;
+    return { rank, players, of: ranks.length, pct: pctOf(players, ranks.length) };
+  });
+
   const byBuild = new Map<string, { sessions: number; ok: number }>();
   for (const s of sessions.values()) {
     const b = byBuild.get(s.build) ?? { sessions: 0, ok: 0 };
@@ -216,7 +260,7 @@ export function weeklyReport(all: EventRow[], nowIso?: string): Weekly {
     .sort((a, b) => cmp(a[0], b[0]))
     .map(([build, b]) => ({ build, sessions: b.sessions, crashFree: b.ok, pct: pctOf(b.ok, b.sessions)! }));
 
-  return { now: new Date(now).toISOString(), since: new Date(since).toISOString(), gates, deaths, deadSparks, fights, cohorts, builds, buy };
+  return { now: new Date(now).toISOString(), since: new Date(since).toISOString(), gates, deaths, deadSparks, fights, cohorts, builds, buy, chests, craft, refires, keys };
 }
 
 /** The flat table tools/weeklyreport.sql gives: section, k1, k2, k3, n, of_total, val (CSV, as `psql --csv`). */
@@ -238,6 +282,10 @@ export function flatRows(w: Weekly): string[] {
     ]),
     ...w.builds.map((b) => line('6 build', b.build, '', '', b.crashFree, b.sessions, b.pct)),
     line('7 buy', w.buy.name, '', '', w.buy.hit, w.buy.of, w.buy.pct),
+    ...w.chests.map((c) => line('8 loot', 'chest', c.mode, c.kind, c.better, c.of, c.pct)),
+    ...w.craft.map((c) => line('8 loot', 'craft', `rank ${c.rank}`, '', c.players, c.of, c.pct)),
+    line('8 loot', 'refires', '', '', w.refires.delves, w.refires.of, w.refires.total),
+    ...w.keys.map((k) => line('9 key', k.place, k.pick, '', k.won, k.of, k.level)),
   ];
 }
 
@@ -267,6 +315,14 @@ export function weeklyText(w: Weekly): string {
   const bar = m.pct === null ? `  (target ${m.target}%: no data)` : m.pct >= m.target! ? `  PASS (target ${m.target}%)` : `  FAIL (target ${m.target}%)`;
   out.push('', '7. Checkpoint 8: tutorial finishers who bought the First Seal (all rows to the report time)');
   out.push(`   ${m.name.padEnd(40)} ${pct(m.pct)}  ${m.hit} / ${m.of}${bar}`);
+  out.push('', "8. The loot chase (this week): won chests that beat what was worn, Delver's Craft, Refires");
+  if (!w.chests.length) out.push('   (no chests this week)');
+  for (const c of w.chests) out.push(`   ${`${c.mode === 'keys' ? 'Keys' : 'Other delves'}, ${c.kind}`.padEnd(32)} ${pct(c.pct)}  ${c.better} better of ${c.of}`);
+  if (w.craft.length) out.push(`   Delver's Craft: ${w.craft.map((c) => `rank ${c.rank} ${c.players}`).join(', ')} (of ${w.craft[0].of} players)`);
+  out.push(`   Refires: ${w.refires.total} bought, before ${w.refires.delves} of ${w.refires.of} delves`);
+  out.push('', '9. Key runs by place (this week; own = at their own Key, lower = a lower one picked)');
+  if (!w.keys.length) out.push('   (no Key runs this week)');
+  for (const k of w.keys) out.push(`   ${`${k.place} ${k.pick}`.padEnd(32)} ${k.won} won of ${k.of}, median Key +${k.level}`);
   return out.join('\n');
 }
 

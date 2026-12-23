@@ -90,14 +90,34 @@ describe('weekly report on the fixture', () => {
     expect(weeklyText(w)).toMatch(/Tutorial finishers who buy +33\.33% {2}3 \/ 9 {2}PASS \(target 5%\)/);
   });
 
+  it('section 8 (batch 17 step 8): won chests by kind, Keys apart; r1 (before the week) and r8 (no run_start) left out', () => {
+    expect(w.chests).toEqual([
+      { mode: 'keys', kind: 'gilded', better: 1, of: 2, pct: 50 }, // k5a yes, k7 no
+      { mode: 'keys', kind: 'iron', better: 0, of: 1, pct: 0 }, // k9
+      { mode: 'other', kind: 'wooden', better: 1, of: 2, pct: 50 }, // r7 yes, r9 no
+    ]);
+    // u5 went from rank 2 to 3 in the week and counts once, at 3.
+    expect(w.craft.map((c) => [c.rank, c.players, c.of])).toEqual([[0, 1, 3], [1, 1, 3], [3, 1, 3]]);
+    expect(w.refires).toEqual({ delves: 2, of: 5, total: 4 });
+    expect(weeklyText(w)).toContain('Refires: 4 bought, before 2 of 5 delves');
+  });
+
+  it('section 9: Key runs by place, own or lower, with the median level of won and lost runs', () => {
+    expect(w.keys).toEqual([
+      { place: 'coldmarrow', pick: 'own', won: 1, of: 2, level: 13 },
+      { place: 'kiln', pick: 'lower', won: 1, of: 2, level: 7.5 },
+      { place: 'wrackline', pick: 'own', won: 1, of: 1, level: 10 },
+    ]);
+  });
+
   it('prints one page with every section, and the flat rows the SQL gives', () => {
     const text = weeklyText(w);
-    for (const h of ['1. Checkpoint 7 gates', '2. Top 5 causes', '3. Dead Sparks', '4. Fight medians', '5. Day-1 and day-7', '6. Crash-free sessions by build']) expect(text).toContain(h);
+    for (const h of ['1. Checkpoint 7 gates', '2. Top 5 causes', '3. Dead Sparks', '4. Fight medians', '5. Day-1 and day-7', '6. Crash-free sessions by build', '8. The loot chase', '9. Key runs by place']) expect(text).toContain(h);
     expect(text).toContain('foundry (9 deaths): Ballast 2, Dowager Bellows 2, Crawler 1, Glass Warden 1, Kettle 1');
     expect(text).toMatch(/Crash-free sessions .* 81\.82%.*FAIL/);
-    expect(text.split('\n').length).toBeLessThan(60);
+    expect(text.split('\n').length).toBeLessThan(75);
     const flat = flatRows(w);
-    expect(flat).toHaveLength(32);
+    expect(flat).toHaveLength(42);
     expect(flat).toContain('7 buy,Tutorial finishers who buy,,,3,9,33.33');
     expect(flat).toContain('4 fight,kiln,emberwright,trash,2,2,15.15');
     expect(flat).toContain('5 cohort,2026-12-14,D7,,0,0,');
