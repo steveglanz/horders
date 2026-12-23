@@ -1075,7 +1075,7 @@ Checks: the gate passes for the five solo places and the Hammerdeep; tiers 11-14
 
 ## 39. Step 5zzzzl (23 Dec 2026): something to decide on a won Key, options for Steve
 
-Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied for them. Steve's 22 Dec pick, "Effects to collect" (sections 23 and 29), gave today's prize: every won own Key lifts one worn piece 1 iLvl, and 1 in 5 also adds or raises one of four named effects, at random. **Nothing below is built; it waits on Steve's pick.**
+Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied for them. Steve's 22 Dec pick, "Effects to collect" (sections 23 and 29), gave today's prize: every won own Key lifts one worn piece 1 iLvl, and 1 in 5 also adds or raises one of four named effects, at random. **Steve picked option 1 (23 Dec 15:30Z); it is built, see the end of this section.**
 
 **What one item level is worth** on the panel's save (`hero-key-3fx.json`, worn iLvl 53-54): 0.30% to 0.52% damage by slot, and 0 to 3 health. So a choice between two pieces decides very little.
 
@@ -1103,6 +1103,17 @@ Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied f
 **If option 1 is picked:** leaving without picking should take the marked card, so the screen never traps anyone. In the mock at 320x568 its cards push the last row 13 px off the screen, so the chest art has to shrink there. A lower picked Key should fill a step less often, as its prizes do now (`keyPieceShare`).
 
 Files: project files horders/design/batch16-step5zzzzl/ (`key-prize-options.png`, `mock-320.png`, `mock.cjs`, `climb.ts`).
+
+### Built (23 Dec 2026)
+
+- **Every won own Key past the caps offers two effects** (`offerKeyFx`, sim/keyfx.ts), drawn from those that can still go up. The win goes to one of them; 5 wins (`KEYS.fxWins`) add it or raise it a rank. It replaces `fxShare`, the 1 in 5 at random. With one effect left, one card shows.
+- **The card nearest its rank is marked and has the win already**, so leaving without a tap, or the app closing, loses nothing. A tap on the other card moves the win there, also when it had just finished a rank, until you leave the screen. Bots take the marked one.
+- A lower picked Key offers less often (`keyPieceShare`). Wins under way are kept per class (`fxWork`) and stay when you work on another effect.
+- **Words:** cards on the chest screen (name, what it does now and next, five pips), the end screen's short line ("First Score: 4 of 5 to rank 2"), its More line, and the Key sheet ("Every win: pick an effect to work on. 5 wins add it or raise it.", then where each stands).
+- **On short and landscape phones** the cards take the room of the piece's kind and flavour line, the other piece that went up and the rest of the chest; those wait under More. On every phone the run's time, kills and damage do too.
+- Design calls open to Steve's veto: the marked card, two cards rather than all four, and the words.
+
+Checks: `tools/keyfxcheck.cjs` (eight phone and text sizes: cards on screen and uncut, a tap moves the win and is saved), tests/key-effects-5zzp.test.ts. The pace is the old one (60 wins for all four at rank 3), so Key foes were left alone; no 20-hour run was made after the build.
 
 ## 40. Step 5zzzz (23 Dec 2026): a Key's boss lasts longer than its rooms
 

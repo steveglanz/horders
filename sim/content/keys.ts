@@ -38,7 +38,7 @@ export const KEYS = {
    * 66%; 0.185 74% / 70%, top Key +89 / +50, 0 fails; 0.20 63% / 48% (12 / 3 dry stretches: lower Keys pay fewer embers
    * for the Forge); 0.26 about 40% by hour 16. One seed swings ~10 points: judge on both. docs/design/loot-chase.md
    * section 20.
-   * Batch 16 step 5zzp (23 Dec 2026): 0.215/0.1075, for the effects won Keys add (fxShare below) and move speed's item
+   * Batch 16 step 5zzp (23 Dec 2026): 0.215/0.1075, for the effects won Keys add (now fxWins below) and move speed's item
    * score (#1558). Same runs, Key wins hours 14-20: 0.185 78% / 78%; 0.205 76% (one seed); 0.215 73% / 71% / 74% (seeds
    * 7, 8, 10), top Key +76 / +88 / +99, 5 / 1 / 0 dry stretches; 0.23 58% / 71% (7 / 2 dry); 0.255 67% / 61% (3 / 18 dry).
    * docs/design/loot-chase.md section 29.
@@ -126,10 +126,12 @@ export const KEYS = {
    */
   lootOver: 1,
   /**
-   * Batch 16 step 5zzp (Steve's pick, 22 Dec 2026): past the caps, the share of won Keys that also add or raise an effect
-   * on a worn piece (sim/keyfx.ts). On a lower picked Key it falls with keyPieceShare, as the piece above does.
+   * Batch 16 step 5zzzzl (Steve's pick, 23 Dec 2026: "Steer the effects"): past the caps every won own Key offers two
+   * effects (sim/keyfx.ts), and this many wins spent on one add it or raise it a rank. The same pace as the 1 win in 5 at
+   * random it replaces (step 5zzp). On a lower picked Key fewer wins offer it (keyPieceShare), as the piece above does.
+   * 0 = off.
    */
-  fxShare: 0.2,
+  fxWins: 5,
   /**
    * Batch 16 step 5zzzz (23 Dec 2026): a Key boss past the tier cap is as big as the same place's tier-15 boss (TIER_BOSS
    * and SOLO_TIER_SHARE in sim/world.ts), and grows from there by `hpPerLevel`. Since #1374 (18 Dec) she had none of that
