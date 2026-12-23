@@ -1,7 +1,7 @@
 // Batch 16 step 5zzp: the Key sheet's one loot promise, and what a lost lower Key says and offers. Real build, 2D, the
 // hour-10 Key save made strong (worn iLvl 85, own Kiln Key +46), at 430x932 and 320x568, normal and Large text:
 //   sheet  the loot line comes before every other hint and says the piece over worn gear, not "up to iLvl N"
-//   loss   +40 picked and lost: "own Key stays +46", nothing cut; "Try Key +30" fits the row and starts Kiln +30; own Key kept
+//   loss   +40 picked and lost: "Own Key stays +46", nothing cut; "Try Key +30" fits the row and starts Kiln +30; own Key kept
 // Usage: npx vite build && node tools/keywords5zzp.cjs <outDir>   (DIST=folder for another build). Exits 1 on a FAIL.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -59,16 +59,16 @@ const srv = http.createServer((q, r) => {
       const l = document.getElementById('lowerBtn'), q = l.getBoundingClientRect();
       const foot = [...document.querySelectorAll('.end-foot button')].filter((x) => !x.hidden && x.getBoundingClientRect().width);
       return {
-        brief: document.getElementById('endBrief')?.innerText ?? '', cut: [...document.querySelectorAll('#endBrief *')].filter((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth).length,
+        brief: [...document.querySelectorAll('#endBrief > div')].map((d) => d.textContent).join('\n'), cut: [...document.querySelectorAll('#endBrief *')].filter((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth).length,
         lower: l.hidden ? '' : l.textContent, again: document.getElementById('againBtn').textContent,
         fits: foot.every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1 && x.scrollWidth <= x.clientWidth + 1; }), h: Math.round(q.height),
       };
     });
     await shot('loss');
-    ok(played === 40 && /own Key stays \+46/.test(e.brief) && !/Key -1/.test(e.brief) && !e.cut, `(${tag}) +${played} lost: "${e.brief.replace(/\n/g, ' / ')}"${e.cut ? ' CUT' : ''}`);
+    ok(played === 40 && /Own Key stays \+46/.test(e.brief) && !/Key down/.test(e.brief) && !e.cut, `(${tag}) +${played} lost: "${e.brief.replace(/\n/g, ' / ')}"${e.cut ? ' CUT' : ''}`);
     ok(e.lower === 'Try Key +30' && e.fits && e.h >= 44, `(${tag}) buttons "${e.lower}" / "${e.again}", ${e.h} px${e.fits ? '' : ' DO NOT FIT'}`);
     if (e.lower) {
-      await page.locator('#lowerBtn').tap();
+      await page.locator('#lossflow .lf-lower').tap(); // batch 17 step 4: the loss screen lies over the end screen
       await running();
       const n = await page.evaluate(() => { const w = window.__ember.scene().world, h = window.__ember.hero(); return [w.dungeonId, w.keyLevel, h.keys.kiln, h.keyPick?.kiln]; });
       ok(JSON.stringify(n) === '["kiln",30,46,30]', `(${tag}) the button starts ${JSON.stringify(n)} (place, Key, own, picked)`);

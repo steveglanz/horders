@@ -73,9 +73,15 @@ const fresh = (again) => async (t) => {
   await t.page.locator('#wake').tap();
   const opening = await t.run();
   const won = await t.end(true);
-  t.check(opening === 'kiln t1' && /Home/.test(won.again), `the opening (${opening}) is won; the button says "${won.again}"`);
+  t.check(opening === 'kiln t1' && won.again === 'Back to Wick', `the opening (${opening}) is won; the button says "${won.again}"`);
   await t.click('againBtn');
   await t.page.waitForSelector('#title:not([hidden])');
+  // The class pick after the first win (client/classpick.ts): Enter starts nothing under it, a tap picks.
+  await t.page.waitForSelector('#classPick:not([hidden])');
+  await t.page.keyboard.press('Enter');
+  await t.page.waitForTimeout(300);
+  t.check(await t.page.evaluate(() => !document.getElementById('classPick').hidden && !document.getElementById('title').hidden), 'Enter does not start a delve under the class pick');
+  await t.page.click('#classPick [data-pick="emberwright"]');
   await t.click('startBtn');
   const first = await t.run();
   t.check(first === 'kiln t1', `delve 2 is ${first}`);

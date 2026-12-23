@@ -20,7 +20,7 @@ From that run (bot clock = fight time plus guessed screen time; the bot won ever
 |---|---|---|
 | 4 (tier 3 won) | 19.8 | Coldmarrow; first Treasure came with the tier 3 win |
 | 6 | 35.5 | |
-| **7 (tier 6 won)** | **42.8** | **the Hammerdeep (shown from tier 7), the first party place** |
+| **7 (tier 6 won)** | **42.8** | **the Hammerdeep (shown from tier 7 then, from tier 4 since 23 Dec), the first party place** |
 | 10 | 64.1 | |
 
 **Recommendation: the Seal stands on tier 7.** Reasons:

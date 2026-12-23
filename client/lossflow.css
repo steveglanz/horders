@@ -1,0 +1,141 @@
+/*
+ * The loss screen (client/lossflow.ts, batch 17 step 4). The win screen's hand: its fonts (lettering.css; #end.flowing is in
+ * winflow.css, which lossflow.ts loads through winflow.ts), its shaped plates and its big button.
+ */
+body.lf-on > :not(#lossflow, #game, #end) { visibility: hidden; }
+body.lf-on #game { filter: blur(3px) saturate(0.45); }
+
+#lossflow {
+  position: fixed; inset: 0; z-index: 21; display: flex; flex-direction: column; align-items: center;
+  overflow-y: auto; overscroll-behavior: contain; -webkit-tap-highlight-color: transparent;
+  padding: max(8px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(38, 8, 8, 0.78), rgba(18, 10, 12, 0.95) 40%, #120c0e 62%);
+  color: #efe5d6; font: 400 20px/1.15 'Wick Text', monospace; text-align: center;
+  outline: none; user-select: none; -webkit-user-select: none;
+  font-feature-settings: 'liga' 0, 'clig' 0;
+}
+#lossflow[hidden], #lossflow [hidden] { display: none !important; }
+#lossflow p { margin: 0; }
+/* Air the art doesn't use is split above it and over the buttons, which stay by the thumb. */
+#lossflow .lf-stage { flex: none; margin-top: auto; }
+#lossflow .lf-art { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+#lossflow .lf-body { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; flex: 0.5 0 auto; animation: lfIn 0.35s 0.3s both steps(4, end); }
+
+/* What felled you, or what you won; then a prize and what it does for you (the deep rooms). */
+#lossflow .lf-head { margin-top: 6px; color: #c9bcb2; }
+#lossflow .lf-head:empty { display: none; }
+#lossflow .lf-lead { font-size: clamp(27px, 8vw, 34px); line-height: 1; color: #ffb59c; text-shadow: 0 3px 0 #4f1a12; text-wrap: balance; overflow-wrap: anywhere; max-width: 100%; margin-top: 3px; }
+#lossflow .lf-tip { margin-top: 10px; font-size: 21px; line-height: 1.1; max-width: 36ch; text-wrap: balance; }
+#lossflow .lf-tip b { display: block; font: 400 15px/1.2 'Wick Body', monospace; color: #ddb255; }
+
+/* What you kept: a made plate, one corner cut and one chipped, as the win screen's ledger. */
+#lossflow .lf-kept {
+  width: 100%; margin-top: 12px; padding: 9px 12px 8px; display: flex; flex-direction: column; gap: 6px; text-align: left;
+  background: #241b1f; border: 3px solid #140f12; box-shadow: inset 0 3px 0 #4a4044;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+}
+#lossflow .lf-line { display: flex; align-items: center; gap: 10px; font-size: 22px; line-height: 1; }
+#lossflow .lf-line > em { margin-left: auto; font-style: normal; color: #ffd870; white-space: nowrap; }
+/* A Rush's bosses: the ones felled, the one that stopped you, the ones not reached. */
+#lossflow .lf-num { flex: none; width: 20px; font-weight: 400; text-align: center; color: #ddb255; }
+#lossflow .lf-line.stopped, #lossflow .lf-line.stopped > * { color: #ffb59c; }
+#lossflow .lf-line.unseen, #lossflow .lf-line.unseen > * { color: #9b8f8c; }
+#lossflow .lf-line.new { color: #ffd870; }
+#lossflow .lf-icon { flex: none; width: 20px; height: 24px; image-rendering: pixelated; }
+#lossflow .lf-xp { display: grid; grid-template-columns: 1fr auto; align-items: baseline; row-gap: 5px; font-size: 20px; line-height: 1; color: #c9bcb2; }
+#lossflow .lf-xp b { font-weight: 400; color: #ffd870; }
+#lossflow .lf-xp i { grid-column: 1 / -1; height: 9px; border: 2px solid #140f12; background: linear-gradient(#f6e19a 0 2px, #ddb255 2px) 0 0 / var(--w) 100% no-repeat #120c0e; }
+
+#lossflow .lf-foe { color: #efe5d6; }
+#lossflow .lf-foe b { color: #ffb59c; }
+#lossflow .lf-foe i { background-image: linear-gradient(#ffb59c 0 2px, #e0502a 2px); }
+#lossflow .lf-voice { margin-top: 10px; color: #ddb255; text-wrap: balance; }
+#lossflow .lf-voice:empty { display: none; }
+
+/* Won (a finished Boss Rush, the Deeper Door): the win screen's dark and its gold; a piece's name in its rarity. */
+#lossflow.won { background: linear-gradient(rgba(30, 10, 10, 0.7), rgba(18, 12, 14, 0.94) 38%, #120c0e 60%); }
+#lossflow.won .lf-lead { color: var(--rc, #f6e19a); text-shadow: 0 3px 0 #140f12; }
+
+#lossflow .lf-wear, #lossflow .lf-lower {
+  min-height: 44px; padding: 0 16px; font: 400 21px 'Wick Text', monospace; color: #efe5d6; cursor: pointer; border: 3px solid #140f12;
+  clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px);
+}
+#lossflow .lf-wear { margin-top: 8px; background: #3d7760; box-shadow: inset 0 3px 0 #7fbf9f, inset 0 -3px 0 #2f5c49; }
+#lossflow .lf-wear:disabled { background: #2f3a35; color: #9b8f8c; box-shadow: none; cursor: default; }
+#lossflow .lf-lower { background: #7c3b22; box-shadow: inset 0 3px 0 #a95a36, inset 0 -3px 0 #4f2417; white-space: nowrap; }
+
+/* The ways on: one big, the rest under it. */
+#lossflow .lf-after { width: 100%; margin-top: auto; padding-top: 12px; }
+#lossflow .lf-go {
+  width: 100%; min-height: 60px; cursor: pointer;
+  font: 400 34px/1 'Wick Text', monospace; letter-spacing: 0.04em; color: #241b1f; text-shadow: 0 2px 0 #f6e19a; text-transform: uppercase;
+  background: #ddb255; border: 3px solid #140f12; box-shadow: inset 0 4px 0 #f6e19a, inset 0 -5px 0 #a8792c;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+#lossflow .lf-go:active { box-shadow: inset 0 5px 0 #a8792c; transform: translateY(2px); }
+#lossflow .lf-go:disabled { background: #4a4044; color: #efe5d6; text-shadow: none; box-shadow: none; font-size: 26px; cursor: default; }
+#lossflow button:focus-visible { outline: 3px solid #efe5d6; outline-offset: -6px; }
+#lossflow .lf-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
+#lossflow :is(.lf-back, .lf-more) {
+  min-height: 44px; min-width: 0; padding: 0 4px; background: none; border: 0; cursor: pointer;
+  white-space: nowrap; font: 400 17px/1.15 'Wick Body', sans-serif; color: #c9bcb2; text-decoration: underline; text-underline-offset: 4px;
+}
+#lossflow .lf-back { color: #efe5d6; text-align: left; }
+#lossflow .lf-more { text-align: right; }
+/* One quiet way on stands in the middle. */
+#lossflow .lf-row:not(:has(> :not([hidden]) ~ :not([hidden]))) { justify-content: center; }
+
+@keyframes lfIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#lossflow.tight .lf-xp:not(.lf-foe) { display: none; }
+#lossflow.tighter .lf-head, #lossflow.tighter:has(.lf-wear:not([hidden])) .lf-line.pieces { display: none; }
+#lossflow.still .lf-body { animation: none; }
+@media (prefers-reduced-motion: reduce) { #lossflow .lf-body { animation: none; } }
+
+/* Text size Large (Settings): the small print grows. */
+body.text-large #lossflow { font-size: 23px; }
+body.text-large #lossflow .lf-tip { font-size: 24px; }
+body.text-large #lossflow .lf-tip b { font-size: 18px; }
+body.text-large #lossflow .lf-line { font-size: 25px; }
+body.text-large #lossflow .lf-xp { font-size: 23px; }
+body.text-large #lossflow :is(.lf-back, .lf-more) { font-size: 19px; }
+
+@media (max-width: 360px) {
+  /* Three ways on fit in one row. */
+  #lossflow :is(.lf-back, .lf-more) { font: 400 19px/1.15 'Wick Text', monospace; padding: 0 2px; }
+  #lossflow .lf-lower { padding: 0 8px; font-size: 20px; }
+  #lossflow .lf-row { gap: 4px; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  #lossflow .lf-head { margin-top: 2px; }
+  #lossflow .lf-lead { font-size: 26px; }
+  #lossflow .lf-tip { margin-top: 6px; font-size: 19px; }
+  #lossflow .lf-kept { margin-top: 8px; padding: 7px 10px 6px; gap: 4px; }
+  #lossflow .lf-line { font-size: 20px; }
+  #lossflow .lf-after { padding-top: 8px; }
+  #lossflow .lf-go { min-height: 52px; font-size: 30px; }
+  #lossflow .lf-row { margin-top: 2px; }
+  body.text-large #lossflow .lf-tip { font-size: 21px; }
+  body.text-large #lossflow .lf-line { font-size: 22px; }
+}
+
+/* Landscape phones: the art stands left of the words. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #lossflow { flex-direction: row; justify-content: center; align-items: stretch; gap: 14px; padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left)); background: rgba(18, 10, 12, 0.92); }
+  #lossflow .lf-stage { align-self: center; margin: 0; }
+  #lossflow .lf-body { flex: 1 1 0; min-width: 0; max-width: 400px; }
+  #lossflow .lf-head { margin-top: 0; font-size: 18px; }
+  #lossflow .lf-lead { font-size: 25px; margin-top: 0; }
+  #lossflow .lf-tip { margin-top: 4px; font-size: 18px; }
+  #lossflow .lf-tip b { display: none; }
+  #lossflow .lf-kept { margin-top: 6px; padding: 6px 10px 5px; gap: 3px; }
+  #lossflow .lf-line { font-size: 19px; }
+  #lossflow .lf-icon { width: 15px; height: 18px; }
+  #lossflow .lf-num { width: 15px; }
+  #lossflow.tighter .lf-lead { font-size: 20px; }
+  #lossflow .lf-after { padding-top: 4px; }
+  #lossflow .lf-go { min-height: 46px; font-size: 27px; }
+  #lossflow .lf-row { margin-top: 0; gap: 4px; }
+  #lossflow :is(.lf-back, .lf-more) { font: 400 18px/1.15 'Wick Text', monospace; padding: 0 2px; }
+  #lossflow .lf-lower { padding: 0 8px; font-size: 19px; }
+  #lossflow .lf-wear { margin-top: 5px; }
+}

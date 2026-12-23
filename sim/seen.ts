@@ -52,6 +52,12 @@ export const BOSS_VERSIONS: Record<DungeonId, readonly string[]> = {
 /** The section names, in the order the hub lists them. */
 export const SEEN_KIND_NAME: Record<SeenKind, string> = { boss: 'Boss versions', echo: 'Late boss moves', foe: 'New foes', wave: 'Wave shapes', mark: 'Named foe traits', event: 'Arena events', stir: 'Extra challenges', heat: 'Delve twists' };
 
+/** Step 5zzzzk (casual: the same three names under two headings): what a section's names are, where its own name leaves it open. */
+export const SEEN_KIND_NOTE: Partial<Record<SeenKind, string>> = {
+  boss: 'Each delve, the boss fights in one of these ways.',
+  echo: `From tier ${ECHO.minTier}, late in a fight, it can also use a move from one of its other ways.`,
+};
+
 export const seenKey = (dungeon: DungeonId, kind: SeenKind, id: string): SeenKey => `${dungeon}:${kind}:${id}`;
 
 /** Everything `dungeon` can show a hero, in hub order. Every entry must be one a delve there can meet (step 11i). */

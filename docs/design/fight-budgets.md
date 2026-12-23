@@ -17,7 +17,7 @@
 
 **Average skill** is `reactBot(0.3, 1)` with forget 0.2 and step error 0.5 (REACT=0.3 FORGET=0.2 STEPERR=0.5 in tools/balance.ts), Halls on, Omens rotating with the seed, gear heroes-r2 at the nearest file at or below the tier (none at Kiln tier 1).
 
-**Places and tiers in the gate** (each place at its unlock tier): Kiln 1, Foundry 4, Hammerdeep 4 (party), Glarewell 7, Coldmarrow 10, Wrackline 13. Since batch 7 step 4 (16 Dec 2026) also the six later places, one bot-party cell each (an average-skill Lumen lead with Fill with bots, as a solo player meets them; `lead` in `PLACES`): Ashvents 9 and Pressworks 10 on hero-t10, the four raids (Crucible, Strongroom, Smeltery, Flue) at 12 on hero-t13, tiers and hero files that batch 6 step 1 measured and tuned. Per PR: seeds 1-6, one CI job per place (12). Nightly: seeds 1-40, one job per class-and-place cell (the later places only their lead), report only.
+**Places and tiers in the gate** (each place at its unlock tier): Kiln 1, Foundry 4, Hammerdeep 4 (party), Glarewell 7, Coldmarrow 10, Wrackline 13. Since batch 7 step 4 (16 Dec 2026) also the six later places, one bot-party cell each (an average-skill Lumen lead with Fill with bots, as a solo player meets them; `lead` in `PLACES`): Ashvents 9 and Pressworks 10 on hero-t10, the four raids (Crucible, Strongroom, Smeltery, Flue) at 12 on hero-t13, tiers and hero files that batch 6 step 1 measured and tuned. Since batch 17 step 11m the raids also play one Emberwright-led cell each at tier 15, where a player first meets them (`RAID_TOP`, hero-l15 to l18). Per PR: seeds 1-6, one CI job per place (12). Nightly: seeds 1-40, one job per class-and-place cell (the later places only their lead), report only.
 
 **Floors are not gated.** A fight shorter than its budget is not a failure, so the tutorial Kiln Mother (19-37 s, docs/design/first-delve.md) is fine. Design reads short fights in the nightly report and decides case by case.
 
@@ -60,6 +60,7 @@ A miss on 6 seeds is a flag, not a verdict (40 seeds swing about plus or minus 5
 - **Slower-boss check:** `BOSSSLOW=1.3 CHECK=1 PLACES=crucible` gives every boss 1.3x health; on 16 Dec it failed `crucible/lumen boss: median 84 s is more than 20% slower than the baseline's 62 s`.
 - **Any slice:** `PLACES=foundry CLASSES=lumen SEEDS=1-20 npx tsx tools/matrix.ts`. `SLOW=1.5` gives every foe 1.5x health (the gate's own test: on the Kiln it fails `kiln/lumen named: median 60 s is over the 45 s budget (was 41 s)`).
 - The sim is deterministic per seed, so the same code gives the same numbers; any change on seeds 1-6 comes from the PR.
+- The Ashvents and Smeltery bot-party rows play seeds 1-24 in the gate (`gateSeeds`, 23 Dec 2026) and may lose 4 wins: on 6 seeds one lucky set passed or failed them. `SEEDS=` still overrides it.
 - Rules are unit-tested in tests/matrix-gate.test.ts.
 
 ## Gate baseline (seeds 1-6, main abfe8c1, 15 Dec 2026)

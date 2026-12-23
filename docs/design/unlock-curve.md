@@ -18,6 +18,7 @@
 | | **The Forge** (building 1) | Back in Wick after the first delve, with embers in hand | the Forge | Forge is a hub tab, always shown | Wick hub, CP3 |
 | **Hour 1** | Kiln tiers 1, 2, 3 | Win your top tier to open the next (today's rule) | - | Same rule (sim/hero.ts maxTier, cap 15 in sim/content/scaling.ts) | Keep |
 | | **The Trade Hall** (building): class, talents, options | Second delve (`!homeHub`, as the Hero tab today; [town.md](town.md)) | the Trade Hall | Hero tab from the second delve | Wick hub, batch step 7 |
+| | **The class pick** (all classes; the free ones while the First Seal stands) | The opening won | - | **Steve's pick, 23 Dec 2026:** a screen between the Home card and the town ([opening.md](opening.md), rule 3) | Done |
 | | **Cutwick** (second free class) | First Kiln tier 1 win | - | Every class is pickable from the start (client/hub.ts:319, no lock) | Class lock + trade halls, CP3 |
 | | Relics (pick 1 of 2 after the door guard) | Second delve onward (the first delve stays bare) | Relics | Potions and in-run quests instead | Relics replace both, CP2 |
 | | First Blueprint | First kill of any boss always drops one (the tutorial Kiln Mother's kill counts) | - (shown as "a new Spark/Relic for your pool", the word comes in hour 2) | None | CP4 |
@@ -37,7 +38,7 @@
 | | The Weekly Cache (on the Notice Board) | First win after the Notice Board lit (3 finished delves before it, `CACHE.boardRuns`) | the Weekly Cache | **Built 29 Nov** ([weekly-cache.md](weekly-cache.md)): a hub chip until the Notice Board exists; replaces the weekly quests | CP6 |
 | | **The Journal** (kept by the Hearthkeeper) | First kill of a second boss (the Foundry's) | the Journal | **Built 29 Nov** ([journal.md](journal.md)): `journalOpen` in sim/journal.ts; Collection, Achievements and Seen merged into its pages | CP6 (Hearthkeeper building waits for the Wick hub) |
 | **Hours 5-20** | The Coldmarrow, the Wrackline | Tier 4, tier 5 | - | Since 14 Dec 2026 (were 10 and 13, then 6 and 9; [variety.md](variety.md) V2 and "unlock sooner") | Built |
-| | The Hammerdeep (bots or friends) | Shown from tier 7 | - | **Built 14 Dec 2026** (batch 3 step 8): `showTier: 7` in sim/content/dungeon.ts hides its card on the Delve sheet and holds its Hearthkeeper line until then; it still opens at tier 4 for a party | Done |
+| | The Hammerdeep (bots or friends) | Tier 4 (`unlockTier`) | - | **Steve's pick, 23 Dec 2026:** its card and Hearthkeeper line show from tier 4, so a healer or tank gets a party early. It was held to tier 7 from 14 Dec, when tier 4 also opened Dares (now tier 15) | Done |
 | | Treasures (the named Epic-and-up chase) | The first Treasure drops | Treasures | Mythics, weapon effects, verb sets | CP6 |
 | | Tiers up to 15 | Same win-to-open rule | - | Cap 15 (#863) | Keep (Steve's call) |
 | | Grit | Shown the first time it applies (losses in a row) | Grit | A hub pill | CP6 |

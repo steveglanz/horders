@@ -51,7 +51,7 @@ describe('raid 2: Old Vorhulm in the Hoard (W2)', () => {
     expect(raidCountsTriple('hoard', 'Grandmother Slag')).toBe(false);
     let n = 0;
     expect(rollRoute(() => n++ % 2, 'hoard')[3]).toBe('vorhulm');
-    expect(ACHIEVEMENTS.find((a) => a.id === 'boss:hoard')?.name).toBe('Crawproof');
+    expect(ACHIEVEMENTS.find((a) => a.id === 'boss:hoard')?.name).toBe('Spat Out');
   });
 
   it('changes phase at 60% and 25% of his health', () => {

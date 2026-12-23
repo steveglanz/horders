@@ -563,6 +563,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'sealJob': return ev.stage === 'broken' ? { id: 'mote' } : ev.stage === 'free' ? { id: 'capstone' } : ev.stage === 'ward' ? { id: 'eliteSpawn' } : { id: 'sealWard', after: 0.5 }; // start: after the room's packWake
     // The Deeper Door (top ten step 6): the room's heat is its clock, heard like a Boil-over.
     case 'deeper': return ev.stage === 'heat' ? { id: 'enrage' } : { id: 'eliteSpawn' };
+    case 'rally': return null; // batch 16 step 5zzzzq: the job that did it (a Quench, a guard, a gold circle) already sounded
     case 'aimMiss': return null; // batch 16 step 5zzk: the friend's row says why; the heal's own cast already sounded
     case 'bossSay': return null; // CP3 Kiln Mother taunts: text only, the stage cues already sound
     case 'bossEnrage': return null;
@@ -590,6 +591,7 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'tgBurst': return { id: 'brand' };
     case 'pillarCrack': return { id: 'crack' };
     case 'chest': return { id: 'chest' };
+    case 'sparkUp': return null; // batch 16 step 5zzzk: the chest that gave it already rang
     case 'hallsChest': return { id: 'chest' };
     case 'revive': return mine(ev.hero) ? { id: 'revive' } : { id: 'revive', vol: 0.5 };
     // Top ten step 5: the Sealed Jar shows (a chest's ding), then breaks (a pot's shatter, a crack if it came out bad).

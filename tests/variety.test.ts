@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, VARIETY, LAYOUT, LAYOUTS, KILN_DRAW, KILN_TURN, KILN_VARIANTS, KM_ARENA, type KilnVariant, ECHO, MAELRA_VARIANTS, MAELRA_ECHO, MAELRA_ECHOES, SLUICETIDE, MAELRA_SEAL, LENS_VARIANTS, GLINTFALL, NHEVRA_VARIANTS, NHEVRA_ECHO, NHEVRA_RIME_ECHOES, EMBERDRIFT, CREEPING_RIME, HESSA_VARIANTS, HESSA_ECHO, OUTSURGE, WHIRL, ONDREL_VARIANTS, GROUP_ECHO, IRONLOAD, HOMEWARD, YSMERET_VARIANTS, WANDER, ROLLING, YSMERET, SLAG_VARIANTS, SLAG_ECHO, RAID_ECHO, BRIM, OVERFLOW, SLAG, ARENA_EVENTS, ARENA_EVENT_POOLS, STAGE1_VERSIONS, ARENA, FOUNDRY, COLD } from '../sim/world';
+import { World, VARIETY, LAYOUT, LAYOUTS, KILN_DRAW, KILN_TURN, KILN_VARIANTS, KM_ARENA, type KilnVariant, ECHO, MAELRA_VARIANTS, MAELRA_ECHO, MAELRA_ECHOES, SLUICETIDE, MAELRA_SEAL, LENS_VARIANTS, GLINTFALL, NHEVRA_VARIANTS, NHEVRA_ECHO, NHEVRA_RIME_ECHOES, EMBERDRIFT, CREEPING_RIME, HESSA_VARIANTS, HESSA_ECHO, OUTSURGE, WHIRL, ONDREL_VARIANTS, GROUP_ECHO, FORK_FURY, IRONLOAD, HOMEWARD, YSMERET_VARIANTS, WANDER, ROLLING, YSMERET, SLAG_VARIANTS, SLAG_ECHO, RAID_ECHO, BRIM, OVERFLOW, SLAG, ARENA_EVENTS, ARENA_EVENT_POOLS, STAGE1_VERSIONS, ARENA, FOUNDRY, COLD } from '../sim/world';
 import { applySnapshot, snapshot } from '../sim/netsync';
 import { botChoose, botInput } from '../sim/bot';
 import { DUNGEONS, ENCOUNTERS, rollRoute, bossVersion, versionTitle } from '../sim/content/dungeon';
@@ -1297,23 +1297,20 @@ describe('Phase 12 W2: the Ashvents and Ysmeret\'s Wandering Vents', () => {
     q.ysmeretClock(1 / 30);
     expect(vents(w)).toHaveLength(0);
     q.twinVentT = 0;
-    q.ysmeretClock(1 / 30);
+    for (let t = 0; t < FORK_FURY.breath + 0.1 && !vents(w).length; t += 1 / 30) q.ysmeretClock(1 / 30); // a breath between her moves
     expect(vents(w)).toHaveLength(1);
     expect(w.rollDir).toBe(-dir);
   });
 
-  it('Y3 Rolling Vents: Scatter Embers can come while a vent is open', () => {
-    const { w, q, b } = ysmeret('roll');
-    q.ysmeretClock(1 / 30);
-    expect(vents(w)).toHaveLength(1);
-    q.scatterT = 0;
-    q.ysmeretClock(1 / 30);
-    expect(w.enemies[b].castId).toBe('scatter');
-    const still = ysmeret('still');
-    still.q.ysmeretClock(1 / 30);
-    still.q.scatterT = 0;
-    still.q.ysmeretClock(1 / 30);
-    expect(still.w.enemies[still.b].castId).not.toBe('scatter');
+  it('Y3 Rolling Vents: Scatter Embers waits for the vents, as in her other versions (one thing at a time, step 5zzzq)', () => {
+    for (const v of ['roll', 'still'] as const) {
+      const { w, q, b } = ysmeret(v);
+      q.ysmeretClock(1 / 30);
+      expect(vents(w).length).toBeGreaterThan(0);
+      q.scatterT = 0;
+      q.ysmeretClock(1 / 30);
+      expect(w.enemies[b].castId, v).not.toBe('scatter');
+    }
   });
 
   it('still vents stay put; wandering vents circle her at the set speed', () => {
@@ -1964,7 +1961,7 @@ describe('Phase 16 U1: Ysmeret\'s echo', () => {
   const open = (w: World, q: Y) => {
     for (const t of w.telegraphs) t.alive = false;
     q.twinVentT = 0; q.rollLeft = 0; w.events.length = 0;
-    q.ysmeretClock(0.01);
+    for (let t = 0; t < FORK_FURY.breath + 0.1 && !w.events.some((x) => x.type === 'castStart'); t += 0.05) q.ysmeretClock(0.05); // a breath between her moves
     const c = w.events.find((x) => x.type === 'castStart' && x.id === 'twinVents') as { name: string } | undefined;
     return { name: c?.name, echo: w.events.some((x) => x.type === 'echo'), move: w.ventMove };
   };
@@ -2080,7 +2077,7 @@ describe('V3 (12 Dec 2026): the Kiln Mother\'s version shows from stage 1', () =
   };
   it('Brooding lays eggs; Breathing casts a Short Draw among stones; Turning a Half Turn among vents; no eggs in those', () => {
     const seen = new Set<string>();
-    for (const seed of [1, 2, 3]) {
+    for (const seed of [1, 3, 9]) { // seed 2 falls before the boss (no gear)
       const r = stage1(seed);
       seen.add(r.v);
       if (r.v === 'cataclysm') { expect(r.eggs).toBe(true); expect(r.layout).toBe('open'); }

@@ -370,7 +370,7 @@ export function landmarkMesh(place: string, at: LandmarkAt[]): { mesh: THREE.Ins
  * shadow). `smoke` is landmarkMesh's vent points, in order. The Flue has its own dressing (fix 7p, flueStack below).
  * `standing` says which pieces have their SOLID up (the boss room's near piece stays flat). Null where the place has neither.
  */
-export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true, lean?: number): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } | null {
+export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true, lean?: number): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number, near?: readonly { x: number; z: number }[]) => void } | null {
   if (place === 'flue') return flueStack(at.filter((_, k) => standing(k)), saver, lean);
   const glow: Placed[] = [], shafts: Shaft[] = [];
   if (place === 'ashvents') {
@@ -386,11 +386,12 @@ export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.V
   const last: number[] = at.map(() => 1), n = glow.length / at.length;
   return {
     group: d.group,
-    tick: (t, hx, hz) => {
+    tick: (t, hx, hz, near) => {
       d.tick(t);
       if (hx === undefined || hz === undefined) return;
       at.forEach((p, j) => {
-        const k = ventFade(p, hx, hz);
+        // Step 5zzzzk: they die down beside a boss too (`near`): the light washed Cousin Fork out.
+        const k = Math.min(ventFade(p, hx, hz), ...(near ?? []).map((q) => ventFade(p, q.x, q.z)));
         if (Math.abs(k - last[j]) < 0.01) return;
         last[j] = k;
         for (let i = j * n; i < (j + 1) * n; i++) d.setGain(i, k);
@@ -403,9 +404,9 @@ export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.V
  * Batch 16 step 5zzk (hero-visibility check, 22 Dec 2026): the Ashvents' party starts beside the entrance vents, and the
  * jets' and fume's light washed all four heroes out in 3D. The fire and fume die down to `low` while your hero is within
  * `near` sides of the pair and come back by `far`; the stacks themselves stay, shaded
- * to `stack`, so the place still reads.
+ * to `stack`, so the place still reads (0.3 until batch 16 step 5zzzzs: "black blobs", impatient casual).
  */
-export const VENT_FADE = { near: 0.9, far: 1.5, low: 0.12, stack: 0.3 };
+export const VENT_FADE = { near: 0.9, far: 1.5, low: 0.12, stack: 0.55 };
 export function ventFade(p: { x: number; z: number; size: number }, hx: number, hz: number, low = VENT_FADE.low): number {
   const u = Math.min(1, Math.max(0, (Math.hypot(hx - p.x, hz - p.z) / p.size - VENT_FADE.near) / (VENT_FADE.far - VENT_FADE.near)));
   return low + (1 - low) * u * u * (3 - 2 * u);
@@ -776,7 +777,7 @@ function ventStacks(): THREE.BufferGeometry {
   ASH_STACKS.at.forEach(([x, z], k) => {
     const h = H * (k ? 0.9 : 1);
     // The cone: a wide clinker foot humped on the floor, narrowing to a throat, a flared lip.
-    P.push({ g: lathe([[RB * 1.25, 0], [RB * 1.1, h * 0.12], [RB * 0.78, h * 0.4], [RB * 0.55, h * 0.75], [RB * 0.46, h * 0.95], [RB * 0.52, h]], 12).translate(x, 0, z), ramp: C, base: 3.0, jit: 1.6 });
+    P.push({ g: lathe([[RB * 1.25, 0], [RB * 1.1, h * 0.12], [RB * 0.78, h * 0.4], [RB * 0.55, h * 0.75], [RB * 0.46, h * 0.95], [RB * 0.52, h]], 12).translate(x, 0, z), ramp: C, base: 5.4, jit: 1.6 }); // (3.0 until batch 16 step 5zzzzs: black on a phone)
     // Sulphur: a thick yellow crust round the lip, lumps on the shoulders, streaks run down the front.
     P.push({ g: new THREE.TorusGeometry(RB * 0.5, RB * 0.13, 5, 12).rotateX(Math.PI / 2).translate(x, h, z), ramp: Y, base: 4.6, jit: 0.8 });
     for (let j = 0; j < 5; j++) { const a = rr() * 6.28, y = h * (0.55 + rr() * 0.35), rad = RB * (0.85 - (y / h) * 0.4); P.push({ g: new THREE.SphereGeometry(RB * (0.12 + rr() * 0.08), 5, 3).translate(x + Math.cos(a) * rad, y, z + Math.sin(a) * rad), ramp: Y, base: 4.2, jit: 0.8 }); }

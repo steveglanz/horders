@@ -10,7 +10,10 @@ plantOff();
 describe('RESTLESS Stamp Row on Cousin Stamp', () => {
   const start = () => {
     const w = new World({ seed: 2, dungeon: 'pressworks', tier: 10, omens: [], cls: 'bulwark', party: [{ cls: 'lumen', name: 'l' }, { cls: 'emberwright', name: 'e' }] });
-    while (w.state !== 'ended' && !(w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive && w.enemies[w.bossIndex].kind === 'oskel') && w.time < 900) {
+    // Straight to his fight, the last of the run: bots playing the ones before it took up to 30 s on CI.
+    const run = w as unknown as { encounter: number; route: unknown[]; phase: string; phaseT: number };
+    run.encounter = run.route.length - 1; run.phase = 'intro'; run.phaseT = 0.5;
+    while (w.state !== 'ended' && !(w.bossIndex >= 0 && w.enemies[w.bossIndex]?.alive && w.enemies[w.bossIndex].kind === 'oskel') && w.time < 60) {
       if (w.state === 'draft') { const h = Math.max(0, w.heroes.findIndex((_, i) => w.choicesOf(i).length > 0)); w.use(h); const pick = botChoose(w); w.use(0); w.choose(pick, h); continue; }
       w.step(w.heroes.map((_, i) => { w.use(i); const inp = botInput(w); w.use(0); return inp; }));
     }

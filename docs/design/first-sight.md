@@ -1,5 +1,7 @@
 # First-sight lines (batch 14 fix 7f, 18 Dec 2026)
 
+**23 Dec 2026: [mystery.md](mystery.md) wins over this page.** Lines here that explain the game show in a hero's first five delves only, and any that say how to win a fight show in the opening only.
+
 The all-8 panel (playtesters/reports/2026-12-18-batch14, issue 6) met these words with no line the first time they
 showed: Heat's bare number, Temper, iLvl, Spark before the first card, Omens and their HUD icons, the Planted and
 Shielded chips, "Stops cast", Tier. Each now gets **one plain line the first time it shows**. Several already had
@@ -567,6 +569,24 @@ Checks: `npx vite build && node tools/herowords17s11e.cjs <out>` (`KINDS=call,eb
 
 Shorter fight names on the smallest phones, so the lines fit: "Warden, Hounds", "Warden and Kettle", "Warden, Ballast", "Screen, Clinkers", "The Bollards".
 
+## Batch 17 step 11n (23 Dec 2026): words at the raid bosses
+
+Checks: `npx vite build && node tools/raidwords17s11n.cjs <out>` (`KINDS=brief,wheel,quench,lid`, `CLS=`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS), `node tools/tauntfit.cjs` (now fits the one-role lines too) and `tests/raidwords-11n.test.ts`. Words only: no number or rule changed. **Every word here is open to Steve's veto.**
+
+| Where | Was | Now | Why |
+|---|---|---|---|
+| Uncle Glut's opening line, all three versions | "Stand on each hot coal as it lands.", "He breathes in: walk away.", "Quench his Gorge or he eats you." | "Quench his Gorge, or he heals." with your own skill's name ("Shield Toss his Gorge, ..."). Lumen: "Heal your tank: he bites hard." Slagbinder: "Hit him, and step off red marks." | Coals and breath are his last phase, whose banner tells them. Gorge heals him; it is Swallow that eats you. A Lumen or Slagbinder can't stop a boss in a party |
+| Grandmother Slag's, all versions | "Pit fills: stand on islands.", "Pit overflows: get close."; tank "Hold her, and dodge the red lanes."; damage "Hit her, and dodge the red lanes." | Healer "Heal the tank's burn first."; tank "Hold her and her Slaglings."; damage "Slaglings first, then her." | Pit and lanes start in phase 2; Slaglings come from the start |
+| The Colossus's, all versions | "His plate moves: find his back.", "He turns: walk round behind him." | "Hit his back, not his plate."; tank "Keep his plated front on you." | Both moves start in phase 2, whose banner tells them |
+| The Furnace Regent's, all versions (same fault, not in the row) | "Summons: get close.", "Tithe: share the gold ring." | "Walk the Decree to an ally." | The same |
+| The Wheel's call | "He is turning on someone. Get out of his front" | Tank: "He turns on a friend, then back to you" (or ", not on you" when he isn't on you). Others: "He may turn on you: step out of the red" | He never picks a tank |
+| The Wheel phase's banner | "He turns on whoever hurts him most." + tank "Take him back with Shield Toss", others "Get out of his front" | Tank: "He turns on whoever hurts him most, never on you. Hold him: he turns back". Others: "If he turns on you, step out of the red. He picks whoever hurts him most" | He was never taken: he turns back to his target by himself. A small phone shows the first sentence |
+| A friend stops a cast (every party fight) | "Quenched!" | "Cutwick Quenched!" Yours is still "Quenched!" | The name is in the big word, as that is all that shows beside a banner |
+| Loose Lid's card | "... but boils over 30 s sooner." | "... but starts hitting harder 30 s sooner." | The boss's plate says "Hits harder in 25 s" |
+| Sand Glass's card, and the tier 5 rule Early Boil (same clock) | "The boss boils over 30 s later, but hits you 15% harder until it does.", "Bosses boil over 15 seconds sooner." | "The boss starts hitting harder 30 s later, but its hits on you are 15% stronger until then.", "Bosses start hitting harder 15 seconds sooner." | The same |
+
+Left alone: "No cast to stop" coming up just after a friend stopped the cast (thread "Fix the new panel's small finds").
+
 ## Batch 17 step 7 (22 Dec 2026): the last four small leftovers in a run on a phone
 
 Checks: `npm run build && node tools/leftovers17s7.cjs <out>` (`KINDS=doors,arrow,foe,loot`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS) and `tests/underbar.test.ts`. Drawing only. The design calls marked (call) are open to Steve's veto.
@@ -653,6 +673,116 @@ Checks: `npm run build && node tools/bosswords5zzzh.cjs <out>` (`KINDS=names,pai
 
 Not changed: "Being Frozen!" still doesn't say what to do about it.
 
+## Batch 16 step 5zzzp (23 Dec 2026): fewer words round the hero in a fight
+
+Checks: `npm run build && node tools/herowords5zzzp.cjs <out>` (`KINDS=words,banner,pain`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 40 s; main fails words and pain everywhere and banner at 320, branch ALL PASS), `tests/heroline-5zzzh.test.ts` and `tools/partybanner17s11b.cjs` (237 banners). Drawing and words only: the sim is untouched. The design calls, marked (call), are open to Steve's veto.
+
+**What may speak where, in a fight on a portrait phone (call).** Near your hero: one line of words at a time, the name of the hit you took or a call-out of your own ("Parry!"), besides numbers. Everything else speaks from the space the top HUD already takes.
+
+| Finding (5zzzm panel) | Cause, replayed on main | Change |
+|---|---|---|
+| "The Long Night!" covers the boss and the hero at 320 (small phone; the same in 3D) | A short phone has no room above the buttons, so banners stood under the foe frame, on the fight. All five of the banners tried landed on the boss | (call) While a foe's frame is up, a banner or warning takes the frame's own place, over the chips and the foe's name. Her health bar and cast bar stay in sight |
+| "Tinderback falls!" and "Ember set · 2 left" over a hit's name on the hero | The big word stands mid-screen, where your hero is, and knew nothing of the hit's name | (call) In a fight the big word takes the same place at the top. It waits up to 3 s behind a banner or an order. Between fights ("Cleared!") it stays mid-screen |
+| Call-outs join the pile ("Parry!" with a hit's name) | 5zzzh's one-name rule covered hit names only | (call) The newest word near you replaces the last; a hit's name keeps its place for 0.8 s |
+| "Shared Pain +15%": none of three knew what it means | The Omen's name says neither who was healed nor that it was a heal | (call) It no longer floats. Healed foes flash a green ring, and the frame of a healed foe says "Healed 15%" beside the bar that jumped. The Omen's icon still explains it between fights |
+
+Seen, not changed: at some sizes a long banner (2 to 46 of the 684 shown, in a party) also covers the foe's health bar while it shows, never its cast bar. At 430 with Large text 42 of 684 don't fit in the frame and stand under it, as on main.
+
+## Batch 16 step 5zzzq (23 Dec 2026): Cousin Fork, one thing to do at a time
+
+Checks: `npx tsx tools/forkasks.ts` (what is up at once, by bot parties; `CLASSES=`, `SEEDS=`, `TIER=`, `VERBOSE=1`), `npm run build && node tools/forkcalm5zzzq.cjs <out>` (the real build in 3D at 430x932, and 320x568 with Large text; about 1 min; main fails turns and words, branch ALL PASS), `tests/fork-turns-5zzzq.test.ts`, `tests/hurtrecap.test.ts`. The calls and words are open to Steve's veto.
+
+**Counted first.** Ashvents t9, bot parties at average skill. Main: 30 runs (five leads, seeds 1-6). Now: 20 runs (five leads, seeds 1-4). Looked at in 3D: the pile is as real there as in 2D (Third Tine's three lanes, Split Flame's circle and Flame Bridge in one picture).
+
+| | Main | Now |
+|---|---|---|
+| Two or more of her moves up at once | 23% of her fight | 2%, all of it a flame nobody stands by |
+| Most at once in a run | 3 to 5 | 1, or 2 with a flame left alone |
+| After she splits: nothing / one / two or more | 29 / 41 / 30% | 32 / 66 / 3% |
+| Won | 16 of 30 | 17 of 20 |
+| Her fight, median of wins | 73 s | 71 s |
+
+| Finding (5zzzm panel, casual) | Cause | Change |
+|---|---|---|
+| Two flames, gold rings, red circles, a fire trail and advice at once | Nine moves on nine clocks; only her leap waited for the others | (call) Her moves take turns (`World.forkTurn`): one at a time, half a second between, the longest-waiting next. A new Fury move goes first. Rolling Vents no longer lets Scatter Embers in |
+| Gold rings all fight | Each flame wore a loud "stand here" ring even with a hero by it | (call) With a hero there the ring is thin and faint. Left alone it still turns red and beats |
+| No answer known to Fork Leap, Fork Fire or Bellow Slam | Those three, Third Tine, Flame Bridge and Tine Lash never said one. Scatter Embers said its line every time | (call) Each move says its answer once a fight (`client/forkwords.ts`), and once more after it takes a big hit out of you (not Bellow Slam: it always lands on its tank) |
+| "Hurt most by Cousin Fork (82%)" names no attack | Health lost was kept by foe only, and her floor fire had no name | "Hurt most by Cousin Fork (82%, worst: Scatter Embers)", for every foe with named attacks, unless plain swings took more. The hit name and "Felled by" now say "Tine Lash", not "Cousin Fork" |
+
+**Numbers moved.** Turns alone made her too soft: a Bulwark who stood still won 7 of 8 at t9 (main 1 of 8). So a single blow hits harder at t7-11 and t13 (`ENTRY_BOSS.ashvents`; t9 0.85 -> 1.1), and parties with an Emberwright meet about 6-9% less of her health at t7-9 and t11, where fights had grown to 80-99 s. The merge gate passes on the old baseline (Lumen's party 4 of 6, 70 s).
+
+**Watch.** She is still easier than on main for a weak player: with a bot party at t9 (seeds 1-8) the casual wins 7 (main 2) and the one who stands still 6 (main 1), now with 9 downs in 8 fights. Raising hits further cost average parties their wins (1.2 at t9: 8 of 12). A few cells sit just outside 60-90 s on 4 to 6 seeds (t7 and t10 Cutwick 57 s, t10 Lumen 95 s).
+
+## Batch 16 step 5zzzk (23 Dec 2026): fewer card stops
+
+Checks: `npx tsx tools/cardstops.ts` (screens and stops a run, by place and class), `npm run build && node tools/carddeal5zzzk.cjs <out>` (320x568 with Large text and 430x932) `node tools/coopdeal5zzzk.cjs <out>` (host and guest over a real party link) and `tests/card-deal-5zzzk.test.ts`. The calls and words are open to Steve's veto.
+
+**What the count said** (the gate's cells, average bot, main path, 8 seeds each). The number of picks isn't what bunches: every card was its own screen, and up to four came one after another. Class makes no difference on the runs that reach the boss; the place does.
+
+| Place | Card screens a run, before -> after | Longest row, before -> after | Before the first fight |
+|---|---|---|---|
+| Kiln | 6.3 -> 4.8 | 3 -> 2 | 1 -> 1 |
+| Foundry | 4.8 -> 4.8 | 2 -> 2 | 1 -> 1 |
+| Glarewell, Coldmarrow, Wrackline | 5.8 -> 4.8 | 2 -> 2 | 2 -> 1 |
+| Hammerdeep, Pressworks | 7.1 -> 4.0 | 4 -> 2 | 2 -> 1 |
+| Ashvents | 6.5 -> 4.0 | 3 -> 2 | 2 -> 1 |
+| Raids | 6.0 -> 4.0 | 4 -> 2 | 1 -> 1 |
+
+(Runs that reach the boss; ones that end in a room see fewer.) A side room, which the bots don't enter, adds one screen.
+
+**The calls**
+
+- **Two Sparks waiting are one screen: "Catch two Sparks".** Three cards, take two. They stay where they are; the one taken reads "Taken · again for rank 2" and can be taken again while it has a rank left. One set of cards to read, not two.
+- **A fight's second chest gives its Spark with no card.** It raises a plain Spark you hold ("Chest: Heavy Lob, rank 2"), or gives a new plain one if none can go up. The first chest still adds a pick. So a fight leaves at most one screen of Sparks and the Relic.
+- **Kept: one card before the first swing.** The casual asked for none. The entrance Spark is what makes the first room play like this run's build, and paying it later puts one more pick in the row after the first fight. Only holding the second one back was tried (Coldmarrow and Wrackline, 160 runs: 138 -> 136 wins). If the next panel still minds the one screen, that is the thing to try next.
+- **Boss Rush is unchanged** (its picks at a door are the mode's own beat), and so is a deal of one.
+
+**In a party.** Each hero has their own three cards and takes two; whoever is done first waits for the rest, whose cards don't move. The two-browser check found one bug: a guest's quick double tap reached the host as two picks, so the second Spark was chosen unseen. A guest now sends one pick, then waits for the host's answer.
+
+**Tried and dropped**
+
+- Every chest, and the second entrance Spark, raising a random held Spark: rows were as short, but boss fights ran up to twice as long (Coldmarrow Emberwright 59 -> 162 s), because random ranks are worth much less than picked ones.
+- Two from a deal without taking the same card again: the Kiln Emberwright won 65 of 92, not 72, because she could no longer stack a Spark. With it, 72 of 92.
+
+**Power.** Main against this change on the cells the six-seed gate flagged:
+
+- Average hands, seeds 7-20 or 7-22: solo cells 102 -> 104 of 112 wins, group places, raids and the Kiln Duskblade 91 -> 88 of 112. Boss medians mostly within 10 s (Hammerdeep Bulwark +11).
+- Casual hands, seeds 1-16: Foundry 3, Glarewell 4, Ashvents 9 and Pressworks 10 with an Emberwright and a Bulwark, 54 -> 53 of 128. Pressworks Emberwright was the one drop (5 -> 1 of 16); on 48 seeds it is 8 -> 4, and Lumen on 32 is 11 -> 11. Too few wins to call; if a tester finds it harder, start there.
+
+The gate's baseline is refreshed: every run draws different cards now, so six seeds move a lot in both directions (193 -> 189 wins).
+
+## Batch 16 step 5zzzr (23 Dec 2026): the last room pays one card screen
+
+Checks: `npx tsx tools/cardstops.ts`, `npm run build && node tools/lastroom5zzzr.cjs <out>` (320x568 with Large text and 430x932), `node tools/coopdeal5zzzk.cjs <out>` and `tests/last-room-5zzzr.test.ts`. The calls are open to Steve's veto.
+
+All three testers of 5zzzm named one spot: after the last room, a Spark screen and then "Pick a power for this delve" straight behind it. "One stop too many", "drags".
+
+**The call: the door guard pays the power alone.** Nothing is lost; its level and Spark come earlier.
+
+- Where a run opened on one Spark (Kiln, Foundry, raids) it opens on two, from one screen: every delve now starts "Catch two Sparks".
+- Elsewhere the first room's clear pays two. With a chest in a group dungeon's first room that is three, from one screen: "Catch three Sparks", "Now two more", "Now one more".
+- A chest in the door guard's room raises a Spark you hold, with a line and no card, as a second chest already does.
+- The opening, its rematch, Quick Delve and Boss Rush are as they were.
+
+| Bots, main path | Card screens a run | Longest row |
+|---|---|---|
+| Solo places | 4.5 -> 3.7 | 2 -> 1 |
+| Group places and raids | 4.0 -> 3.0 | 2 -> 1 |
+
+(The Sealed Jar, which you choose to break, is the fourth screen in a solo run. It can follow the power within seconds.)
+
+**Not taken**
+
+- Both choices on one screen: five cards, too much to read at 320 px.
+- The Spark at the boss's door: the walk there is 1-8 s (1-3 s in the Hammerdeep), so it would still feel like two in a row.
+- The power after the first room: it leaves up to four Sparks for the last one.
+
+**Power** (average bots, the gate's 40 cells, seeds 1-16, main -> this change before the boss trim): 574 -> 594 of 640 wins, most of it at Kiln 1 (66 -> 77 of 80) and Smeltery (17 -> 24 of 32), because the Spark is there for the rooms too. The boss is met at the same level. Not measured with casual hands.
+
+The Foundry's and Coldmarrow's bosses ran 12% and 9% longer (seeds 1-32, five classes): two deals show a hero fewer cards than three did. Their health is x0.9 and x0.92 (`PLACE_HP`), at every tier, which gives 75 -> 71 s and 77 -> 75 s against main. That also makes those two a little shorter in Quick Delve and Boss Rush. The gate's baseline is refreshed (208 -> 222 wins on its six seeds); ten cells moved past its limits on six seeds. On 16 seeds only the Wrackline still does (its Bulwark boss was already over 90 s: 107 -> 114; Duskblade 87 -> 91).
+
+**A bug found on the way.** A Bulwark could kill a Glass Warden twice with one blow: its Mirror Ward hits back in the middle of the blow, the Bulwark's block strikes it dead, and then the blow itself lands (Foundry 4, seed 7 of the bot runs). It paid twice and left the count of living foes one short, so the boss's fight was called cleared the moment she walked in, with a card screen. Now a foe dies once.
+
 ## Batch 17 step 11l (23 Dec 2026): swallowed by Uncle Glut
 
 Check: `npm run build && node tools/swallowed17s11l.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 30 s a size; main fails, branch ALL PASS). Drawing and words only: the sim is untouched. Words (client/inside.ts), and the design calls marked (call), are open to Steve's veto.
@@ -663,3 +793,242 @@ Check: `npm run build && node tools/swallowed17s11l.cjs <out>` (`VIEWS=2d,3d`, `
 | (found while replaying) Another warning, a phase banner or "tap Quench!" could still give you an order inside | They didn't look at who is inside | (call) While you are inside nothing else gives an order. A warning is dropped; a phase banner waits its turn, as behind any order |
 | Skill buttons lit for up to 8 s, doing nothing | The buttons knew only cooldowns and Heat | All five are grey and dim until you are out, Quench never lights up, and no "Combustion ready" chip shows. A tap on a skill says "Swallowed: wait" |
 | (found while replaying) "Break the Craw" stayed up after the Craw had broken | The banner kept its own time | Both banners go the moment the hero is out |
+
+## Batch 17 step 11p (23 Dec 2026): small leftovers from the raids
+
+Check: `npm run build && node tools/smallfinds17s11p.cjs <out>` (`KINDS=chips,ding,ilvl`, `VIEWS=2d,3d`, `SIZES=` with an L for Large text, `DIST=` split it up; under two minutes in all; main fails all three kinds, branch ALL PASS). Drawing and words only: the sim is untouched. The words, and the design calls marked (call), are open to Steve's veto.
+
+| Finding (Smeltery tester, 320 wide, Large text) | Cause, replayed on main | Change |
+|---|---|---|
+| The chest card says iLvl 33, the list under it iLvl 32, for one piece | The card names the level the piece has on you, with the slot's Forge levels carried over; the list names the piece as it lies in the Bags | (call) The list says both: "iLvl 32 (33 on you)", only on pieces worth wearing. Holding the row says why: "Your Forge levels carry over to it: iLvl 32 to 33", the words the Bags use |
+| A buff chip cut to "Wa... 55" beside the Omens | Six Omens leave a chip about 48 px beside the Map button. The rule "whole words or not at all" (step 5zzq) measured the words after the "..." had shortened them, so it saw nothing cut | No "..." beside the Map button, and a little less padding under 360 px wide: "Ward 55" and "Anvil Skin" now show whole there. What still doesn't fit is left off until the button goes, "+1 more" too. The row is also laid out again when the Omens come or go |
+| "Echo: Plate Shift" printed across the party's names | The big word is centred at 40% of the screen, where a small phone has its party list | On a portrait phone, a big word that would run over the party list stands right of it, smaller, on up to two or three lines. Every such word does this ("Cleared!", "The tide turns"), alone or with a banner up. Elsewhere it stays as it was |
+
+## Batch 16 step 5zzzl (23 Dec 2026): small things from the 5zzzb panel
+
+Checks: `npm run build && node tools/smallthings5zzzl.cjs <out>` (`KINDS=quench,pink,chip,key,word`, `VIEWS=2d,3d`, `DIST=` split it up; main fails each kind, branch ALL PASS), `node tools/bestfind5zzn.cjs <out>` and `tests/smallthings-5zzzl.test.ts`. Words are open to Steve's veto, and so is the design call marked (call). No number or rule changed.
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| Quench pressed early said "No cast to stop" with Ground Pound on screen (veteran, tier 10 up) | Hard Casts: a cast can't be stopped in its first half second, and that press got the same words as no cast at all | "Too soon: wait for blue" (the cast bar turns blue when it can be stopped). A cast out of reach, or one nobody can stop, still says "No cast to stop" |
+| "step aside on a pink li..." (small phone, 320, Large text, colour-blind colours) | The banner was fitted with the word "red" and only then turned to "pink", which is wider | Banners are fitted with the words they will show |
+| "Phoe... Feather" (small phone, 320, Large text) | The check for cut words measured to the chip's border; the browser cuts at its inner edge | It measures to the inner edge, so the Omen chip gives up its word and the name shows whole |
+| The chest leads with a piece "found on a foe", and its own is "1 from the chest" in small print (casual) | On purpose since 5zzn: three testers had missed a better find | (call) The better find still leads, one voice against three, but the chest's own piece is named first under it: "From the chest: Coat and 1 more. From foes: 3 more" |
+| "On to Key +15" when your own is +19 (veteran) | The same words for new ground and for climbing after a lower pick | "Back up to Key +15", and "Back to your Key +19" when the climb gets there. "On to" is only for new ground |
+| A player whose best Key is +22 is told what a Key is (veteran) | The line shows once a save, whoever you are | Not to a hero who has won a Key |
+| "A group set: it does nothing solo" on a solo hero's helm (veteran) | The three group sets' first bonus really needs an ally | It says where it works: "Works in a party only: friends or bots." |
+
+The Key sheet's Omens, icons with no names, came after the pixel icons (#1575): a tap on "8 Omens ›" lists each one's name and what to do ([keys.md](keys.md); check `tools/omennames5zzzl.cjs`).
+
+## Batch 16 step 5zzzs (23 Dec 2026): small things from the 5zzzm panel
+
+Check: `npm run build && node tools/smallthings5zzzs.cjs <out>` (320x568 with Large text and 430x932, about a minute; main fails every kind but `signs`) and `tests/smallthings-5zzzs.test.ts`. The words are open to Steve's veto.
+
+| What the testers saw | Now |
+|---|---|
+| The cast bar said "tap Shield Toss!" with 10 s left on it | "Ground Pound · Shield Toss in 10 s", or "needs 20 Resolve"; "tap" only when a tap fires |
+| A worn piece's Forge sheet had a heading, "Equipped · Gear score 16.8", with nothing under it | One plain line, "Your gear score", 16.8 |
+| An amulet's sheet gave Temper two meanings | An amulet says only what its own Temper does (its skill buff); other pieces keep the line on stats |
+| Settings, How to play: four fights, a talent, a loot bag | Two big fights, then the boss; Sparks; gear is yours to keep, win or lose |
+| A new player's "Catch two Sparks" with "Pick one." under it | "Pick two." there, "Pick one." on a single one |
+| "Took Conflagration" over the open Map at 320 | No banner speaks over the open Map, as the big mid-screen words already didn't |
+| "Max health 1029 → 823" over the Sealed Jar's odds | The words stand clear of the jar's sign, 2D and 3D |
+| "Reviving 3.7" cut at the screen's edge | It slides in until it is whole, 2D and 3D |
+| "none better", then "Gear score +0.4" on the same piece in Bags | The piece is tagged "Higher iLvl, weaker stats" on the end screen, and Bags adds "gear score counts iLvl only" |
+| Town signs 26 px tall at 320 | No change: the board is 26 px, but it answers a tap over 52 px (61 px at 430), more than the 44 a thumb needs. The tester read the board's size |
+
+## Batch 16 step 5zzzv (23 Dec 2026): how to live through the big hit
+
+Checks: `npx tsx tools/tankhits.ts` (bot parties, seat 0 by how it uses its guard; `PLACE=`, `TIER=`, `HERO=`, `SEEDS=`, `POLICY=`), `npx vite build && node tools/herowords17s11e.cjs <out>` (`KINDS=call,loss` for this step, `CLS=`, `SIZES=`; main fails `loss`, branch ALL PASS) and `tests/tank-hits-5zzzv.test.ts`. No damage number changed. **The words, and the design call marked (call), are open to Steve's veto.**
+
+The big hits are Bellow Slam (Cousin Fork), Anvilfall (the Iron Uncle), Stamp (Cousin Stamp) and Ladle Pour (Grandmother Slag). They land on whoever holds the boss, through rolls and shields.
+
+**Is saving the guard enough? Mostly.** Bot parties at average skill with a Bulwark in seat 0, 24 fights each way: Ashvents t9 (the casual's own save, 12), Hammerdeep t6, Pressworks t10 and Crucible t8 (4 each).
+
+| Anvil Skin is | Big hits on the Bulwark | Met Anvil Skin | Felled by one | Won |
+|---|---|---|---|---|
+| kept for the big hit | 128 | 67 | 6 | 17 |
+| pressed whenever it is ready | 134 | 40 | 12 | 17 |
+| never pressed | 136 | 0 | 19 | 16 |
+
+- A Bellow Slam takes about 24% of the casual's full health bare and 10% through Anvil Skin. The hardest one a tank lived through took 44% (Ladle Pour). The size of a hit that felled one was not measured: only the health it had left is booked.
+- Anvil Skin is ready for only about half of them (20 s against one every 9-12 s). The rest are lived through on health, so the words name the healer too.
+- It did not change how often the party wins (16 or 17 of 24), only how often the tank goes down. So no number moved.
+
+| Where | Was | Now |
+|---|---|---|
+| The warning, on you, guard cooling | "It's on you: stay near your healer" | "It's on you: stay near your healer. Save Anvil Skin for these" (your own bar's guard: Cooling Shell, Muster, Canopy or Gather for others) |
+| The same, no healer up | "It's on you: a huge hit" | "It's on you: save Anvil Skin for these"; with no guard on your bar, "It's on you: can't dodge it, so heal up" |
+| Bellow Slam after its first time | Silent for the rest of the fight (5zzzq) | (call) Speaks again only when it is on you and your guard is ready: "It's on you: Anvil Skin now" |
+| On a friend, and you can take the boss | "take her back" | "Shield Toss takes her back", or Charge when that is the one ready |
+| Loss screen, felled by one | "Red ground lands where it shows. Walk out, or roll through it." | "You can't dodge Bellow Slam. Save Anvil Skin for it, and stay near your healer while it cools down." A red mark of the same cast keeps the red ground line |
+| Loss screen, one of them took the most | "Watch Cousin Fork, Bellow Slam most of all: it took 60% of your health." | "Watch Cousin Fork, Bellow Slam most of all: save Anvil Skin for it." |
+
+## Batch 16 step 5zzzy (23 Dec 2026): the top boxes don't hide the boss or the goal
+
+Checks: `npm run build && node tools/topclear5zzzy.cjs <out>` (`KINDS=order,says,ember`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 2 min; main fails at every size and view, branch ALL PASS) and `tools/partybanner17s11b.cjs`. Drawing only: no words and nothing in the sim changed. The calls, marked (call), are open to Steve's veto.
+
+| Finding (5zzzt panel) | Cause, replayed on main | Change |
+|---|---|---|
+| Banners cover Cousin Fork's name, and at times her health bar (430) | 5zzzp let a banner stand over the foe's name, and over the bar when it was tall ("Felled by Bellow Slam", a boil-over) | (call) While a banner, a big word or an order speaks, the foe's name moves onto its health bar ("The Banked Queen 89%"). A tall banner makes the frame step down (up to 7 px at 430, 25 px at 320 Large in the check, 40 px at most) instead of covering the bar or the cast bar |
+| The Banked Queen stands behind her own frame (320 Large, 3D) | An order, your own chips ("+3 more") and a full frame stacked to 203 of 568 px | (call) A boss's order speaks alone: your chips wait until it is gone, and the frame draws in to the health bar. The stack ends at 144 px |
+| The ember room's gold ring lies under the tip and the foe's frame, and nothing points to it (320 Large) | The arrow went away once the brazier was on screen, whatever covered it | Carrying an ember, the arrow stays until the brazier can really be seen. A chip counts as cover too, for the other job rooms' arrows as well |
+
+How much of the Queen the top HUD covers at 320 Large in 3D while an order is up, with her straight above you (at 430 she is clear, before and after):
+
+| Distance | 140 | 170 | 200 |
+|---|---|---|---|
+| Main | 90% | 100% | 100% |
+| Now | 28% | 42% | 55% |
+
+**Left.** A 320 phone has too little room between its bars for your hero and a whole boss straight above. With no order up nothing changes there: over a 25 s bot fight in 2D a boss is over a third covered in about 31% of frames, on main and now. A hit's name ("Snuffer Hunt!") still prints across a boss who stands close above you: at 320 it is about half the screen wide, with the buttons right under your hero.
+
+## Batch 16 step 5zzzza (23 Dec 2026): small things from the 5zzzt panel
+
+Checks: `npm run build && node tools/smallthings5zzzza.cjs <out>` (`KINDS=doors,fade,fell,heat,town`, `VIEWS=2d,3d`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 90 s), `tools/bestfind5zzn.cjs` for the chest line's fit, and `tests/smallthings-5zzzza.test.ts`. Words and drawing only: the sim is untouched. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzt panel) | Cause | Change |
+|---|---|---|
+| "Two doors: pick one" doesn't say which door is which, nor does the map (veteran) | Every Kiln run starts inside the hard door's corridor (step 5zw's shorter first walk, then the fork became the first room), with both door signs behind you | The line says where you are: "Two doors: this is Hard" / "Extra rare loot · Easy is back and left: Hold the hearth + a Spark". The open Map names the two rooms Hard and Easy. Step 5zzzzc (below) then moved the start |
+| A boss's opening line fades over her name (casual) | The banner stands on the name's row and faded in and out over 0.35 s | A banner on that row comes and goes at once |
+| A 63% bar under the fallen Queen's words, and "Max health" across the Snuffers' names (small phone) | The frame passed to the nearest helper she left behind | Once the run's boss has fallen no helper takes the frame, and none wears a name or bar |
+| "New Treasure: The Burning Glass. From the chest: 1 more. Also: 1 copy of a Treasure you already have" reads like a log (veteran) | Three sentences | One list: "Also in the chest: The Burning Glass (new Treasure), 1 more and 1 Treasure copy" |
+| Large text hardly changes the town (small phone) | Signs grew by 4 px | The signs' words are over a quarter bigger (24-25 px letters, were 21 against 19 at normal size). Her line, the place strip and Delve grow too, less at 320, where the town needs the room to keep its scale |
+| The Heat tip doesn't say what builds Heat (small phone) | It explained the number instead | "Heat is fuel for your skills: more is better. Your hits build it, up to 100." |
+| The locked Journal looks like an unnamed building (casual) | Signs hung only on open buildings | (call) After the first delves a shut building wears a grey sign with its name and "Not open yet" (the name alone at 320); a tap says when it opens |
+
+## Batch 16 step 5zzzzf (23 Dec 2026): small things from the 5zzzzb panel
+
+Checks: `npm run build && node tools/smallthings5zzzzf.cjs <out>` (`KINDS=quench,jar,stand,less,x`, `VIEWS=2d,3d`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 90 s) and `tests/smallthings-5zzzzf.test.ts`. Words and drawing only: no number in the sim changed (`tools/hashcheck.ts` gives the same 24 runs as main). The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzb panel) | Cause | Change |
+|---|---|---|
+| "Quench it, or the light round you shrinks" stays up after the Snuff, and Quench answers "No cast to stop" (small phone) | A warning stayed its full time whatever became of the cast | A warning that tells you to stop a cast leaves with that cast: Snuff, Glare, Fire Rings, Frost Lace and Sink |
+| The Sealed Jar's odds under the Heat bar at 320 Large and under the arrow at 430 (small phone, veteran) | The sign hung over the jar whatever stood there | It moves up or down to the nearest clear spot, off the buttons, the arrow, a banner and the big words. (call) With no clear spot within 110 px it is left off until there is one |
+| "Show less" lands on another Victory screen (casual) | It opened a short end screen the player had never seen | Back to the win or loss screen "More about this delve" was tapped on, as it stood |
+| Bags doesn't say a set Treasure counts as 2 or 3 pieces | Only the set's count showed it | On its card: "This Treasure alone counts as 2 pieces". The Bags' set hint: "A set Treasure alone counts as 2, or 3 from rank 2." |
+| Deep Pocket's "carry home none" beside "The Key paid +76 embers" | It only ever took what fights pay | "Win, and your fights pay 50% more embers. Fall, and they pay none."; a loss with it says "Deep Pocket: your fights paid no embers" |
+| Hits named only "Crock!" or "Cousin Fork!" | Lunges, boss rushes and marks drawn with no cast carried no attack name, nor did some boss clocks | "Crock's lunge!", the rush by its name, "Crock's red mark!" for a mark with no cast, and names such as "Meltdown!", "Tithe!" and "Decree!" for the raid bosses' clocks. The end screen's "Felled by" gains the same names |
+| "Stand here" cut at the left edge | Its words are centred on the circle | They slide in until whole while the circle shows; past the edge the gold arrow points to it, as before |
+| The X in Settings off-centre at 320 | 10 px of padding pushed it left | Centred, as in the Bags |
+| A tank's end screen says nothing of what it soaked | Only damage and healing were counted | (call) A tank's share in a party says what part of the damage aimed at the party was aimed at them: "You 20%, 61% soaked · Party" |
+| Two lettering styles | Hand-made pixel screens beside older plain ones | No change here, on purpose: #1613 (tutorial win card) and #1616 (Trade Hall, Long Hall, Settings) already carry the new look and wait on Steve. Restyling more before the choice could be work thrown away |
+
+## Batch 16 step 5zzzzh (23 Dec 2026): words over the fight on a small phone
+
+Checks: `npm run build && node tools/smallphone5zzzzh.cjs <out>` (`KINDS=cast,map,line,hunt,green,jar`, `VIEWS=2d,3d`, `SIZES=320,430`, `DIST=` split it up; 430x932, and 320x568 with Large text; about a minute; main fails every kind, the branch passes) and `tests/smallphone-5zzzzh.test.ts`. Words and drawing only: the sim is untouched. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzg panel) | Cause | Change |
+|---|---|---|
+| A one-line call sits in a box nearly 90 px tall, mostly empty (both small phones) | The box was stretched over the chips and the foe's name so neither showed round it | The box is as tall as its words. The chips wait while it speaks and the foe's frame is drawn up under it, so the top boxes end at 134 px for one line and 147 px for two at 320 Large (were 163), 131 px at 430 (was 157). The camera doesn't move with it |
+| "Snuffer Hunt!" across the Queen under a banner saying "Snuffer Tide!" (both) | A hit's name kept off your hero and the banner, but not off the boss | (call) While the top speaks, a hit's name keeps off the boss too, beside you or under her; with no room for it, it is left off. The damage number still shows |
+| A tip covers "You" on the open Map | Coach tips drew over it | None shows over the open Map. A tip that was up keeps its time and comes back when the Map shuts |
+| "Tap to cast" with no foe near | It showed as soon as the skill was ready | It waits for a fight with a foe within 340 units (about what a phone shows) |
+| The Overheat tip at 11 Heat | Tips wait for the fight to end, but this one spoke of now | "In that fight your Heat hit full and burned you: an Overheat. Next time, tap Flame Wave before the bar fills." |
+| A line cut by the top edge (sp1-029) | The Sealed Jar's sign, as you walk away below the jar | It comes down to just under the top boxes, or is left off when that is over 110 px from its place |
+| "Stand in the green!" across the Kiln Mother's bellows at 320 (5zzzzi) | A big line at a third of the screen's height | (call) On a small phone (up to 700 px tall) it speaks from the top, in a green box over her name. Bigger phones keep it mid-screen |
+
+**Left, on purpose.** With no call up, "Snuffer Hunt!" could still print across a boss who stands close above you at 320 (since step 5zzzzk it moves off the boss where there is room). The Omens list opened by your own tap still covers part of the open Map: you asked for it, and the next tap shuts it.
+
+## Batch 16 step 5zzzzk (23 Dec 2026): small things from the 5zzzzg panel, played in 3D
+
+Checks: `npm run build && node tools/smallthings5zzzzk.cjs <out>` (`KINDS=light,guard,stack,name,bag,forge,journal`, `SIZES=320,430`, `DIST=` split it up; 430x932, and 320x568 with Large text; about a minute; main fails every kind at both sizes, except `stack`, which it fails at 430 only) and `tests/smallthings-5zzzzk.test.ts`. Words and drawing only: no number in a fight changed. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzg panel) | Cause | Change |
+|---|---|---|
+| "Your hits build it", then Heat fills on an empty walk | The tip left half of it out | "Heat is fuel for your skills: more is better. It fills on its own, faster with every hit, up to 100." |
+| "Boss fight · 1" can't be read as a countdown | A bare number after a dot | "Boss fight in 3" |
+| "48% soaked" half understood | A word of the genre | "took 48% of hits", on the share line and in More's heading |
+| The Journal prints the same moves under "Boss versions" and "Late boss moves" | Both lists are right: from tier 8 a boss borrows a move from its other versions. Nothing said so | One line under each heading: "Each delve, the boss fights in one of these ways." and "From tier 8, late in a fight, it can also use a move from one of its other ways." |
+| A foe heals and nobody knows why (Omens are pictures until tapped) | The heal named no cause | "Shared Pain: healed 15%" as it happens. The chip itself: see below |
+| Coldmarrow's corridors: the light ring lies over the dark beside the floor, a hard edge through the hero | The 3D floor drawing of the coal's light was a whole disc | It is cut to the floor (sim/halls.ts `floorNear`) |
+| "Party plates cover a foe's name" | Misread by us: names already keep off the plates in 3D. The shot (cas2-012) shows the door guard's gold arrow over the name | The arrow stands above the guard's name |
+| Vent stacks stand before the boss | See-through windows opened for you and one boss only | (call) A third window: Cousin Fork's other flame, or with no boss the foe whose name is in the frame. The Ashvents' jets die down beside a boss |
+| "Better gear to wear" gave way to "Upgrade gear" with nothing put on | Opening Bags counted as having dealt with it | It stays until the better piece is worn |
+| The back arrow scrolls away in Bags at 320 | It sat in the scrolling page | It stays at the top |
+| With no call up, a hit's name crosses a boss right above you (left from 5zzzzh) | It kept off the boss only while the top spoke | It keeps off the boss always where there is room, beside you or under them. With no room it still prints |
+
+**Left, on purpose.** The Omens on the chip stay pictures. Up to eight names don't fit at 320 with Large text, the pause menu and the hub already list them, and a tap reads them out; Steve asked to keep the screen tight. An Omen is named when it acts instead. When the guard stands close under the top boxes there is no room above its name, so the arrow points up from under its feet, as before.
+
+## Batch 16 step 5zzzzc (23 Dec 2026): choose your Kiln door in time
+
+Checks: `npm run build && KINDS=doors node tools/smallthings5zzzza.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text) and `tests/smallthings-5zzzza.test.ts` (30 seeds). The calls, marked (call), are open to Steve's veto.
+
+**The pick (call): the start moves.** A Kiln run began inside the hard door's corridor, so the choice was already made for you. It now begins in the entrance, midway between the two doors and 90 units short of them (`HALLS_START.forkBack`).
+
+| Seconds to the first foe (bot, 20 seeds, delves 2-3 and later ones alike) | Hard | Easy |
+|---|---|---|
+| Before | 2.5 | 8.0 (walk back first) |
+| Now | 5.4 | 5.4 |
+
+- The cost is about 3 s more before the first foe for a player who wants Hard. Step 5zw aimed for a foe within 3 s, but there the wait was an empty room; here it holds a choice. The two corridors can't be much shorter: the map checker wants them mostly north-south between rooms that far apart.
+- The first delve (its own map), Quick Delve and the other places start where they did.
+
+| Also changed | Was | Now |
+|---|---|---|
+| The gold way-on arrow in the entrance (call) | Pointed at Hard, under "Two doors: pick one" | Waits while both doors are in front of you; shows once you go through one, or wander off |
+| The line under "Two doors: pick one" | One sentence that broke mid-door on a phone | One door to a line: "Left is Easy: Hold the hearth + a Spark" / "Right is Hard: extra rare loot" |
+
+**Balance.** Only the walk changed, but every seeded Kiln run plays out differently. Tiers 1-15, five classes, seeds 1-6: 405 of 450 wins before and after; boss fights inside 60-90 s 64 and 63 of 75. Tier 1 on 40 seeds: 176 and 178 of 200. The gate's six seeds put the Cutwick's boss at 89 s (was 69), which trips its 20% rule; on 40 seeds it is 72 and 76 s, so the Kiln rows of the baseline were re-made.
+
+**Not checked.** A hand-played run by a tester: ask the next panel (5zzzzm) whether they chose a door and whether the start felt slow.
+
+## Batch 16 step 5zzzzo (23 Dec 2026): no ember in hand by accident
+
+Checks: `npm run build && JOBS=ember node tools/jobroom5zzx.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text), `tests/emberjob.test.ts`, `tests/ember-line-5zzzi.test.ts`. The rule and the words are design calls, open to Steve's veto.
+
+**The rule (call).** With a fight on (2 or more of the room's foes within 320), passing over an ember does nothing. Standing on it, within 28, for a second takes it (`EMBER_JOB.busyR`, `busyN`, `hold`, `holdR`). In a lull it comes as you walk over it, as before. While you stand on one, a gold ring fills round your feet and the chip under your health says "Embers: 4 left. Stay on it to take it". Holding one is unchanged.
+
+**Measured first** (`tools/emberpick.ts`: Kiln t2, Foundry, Glarewell and Coldmarrow t4, five classes, 40 seeds each, so 800 rooms a line; bots with the casual's slow eyes). An accident is an ember taken with a fight on by a player who wasn't going for one.
+
+| Player | Rooms with an accident | Health lost in those rooms, average (other rooms) | Runs lost in the room |
+|---|---|---|---|
+| Casual bot, brings the ember in at once | 23% -> 2% | 43% (26%) before | 19 -> 11 |
+| Steps off foes like the panel's driver, and doesn't notice the ember for 8 s | 6% -> 1% | 83% (39%) before; 19 of 49 such runs lost | 58 -> 48 |
+| Goes for the embers with the pack up, on purpose | - | 49% -> 52%, all rooms | 92 -> 106 |
+
+- It happens often to a player who keeps moving, and is dear only when they don't see why the attack stopped, which is what the tester met. The Lumen has it worst (45% of the casual's rooms).
+- The cost: rushing the embers with the pack up is a little harder, the extra losses mostly the Lumen's (74 -> 90 of 160).
+
+**Tried and dropped** (Emberwright, 60 seeds a place): 0.6 s anywhere within 44 left half or more of the accidents; no pick-up at all in a fight made an ember that won't lift, and a player who keeps trying lost 35 to 44 of 60. Not tried: a weaker attack while carrying (it would change what the job asks).
+
+**Balance.** The gate passes at the Kiln, Foundry and Glarewell on main's baseline. At the Coldmarrow t10 its 6 seeds put the Lumen's boss at 88 s (was 47); on 40 seeds main and this step agree (74 and 78 s against 75 and 73, wins 35 and 34 of 40), so the Coldmarrow rows were re-made.
+
+**Not checked.** A person's hands: the next panel (5zzzzt) should ask whether an ember was ever taken unasked, and whether "stay on it" was understood.
+
+## Batch 16 step 5zzzzp (23 Dec 2026): one fight order at a time
+
+Checks: `npm run build && node tools/fightwords5zzzzp.cjs <out>` (`KINDS=quench,kiln,jar,note`, `VIEWS=2d,3d`, `SIZES=320,430`, `DIST=` split it up; 430x932, and 320x568 with Large text; about a minute; main fails every kind, the branch passes) and `tests/fightwords-5zzzzp.test.ts`. Words and drawing only: the sim's fight is untouched. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzm panel) | Cause | Change |
+|---|---|---|
+| "Tap to Quench that cast!" over the hero while the cast bar says "tap Quench!" (small phone) | The coach's lesson didn't know what the bar said | While the bar asks, the coach only lights the Quench button. With a boss in the frame and another foe casting, the bar can't ask, so the coach still does |
+| Three orders at once in the kiln phase (both veterans) | Her version's order ("Get behind her"), the bellows line and "Stand in the green!" came from three places | (call) In the kiln her version's order is gone until she comes out. Her frame has one line: "Can't be hurt: break the gold-marked bellows", or "Can't be hurt while she is in the kiln" while "Stand in the green!" (or any other order) speaks. Same height, so nothing jumps |
+| (same) | A blow on her floats "No effect: break the bellows", and the stage's banner said "Stand in the cool quarter. Break each bellows as it appears" | The float is "No effect" while another order speaks. The banner says "Break each bellows as it appears to get her out": the green has its own call |
+| The Sealed Jar's odds are bare text on the scenery beside a banner and a tip | No plate, and its first line repeated the banner's | A dark plate behind them. On a phone "stand on it to break" joins the odds once the banner has gone, and a new tip waits for the banner |
+| "Ready in 4 s" can hardly be read | It was fading: only 63% of its 1.4 s was at full strength, with the tile's own 4 behind it | Full strength for 87% of it, and the tile's count waits under it |
+
+**Left, on purpose.** The "Max health 259 → 220" line and the loot boxes can still show with the jar's banner. Each says something that just happened to your hero, once, and they already keep off the banner and the odds.
+
+## Batch 16 step 5zzzzs (23 Dec 2026): small things from the 5zzzzm panel
+
+Checks: `npm run build && node tools/smallthings5zzzzs.cjs <out>` (`KINDS=keys,three,chest,gold,wall,vents,forge,more`, `SIZES=320,430`, `DIST=`, `DSF=2` for pictures; 430x932, and 320x568 with Large text; about a minute; main fails every kind at both sizes) and `tests/smallthings-5zzzzs.test.ts`. Words and drawing only: no number in a fight changed. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzm panel) | Cause | Change |
+|---|---|---|
+| "Charge (E) is ready 8% sooner" on a phone | The amulet's line always named the key | On a touch screen: "Charge is ready 8% sooner". The end screen's "New ability: Blink (E)" loses its letter there too |
+| Wet Rag: "Your blue F ability" | The same | "Your blue skill, the one that stops casts, comes back twice as fast. Your other skills come back 15% slower." |
+| "Catch three Sparks" with three cards: "no choice" | There is one: a card with ranks left can be taken again. Nothing said so before the first tap | The line under the title says "Take each one, or the same card again for its next rank. Hold a card for details." |
+| A chest's Spark with no card goes unseen | "Chest: ..." was said as the Spark cards came up, and ran out under them | What was said as the cards came up is said after they go, one line at a time, and not over "Two doors: pick one". The end screen's "Sparks you picked" is "Your Sparks", since a chest gave some |
+| Health jumps as a room clears | A won room heals (30%, more in some places) and said only "Cleared!" | "Cleared! +134 health", also said after the cards |
+| "Quench it mid-cast" beside a gold bar | The caster's line never looked at the cast | While it can't be stopped yet: "Casts: Quench once blue". Never: "This cast can't be stopped" |
+| A wall in the Kiln's hard room stands before the hero | Walls were the one kind of scenery with no see-through window | They open round your hero, the boss and the framed foe like the rest, on every map; no extra draw |
+| Vent "smoke" over foes and names | It is the Ashvents' stacks: near-black stone, darkened again when you stand by them, so they read as black smoke | Lighter stone, darkened less. The window of 5zzzzk still opens over the foe in the frame |
+| Forge in town opens on one piece | A ruling of 30 Nov: the plate's "Upgrade" goes to that piece | (call) Only for the first buy. After it a phone opens the bags, where the gold button names the piece. On a wide screen the bags have no such button, so the piece still opens |
+| "Your delve struck Uncle Glut" after another boss | It never said who he is | "**Uncle Glut** is this week's world boss. Every player's delves wear it down." |
+| "More" is a wall of small text | Every reward was a bold gold sentence | Each reward's name in gold, what it does in plain words under it, a thin rule between two; the iLvl line is plain |
+
+**Left, on purpose.**
+- *The Phoenix Feather chip shows nothing when tapped.* It could not be made to happen: at 320 with Large text, the same save, place and seed, a tap at the tester's own spot opened its line each time, and so did the "Combustion ready" chip that takes its place after a Spark. Seen once by one tester.
+- *A room with nothing in it before the first Coldmarrow fight.* It is the entrance, which is empty by design. The run starts 400 short of the first fight, about 2.3 s along the arrow. The tester went right and down, away from the arrow, and back.
+- *The gold arrow over a second foe's name* (cas2-015): it keeps off the guard's own name only; in a tight pack there is nowhere free.

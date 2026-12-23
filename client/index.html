@@ -57,9 +57,11 @@
   #vignette.crack { animation: crackFlash 0.45s ease-out; }
   @keyframes crackFlash { from { background-color: rgba(255, 226, 176, 0.5); } to { background-color: rgba(255, 226, 176, 0); } }
   /* The Coldmarrow: frost creeping in from the screen edge as Chill builds (opacity set each frame). */
-  #frost { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(150,200,245,0.28) 74%, rgba(215,238,255,0.72) 100%); box-shadow: inset 0 0 70px 10px rgba(200,232,255,0.45); }
+  #frost { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(150,200,245,0.2) 74%, rgba(215,238,255,0.52) 100%); box-shadow: inset 0 0 70px 10px rgba(200,232,255,0.45); }
   #frost::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(225,245,255,0.8) 100%); }
-  #frost.frozen::after { animation: lowPulse 0.7s ease-in-out infinite alternate; }
+  /* Its own pulse, not the low-health one (to 0.8): Frozen, the screen went so white that her open water was lost in it (batch 16 step 5zzzzn). */
+  #frost.frozen::after { animation: frostPulse 0.7s ease-in-out infinite alternate; }
+  @keyframes frostPulse { from { opacity: 0.2; } to { opacity: 0.5; } }
   #frost.flash::after { animation: hurtFlash 0.9s ease-out; }
   /* Batch 9 step 7: Shake and flashes Off (client/settings.ts flashScale) shows no screen-wide flash: no red hurt flash, Crack flash or frost flash. */
   body.calm-fx #vignette.hurt::after, body.calm-fx #vignette.crack, body.calm-fx #frost.flash::after { animation: none; }
@@ -204,6 +206,9 @@
   .pf.low { border-color: rgba(255,77,61,0.85); animation: pfLow 0.8s ease-in-out infinite alternate; }
   .pf.low .pfd { color: #fff2ee; background: #c42a2a; }
   .pf.low .pfr { display: none; }
+  /* Batch 16 step 5zzzzq (ui.ts tickLead): a bot you rallied glows gold; one that holds back while you do nothing goes dull. */
+  #hud .pf.rally:not(.down, .low, .decree, .aimed) { border-color: #ffd27a; box-shadow: 0 0 0 1px #ffd27a, 0 0 10px rgba(255,210,122,0.55); }
+  .pf.waits:not(.down, .low) { filter: saturate(0.35) brightness(0.75); }
   .pf.fell { animation: pfFell 0.9s ease-out; }
   /* Batch 16 step 5zs part 2: the Lumen's rows take a tap (aim her next heal; ui.ts AIM_WORDS). The hit area reaches a few
      px past the row so a thin phone row is still easy to hit; the aimed row wears a light-green ring and an "Aimed" tag. */
@@ -230,7 +235,9 @@
   /* Batch 16 step 5zzq (5zzl: "Wanderer's ..." and "Combustion ..." beside the Map button, 3 testers): between fights a
      chip may take two lines, the Omen chip gives up its word if that is still too narrow, and a chip that can't show
      its words even then is left off until the Map button goes (ui.ts fitBuffs). No chip ends in "...". */
-  body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { white-space: normal; }
+  /* Batch 17 step 11p: no "..." here, or ui.ts cutChips can't see that words are cut ("Wa... 55" beside six Omens). */
+  body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { white-space: normal; text-overflow: clip; }
+  @media (max-width: 359px) { body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { padding-inline: 4px; } }
   #fxRow.tight .omen-word { display: none; }
   #omenChips { display: flex; gap: 4px; flex: none; pointer-events: auto; }
   #omenChips[hidden] { display: none; }
@@ -335,7 +342,9 @@
   @keyframes abflash { from { transform: scale(0.9); } to { transform: scale(1); } }
   /* Batch 16 step 5x: a press that can't fire says why over its button (UI.abNote), with a small shake. */
   .abnote { position: fixed; z-index: 14; white-space: nowrap; pointer-events: none; font-size: 12px; font-weight: 800; line-height: 1.2; padding: 2px 6px; border-radius: 4px; background: rgba(14,11,10,0.92); color: #ffe2a0; border: 1px solid rgba(255,226,160,0.6); text-shadow: none; animation: abNote 1.4s ease-out forwards; }
-  @keyframes abNote { 0% { opacity: 0; transform: scale(0.85); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+  /* Batch 16 step 5zzzzp ("Ready in 4 s" caught half faded over the tile's own 4): full strength nearly to its end, and the count waits under it. */
+  @keyframes abNote { 0% { opacity: 0; transform: scale(0.85); } 7% { opacity: 1; transform: none; } 94% { opacity: 1; } 100% { opacity: 0; } }
+  #actionbar .ab.denied .cd { color: transparent; text-shadow: none; }
   .ab.denied { animation: abDenied 0.3s; }
   @keyframes abDenied { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   @media (prefers-reduced-motion: reduce) { .ab.denied { animation: none; } }
@@ -349,11 +358,33 @@
   .toast b { color: var(--rc); }
   .toast .sub { font-size: 11px; color: var(--muted); }
   .toast.up .sub { color: #7fd67a; }
+  .toast.up .cost { color: #ffd9c2; }
   .toast .ts { display: none; }
   @keyframes toastIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 
   #ding { position: fixed; left: 0; right: 0; top: 40%; text-align: center; z-index: 12; pointer-events: none; font-family: var(--serif); font-size: clamp(26px, 6vw, 44px); color: var(--gold); text-shadow: 0 0 20px rgba(255,200,97,0.8), 0 2px 6px #000; opacity: 0; }
   #ding.show { animation: ding 1.4s ease-out; }
+  /* Batch 17 step 11p: right of the party frames on a small phone (ui.ts placeDing). */
+  #ding.beside { right: 8px; font-size: 20px; line-height: 1.1; text-wrap: balance; }
+  body.text-large #ding.beside { font-size: 22px; }
+  /* Batch 16 step 5zzzp: in a fight on a portrait phone the banner and the big word speak from the top HUD, over the chips
+     and the foe's name (ui.ts headSlot), so nothing prints over the fight. */
+  #banner.head.head, #ding.head { box-sizing: border-box; margin: 0; border-radius: 8px; background: rgb(20,12,10); border: 1px solid var(--line); }
+  /* Batch 16 step 5zzzza (casual: her opening line faded over her name): the name is off its row only while the banner speaks,
+     so a banner standing on that row comes and goes at once, with no half-faded words over the name. */
+  #banner.head { transition: none; }
+  /* Batch 16 step 5zzzy: while something speaks over a foe's name, the name is on its health bar (ui.ts sayHead). */
+  /* Batch 16 step 5zzzzh: the box over the frame is as tall as its words, so the chips behind it wait (ui.ts sayHead). */
+  #fxRow.wait { visibility: hidden; }
+  /* (It grows downward only: its top is what the words over it are measured against.) */
+  #hud #target.said .bar { height: 16px; }
+  #hud #target.said #tPct { display: flex; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box; font-size: 12px; white-space: nowrap; }
+  #hud #target.said #tPct::before { content: attr(data-who); min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--tcolor, #ffd0c0); }
+  #hud #target.said.order .tname, #hud #target.said.slim:not(.kilnLock) #tNext { display: none; }
+  #ding.head { right: auto; display: flex; align-items: center; justify-content: center; opacity: 0; padding: 1px 8px; font-size: 18px; line-height: 1.1; text-wrap: balance; text-shadow: none; }
+  body.text-large #ding.head { font-size: 20px; }
+  #ding.head.show { animation-name: dingHead; }
+  @keyframes dingHead { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes ding { 0% { opacity: 0; transform: scale(0.6); } 15% { opacity: 1; transform: scale(1.12); } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
 
   #banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; z-index: 12; pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity 0.35s, transform 0.35s; }
@@ -375,6 +406,10 @@
   /* Batch 17 step 11b: beside the party frames on a small phone there is about 140 px, so the edges give theirs to the words. */
   #banner.line.beside { padding: 3px 6px 4px; }
   #banner.line.line2.stack.beside #bannerSub { -webkit-line-clamp: 5; }
+  #banner.line.head, #banner.warn.head { max-width: none; padding: 1px 8px 2px; }
+  #banner.line.line2.stack.head { gap: 0; justify-content: center; }
+  #banner.line.head:not(.stack), #banner.warn.head { align-items: center; justify-content: center; }
+  #banner.line.head #bannerTitle, #banner.warn.head #bannerTitle { font-size: 16px; line-height: 1.15; }
   #banner.line.beside #bannerTitle { font-size: 15px; line-height: 1.15; text-align: center; }
 
   .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,5,4,0.72); padding: 16px; overflow-y: auto; }
@@ -388,6 +423,10 @@
   #cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
   /* Batch 16 step 5g: the next draft of a run at one level slides its cards in, so it reads as a new draft (cards work at once). */
   #cards.again .card { animation: cardAgain 0.28s ease-out; }
+  /* Batch 16 step 5zzzk: the second Spark of a deal: the cards stay put, the one taken goes quiet. */
+  #draft:not([hidden]) #cards.same .card { animation: none; }
+  #draft .card.taken.gone { opacity: 0.45; cursor: default; pointer-events: none; transform: none; }
+  #draft .card.taken .rank { color: var(--gold); font-weight: 700; }
   @keyframes cardAgain { from { transform: translateX(28px); opacity: 0.35; } to { transform: none; opacity: 1; } }
   .card { position: relative; display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 14px 14px 12px; border-radius: 12px; background: rgba(0,0,0,0.35); border: 1px solid color-mix(in srgb, var(--branch) 45%, transparent); border-top: 4px solid var(--branch); min-height: 150px; transition: transform 0.1s, background 0.1s; }
   .card:hover, .card:focus-visible { transform: translateY(-4px); background: color-mix(in srgb, var(--branch) 12%, rgba(0,0,0,0.35)); box-shadow: 0 8px 24px color-mix(in srgb, var(--branch) 30%, transparent); outline: none; }
@@ -641,7 +680,7 @@
   body.text-large #tName { white-space: nowrap; }
   /* Not on landscape phones: there the frame rides in the top row, and 500px covered your health and the clock. */
   @media (min-width: 700px) and (min-height: 521px) { body.text-large #target { width: min(80vw, 500px); } }
-  body.text-large :is(.hint, .kv, .note, .wq-txt, .key-sub, .key-from, .key-stats span, .key-ladder, .bounty .tw, .prep-chip, [data-tip]::after) { font-size: 14px; }
+  body.text-large :is(.hint, .kv, .note, .wq-txt, .key-sub, .key-from, .tip-omen i, .key-stats span, .key-ladder, .bounty .tw, .prep-chip, [data-tip]::after) { font-size: 14px; }
   /* Batch 14 fix 7g (small-phone panel: "Large text did nothing I could see" on the hub and Settings): the hub's words
      grow too. Town plates, the Hearthkeeper's line, the top chips, place names, sheet text and Settings rows. */
   /* The town's foot stays the same height (a taller foot dropped the 320 px scene from x2 to x1, plates on plates):
@@ -810,6 +849,8 @@
 
   /* Bags & Forge. */
   .bag-top { display: flex; align-items: center; gap: 12px; }
+  /* Batch 16 step 5zzzzk (small phone: the back arrow scrolled away): the header stays at the top while the bags scroll. */
+  #bag .bag-top { position: sticky; top: 0; z-index: 5; background: #161013; }
   .bag-top > div:nth-child(2) { flex: 1; }
   .bag-top h2 { font-size: 24px; }
   /* Batch 16 step 5zzd (5zza panel, 320 Large text: "Bags &amp; / Forge" on two lines, half under an open gear sheet,
@@ -930,9 +971,7 @@
   #endMore { display: none; }
   #endBrief { display: none; margin-top: 8px; font-size: 15px; line-height: 1.35; color: var(--gold); font-weight: 600; }
   #endBrief div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  /* Batch 15 step 12: a loss's lesson on the short phone screen (client/endbrief.ts frontTip). Plain text, wrapped, so
-     the tip is read whole; hidden everywhere else (the lesson card under More, and wide screens, already show it). */
-  #endTip { display: none; margin-top: 6px; font-size: 14px; line-height: 1.35; color: var(--text); }
+
   /* Batch 15 step 13f (small phone panel, 19 Dec, 320x568): with the Deeper Door card up, the Hero XP box started under
      the sticky button row, half drawn behind "More about this delve". On a short portrait phone it waits while the door
      asks (the headline already says "Level N!", More shows it); Leave puts it back. */
@@ -976,7 +1015,6 @@
        best, a new Spark, the Key, the embers), then the XP bar and the loot. The full notes, the lesson card, who hurt
        you and the party wait behind #endMore. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endBrief:not(:empty) { display: block; }
-    #end.loss:not(.home, .rush, .deeper, .openloss, .more) #endTip:not(:empty) { display: block; }
     #end:not(.home, .rush, .deeper, .openloss, .more) :is(#endCause, #endMastery, #endParty, #endXp .note) { display: none !important; }
     /* Batch 12 step 6: at the level cap #endXp holds only the notes (no XP bar), so the short screen drops its box. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endXp.capped { display: none !important; }
@@ -1027,16 +1065,25 @@
   #endXp .top span { color: var(--xp); font-weight: 700; }
   #endXp .note { margin-top: 6px; font-size: 12px; color: var(--muted); }
   #endXp .note b { color: var(--gold); }
-  /* Phones: one reward per line instead of a run-on paragraph. */
-  @media (max-width: 560px), (max-height: 520px) { #endXp .note .sep { display: none; } #endXp .note .n { display: block; } #endXp .note .n + .n { margin-top: 4px; } }
+  /* One reward per line instead of a run-on paragraph; batch 16 step 5zzzzs ("a wall of small gold text"): its name in
+     gold, what it does in plain words under it, a thin rule between two, and the "iLvl is..." line plain too. */
+  #endXp .note .sep { display: none; }
+  #endXp .note .n, #endXp .note .nd { display: block; }
+  #endXp .note .n { font-size: 13px; line-height: 1.35; }
+  #endXp .note .n ~ .n { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--card-line); }
+  #endXp .note .nd { color: var(--ink); }
+  #rewards .firstSight { color: var(--ink); font-size: 13px; font-weight: 400; }
   #rewards .top span { font-size: 12px; color: var(--muted); }
   #rewards .item { background: rgba(0,0,0,0.22); }
   #rewards .item + .item { margin-top: 6px; }
   /* "Equip upgrade": one small button under the loot when a piece beats what you wear (ui.ts upgradeButton). */
-  #rewards .eqUp { display: block; min-height: 44px; margin: 8px 0 0 auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(255,200,97,0.12); color: #ffe2a6; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+  /* Batch 16 step 5zzzs: a gear score line on a worn piece's sheet, and the quiet tag of a piece with only its iLvl higher. */
+  .gs-row { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 2px 0; font-size: 14px; }
+  .tagE.tagLow { color: var(--muted); background: none; border-color: transparent; padding-left: 0; }
+  #rewards .eqUp { display: block; min-height: 44px; margin: 8px 0 0 auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(255,200,97,0.12); color: #ffe2a6; font: 600 13px var(--sans); cursor: pointer; }
   #rewards .eqUp:active { background: rgba(255,200,97,0.24); }
   /* Batch 12 step 6: past the caps the loot folds to one line (client/ui.ts showEnd); a tap opens the rows. */
-  #rewards .lootFold { display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; border-radius: 8px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.22); color: inherit; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #rewards .lootFold { display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; border-radius: 8px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.22); color: inherit; font: 600 14px var(--sans); cursor: pointer; }
   #rewards .lootFold[aria-expanded="true"] > span { display: inline-block; transform: rotate(90deg); }
   #rewards .lootFold .lootChase { display: block; margin-top: 2px; font-weight: 500; font-size: 13px; opacity: 0.85; }
   #rewards .lootRows { margin-top: 6px; }
@@ -1314,7 +1361,9 @@
     .toast { display: flex; flex-wrap: wrap; align-items: baseline; white-space: nowrap; overflow: hidden; }
     .toast b { min-width: 0; white-space: normal; }
     .toast .tr, .toast .tl { display: none; }
-    .toast .ts { display: inline; flex: none; margin-left: auto; padding-left: 6px; font-weight: 700; }
+    .toast .ts { display: inline; flex: 0 1 auto; margin-left: auto; padding-left: 6px; font-weight: 700; white-space: normal; text-align: right; }
+    /* Batch 16 step 5zzzzj: what the swap cost stays whole; it drops under the arrow when a narrow toast can't hold both. */
+    .toast .cost { display: inline-block; white-space: nowrap; }
     #rewards .item .info > .st ~ .st { display: none; }
     #rewards .top span::after { content: " · hold for stats"; }
     .snd-panel .row input[type=checkbox] { width: 24px; height: 24px; }
@@ -1472,7 +1521,8 @@
   /* Playtest fix (29 Nov panel): the head (title and close) stays put while a long sheet scrolls, like the Journal's Treasures. */
   .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: -8px; z-index: 3; margin: 0 -4px; padding: 4px; background: #1a100e; }
   .sheet-head b { font: 600 20px var(--serif); }
-  .sheet-x { font-size: 24px; }
+  /* Batch 16 step 5zzzzf (small phone: the X sat up and left in its button): the drawn X in the middle, as in the Bags. */
+  .sheet-x { font-size: 24px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
   .sheet .how { margin-top: 14px; }
   .linkbox, .aboutbox { text-align: left; }
   .linkbox p, .aboutbox p { margin: 6px 0; }
@@ -1603,8 +1653,7 @@
   /* The Quench payoff (CP3 panel: "no interrupted moment"): a big pop mid-screen, on game time (ui.ts interruptPop). */
   #ipop { position: fixed; left: 0; right: 0; top: 34%; z-index: 12; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; text-align: center; }
   #ipop b { font-size: clamp(26px, 7vw, 40px); font-weight: 800; letter-spacing: 0.02em; color: var(--interrupt); text-shadow: 0 0 14px rgba(143,216,255,0.7), 0 2px 4px rgba(0,0,0,0.9); animation: ipopIn 0.28s ease-out; }
-  #ipop span { max-width: calc(100vw - 32px); padding: 2px 10px; border-radius: 8px; background: rgba(14,8,7,0.75); color: var(--ink); font-size: 13px; font-weight: 600; }
-  #ipop.good b { color: #7dffa0; text-shadow: 0 0 14px rgba(93,255,138,0.7), 0 2px 4px rgba(0,0,0,0.9); }
+  #ipop span { max-width: calc(100vw - 32px); padding: 2px 10px; border-radius: 8px; background: rgba(14,8,7,0.75); color: var(--ink); font-size: 13px; font-weight: 600; text-wrap: balance; white-space: pre-line; }
   #ipop.gold b { color: #ffc861; text-shadow: 0 0 14px rgba(255,200,97,0.7), 0 2px 4px rgba(0,0,0,0.9); }
   /* Batch 16 step 5zzk (5zze new player): the open Map hides the mid-screen line instead of sitting under its words. */
   /* Batch 16 step 5zzt: beside the party frames on a short phone (Hud.placePop). */
@@ -1613,6 +1662,9 @@
   @keyframes ipopInPhone { 0% { transform: scale(1.2); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   #ipop.beside span { max-width: 100%; font-size: 12px; }
   body.hallsMapOpen #ipop { visibility: hidden; }
+  /* Batch 16 step 5zzzs (320 px: "Took Conflagration" over the open Map): nor does a banner speak over it. */
+  /* Batch 16 step 5zzzzh: nor a coach line (it covered "You"); its time waits too (coach.ts). */
+  body.hallsMapOpen :is(#banner, #ding.head, #coach) { visibility: hidden; }
   @keyframes ipopIn { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   .ch-drag { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255,200,140,0.5); }
   .ch-drag::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255,200,97,0.75); box-shadow: 0 0 14px rgba(255,200,97,0.7); animation: chDrag 1.6s ease-in-out infinite; }
@@ -1663,6 +1715,7 @@
   .prep-chip svg { flex: none; }
   /* Phase 15 Y4: the Seen log. Met entries in full, the rest dimmed with a "?". */
   .seen { display: flex; flex-direction: column; gap: 6px; }
+  .hint.seen-n { margin: 0 0 6px; }
   .seen-k { font: 600 11px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
   .seen-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .seen-e { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px dashed var(--card-line); color: var(--muted); font: 500 12px var(--sans); max-width: 100%; }
@@ -1707,6 +1760,14 @@
   .key-run .ttl { font: 600 17px var(--serif); margin: 0 0 4px; }
   .key-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
   .key-sub .gtile { border-radius: 6px; }
+  /* Batch 16 step 5zzzl: the Omens in one button, 44 px to tap (::before), a tap names them. */
+  .key-omens { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; max-width: 100%; margin: 0; padding: 3px 5px; font: inherit; color: var(--ink); text-align: left; background: rgba(0,0,0,0.3); border: 1px solid rgba(190,140,255,0.45); border-radius: 8px; cursor: pointer; }
+  .key-omens::before { content: ''; position: absolute; inset: -11px 0; }
+  .key-omens b { font-weight: 700; margin-right: 2px; }
+  .tip-omen { display: flex; align-items: center; gap: 8px; line-height: 1.25; }
+  .tip-omen + .tip-omen { margin-top: 5px; }
+  .tip-omen .gtile { flex: none; border-radius: 6px; }
+  .tip-omen i { display: block; font-style: normal; font-size: 12px; color: var(--muted); }
   .key-from { font-size: 12px; color: var(--muted); margin-top: 2px; }
   .key-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .key-stats span { font-size: 12px; color: var(--muted); background: rgba(0,0,0,0.3); border: 1px solid rgba(190,140,255,0.2); border-radius: 8px; padding: 3px 8px; }
@@ -1912,13 +1973,13 @@
   .wq.deed.done .wq-top, .wq.deed.done .wq-txt { opacity: 1; }
   .wq.deed .got { color: var(--gold); font-weight: 700; font-size: 12px; letter-spacing: 0.04em; }
   .dtitle { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; color: var(--muted); background: rgba(255,200,97,0.07); border: 1px solid rgba(255,200,97,0.22); }
-  .dtitle b { font-family: Georgia, serif; font-style: italic; font-weight: 600; color: #e8d9a8; }
+  .dtitle b { font-family: var(--serif); font-style: italic; font-weight: 600; color: #e8d9a8; }
   .wq.deed:not(.done) .dtitle b { color: var(--muted); }
   .deeds .wq-bar i { background: linear-gradient(90deg, #b8862e, var(--gold)); }
   .deednote { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); text-align: left; }
   .deednote .tick { display: none; }
   .deednote b { color: var(--gold); }
-  .deednote i { font-family: Georgia, serif; color: #e8d9a8; }
+  .deednote i { font-family: var(--serif); color: #e8d9a8; }
   .booknote { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-weight: 600; }
   .sheet .pots { margin-top: 4px; }
   .sheet .omens { margin-top: 10px; }
@@ -2321,9 +2382,9 @@
     </header>
     <!-- Roadmap "Next batch" step 7 (docs/design/town.md): on phones the hub is the town of Wick at night. A building
          lights when its system unlocks; its plate opens what the old tab or chip opened (client/town.ts). -->
-    <button id="townBack" class="town-back" aria-label="Back to Wick" data-sfx="select" hidden><span aria-hidden="true">&larr;</span><span>Wick</span></button>
+    <button id="townBack" class="town-back" aria-label="Back to Wick" data-sfx="select" hidden><span aria-hidden="true">&larr;</span><span>Back to town</span></button>
     <div id="town" class="town" aria-label="The town of Wick">
-      <div class="town-scene" id="townScene"><canvas id="townCanvas" width="128" height="160" aria-hidden="true"></canvas><div id="townPlates" class="town-plates"></div></div>
+      <div class="town-scene" id="townScene"><canvas id="townWings" width="192" height="240" aria-hidden="true"></canvas><canvas id="townCanvas" width="192" height="240" aria-hidden="true"></canvas><div id="townPlates" class="town-plates"></div></div>
     </div>
     <div class="hub-grid">
       <section class="hub-hero" data-pane="hero">
@@ -2358,6 +2419,7 @@
   <div class="wake-retry" hidden><h2 class="wr-title"></h2><p class="wr-line"></p><span class="wr-btn"></span></div>
   <p class="wake-credit" id="wakeCredit"></p>
 </div>
+<div id="classPick" role="dialog" aria-modal="true" aria-labelledby="cpTitle" tabindex="-1" hidden></div>
 <div id="draft" class="overlay" hidden>
   <div class="panel">
     <div class="eyebrow" id="draftLevel">Level up</div>
@@ -2387,7 +2449,6 @@
     <h2 id="endTitle"></h2>
     <div class="muted" id="endSub"></div>
     <div id="endBrief" aria-label="This delve in a few words"></div>
-    <div id="endTip" aria-label="What to do next time"></div>
     <div id="endCause" hidden></div>
     <div id="endMastery" aria-label="How you played"></div>
     <div id="endDeeper" class="box" hidden></div>
@@ -2426,7 +2487,7 @@
       <p class="small muted" id="bugMsg" aria-live="polite">Paste it to whoever sent you the game.</p>
       <textarea id="bugText" readonly hidden aria-label="Bug report" rows="8"></textarea>
     </div>
-    <details class="how"><summary>How to play</summary>Each delve is a short dungeon: four tough fights, then its boss. Move with WASD or drag on a touch screen; your basic attack fires on its own. Spend your class's Heat, Momentum, Resolve, Oil or Slag on your action bar (Q, E, R, F or the thumb buttons), dodge the red, and interrupt with F when an enemy cast bar turns blue. Every fight cleared is a level, a talent and a loot bag, and your hero keeps the gear.</details>
+    <details class="how"><summary>How to play</summary>Each delve is a short dungeon: two big fights, then its boss. Move with WASD or drag on a touch screen; your basic attack fires on its own. Your skills (Q, E, R or the thumb buttons) spend your class's Heat, Momentum, Resolve, Oil or Slag. Red on the floor is a hit coming: step or roll out. A blue cast bar can be stopped: press F, or the blue button. Between fights you catch Sparks, power-ups that last for this delve. The gear you find is yours to keep, win or lose: wear it and upgrade it at the Forge.</details>
     <details class="how credits-box"><summary>Credits</summary><div class="credits" id="hubCredits"></div></details>
 <div class="sec-h"><span>Start over</span></div>
     <div id="startOver" class="start-over"></div>

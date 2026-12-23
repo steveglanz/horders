@@ -256,10 +256,25 @@ const playOut = async (page, said, shot, tag) => {
   if (home.buttons.join() !== '#againBtn') fail(`buttons shown: ${home.buttons.join()}`);
   if (home.hidden !== 5) fail('the full end screen still shows');
   const againText = await page.evaluate(() => document.querySelector('#againBtn').textContent.trim());
-  if (againText !== 'Home to the Forge') fail(`the Home card's button reads "${againText}"`);
+  if (againText !== 'Back to Wick') fail(`the Home card's button reads "${againText}"`);
   // The Home card's button goes to the hub (no reload needed): Delve and the Forge only.
-  await page.click('#againBtn');
+  await page.click('#lossflow .lf-go');
   await page.waitForTimeout(1500);
+  // The class pick (Steve 23 Dec 2026): five rows, all on screen; one tap picks and the town shows.
+  const pick = () => page.evaluate(() => {
+    const r = document.querySelector('#classPick');
+    const rows = [...r.querySelectorAll('[data-pick]')];
+    return { up: !r.hidden, rows: rows.map((b) => b.dataset.pick), art: rows.filter((b) => b.querySelector('.cp-art canvas')).length,
+      fits: r.scrollHeight <= r.clientHeight && r.scrollWidth <= r.clientWidth, cut: rows.filter((b) => b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight).length };
+  });
+  const asked = await pick();
+  await page.screenshot({ path: `${out}/5b-pick.png` });
+  console.log('class pick:', JSON.stringify(asked));
+  if (!asked.up || asked.rows.length !== 5) fail('no class pick with five classes after the first win');
+  if (!asked.fits || asked.cut) fail('the class pick does not fit the screen');
+  await page.click('#classPick [data-pick="emberwright"]');
+  await page.waitForTimeout(500);
+  if ((await pick()).up || await page.evaluate(() => localStorage.getItem('horders.classPick.v1'))) fail('the class pick stays after a pick');
   const hub = await page.evaluate((shownSrc) => {
     const shown = eval(shownSrc);
     return { home1: document.querySelector('.hub').classList.contains('home1'), wake: !document.querySelector('#wake').hidden,

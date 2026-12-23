@@ -17,6 +17,7 @@
  *                                                a place x tier x class table of boss medians and wins (no gate, no baseline);
  *                                                PLACES=hammerdeep,ashvents,... adds group places, each class leading its own
  *                                                Fill party (batch 13 step 3); PLACES=all sweeps all 12
+ *   FIRST=1 (with SWEEP=1)                       batch 17 step 12f: a first visit to tier 15 in the five solo places, by climb-t15
  *   REPORT=dir                                   merges the OUT files in dir (the nightly jobs) into one report; sweep files
  *                                                (batch 13 step 4) get the sweep table and exit 1 on a boss outside SWEEP_BAND
  *
@@ -32,7 +33,8 @@
  *      not drop under it, and one already under may not fall further (ratio down by more than 0.1);
  *   4. a boss fight inside its budget may not get more than 20% (and 5 s) slower than the baseline, so a slower boss
  *      fails even while it stays under 90 s (batch 4 step 1: most bosses at these tiers run 15-60 s).
- *   5. a bot-party place (one `lead` cell, batch 7 step 4) has no floor; its wins may not fall by more than WORSE_WINS.
+ *   5. a bot-party cell (one `lead` per place and tier, batch 7 step 4; the raids also at tier 15, RAID_TOP) has no floor; its wins may not fall by more than WORSE_WINS
+ *      (worseWins on the two rows that play `gateSeeds`, 24 seeds, not 6).
  *   6. the boss budget's floor (batch 12 step 2): a boss cell at or over 60 s may not go under it, and one already under
  *      (the baseline says so) may not get more than 10% shorter. A boss is a fight, not a speed bump; trash and named
  *      keep their ceilings only.
@@ -60,19 +62,31 @@ export const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen
  * lead with Fill with bots, as a solo player meets them), at a tier batch 6 step 1 measured and tuned (ENTRY_BOSS rows),
  * with that step's hero files (hero-t10 for the Ashvents and Pressworks, hero-t13 for the raids).
  */
-export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: ClassId }[] = [
+export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: ClassId; /** Plays seeds 1 to this in the per-PR gate, where 6 say little (batch 16 step 5zzzzq). */ gateSeeds?: number }[] = [
   { place: 'kiln', tier: 1 },
   { place: 'foundry', tier: 4, hero: 'hero-t4' },
   { place: 'hammerdeep', tier: 4, hero: 'hero-t4' },
   { place: 'glarewell', tier: 7, hero: 'hero-t7' },
   { place: 'coldmarrow', tier: 10, hero: 'hero-t10' },
-  { place: 'wrackline', tier: 13, hero: 'hero-t13' },
-  { place: 'ashvents', tier: 9, hero: 'hero-t10', lead: 'lumen' },
+  { place: 'wrackline', tier: 13, hero: 'climb-t13' },
+  { place: 'ashvents', tier: 9, hero: 'hero-t10', lead: 'lumen', gateSeeds: 24 },
   { place: 'pressworks', tier: 10, hero: 'hero-t10', lead: 'lumen' },
   { place: 'crucible', tier: 12, hero: 'hero-t13', lead: 'lumen' },
   { place: 'hoard', tier: 12, hero: 'hero-t13', lead: 'lumen' },
-  { place: 'smeltery', tier: 12, hero: 'hero-t13', lead: 'lumen' },
+  { place: 'smeltery', tier: 12, hero: 'hero-t13', lead: 'lumen', gateSeeds: 24 },
   { place: 'flue', tier: 12, hero: 'hero-t13', lead: 'lumen' },
+];
+/**
+ * Batch 17 step 11m: the raids where a player first meets them. Their doors open by hero level (15-18) and a hero of that
+ * level holds tier 15, so each raid also plays one Emberwright-led bot party there, with a hero of the door's own level
+ * (hero-l15 to l18: tools/progression.ts played to that level). The class differs from the row in PLACES, so a cell's
+ * place/class key stays its own.
+ */
+export const RAID_TOP: typeof PLACES = [
+  { place: 'crucible', tier: MAX_TIER, hero: 'hero-l15', lead: 'emberwright' },
+  { place: 'hoard', tier: MAX_TIER, hero: 'hero-l16', lead: 'emberwright' },
+  { place: 'smeltery', tier: MAX_TIER, hero: 'hero-l17', lead: 'emberwright' },
+  { place: 'flue', tier: MAX_TIER, hero: 'hero-l18', lead: 'emberwright' },
 ];
 /**
  * Batch 13 step 2: the tier sweep. The gate plays one tier per place; a solo door offers every tier from the place's
@@ -93,6 +107,16 @@ export const sweepHero = (tier: number): string | undefined => {
   return h ? `hero-t${h}` : undefined;
 };
 /**
+ * Batch 17 step 12b (23 Dec 2026): the Wrackline is where a hero climbs through hour two, and hero-t10/hero-t13 are not that
+ * hero (the Emberwright's hero-t13 is level 19, a real save at tier 13 is level 9-11). Its tiers 11-14, and its gate row,
+ * play climb-t11 to climb-t14. The Emberwright's are real saves (tools/firsthour.cjs SAVE_DIR=... SEED=8: go-15, go-19,
+ * go-20, go-29, unworn items dropped), the other classes' tools/progression.ts SNAP=11,12,13,14.
+ * Batch 17 step 12d: so do the other four solo places' tiers 11-14. Tier 15 plays hero-t13 everywhere: a hero stays there for good.
+ * Batch 17 step 12f: the first visit to tier 15 plays climb-t15 (FIRST=1). The Emberwright's is seed 8's go-33, level 11.
+ */
+export const CLIMB_TIERS: Partial<Record<DungeonId, number[]>> = Object.fromEntries(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'].map((p) => [p, [11, 12, 13, 14]]));
+const soloHero = (place: DungeonId, tier: number): string | undefined => (CLIMB_TIERS[place]?.includes(tier) ? `climb-t${tier}` : sweepHero(tier));
+/**
  * A door that opens by hero level (openLevel: the Ashvents at 9, the Pressworks at 12, the raids 15-18) never sees a hero
  * under that level, so its sweep never plays a file under the gate row's own (hero-t10 for the Ashvents at t7-9, whose
  * hero-t6 files are level 4-5).
@@ -112,9 +136,14 @@ export function sweepCells(tiers?: number[], only?: DungeonId[]): { place: Dunge
   for (const p of PLACES) {
     const group = !!p.lead || DUNGEONS[p.place].style === 'group';
     if (only ? !only.includes(p.place) : group) continue;
-    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : sweepHero(t), ...(p.lead ? { bots: true } : {}) });
+    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : soloHero(p.place, t), ...(p.lead ? { bots: true } : {}) });
   }
   return out;
+}
+
+/** Batch 17 step 12f: a first visit to the last tier (FIRST_TOP in sim/world.ts), played by climb-t15, a hero who just opened it. */
+export function firstTopCells(only?: DungeonId[]): { place: DungeonId; tier: number; hero?: string; bots?: boolean }[] {
+  return sweepCells([MAX_TIER]).filter((c) => !only || only.includes(c.place)).map((c) => ({ ...c, hero: `climb-t${MAX_TIER}` }));
 }
 
 /**
@@ -181,6 +210,8 @@ export const WORSE_BOSS = 1.2;
 export const BOSS_SLACK_S = 5;
 /** Rule 5: a lone bot-party cell (no other class to hold a floor against) may lose at most this many more seeds. */
 export const WORSE_WINS = 2;
+/** Rule 5 on a row that plays more than 6 seeds: luck grows with the square root of the runs, so 24 seeds may lose 4. */
+export const worseWins = (seeds: number): number => Math.floor(WORSE_WINS * Math.sqrt(Math.max(1, seeds / 6)));
 
 export interface Cell {
   place: DungeonId;
@@ -212,7 +243,7 @@ const heroFile = (cls: ClassId, file?: string): HeroProfile | null => {
 
 /** One run: wins, and seconds per fight by kind. */
 /** `spy` sees every draft before the pick (tools/sparkshare.ts counts what was offered and taken); `world` is the run's end state. */
-export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: number, hero?: string, bots = false, spy?: (w: World, hero: number, pick: number) => void): { win: boolean; time: number; fights: Record<Kind, number[]>; world: World } {
+export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: number, hero?: string, bots = false, spy?: (w: World, hero: number, pick: number) => void, firstClear = false): { win: boolean; time: number; fights: Record<Kind, number[]>; world: World } {
   const gearOf = (c: ClassId) => {
     const h = heroFile(c, hero);
     return h ? { gear: equippedItems(h), passives: h.passives } : {};
@@ -228,7 +259,7 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
     cls: c, name: `${c} (bot)`, gear: standInGear(equippedItems(main), BOT_FILL.gearScale), passives: botTree(c, main.level - 1), unlockLevel: main.level,
   })) : undefined;
   const opts: WorldOptions = {
-    seed, dungeon: place, tier, cls, halls: true, omens: toolOmens(tier, seed, { OMENS: process.env.OMENS ?? 'rotate' }), rules: toolRules(tier),
+    seed, dungeon: place, tier, cls, halls: true, ...(firstClear ? { firstClear } : {}), omens: toolOmens(tier, seed, { OMENS: process.env.OMENS ?? 'rotate' }), rules: toolRules(tier),
     ...(main ? { gear: equippedItems(main), passives: main.passives, heroLevel: main.level, nextItemId: main.nextItemId } : {}),
     ...(fill ? { party: fill, partySize: 1 + fill.length, fillBots: fill.length, unlockLevel: main!.level }
       : group ? { party: rest.map((c, k) => ({ cls: c, name: `${c}${k + 1}`, ...gearOf(c) })) } : {}),
@@ -273,12 +304,12 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
   return { win, time: w.time, fights, world: w };
 }
 
-export function playCell(place: DungeonId, tier: number, cls: ClassId, seeds: number[], hero?: string, bots = false): Cell {
+export function playCell(place: DungeonId, tier: number, cls: ClassId, seeds: number[], hero?: string, bots = false, firstClear = false): Cell {
   const all: Record<Kind, number[]> = { trash: [], named: [], boss: [] };
   const delves: number[] = [];
   let wins = 0;
   for (const seed of seeds) {
-    const r = playRun(place, tier, cls, seed, hero, bots);
+    const r = playRun(place, tier, cls, seed, hero, bots, undefined, firstClear);
     if (r.win) { wins++; delves.push(r.time); }
     for (const k of Object.keys(all) as Kind[]) all[k].push(...r.fights[k]);
   }
@@ -291,11 +322,14 @@ export function playCell(place: DungeonId, tier: number, cls: ClassId, seeds: nu
   };
 }
 
-/** Each class's wins as a share of the best class's wins in that place (1 if nobody wins). */
+/** Cells that are compared with each other: the same place at the same tier. */
+const rowOf = (c: Cell) => `${c.place}:${c.tier}`;
+
+/** Each class's wins as a share of the best class's wins in that place and tier (1 if nobody wins). */
 export function floorRatios(cells: Cell[]): Map<string, number> {
   const out = new Map<string, number>();
-  for (const place of new Set(cells.map((c) => c.place))) {
-    const here = cells.filter((c) => c.place === place);
+  for (const row of new Set(cells.map(rowOf))) {
+    const here = cells.filter((c) => rowOf(c) === row);
     const best = Math.max(...here.map((c) => c.wins / c.seeds));
     for (const c of here) out.set(`${c.place}/${c.cls}`, best > 0 ? c.wins / c.seeds / best : 1);
   }
@@ -325,9 +359,9 @@ export function gate(now: Cell[], base: Cell[]): string[] {
         else if (k === 'boss' && tb !== null && t > Math.max(tb * WORSE_BOSS, tb + BOSS_SLACK_S)) fails.push(`${key(c)} boss: median ${t} s is more than ${Math.round((WORSE_BOSS - 1) * 100)}% slower than the baseline's ${tb} s`);
       } else if (t > tb * WORSE_TIME) fails.push(`${key(c)} ${k}: median ${t} s, already over budget at ${tb} s, is more than ${Math.round((WORSE_TIME - 1) * 100)}% slower`);
     }
-    // Rule 5: a place with one cell (a bot-party place) has no floor to hold; its wins may not fall by more than WORSE_WINS.
-    if (now.filter((o) => o.place === c.place).length === 1 && base.filter((o) => o.place === c.place).length === 1) {
-      if (c.wins < b.wins - WORSE_WINS) fails.push(`${key(c)} wins: ${c.wins}/${c.seeds}, down more than ${WORSE_WINS} from the baseline's ${b.wins}/${b.seeds}`);
+    // Rule 5: a place and tier with one cell (a bot-party place) has no floor to hold; its wins may not fall by more than WORSE_WINS.
+    if (now.filter((o) => rowOf(o) === rowOf(c)).length === 1 && base.filter((o) => rowOf(o) === rowOf(b)).length === 1) {
+      if (c.wins < b.wins - worseWins(b.seeds)) fails.push(`${key(c)} wins: ${c.wins}/${c.seeds}, down more than ${worseWins(b.seeds)} from the baseline's ${b.wins}/${b.seeds}`);
       continue;
     }
     const r = rNow.get(key(c))!, rb = rWas.get(key(c)) ?? 1;
@@ -421,8 +455,9 @@ function main(): void {
     const cells: Cell[] = [];
     const t0 = Date.now();
     const only = env.PLACES === 'all' ? PLACES.map((p) => p.place) : env.PLACES ? (env.PLACES.split(',') as DungeonId[]) : undefined;
-    for (const p of sweepCells(env.TIERS ? range(env.TIERS) : undefined, only)) for (const cls of classes) {
-      const c = playCell(p.place, p.tier, cls, seeds, p.hero, !!p.bots);
+    const first = env.FIRST === '1';
+    for (const p of first ? firstTopCells(only) : sweepCells(env.TIERS ? range(env.TIERS) : undefined, only)) for (const cls of classes) {
+      const c = playCell(p.place, p.tier, cls, seeds, p.hero, !!p.bots, first);
       cells.push(c);
       console.error(`${p.place} t${p.tier} ${cls} (${p.hero ?? 'no gear'}): ${c.wins}/${c.seeds} boss ${c.median.boss} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
     }
@@ -434,13 +469,14 @@ function main(): void {
   }
   const mode = env.MATRIX === 'full' ? 'full' : 'fast';
   const seeds = range(env.SEEDS ?? SEEDS[mode]);
-  const places = env.PLACES ? PLACES.filter((p) => env.PLACES!.split(',').includes(p.place)) : PLACES;
+  const all = [...PLACES, ...RAID_TOP];
+  const places = env.PLACES ? all.filter((p) => env.PLACES!.split(',').includes(p.place)) : all;
   const classes = env.CLASSES ? (env.CLASSES.split(',') as ClassId[]) : CLASSES;
   const cells: Cell[] = [];
   const t0 = Date.now();
   for (const p of places) for (const cls of classes) {
     if (p.lead && p.lead !== cls) continue;
-    const c = playCell(p.place, p.tier, cls, seeds, p.hero, !!p.lead);
+    const c = playCell(p.place, p.tier, cls, !env.SEEDS && mode === 'fast' && p.gateSeeds ? range(`1-${p.gateSeeds}`) : seeds, p.hero, !!p.lead);
     cells.push(c);
     console.error(`${p.place} t${p.tier} ${cls}: ${c.wins}/${c.seeds} trash ${c.median.trash} named ${c.median.named} boss ${c.median.boss} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   }

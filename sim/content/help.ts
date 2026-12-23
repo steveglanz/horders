@@ -14,10 +14,12 @@ export const FIRST_SIGHT = {
   ilvl: 'iLvl is item level: higher means bigger stats. A rarer piece has more stats, so it can beat a higher iLvl. Your gear score is the average iLvl of what you wear.',
   /** Lit under the first item a hero opens in the Bags (its Upgrade and Temper buttons). */
   forge: 'The numbers on the buttons are embers. Upgrade raises the item\'s iLvl. Temper swaps its weakest bonus stat for a random other one.',
+  /** Batch 16 step 5zzzs: the same on a Rare or better amulet, whose Temper is its skill buff (the line above it says so), not a stat. */
+  forgeAmulet: 'The numbers on the buttons are embers. Upgrade raises the item\'s iLvl.',
   /** Batch 15 step 13e: lit under the Bags' Equipped row the first time a hero opens the Bags (phones), until it closes. */
   bags: 'Gear score is the average iLvl of what you wear: the higher, the stronger.',
   /** Added to `bags` when a tile carries a set mark (the small icon in its bottom corner). */
-  bagsSet: 'The small mark in a tile\'s corner is a set: wear 2 or 3 pieces of one set for its bonus.',
+  bagsSet: 'The small mark in a tile\'s corner is a set: wear 2 or 3 pieces of one set for its bonus. A set Treasure alone counts as 2, or 3 from rank 2.',
   /** On the Delve sheet's Difficulty row (no first-time gate: it is the row's own line). */
   tier: 'Tier is how hard a place is: higher tiers, tougher foes and better loot.',
   /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newHero, makeItem } from '../sim/hero';
 import { Rng } from '../sim/rng';
-import { canTemper, canUpgrade, forgeCost, maxForgeLevel, REFIRE, refireOpen, temperCost, temperItem, upgradeCost, upgradeItem } from '../sim/forge';
+import { canTemper, canUpgrade, forgeCost, maxForgeLevel, pastCaps, REFIRE, refireOpen, temperCost, temperItem, upgradeCost, upgradeItem } from '../sim/forge';
 
 function heroWith(rarity: 'common' | 'rare' | 'epic', ilvl = 3, embers = 1000) {
   const h = newHero();
@@ -57,13 +57,32 @@ describe('forge', () => {
   });
 
   // Batch 7 fix step 5b: Refire, the ember sink past the caps.
-  it('refire opens only at the level cap with tier 15 beaten', () => {
+  // Batch 17 step 12g: at any level (it waited for level 20 too, hours with nothing to buy). The rest still waits for it.
+  it('refire opens with tier 15 beaten, at any level; past the caps still needs level 20', () => {
     const { h } = heroWith('epic');
     expect(refireOpen(h)).toBe(false);
     h.level = 20; h.maxTier = 15;
     expect(refireOpen(h)).toBe(false);
-    h.maxTier = 16;
+    expect(pastCaps(h)).toBe(false);
+    h.level = 11; h.maxTier = 16;
     expect(refireOpen(h)).toBe(true);
+    expect(pastCaps(h)).toBe(false);
+    h.level = 20;
+    expect(pastCaps(h)).toBe(true);
+  });
+
+  it('below level 20 a Refire goes past the cap, and the next level makes the one after it cheaper', () => {
+    const { h, it } = heroWith('epic', 3, 1e6);
+    h.level = 11; h.maxTier = 16;
+    const cap = maxForgeLevel(h);
+    while (it.ilvl < cap) expect(upgradeItem(h, it.id)).toBe(true);
+    expect(canUpgrade(h, it)).toMatchObject({ ok: true, refire: true });
+    expect(upgradeItem(h, it.id)).toBe(true);
+    expect(it.ilvl).toBe(cap + 1);
+    const dear = forgeCost(h, it);
+    h.level = 12;
+    expect(maxForgeLevel(h)).toBe(cap + 1);
+    expect(forgeCost(h, it)).toBeLessThan(dear);
   });
 
   it('refire raises a piece past the forge cap, each level a quarter Upgrade dearer', () => {

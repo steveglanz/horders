@@ -17,8 +17,10 @@ import { MAX_HEAT } from '../sim/content/emberwright';
 import { SET_TUNING } from '../sim/content/sets';
 import { HEATS } from '../sim/content/heat';
 import { MYTHICS } from '../sim/content/items';
+import { effectText } from '../sim/content/ruletext';
 import { CHIP_TIPS } from '../sim/content/chiptips';
 import { INTERRUPT_SLOT } from './icons';
+import { newcomer } from './mystery';
 import { CLASSES } from '../sim/content/classes';
 import { FIRST_DELVE, OPENING_LINES } from '../sim/content/firstdelve';
 
@@ -29,7 +31,7 @@ const TIPS: Record<string, string> = {
   red: 'Red on the floor is a hit coming. Step out before it fills.',
   gold: 'Gold circles want someone inside. Stand in it until it fills, or it blasts you.',
   // The interrupt split (#841): in a party a boss shrugs off the Lumen's and Slagbinder's stun.
-  nokick: 'In a party, bosses shrug off stuns. Bring a Bulwark, Cutwick or Emberwright to interrupt.',
+  nokick: 'In a party, bosses shrug off stuns.',
   // Plant to shoot (PLANT, 13 Dec 2026): the first time a ranged hero keeps shooting on the move, in the opening too.
   // Batch 16 step 5zzv (kid, 5zzr panel: "Stand still" and "Roll away" read as two orders): it says when to do which,
   // as the opening's first room does (coachLine).
@@ -79,8 +81,10 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   // The resource bar ("HEAT skills spend it 77"): what the number is, and its top. The opening's cast line said "builds".
   heat: (w) => {
     const r = w.classDef.resource;
+    // Batch 16 step 5zzzza (small phone: "it says it fuels skills but not what builds it"): what builds it, not what the number is.
+    // Batch 16 step 5zzzzk (small phone: "Your hits build it", then it filled on an empty walk and read as a bug): it also fills by itself.
     // Batch 16 step 5q (new player, kid: "is more good or bad?"; the kid read Heat as a meter that hurts when full).
-    return `${r} is fuel for your skills: more is better. The number is how much you have, up to ${MAX_HEAT}.`
+    return `${r} is fuel for your skills: more is better. It fills on its own, faster with every hit, up to ${MAX_HEAT}.`
       + (w.cls === 'emberwright' ? ` From ${OVERHEAT.from}, your fire hits twice as hard; full, it burns you.` : '');
   },
   // Batch 16 step 5zp (5zl panel, small phone: tapped "Needs 30 Heat" for 10 s with no word on what builds it): the first
@@ -94,7 +98,8 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   // Batch 16 step 5zu (5zr panel, kid: read "Overheat!" over his hero as trouble, and nothing said what to do). The first
   // time full Heat scorches the Emberwright (World: OVERHEAT.scorch of max health, hurtBy 'Overheat'), say why and the
   // answer. Words open to Steve's veto.
-  overheat: (w) => `Overheat: your Heat hit full and burned you. Tap ${w.abilities[0]?.name ?? 'Flame Wave'} to spend Heat before the bar fills.`,
+  // Batch 16 step 5zzzzh (small phone: read at 11 Heat as a warning about now): it is said once the fight is over, so it speaks of that fight.
+  overheat: (w) => `In that fight your Heat hit full and burned you: an Overheat. Next time, tap ${w.abilities[0]?.name ?? 'Flame Wave'} before the bar fills.`,
   // The F tile's "Stops cast" / "Stuns" tag, the first time a foe starts a cast it could stop.
   stopsCast: (w) => {
     const name = w.abilities[INTERRUPT_SLOT]?.name ?? 'Quench';
@@ -121,7 +126,7 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   ward: () => 'Ward: a shield on you. The number is how much damage it takes before your health does.',
   // Batch 16 step 5ze (5z panel: "Phoenix Feather" chip for the small phone and the casual, "Banked Heart" for the
   // veteran, never tapped): the first gear-power chip says it is a power on your gear and what it does, once.
-  gear: (w) => { const m = gearChip(w); return m ? CHIP_TIPS.gear(MYTHICS[m].name, MYTHICS[m].text) : ''; },
+  gear: (w) => { const m = gearChip(w); return m ? CHIP_TIPS.gear(MYTHICS[m].name, effectText(m, w.loadout.ranks?.[m])) : ''; },
   planted: () => `Planted: you stood still, so your Wrackrider set cuts the damage you take. It ends ${SET_TUNING.wrHold} s after you move.`,
 };
 /** The first gear power standing as a chip under the health bar (client/ui.ts buffs), if any. */
@@ -147,17 +152,20 @@ function loadTips(): Set<string> {
   try { return new Set(JSON.parse(localStorage.getItem(TIPS_KEY) ?? '[]') as string[]); } catch { return new Set(); }
 }
 /**
- * Batch 16 step 5zzj (Steve, 22 Dec: keep the UI tight; 3 of 8 testers would take the tip box off first; a hero with 372
- * delves was told what Heat is). Tips wait for the fight to end (Coach.queue), and a hero with this many delves gets no
- * beginner lines and no "Drag to move" steps, whatever browser it is on. The rest (gear powers, Ward, stored damage...)
- * can first turn up later, so they still show once.
+ * Batch 16 step 5zzj (Steve, 22 Dec: keep the UI tight): tips wait for the fight to end (Coach.queue). Steve, 23 Dec 2026:
+ * a hero past their first few delves (PAST_RUNS, client/mystery.ts) gets none at all, whatever browser it is on. A new
+ * chip that turns up later still says what it is on a tap.
  */
-export const PAST_RUNS = 10;
-export const BEGINNER: ReadonlySet<string> = new Set(['red', 'gold', 'parry', ...PLANT_KEYS, 'heat', 'heatHow', 'overheat', 'stopsCast', 'omens', 'twist', 'shielded']);
 /** At most this many tips in one quiet stretch between fights. */
 export const TIPS_PER_GAP = 2;
 const askedFor = (k: string) => new URLSearchParams(location.search).get(k) === '1';
 type Step = 'move' | 'cast' | 'kick' | 'done';
+/** World units from the hero within which a foe is near enough for "Tap to cast" (about what a phone shows). */
+export const CAST_NEAR = 340;
+/** Batch 16 step 5zzzzh (small phone: "Tap to cast" on an empty walk): a fight is on and a foe is near. */
+export function foeNear(w: Pick<World, 'phase' | 'player' | 'enemies'>): boolean {
+  return w.phase === 'fight' && w.enemies.some((e) => e.alive && Math.hypot(e.x - w.player.x, e.y - w.player.y) < CAST_NEAR);
+}
 
 function loadDone(): boolean {
   // Test and screenshot runs (?seed=, ?god=, ?stress) never see the coach.
@@ -170,13 +178,19 @@ export class Coach {
   private step: Step = loadDone() ? 'done' : 'move';
   private start: { x: number; y: number } | null = null;
   private stepAt = 0;
+  /** Game time at the last tick (the Map's hold). */
+  private lastT = 0;
   private el: HTMLDivElement | null = null;
   private touch = matchMedia('(pointer: coarse)').matches;
 
-  /** Delves this hero has played (Hud.heroRuns): past PAST_RUNS there are no beginner lines. */
+  /** Delves this hero has played (Hud.heroRuns): past the first few the coach says nothing (client/mystery.ts). */
   runs = 0;
   /** Something more pressing is on screen (Hud.oneMessage): the opening's "stand still" line waits for a quiet moment. */
   busy = false;
+  /** The foe frame's cast bar asks for Quench right now (Hud.barAsksQuench). */
+  barAsks = false;
+  /** The Sealed Jar's banner is up (Hud.jarSaid): a tip not yet begun waits, as the jar has words enough. */
+  jarSaid = false;
   /** Tips whose moment came in a fight, said once it ends, oldest first, with the class they came up for. */
   private queue: { id: string; cls: string }[] = [];
   private gapTips = 0;
@@ -216,10 +230,18 @@ export class Coach {
       if (this.opening.finished && this.step !== 'done') this.next('done', w.time, w);
       return this.show(say.kind, say.text, say.anchor, !!say.hold);
     }
+    // Batch 16 step 5zzzzh (both small phones, 5zzzzg panel: a tip lay over "You" on the open Map): nothing is said over the
+    // Map, and a line up as it opened keeps its time for when it shuts.
+    const gone = Math.max(0, w.time - this.lastT);
+    this.lastT = w.time;
+    if (document.body.classList.contains('hallsMapOpen')) {
+      this.stepAt += gone; this.tipAt += gone; this.tipUntil += gone;
+      return this.hide();
+    }
     // Batch 16 step 5zp: the line on what fills the resource, asked for by a tap, shows over the basic coach's steps too.
     this.fightCuts(w);
     if (this.tip === 'heatHow' && this.tipDue(w)) return this.show('tip', this.tipText(w, 'heatHow'));
-    if (this.step === 'done' || (this.runs >= PAST_RUNS && !this.forceSteps)) return this.tickTips(w);
+    if (this.step === 'done' || (!newcomer(this.runs) && !this.forceSteps)) return this.tickTips(w);
     const p = w.player;
     const now = w.time;
     if (!this.start) { this.start = { x: p.x, y: p.y }; this.stepAt = now; }
@@ -238,6 +260,7 @@ export class Coach {
       const b = buttons[0];
       const used = (p.cds[0] ?? 0) > 0;
       if (used || now - this.stepAt > 40) return this.next('kick', now, w);
+      if (!foeNear(w)) { this.stepAt += gone; return this.quiet(w); }
       if (b && !b.classList.contains('nores')) return this.show('cast', this.touch ? 'Tap to cast' : `Press ${b.querySelector('.k')?.textContent ?? 'Q'} to cast`, b);
       return this.quiet(w);
     }
@@ -251,6 +274,9 @@ export class Coach {
         if (now - this.kickSince > 5) return this.next('done', now, w);
         // The Lumen's and Slagbinder's F is a stun (the interrupt split): it breaks the cast all the same.
         const verb = 'Quench that cast'; // batch 16 step 5q: one verb for every class (was interrupt / stun)
+        // Batch 16 step 5zzzzp (both small phones, 5zzzzm panel: this line lay over the hero while the foe's cast bar said
+        // "tap Quench!"): when the bar asks, the button is lit and the words are left to the bar.
+        if (this.barAsks) return this.light(b);
         return this.show('kick', this.touch ? `Tap to ${verb}!` : `${verb}!`, b);
       }
       if (this.kickSince) return this.next('done', now, w);
@@ -345,12 +371,12 @@ export class Coach {
   private saveSeen(): void {
     try { localStorage.setItem(TIPS_KEY, JSON.stringify([...this.seenTips])); } catch { /* storage blocked: shows again next visit */ }
   }
-  /** Tip `id` has been said, waits its turn, or is a beginner's line for a hero past them. */
+  /** Tip `id` has been said, waits its turn, or the hero is past their first few delves. */
   private known(id: string): boolean {
-    return this.seenTips.has(id) || this.queued(id) || this.past(id);
+    return this.seenTips.has(id) || this.queued(id) || this.past();
   }
   private queued(id: string): boolean { return this.queue.some((q) => q.id === id); }
-  private past(id: string): boolean { return BEGINNER.has(id) && this.runs >= PAST_RUNS && !this.forceTips; }
+  private past(): boolean { return !newcomer(this.runs) && !this.forceTips; }
   private holdForLater(w: World, id: string): void {
     if (!this.queued(id)) this.queue.push({ id, cls: w.cls });
   }
@@ -380,7 +406,7 @@ export class Coach {
       if (found) this.holdForLater(w, found);
       return this.hide();
     }
-    if (w.state !== 'running' || w.victory || this.gapTips >= TIPS_PER_GAP) return this.hide();
+    if (w.state !== 'running' || w.victory || this.jarSaid || this.gapTips >= TIPS_PER_GAP) return this.hide();
     let id = found, late = false;
     while (!id && this.queue.length) {
       const q = this.queue.shift()!;
@@ -396,7 +422,7 @@ export class Coach {
   private findTip(w: World): string {
     const p = w.player;
     // (Said up to three times per browser, so known('plant') alone would stop the later ones: plantDue counts them.)
-    if (!this.past('plant') && !this.queued('plant') && this.plantDue(w)) return 'plant';
+    if (!this.past() && !this.queued('plant') && this.plantDue(w)) return 'plant';
     for (const t of w.telegraphs) {
       if (!t.alive) continue;
       if (t.kind === 'soak' && !this.known('gold')) return 'gold';
@@ -577,6 +603,12 @@ export class Coach {
     }
     if (lift) b.style.setProperty('--coachLift', `${lift}px`);
     if (b.classList.contains('coachLift') !== !!lift) b.classList.toggle('coachLift', !!lift);
+  }
+
+  /** Lights a button with no words: the foe's cast bar already says them. */
+  private light(b: HTMLElement): void {
+    this.hide();
+    b.classList.add('coach');
   }
 
   hide(): void {

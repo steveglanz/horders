@@ -1,12 +1,12 @@
 // Batch 16 step 5zzza (5zzw panel, 22 Dec 2026): small things, checked in the real build.
 //   ward   a shielded foe's frame says "Break its shield" while the shield is up, inside the screen; after the fight no
 //          coach line speaks of a shield that is gone
-//   pain   a tough foe's death under Shared Pain floats "Shared Pain +15%" over the foe it heals (one line, inside the view)
+//   (pain: since step 5zzzp the foe's frame says it, tools/herowords5zzzp.cjs)
 //   mark   in a party your own red mark has a solid line in the danger colour and no green on it (2D; 3D is a picture too)
 //   key    a lost Key whose next one is lower says "Down to Key +N", and the end buttons fit
 //   heat   a tap short of the resource: the bar's own small words say what builds it, clear of the number, then go back
 // Fails on a page error or a check below. Usage: npm run build && node tools/smallthings5zzza.cjs <outDir>
-//   (KINDS=ward,pain,...  DIST=<dir> to test another build  VIEWS=2d,3d). About a minute.
+//   (KINDS=ward,mark,...  DIST=<dir> to test another build  VIEWS=2d,3d). About a minute.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/smallthings5zzza');
@@ -25,7 +25,7 @@ const srv = http.createServer((q, r) => {
 const P320 = [320, 568], P430 = [430, 932], LARGE = { text: 'large' };
 const RUNS = [
   ['mark', P430, KEYS, '3d'],
-  ['ward', P430, T4, '2d'], ['ward', P320, T4, '2d', LARGE], ['pain', P430, T4, '2d'], ['pain', P320, T4, '2d', LARGE],
+  ['ward', P430, T4, '2d'], ['ward', P320, T4, '2d', LARGE],
   ['mark', P430, KEYS, '2d'], ['key', P430, KEYS, '2d'], ['key', P320, KEYS, '2d', LARGE],
   ['heat', P430, T4, '2d'], ['heat', P320, T4, '2d', LARGE], ['heat', P430, CUTWICK, '2d'], ['heat', P320, CUTWICK, '2d', LARGE],
 ];
@@ -77,22 +77,8 @@ async function one(b, [kind, [W, H], save, view, display]) {
       });
       await shot();
       const a = await page.evaluate(() => window.__after());
-      ok(r.says === 'Break its shield' && r.title === 'Named' && !!r.tip && r.fits && r.omen.says === r.says && r.omen.in && r.omen.h <= r.h + 1, `(${tag}) shield up: ${JSON.stringify(r)}`);
+      ok(r.says === 'Warded' && r.title === 'Named' && !!r.tip && r.fits && r.omen.says === r.says && r.omen.in && r.omen.h <= r.h + 1, `(${tag}) shield up: ${JSON.stringify(r)}`);
       ok(!/shield/i.test(a.down) && !a.late, `(${tag}) shield gone: frame "${a.down}", coach after the fight "${a.late}"`);
-    } else if (kind === 'pain') {
-      const r = await page.evaluate(async () => {
-        const s = window.__ember.scene(), w = s.world, p = w.player, wait = (n) => new Promise((res) => setTimeout(res, n));
-        w.enemies.forEach((q) => { q.alive = false; }); w.phase = 'fight'; s.warp = 0; if (!w.omens.includes('sharedPain')) w.omens.push('sharedPain');
-        const a = w.spawn('cinderBrute', p.x - 70, p.y - 60), b = w.spawn('cinderBrute', p.x + 60, p.y - 90), c = w.spawn('cinderBrute', p.x + 95, p.y - 60);
-        for (const i of [b, c]) w.enemies[i].hp = w.enemies[i].maxHp * 0.55;
-        w.events.length = 0; w.enemies[a].alive = false; w.omensOnKill(w.enemies[a]);
-        s.handleEvents(w.events); w.events.length = 0;
-        await wait(350);
-        const v = s.cameras.main.worldView, f = s.floats.filter((q) => q.life > 0 && q.txt.visible).map((q) => ({ t: q.txt.text, in: q.txt.x - q.txt.displayWidth / 2 >= v.x && q.txt.x + q.txt.displayWidth / 2 <= v.right }));
-        return { f, hp: Math.round(100 * w.enemies[b].hp / w.enemies[b].maxHp) };
-      });
-      await shot();
-      ok(r.hp === 70 && r.f.filter((q) => q.t === 'Shared Pain +15%' && q.in).length === 1 && !r.f.some((q) => /^\+/.test(q.t)), `(${tag}) ${JSON.stringify(r)}`);
     } else if (kind === 'mark') {
       const r = await page.evaluate(async () => {
         const s = window.__ember.scene(), w = s.world, wait = (n) => new Promise((res) => setTimeout(res, n));

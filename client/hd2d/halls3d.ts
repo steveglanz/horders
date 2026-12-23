@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { roomGap, type HallsMap } from '../../sim/halls';
 import { LANDMARK, SOLID, VENT_FADE, ventFade, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
 import { withEmberCracks } from './kilncracks';
+import { seeThrough } from './seethrough';
 import { SIM } from './simconsts';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { heatFloorCanvas } from '../heatlook';
@@ -170,7 +171,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // The Kiln, round 4 (kilnroom.ts): pixel flagstones on the heroes' texel, crisp (nearest), one repeat per 8 tiles.
   // Step 6 (11 Dec art direction): the other places get the same pixel floors and textured walls in their own ramps.
   const look = o.kiln ? undefined : o.place ? PLACE_LOOK[o.place] : undefined, grid = !!o.kiln || !!look;
-  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked, KILN_FLOOR) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift) : tileCanvas(c));
+  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked, KILN_FLOOR) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift, look.pattern) : tileCanvas(c));
   const pixel = (t: THREE.Texture) => { if (grid) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } };
   const uvAt = (g: THREE.BufferGeometry) => worldUv(g, grid ? FLOOR_REPEAT : 2 * TILE);
   // Variety V4: this delve's Heat marks the floors (client/heatlook.ts), in the textures themselves: no extra draw.
@@ -202,6 +203,9 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // carries the colour; each room's wall colour only tints it a little (kilnTint).
   if (o.kiln) { worldMapped(wallMat, nearestTex(kilnBrickCanvas()), BRICK_REPEAT); worldMapped(capMat, nearestTex(kilnCopingCanvas()), BRICK_REPEAT); capMat.color.set('#dcd2c8'); }
   if (look) { worldMapped(wallMat, nearestTex(look.wall()), BRICK_REPEAT); worldMapped(capMat, nearestTex(look.cap()), BRICK_REPEAT); capMat.color.set('#d8d8d8'); }
+  // Batch 16 step 5zzzzs (veteran, 5zzzzm panel: a side wall of the Kiln's hard room over your hero and the mark they
+  // stand in): the walls open the same window as the rest of the scenery (seethrough.ts), at no extra draw.
+  seeThrough(wallMat); seeThrough(capMat);
   /** Kiln walls: a theme's wall colour, brought to full brightness and mostly white, tints the clay brick texture. */
   const WHITE = new THREE.Color(1, 1, 1);
   const kilnTint = (c: THREE.Color) => { const m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(1 / m).lerp(WHITE, 0.7).multiplyScalar(0.92); };

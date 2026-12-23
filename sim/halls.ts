@@ -50,8 +50,10 @@ export const HALLS = {
 /** F (1.0 CP2): the easy door of the Kiln run's fork; C is its hard door there (KILN_RUN). */
 export type PackRole = 'A' | 'B' | 'C' | 'D' | 'E' | 'S' | 'F';
 
-/** H2c: the five room shapes the generator picks from (design's h2-plan.md, "Rooms"). */
-export type RoomShape = 'round' | 'hall' | 'cross' | 'ring' | 'twin';
+/** H2c: the five room shapes the generator picks from (design's h2-plan.md, "Rooms"), and the places' own (OWN_ROOMS). */
+export type RoomShape = 'round' | 'hall' | 'cross' | 'ring' | 'twin' | OwnShape;
+/** Batch 18 step 4: shapes only one place builds: round vats, a cut lens, a chapel, a press frame, a cave. */
+export type OwnShape = 'vats' | 'facet' | 'chapel' | 'press' | 'cave';
 
 /** H2d: the five Kiln room themes (visuals' ids, client/hallsthemes.ts ThemeId). */
 export type RoomTheme = 'ash' | 'bellows' | 'slag' | 'cooling' | 'shrine' | FoundryTheme | GlarewellTheme | ColdmarrowTheme | WracklineTheme | HammerdeepTheme | AshventsTheme | PressworksTheme | RaidTheme;
@@ -75,8 +77,11 @@ export type PressworksTheme = 'press' | 'gear' | 'plate' | 'oil';
  * firebox row, damper hall, soot chamber, sweeps' gallery. */
 export type RaidTheme = 'ladle' | 'crane' | 'mould' | 'clinker' | 'bunker' | 'scale' | 'coffer' | 'tithe' | 'tap' | 'flywheel' | 'billet' | 'hoist' | 'firebox' | 'damper' | 'soot' | 'sweep';
 
-/** H2c: a walkable piece of a room's floor: a circle {c: [x, y, r]} or an axis-aligned box {b: [x, y, half w, half h]}. */
-export type RoomPart = { c: [number, number, number] } | { b: [number, number, number, number] };
+/**
+ * H2c: a walkable piece of a room's floor: a circle {c: [x, y, r]}, an axis-aligned box {b: [x, y, half w, half h]} or
+ * (batch 18 step 4) a box with its corners cut off at 45 degrees {o: [x, y, half w, half h, cut]}.
+ */
+export type RoomPart = { c: [number, number, number] } | { b: [number, number, number, number] } | { o: [number, number, number, number, number] };
 
 export interface HallsRoom {
   id: string;
@@ -347,17 +352,21 @@ export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'w
  * killed a Duskblade most: the visitors joined its escort (11 foes; visitB moves them to B), an escort Lampeye's Searing
  * Look hit for ~200 from behind Lens and Shades while a melee hero can't reach it (escortSkip), and with no room between B
  * and the guard a melee hero walked in at ~50% health (heal 0.6).
+ * `guardHp` (by tier, solo) is the health share of everything in the door guard's room, and `guardHit` one class's share of
+ * the hits there on the tiers `guardHp` lists. Batch 16 step 5zzzzd (23 Dec 2026): at these places' first tiers the last room before
+ * the boss was the softest of the run (12-14 s, about half the casual's rooms cost it under 15% of its health; the
+ * Emberwright, who shoots the pack down on its way in, lost 3-6%). Table: docs/design/fight-danger.md "Step 5zzzzd".
  */
-export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean; escortLast?: number }>> = {
-  glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true },
+export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean; escortLast?: number; guardHp?: Partial<Record<number, number>>; guardHit?: Partial<Record<'emberwright' | 'duskblade' | 'bulwark' | 'lumen' | 'slagbinder', number>> }>> = {
+  glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true, guardHp: { 3: 1.25, 4: 1.5 }, guardHit: { emberwright: 2.5, slagbinder: 1.4 } },
   // F3 the Coldmarrow (21 Dec 2026, probe as F2, t4/10/13): with 1 Spark a hero met the Banked Queen at level 4 and 13 of 180
   // runs died in a room (main 17); a Dimhorn (the place's twist) in the escort killed 4 Lumen/Slagbinder runs at the guard.
   // Glarewell's set minus visitB (its visitors stay in the escort): wins 177/180 (main 160), gate bosses all 73-81 s.
-  coldmarrow: { sparks: 2, heal: 0.6, escortSkip: ['dimhorn'], guardRare: true },
+  coldmarrow: { sparks: 2, heal: 0.6, escortSkip: ['dimhorn'], guardRare: true, guardHp: { 4: 1.5, 5: 1.5 }, guardHit: { emberwright: 2.5 } },
   // F4 the Wrackline (21 Dec 2026, probe as F3, t5/10/13, seeds 1-8): the Coldmarrow's set with no Conchblower (its twist)
   // in the escort. With the visitors (Kettles/Spouts) in the escort, 3 runs died at the guard; visitB put them in B:
   // wins 112/120 (main 109), room deaths 6 (main 11), time to boss 25-90 s shorter.
-  wrackline: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['conchblower'], guardRare: true },
+  wrackline: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['conchblower'], guardRare: true, guardHp: { 5: 1 }, guardHit: { emberwright: 2.5 } },
   // F5 the Hammerdeep (group, 21 Dec 2026; probe as F2 with each lead's party as tools/matrix.ts plays it, t4/6/10, seeds
   // 1-6): it has no trash packs, so B is a full pack. With B a plain opener the party met the Iron Uncle 1-2 drafts short
   // (no Brute chests) and won 28/90 at 1 Spark, 46/90 at 2; `namedB` keeps the tier 4+ named gate on the path (B, as its full map),
@@ -703,9 +712,10 @@ export function corridorEnds(m: HallsGeo, c: HallsCorridor): { x1: number; y1: n
 
 function partGap(p: RoomPart, x: number, y: number): number {
   if ('c' in p) return p.c[2] - dhypot(x - p.c[0], y - p.c[1]);
-  const [cx, cy, hx, hy] = p.b;
+  const [cx, cy, hx, hy] = 'o' in p ? p.o : p.b;
   const dx = Math.abs(x - cx) - hx, dy = Math.abs(y - cy) - hy;
-  return -(dhypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0));
+  const g = -(dhypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0));
+  return 'o' in p ? Math.min(g, -(dx + dy + p.o[4]) * Math.SQRT1_2) : g;
 }
 
 /** How far (x, y) stands inside room `rm`'s floor from its nearest wall or island (negative: outside it, by that much). */
@@ -821,6 +831,27 @@ export function corridorAt(m: HallsGeo, x: number, y: number, pad = 0): number {
 /** Whether a circle of radius `pad` at (x, y) stands wholly inside the map's rooms and corridors (one shape at least). */
 export function inside(m: HallsGeo, x: number, y: number, pad = 0): boolean {
   return roomAt(m, x, y, pad) >= 0 || corridorAt(m, x, y, pad) >= 0;
+}
+
+/**
+ * Batch 16 step 5zzzzk: the floor within `reach` of (x, y) as closed outlines ([x0, y0, x1, y1, ...]: rooms without their islands,
+ * and corridors), all wound the same way, so that filled together (non-zero) they are its union.
+ */
+export function floorNear(m: HallsGeo, x: number, y: number, reach: number): number[][] {
+  const out: number[][] = [];
+  for (const rm of m.rooms) {
+    if (dhypot(rm.x - x, rm.y - y) > rm.r + reach) continue;
+    out.push(rm.edge?.[0] && rm.edge[0].length >= 6 ? rm.edge[0] : Array.from({ length: 48 }, (_, k) => { const a = (k / 48) * Math.PI * 2; return [rm.x + dcos(a) * rm.r, rm.y + dsin(a) * rm.r]; }).flat());
+  }
+  const hw = HALLS.corridor / 2;
+  for (const c of m.corridors) {
+    const e = corridorEnds(m, c), q = segClosest(x, y, e.x1, e.y1, e.x2, e.y2);
+    if (dhypot(x - q.x, y - q.y) > hw + reach) continue;
+    const d = dhypot(e.x2 - e.x1, e.y2 - e.y1) || 1, nx = (-(e.y2 - e.y1) / d) * hw, ny = ((e.x2 - e.x1) / d) * hw;
+    out.push([e.x1 + nx, e.y1 + ny, e.x2 + nx, e.y2 + ny, e.x2 - nx, e.y2 - ny, e.x1 - nx, e.y1 - ny]);
+  }
+  const area = (l: number[]) => { let a = 0; for (let k = 0; k < l.length; k += 2) { const j = (k + 2) % l.length; a += l[k] * l[j + 1] - l[j] * l[k + 1]; } return a; };
+  return out.map((l) => (area(l) >= 0 ? l : l.reduce<number[]>((r, _, k) => (k % 2 ? r : [l[k], l[k + 1], ...r]), [])));
 }
 
 /** Keeps `o` (radius `r`) inside the map: outside every room and corridor, it moves to the nearest point inside one. */
@@ -1012,14 +1043,14 @@ function floorGap(m: HallsGeo, x: number, y: number): number {
 }
 
 /** The walking-graph points the walk from (x, y) reaches in a straight line, with how far each is. */
-function seen(m: HallsGeo, nav: Nav, x: number, y: number): [number, number][] {
+function seen(m: HallsGeo, nav: Nav, x: number, y: number, step = 40, room = WAY_PAD): [number, number][] {
   const here = areasAt(m, x, y);
   const out: [number, number][] = [];
   // With room to spare first (a walker aiming past a jutting corner, as where a twin's halves meet, snags on it).
-  for (const pad of [Math.max(0, Math.min(WAY_PAD, floorGap(m, x, y))), 0]) {
+  for (const pad of [Math.max(0, Math.min(room, floorGap(m, x, y))), 0]) {
     nav.pts.forEach((p, i) => {
       if (here.length && !nav.area[i].some((a) => here.includes(a))) return;
-      if (clearWalk(m, x, y, p.x, p.y, pad)) out.push([i, dhypot(p.x - x, p.y - y)]);
+      if (clearWalk(m, x, y, p.x, p.y, pad, step)) out.push([i, dhypot(p.x - x, p.y - y)]);
     });
     if (out.length) return out;
   }
@@ -1032,14 +1063,52 @@ function seen(m: HallsGeo, nav: Nav, x: number, y: number): [number, number][] {
 /**
  * Where a walker at (x, y) should head to reach (tx, ty): the target itself when the straight walk is clear, else the
  * next point on the shortest walk through the map's walking graph (round a ring's island, a cross's pillars, the
- * corridors). Used by awake foes (World.updateEnemies) and bots (sim/bot.ts).
+ * corridors). Used by awake foes (World.updateEnemies) and bots (sim/bot.ts), who pass a `memo` so they keep to it.
  */
-export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: number, step = 40, bot = false): { x: number; y: number } {
+export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: number, step = 40, bot = false, memo?: WayMemo): { x: number; y: number } {
+  const room = Math.max(WAY_PAD, memo?.r ?? 0);
+  let i = wayPoint(m, x, y, tx, ty, step, bot, room);
+  if (memo) {
+    if (memo.to !== i && memo.to !== WAY_NONE && wayKept(m, memo.to, x, y, tx, ty, step, room)) i = memo.to;
+    memo.to = i;
+  }
+  if (i === WAY_STRAIGHT) return { x: tx, y: ty };
+  const p = navOf(m).pts[i];
+  return { x: p.x, y: p.y };
+}
+
+/**
+ * Where a walker was last heading (one per foe or bot): a walking-graph point, WAY_STRAIGHT at its target, or WAY_NONE.
+ * 23 Dec 2026: without it the way is picked fresh each tick with as much wall margin as the walker has right there, so
+ * one step could shut the line it was walking, the next step open it again, and a foe shook on the spot for good while
+ * its hero stood still (a Glarewell ring room, 230-290 s; about 1 walk in 100 on all 12 places). `r`: the walker's
+ * radius, so a wide foe doesn't pick a line past a corner that its body can't follow.
+ */
+export interface WayMemo { to: number; r?: number }
+export const WAY_NONE = -2;
+export const WAY_STRAIGHT = -1;
+/** A kept way point may cost this much more walking than the best one. */
+const WAY_SLACK = 60;
+
+/** Whether a walker keeps to its last heading: the line there is still open, it isn't there yet, and it's no real detour. */
+function wayKept(m: HallsGeo, to: number, x: number, y: number, tx: number, ty: number, step: number, room: number): boolean {
+  const pad = Math.max(0, Math.min(floorGap(m, x, y), floorGap(m, tx, ty), room) - 1);
+  if (to === WAY_STRAIGHT) return clearWalk(m, x, y, tx, ty, pad, step);
+  const nav = navOf(m), n = nav.pts.length, p = nav.pts[to];
+  const d = dhypot(p.x - x, p.y - y);
+  if (d < 30 || !clearWalk(m, x, y, p.x, p.y, pad, step)) return false;
+  const ends = seen(m, nav, tx, ty, step, room);
+  const cost = (from: [number, number][]) => { let c = Infinity; for (const [i, di] of from) for (const [j, dj] of ends) c = Math.min(c, di + nav.d[i * n + j] + dj); return c; };
+  return cost([[to, d]]) <= cost(seen(m, nav, x, y, step, room)) + WAY_SLACK;
+}
+
+/** hallsWay's pick from where the walker stands: a walking-graph point's index, or WAY_STRAIGHT. */
+function wayPoint(m: HallsGeo, x: number, y: number, tx: number, ty: number, step: number, bot: boolean, room = WAY_PAD): number {
   // Room to spare, but no more than either end has (a bag dropped against a wall is still walked straight to).
-  const pad = Math.max(0, Math.min(WAY_PAD, floorGap(m, x, y), floorGap(m, tx, ty)));
-  if (clearWalk(m, x, y, tx, ty, pad, step)) return { x: tx, y: ty };
+  const pad = Math.max(0, Math.min(room, floorGap(m, x, y), floorGap(m, tx, ty)));
+  if (clearWalk(m, x, y, tx, ty, pad, step)) return WAY_STRAIGHT;
   const nav = navOf(m), n = nav.pts.length;
-  const from = seen(m, nav, x, y), to = seen(m, nav, tx, ty);
+  const from = seen(m, nav, x, y, step, room), to = seen(m, nav, tx, ty, step, room);
   let best = Infinity, bi = from[0][0], bj = to[0][0];
   for (const [i, di] of from) for (const [j, dj] of to) {
     const c = di + nav.d[i * n + j] + dj;
@@ -1050,14 +1119,14 @@ export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: numb
   // straight at the target (below), but one step on it is past 30 and the padded line fails (a hole's corner near the
   // bag), so it turned back to the point, and so on forever. A bot whose nav point sees the target walks straight at it
   // whenever the unpadded line is clear, from both sides of that 30.
-  if (bot && bi === bj && clearWalk(m, x, y, tx, ty, 0, step)) return { x: tx, y: ty };
+  if (bot && bi === bj && clearWalk(m, x, y, tx, ty, 0, step)) return WAY_STRAIGHT;
   if (dhypot(p.x - x, p.y - y) < 30) {
     // Already there: on to the next point (or the target, from the last one).
-    if (bi === bj) return { x: tx, y: ty };
+    if (bi === bj) return WAY_STRAIGHT;
     const k = nav.next[bi * n + bj];
-    if (k >= 0) return nav.pts[k];
+    if (k >= 0) return k;
   }
-  return { x: p.x, y: p.y };
+  return bi;
 }
 
 /**
@@ -1065,13 +1134,22 @@ export function hallsWay(m: HallsGeo, x: number, y: number, tx: number, ty: numb
  * this many world units of walking short of where its first room wakes (`lead`), on the walking line from the
  * entrance's middle to the first main-path room, so the first foe is up in about 2-2.5 s (it was 3.9-5.2 s). A map
  * whose first wake is closer than `lead` keeps the entrance's middle. The map itself doesn't change.
+ *
+ * Batch 16 step 5zzzzc: on a map whose first room is a fork (the Kiln run) that spot was inside the hard door's corridor,
+ * past the choice. Such a run starts in the entrance midway between the two doorways, `forkBack` short of their line, so
+ * both signs are ahead of the hero and the doors cost the same walk (the first foe is up in about 6 s).
  */
-export const HALLS_START = { lead: 400 };
+export const HALLS_START = { lead: 400, forkBack: 90 };
 
 /** Batch 16 step 5zw: where a run's party starts on map `m` (see HALLS_START). */
 export function hallsStart(m: HallsMap): { x: number; y: number } {
   const first = mainRooms(m)[1];
   if (first === undefined || first < 0) return { x: 0, y: 0 };
+  const doors = m.packs.filter((p) => p.fork).map((p) => m.corridors.find((c) => c.a === 0 && c.b === p.room));
+  if (doors.length === 2 && doors[0] && doors[1]) {
+    const a = corridorEnds(m, doors[0]), b = corridorEnds(m, doors[1]);
+    return { x: (a.x1 + b.x1) / 2, y: (a.y1 + b.y1) / 2 + HALLS_START.forkBack };
+  }
   const rm = m.rooms[first];
   const goal = m.packs.find((p) => p.room === first) ?? rm;
   const line = hallsWalkLine(m, 0, 0, goal.x, goal.y);
@@ -1151,6 +1229,7 @@ export const MAIN_ROOMS = [0, 1, 3, 5, DOOR_ROOM];
 export function layoutFrame(rm: HallsRoom): { x: number; y: number; r: number } {
   if (rm.shape === 'hall' && rm.parts) { const [x, y, hx] = (rm.parts[0] as { b: number[] }).b; return { x, y, r: hx }; }
   if (rm.shape === 'twin' && rm.parts) { const [x, y, r] = (rm.parts[0] as { c: number[] }).c; return { x, y, r }; }
+  if (rm.shape && rm.shape in OWN_FRAME) return { x: rm.x, y: rm.y, r: OWN_FRAME[rm.shape as OwnShape] };
   if (rm.shape === 'cross' || rm.shape === 'ring') return { x: rm.x, y: rm.y, r: rm.shape === 'ring' ? rm.r : 450 };
   return { x: rm.x, y: rm.y, r: rm.r };
 }
@@ -1205,6 +1284,38 @@ export const HALLS_GEN = {
 
 const G = HALLS_GEN;
 
+/**
+ * Batch 18 step 4 (Steve, 23 Dec 2026, "still screaming heavily of 'ai generated' ... weird awkward environment details";
+ * the audit: five places opened on the same room, since every place rolled the same shapes from the same seed). Each
+ * place has a room shape of its own: `entrance` is always it, and `first` is what its first fight room (R3) rolls
+ * from. The other rooms still roll as before, so runs keep differing. The Kiln (the fork's two doors), the Wrackline
+ * (open water, rafts) and the raids are not listed and keep their rolls.
+ */
+export const OWN_ROOMS: Partial<Record<DungeonId, { entrance: RoomShape; first: RoomShape[] }>> = {
+  foundry: { entrance: 'vats', first: ['vats', 'hall'] },
+  glarewell: { entrance: 'facet', first: ['ring', 'facet'] },
+  coldmarrow: { entrance: 'chapel', first: ['chapel', 'twin'] },
+  hammerdeep: { entrance: 'cross', first: ['cross', 'hall'] },
+  ashvents: { entrance: 'cave', first: ['cave', 'round'] },
+  pressworks: { entrance: 'press', first: ['press', 'cross'] },
+};
+/** The own shapes' sizes, half widths and heights, before `scale` (rolled per room, so two rooms of a kind differ a little). */
+export const OWN_SIZE = {
+  scale: [0.96, 1.06] as [number, number],
+  /** Foundry: a square-cornered hall with two round vats, one up-path and one down-path of the middle. */
+  vats: { hx: 440, hy: 420, vat: 105, vx: 205, vy: 170 },
+  /** Glarewell: a cut lens, eight straight facets. */
+  facet: { h: 460, cut: 330 },
+  /** Coldmarrow: a chapel, nave north-south and transepts, no islands. */
+  chapel: { nave: 225, hy: 460, transept: 210, hx: 450 },
+  /** Pressworks: a press frame, two wide beds joined by a waist. */
+  press: { hx: 420, hy: 450, bed: 175, waist: 215 },
+  /** Ashvents: a cave of four overlapping hollows, [x, y, r] (mirrored on x by `spotSide`). */
+  cave: [[0, 0, 310], [70, -250, 235], [255, 150, 245], [-240, 80, 255]] as [number, number, number][],
+};
+/** How far from an own room's middle its rolled layout (pillars, vents) is spaced, as a radius (layoutFrame). */
+const OWN_FRAME: Record<OwnShape, number> = { vats: 420, facet: 430, chapel: 420, press: 420, cave: 420 };
+
 /** A room as the generator lays it out: where its path axis stands, and how far its wall is on each side of it. */
 interface GenRoom {
   room: HallsRoom;
@@ -1223,6 +1334,54 @@ const loop = (x: number, y: number, r: number, n = 48): number[] => {
   for (let k = 0; k < n; k++) { const a = (k / n) * 2 * Math.PI; out.push(Math.round(x + dcos(a) * r), Math.round(y + dsin(a) * r)); }
   return out;
 };
+
+/** An own shape's floor (OWN_SIZE), its middle at (0, 0): the pieces, the outline and the walking points. */
+function ownRoom(shape: OwnShape, k: number, side: number): Pick<HallsRoom, 'parts' | 'holes'> & { edge: number[][]; nav: [number, number][] } {
+  const v = (n: number) => Math.round(n * k);
+  // A chapel and a press are a box with blocks cut out at its walls, not boxes joined: roomGap is only right about how
+  // near a wall is where pieces are cut out, and a joined floor stops a big foe at the seam (tests/ownrooms.test.ts).
+  const corners = (hx: number, hy: number, n: number, t: number): RoomPart[] =>
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ b: [a * (n + hx) / 2, b * (t + hy) / 2, (hx - n) / 2, (hy - t) / 2] }));
+  const box = (hx: number, hy: number) => [-hx, -hy, hx, -hy, hx, hy, -hx, hy];
+  if (shape === 'vats') {
+    const Z = OWN_SIZE.vats, hx = v(Z.hx), hy = v(Z.hy), r = v(Z.vat), x = v(Z.vx) * side, y = v(Z.vy);
+    // Points round each vat: between it and the walls, and on the open floor beside it.
+    const ox = (Math.abs(x) + r + hx) / 2, oy = (y + r + hy) / 2;
+    const nav: [number, number][] = [[0, 0]];
+    for (const s of [-1, 1]) nav.push([0, s * oy], [s * ox, 0], [s * ox, oy], [s * ox, -oy]);
+    return { parts: [{ b: [0, 0, hx, hy] }], holes: [{ c: [x, -y, r] }, { c: [-x, y, r] }], edge: [box(hx, hy), loop(x, -y, r, 24), loop(-x, y, r, 24)], nav };
+  }
+  if (shape === 'facet') {
+    const h = v(OWN_SIZE.facet.h), c = v(OWN_SIZE.facet.cut), i = h - c;
+    return { parts: [{ o: [0, 0, h, h, c] }], edge: [[-i, -h, i, -h, h, -i, h, i, i, h, -i, h, -h, i, -h, -i]], nav: [[0, 0]] };
+  }
+  if (shape === 'chapel') {
+    const Z = OWN_SIZE.chapel, n = v(Z.nave), hy = v(Z.hy), t = v(Z.transept), hx = v(Z.hx);
+    return {
+      parts: [{ b: [0, 0, hx, hy] }], holes: corners(hx, hy, n, t),
+      edge: [[-n, -hy, n, -hy, n, -t, hx, -t, hx, t, n, t, n, hy, -n, hy, -n, t, -hx, t, -hx, -t, -n, -t]],
+      nav: [[0, 0], [n, 0], [-n, 0], [0, t], [0, -t]],
+    };
+  }
+  if (shape === 'press') {
+    const Z = OWN_SIZE.press, hx = v(Z.hx), hy = v(Z.hy), w = v(Z.waist), d = v(Z.bed), i = hy - d, m = hy - d / 2;
+    return {
+      parts: [{ b: [0, 0, hx, hy] }], holes: [-1, 1].map((q) => ({ b: [(q * (w + hx)) / 2, 0, (hx - w) / 2, i] as [number, number, number, number] })),
+      edge: [[-hx, -hy, hx, -hy, hx, -i, w, -i, w, i, hx, i, hx, hy, -hx, hy, -hx, i, -w, i, -w, -i, -hx, -i]],
+      nav: [[0, 0], [0, -m], [0, m]],
+    };
+  }
+  const c = OWN_SIZE.cave.map(([x, y, r]) => [v(x) * side, v(y), v(r)] as [number, number, number]);
+  // Every hollow overlaps the middle one, so the outline is the furthest wall in each direction from the middle.
+  const edge: number[] = [];
+  for (let q = 0; q < 72; q++) {
+    const a = (q / 72) * 2 * Math.PI, ux = dcos(a), uy = dsin(a);
+    let far = 0;
+    for (const [x, y, r] of c) { const b = x * ux + y * uy, h = b * b - (x * x + y * y - r * r); if (h > 0) far = Math.max(far, b + Math.sqrt(h)); }
+    edge.push(Math.round(ux * far), Math.round(uy * far));
+  }
+  return { parts: c.map((p) => ({ c: p })), edge: [edge], nav: c.map(([x, y]) => [x, y] as [number, number]) };
+}
 
 /** Builds room `shape` with its path axis at (0, 0); shiftRoom moves it into place. */
 function genRoom(id: string, main: boolean, shape: RoomShape, rnd: () => number, o: { r?: [number, number]; wide?: [number, number]; cSide?: number; spotSide?: number; twinR?: [number, number] } = {}): GenRoom {
@@ -1273,6 +1432,15 @@ function genRoom(id: string, main: boolean, shape: RoomShape, rnd: () => number,
       ax: 0, ay: 0, cSide: cs, ext: { n: r1, s: r1, e: cs > 0 ? hi : r1, w: cs > 0 ? r1 : hi }, spot: [0, 0], spot2: [cs * D, 0],
     };
   }
+  if (shape in OWN_FRAME) {
+    const k = OWN_SIZE.scale[0] + (OWN_SIZE.scale[1] - OWN_SIZE.scale[0]) * rnd();
+    const g = ownRoom(shape as OwnShape, k, o.spotSide ?? 1);
+    const room: HallsRoom = { id, main, shape, x: 0, y: 0, r: 0, ...g };
+    for (let q = 0; q < g.edge[0].length; q += 2) room.r = Math.max(room.r, dhypot(g.edge[0][q], g.edge[0][q + 1]));
+    // How far the floor runs from the middle to each side (a doorway stands on that axis).
+    const out = (ux: number, uy: number) => { let d = 0; while (roomGap(room, ux * (d + 1), uy * (d + 1)) >= 0) d++; return d; };
+    return { room, ax: 0, ay: 0, ext: { n: out(0, -1), s: out(0, 1), e: out(1, 0), w: out(-1, 0) }, spot: [0, 0] };
+  }
   const r = lerp(o.r ?? G.round);
   return { room: { id, main, shape: 'round', x: 0, y: 0, r, edge: [loop(0, 0, r)], nav: [[0, 0]] }, ax: 0, ay: 0, ext: { n: r, s: r, e: r, w: r }, spot: [0, 0] };
 }
@@ -1280,8 +1448,10 @@ function genRoom(id: string, main: boolean, shape: RoomShape, rnd: () => number,
 function shiftRoom(g: GenRoom, dx: number, dy: number): GenRoom {
   const rm = g.room;
   rm.x += dx; rm.y += dy;
-  rm.parts = rm.parts?.map((p) => ('c' in p ? { c: [p.c[0] + dx, p.c[1] + dy, p.c[2]] } : { b: [p.b[0] + dx, p.b[1] + dy, p.b[2], p.b[3]] }));
-  rm.holes = rm.holes?.map((p) => ('c' in p ? { c: [p.c[0] + dx, p.c[1] + dy, p.c[2]] } : { b: [p.b[0] + dx, p.b[1] + dy, p.b[2], p.b[3]] }));
+  const move = (p: RoomPart): RoomPart => ('c' in p ? { c: [p.c[0] + dx, p.c[1] + dy, p.c[2]] }
+    : 'o' in p ? { o: [p.o[0] + dx, p.o[1] + dy, p.o[2], p.o[3], p.o[4]] } : { b: [p.b[0] + dx, p.b[1] + dy, p.b[2], p.b[3]] });
+  rm.parts = rm.parts?.map(move);
+  rm.holes = rm.holes?.map(move);
   rm.edge = rm.edge?.map((l) => l.map((v, i) => Math.round(v + (i % 2 ? dy : dx))));
   rm.nav = rm.nav?.map(([x, y]) => [x + dx, y + dy]);
   g.ax += dx; g.ay += dy;
@@ -1388,7 +1558,8 @@ const ANY_SHAPES: Partial<Record<DungeonId, RoomShape[]>> = { glarewell: ['round
 /** H3d (design, 25 Nov): the Wrackline's rooms are all quays, Round or Twin only, since the rafts need open water. */
 const QUAY_DUNGEONS: DungeonId[] = ['wrackline'];
 
-function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
+/** `own` rolls the place's own rooms (OWN_ROOMS), apart from `rnd`, so a seed's other rooms are what they were without them. */
+function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln', own: () => number = rnd): GenMap {
   if (DUNGEONS[dungeon].raid) return genRaid(rnd, TWO_FIGHTS.includes(dungeon));
   if (dungeon === 'kiln') return genKilnRun(rnd);
   // Fewer, bigger fights (batch F, TWO_FIGHTS): no R1 (A) or R6 (C), so the walk is R0, R3 (B), R5 (E).
@@ -1400,12 +1571,18 @@ function genOnce(rnd: () => number, dungeon: DungeonId = 'kiln'): GenMap {
   const quay = QUAY_DUNGEONS.includes(dungeon);
   // Batch 4 step 3: a quay map's entrance and side rooms can be Twin quays too (the Wrackline rolled only 4 room-shape maps).
   // The fight rooms on the walk keep their shapes, so the Wrackline's fight budgets don't move.
-  const r0 = genRoom('R0', true, pick<RoomShape>(quay ? ['round', 'twin'] : ['round', 'round', 'hall']), rnd, { r: [390, 450] });
+  const mine = OWN_ROOMS[dungeon];
+  const ownSide = () => (own() < 0.5 ? -1 : 1);
+  let r0 = genRoom('R0', true, pick<RoomShape>(quay ? ['round', 'twin'] : ['round', 'round', 'hall']), rnd, { r: [390, 450] });
   // Design, 25 Nov: A's room is Round or Ring, so the first sealed fight is in a simple room.
   const r1 = two ? undefined : genRoom('R1', true, pick<RoomShape>(quay ? ['round'] : ['round', 'ring']), rnd, { spotSide: sgn() });
   // B's room: any shape; a twin keeps both halves, with B in the half on the walk.
   const bs = sgn();
-  const r3 = genRoom('R3', true, pick<RoomShape>([...anyShape, 'twin']), rnd, { cSide: bs, spotSide: sgn() });
+  let r3 = genRoom('R3', true, pick<RoomShape>([...anyShape, 'twin']), rnd, { cSide: bs, spotSide: sgn() });
+  if (mine) {
+    r0 = genRoom('R0', true, mine.entrance, own, { spotSide: ownSide() });
+    r3 = genRoom('R3', true, mine.first[Math.floor(own() * mine.first.length)], own, { cSide: bs, spotSide: ownSide() });
+  }
   // C's room: a round one big enough for C to stand 260 off the walk with floor round its foes, or a twin (C in the far half).
   const cs = sgn();
   const r6 = two ? undefined : genRoom('R6', true, pick<RoomShape>(['round', 'twin']), rnd, { r: [470, 510], cSide: cs });
@@ -1753,8 +1930,8 @@ function withChestRoom(base: GenMap, parents: [GenRoom, number][], rnd: () => nu
 
 /** Roll `t` of seed `seed`'s layout (before the checker). */
 export function genRoll(seed: number, t: number, dungeon: DungeonId = 'kiln'): GenMap {
-  let k = 0;
-  const g = genOnce(() => hash(seed ^ 0x47656e48, t * 4096 + k++) / 4294967296, dungeon);
+  let k = 0, j = 0;
+  const g = genOnce(() => hash(seed ^ 0x47656e48, t * 4096 + k++) / 4294967296, dungeon, () => hash(seed ^ 0x4f776e52, t * 4096 + j++) / 4294967296);
   g.tries = t;
   return g;
 }
@@ -1917,7 +2094,10 @@ export function hallsCheck(m: HallsGeo & { door: { x: number; y: number }; packs
  * Each dungeon's room themes: the door guard's room, the theme a vents or lava room takes, the boss door alcove's, the
  * themes that fit each shape and the spares. Every map's R2 is the shrine.
  */
-interface ThemeKit { guard: RoomTheme; byLayout: Partial<Record<string, RoomTheme>>; alcove: RoomTheme; fits: Record<RoomShape, RoomTheme[]>; rest: RoomTheme[] }
+interface ThemeKit { guard: RoomTheme; byLayout: Partial<Record<string, RoomTheme>>; alcove: RoomTheme; fits: Record<BaseShape, RoomTheme[]>; rest: RoomTheme[] }
+type BaseShape = Exclude<RoomShape, OwnShape>;
+/** Batch 18 step 4: the shape whose themes an own shape takes. */
+const THEME_SHAPE: Partial<Record<string, BaseShape>> = { vats: 'round', facet: 'round', chapel: 'hall', press: 'hall', cave: 'round' };
 const THEME_KITS: Partial<Record<DungeonId, ThemeKit>> = {
   kiln: {
     guard: 'slag', byLayout: { channel: 'slag', vents: 'cooling' }, alcove: 'bellows',
@@ -2022,7 +2202,7 @@ export function hallsThemes(m: HallsGeo, seed: number, layout: (room: number) =>
     const lay = layout(i);
     const want = lay === undefined ? undefined : kit.byLayout[lay];
     if (want && free(i, want)) { R[i].theme = want; continue; }
-    const fits = (i === DR ? [kit.alcove] : kit.fits[R[i].shape ?? 'round']).filter((t) => free(i, t));
+    const fits = (i === DR ? [kit.alcove] : kit.fits[THEME_SHAPE[R[i].shape ?? 'round'] ?? (R[i].shape as BaseShape | undefined) ?? 'round']).filter((t) => free(i, t));
     const rest = kit.rest.filter((t) => free(i, t));
     const pool = fits.length ? fits : rest;
     R[i].theme = pool[hash(seed ^ 0x54686d65, i) % pool.length];

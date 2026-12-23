@@ -36,6 +36,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
 
   // 1. The Group tab as a phone sees it: the Long Hall from the town, alone, in a solo place and in a group place.
   const pctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await pctx.route('https://*.supabase.co/**', (r) => r.abort());
   const P = await open(pctx, 'phone');
   await P.waitForTimeout(800);
   await P.evaluate(() => window.__ember.hub().go('town'));
@@ -70,6 +72,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
 
   // 2. Two players: link by code, delve together.
   const ctx = await b.newContext({ viewport: { width: 900, height: 700 } });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   const A = await open(ctx, 'host', ''); const B = await open(ctx, 'guest');
   await A.waitForTimeout(800);
   // Make the guest a Bulwark so the two heroes differ.
@@ -106,7 +110,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   // world: so hold in short steps for up to ~12 s, taking any card, and add up the distance the host sees.
   let moved = 0;
   for (let k = 0; k < 12 && moved <= 20; k++) {
-    if (await B.isVisible('#draft') && await B.$('#cards .card')) { await B.click('#cards .card'); await B.waitForTimeout(300); }
+    if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) { await B.click('#cards .card:not(.gone)'); await B.waitForTimeout(300); }
     const key = ['d', 'a', 's', 'w'][Math.floor(k / 3) % 4];
     const p0 = await gx();
     await B.keyboard.down(key); await B.waitForTimeout(900); await B.keyboard.up(key);
@@ -119,7 +123,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   let picks = 0; const t0 = Date.now();
   // 40 s of play: the guest picks the first card whenever one is offered.
   while (Date.now() - t0 < 40000) {
-    if (await B.isVisible('#draft') && await B.$('#cards .card')) { await B.click('#cards .card'); picks++; }
+    if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) { await B.click('#cards .card:not(.gone)'); picks++; }
     await B.waitForTimeout(500);
     if ((await st(A)).state === 'ended') break;
   }

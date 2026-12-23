@@ -53,8 +53,8 @@ async function run(b, place, vw, vh) {
     for (let r = 0; r <= 0.91; r += 0.18) for (let i = 0; i < (r ? 24 : 1); i++) {
       const a = (i / 24) * Math.PI * 2; __put(Math.cos(a) * r, Math.sin(a) * r); view.frame(0, false); spots++;
       camera.updateMatrixWorld(); const list = solid(), bx = e.x * S, bz = e.y * S, rad = Math.max(0.5, e.def.radius * S);
-      // Scenery with the boss's window (client/hd2d/seethrough.ts, '|see2') opens over the body, not over the floor.
-      const hit = (p, body) => { const d = p.clone().sub(camera.position), len = d.length(); ray.set(camera.position, d.normalize()); ray.near = camera.near; ray.far = len - 0.25; const h = ray.intersectObjects(body ? list.filter((o) => !o.material.customProgramCacheKey().endsWith('|see2')) : list, false)[0]; if (h) { const n = label(h.object); by[n] = (by[n] || 0) + 1; } return !!h; };
+      // Scenery with the boss's window (client/hd2d/seethrough.ts, '|see3') opens over the body, not over the floor.
+      const hit = (p, body) => { const d = p.clone().sub(camera.position), len = d.length(); ray.set(camera.position, d.normalize()); ray.near = camera.near; ray.far = len - 0.25; const h = ray.intersectObjects(body ? list.filter((o) => !/\|see\d$/.test(o.material.customProgramCacheKey())) : list, false)[0]; if (h) { const n = label(h.object); by[n] = (by[n] || 0) + 1; } return !!h; };
       // The body: points up the figure as it is drawn (leaning back, square to the camera); the floor: a ring round its feet, where its marks lie.
       const n = camera.getWorldDirection(new T.Vector3()), rc = s.game.canvas.getBoundingClientRect(), hd = view.foeHead(w.enemies.indexOf(e)), ft = view.project(e.x, e.y), pl = new T.Plane().setFromNormalAndCoplanarPoint(n, new T.Vector3(bx, 0.125, bz));
       const hb = !hd ? 9 : [0.2, 0.4, 0.6, 0.8, 0.95].filter((k) => { ray.setFromCamera(new T.Vector2(((ft.x + (hd.x - ft.x) * k) / rc.width) * 2 - 1, 1 - ((ft.y + (hd.y - ft.y) * k) / rc.height) * 2), camera); return hit(ray.ray.intersectPlane(pl, new T.Vector3()), true); }).length;

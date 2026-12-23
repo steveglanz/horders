@@ -119,7 +119,8 @@ async function run(browser, vw, vh) {
   await page.evaluate(() => { const d = document.getElementById('endDeeper'); if (d) d.hidden = true; });
   const brief = await page.evaluate(() => [...document.querySelectorAll('#endBrief > div')].map((d) => d.textContent));
   ok(brief.some((b) => /^Tier 7 is sealed\. See what's behind ›$/.test(b)), `(${tag}) end screen: ${brief.join(' | ')}`);
-  // The Seal's button stands in the full notes (More) and on the short screen: each shown whole, and really visible.
+  // The Seal's button stands in the full notes (More), shown whole and really visible. Show less goes back to the win
+  // screen since batch 16 step 5zzzzf (#1632), and More brings the notes and the button back.
   const whole = (sel) => page.evaluate((sel) => {
     const b = [...document.querySelectorAll(sel)].find((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
     if (!b) return false;
@@ -132,11 +133,14 @@ async function run(browser, vw, vh) {
   await page.screenshot({ path: `${out}/${tag}-1a-end-notes.png` });
   await page.locator('#endMore').tap();
   await page.waitForTimeout(300);
-  ok(await whole('#endBrief [data-seal-end]'), `(${tag}) the short end screen's Seal button is shown whole`);
+  ok(await page.locator('#winflow').isVisible(), `(${tag}) Show less goes back to the win screen`);
   await page.screenshot({ path: `${out}/${tag}-1-end-short.png` });
 
   // Fix 9a: the Seal line is a button to the sheet, over Wick, and the keeper's line says where the Seal hangs.
-  await page.locator('#endBrief [data-seal-end]').tap();
+  await page.locator('#winflow .wf-more').tap();
+  await page.waitForTimeout(600);
+  ok(await whole('#end [data-seal-end]'), `(${tag}) More shows the Seal button again`);
+  await page.locator('#end [data-seal-end]:visible').first().tap();
   await page.waitForTimeout(800);
   const fromEnd = await page.evaluate(() => ({ sheet: !document.getElementById('sheet').hidden, title: document.getElementById('sheetTitle').textContent, end: !document.getElementById('end').hidden }));
   ok(fromEnd.sheet && fromEnd.title === "The Court's First Seal" && !fromEnd.end, `(${tag}) the end line opens the Seal's sheet: ${JSON.stringify(fromEnd)}`);

@@ -19,9 +19,10 @@
 import './winflow.css';
 import type { World } from '../sim/world';
 import { asWorn } from '../sim/forge';
-import { keyFxFindLine } from '../sim/progressline';
-import { gearUpgrades, statUpgrades, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
-import { ITEM_LINES, keyFxLine, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
+import { cardDone, type KeyFxCard, type KeyFxSteer } from '../sim/keyfx';
+import { KEYS } from '../sim/content/keys';
+import { addMoves, copyWords, gearUpgrades, effectLed, statUpgrades, rollWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { fxShort, ITEM_LINES, keyFxValue, RARITY, RING_FX, TREASURES, type Item, type Rarity, type RingFxId, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
 
@@ -45,7 +46,7 @@ const BIG: Rarity[] = ['epic', 'legendary', 'mythic'];
 // ---------------------------------------------------------------- the hand-pixeled parts
 
 /** Ink, the clay ramp, the gold ramp and the ash greys (clay.css's glaze ramps, in pixels). */
-const C = {
+export const C = {
   ink: '#140f12', ink2: '#241b1f', ash: '#4a4044', ash2: '#6f6467', ash3: '#9b8f8c', bone: '#efe5d6',
   clay1: '#4f2417', clay2: '#7c3b22', clay3: '#a95a36', clay4: '#cf8253',
   gold0: '#7c4a1c', gold1: '#a8792c', gold2: '#ddb255', gold3: '#f6e19a', gold4: '#fff6c8',
@@ -77,9 +78,11 @@ export const LETTERS: Record<string, string[]> = {
   C: ['.kkkkk.', 'kk...kk', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk...kk', '.kkkkk.'],
   D: ['kkkkk..', 'kk..kk.', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk..kk.', 'kkkkk..'],
   E: ['kkkkkkk', 'kk.....', 'kk.....', 'kk.....', 'kkkkkk.', 'kk.....', 'kk.....', 'kk.....', 'kkkkkkk'],
+  F: ['kkkkkkk', 'kk.....', 'kk.....', 'kk.....', 'kkkkkk.', 'kk.....', 'kk.....', 'kk.....', 'kkk....'],
   G: ['.kkkkk.', 'kk...kk', 'kk.....', 'kk.....', 'kk.kkkk', 'kk...kk', 'kk...kk', 'kk...kk', '.kkkkk.'],
   H: ['kk...kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kkkkkkk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk'],
   I: ['kkkk', '.kk.', '.kk.', '.kk.', '.kk.', '.kk.', '.kk.', '.kk.', 'kkkk'],
+  K: ['kk...kk', 'kk..kk.', 'kk.kk..', 'kkkk...', 'kkk....', 'kkkk...', 'kk.kk..', 'kk..kk.', 'kk...kk'],
   L: ['kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kk.....', 'kkkkkkk'],
   M: ['kk...kk', 'kkk.kkk', 'kkkkkkk', 'kk.k.kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk'],
   N: ['kk...kk', 'kkk..kk', 'kkkk.kk', 'kk.kkkk', 'kk..kkk', 'kk...kk', 'kk...kk', 'kk...kk', 'kk...kk'],
@@ -95,7 +98,7 @@ export const LETTERS: Record<string, string[]> = {
 };
 
 /** The gold ramp a wordmark is filled with, one colour a row, light at the top. */
-const GOLD = [C.gold4, C.gold3, C.gold3, C.gold2, C.gold2, C.gold2, C.gold1, C.gold1, C.gold0];
+export const GOLD = [C.gold4, C.gold3, C.gold3, C.gold2, C.gold2, C.gold2, C.gold1, C.gold1, C.gold0];
 
 /** A small seeded random, so the sparks and the rays' grain repeat from frame to frame. */
 export function rng(s: number): () => number {
@@ -103,8 +106,8 @@ export function rng(s: number): () => number {
   return () => (v = (v * 16807) % 2147483647) / 2147483647;
 }
 
-type Ctx = CanvasRenderingContext2D;
-const P = (c: Ctx, x: number, y: number, w: number, h: number, col: string): void => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+export type Ctx = CanvasRenderingContext2D;
+export const P = (c: Ctx, x: number, y: number, w: number, h: number, col: string): void => { c.fillStyle = col; c.fillRect(x, y, w, h); };
 
 export function drawIcon(c: Ctx, name: string, x: number, y: number): void {
   const rows = ICONS[name];
@@ -207,7 +210,7 @@ export function rampOf(hex: string): string[] {
 }
 
 /** A hand-lettered word whose letters drop in one by one, `u` ms after the burst, each landing with a small bounce. */
-function drawWordDrop(c: Ctx, s: string, cx: number, y: number, u: number, ramp: string[]): void {
+export function drawWordDrop(c: Ctx, s: string, cx: number, y: number, u: number, ramp: string[]): void {
   let x = Math.round(cx - wordWidth(s) / 2);
   [...s].forEach((ch, i) => {
     const gw = LETTERS[ch]?.[0].length ?? 4;
@@ -249,7 +252,7 @@ export function cooled(src: HTMLCanvasElement): HTMLCanvasElement {
 }
 
 /** A frame's opaque box (sets carry padding round the figure). */
-function opaqueBox(c: HTMLCanvasElement): { x: number; y: number; w: number; h: number } {
+export function opaqueBox(c: HTMLCanvasElement): { x: number; y: number; w: number; h: number } {
   const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data;
   let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
@@ -260,7 +263,7 @@ function opaqueBox(c: HTMLCanvasElement): { x: number; y: number; w: number; h: 
 }
 
 /** Draws a figure with its feet on `foot`, centred on `cx`, at most `maxW` x `maxH` (whole-pixel steps down when too big). */
-function drawFigure(c: Ctx, src: HTMLCanvasElement, cx: number, foot: number, maxW: number, maxH: number): void {
+export function drawFigure(c: Ctx, src: HTMLCanvasElement, cx: number, foot: number, maxW: number, maxH: number): void {
   const b = opaqueBox(src);
   let k = 1;
   while (b.w / k > maxW || b.h / k > maxH) k++;
@@ -286,18 +289,29 @@ export interface ChestPick {
   line?: string;
   /** What it does for you: "Your ring goes up: iLvl 4 to 5", "Better than your worn helm: iLvl 12 to 15". */
   up?: string;
-  /** Batch 16 step 5zzp: the effect a won Key put on a worn piece, and what it does. */
-  effect?: string;
+  /** Batch 16 step 5zzzzl: the effects a won Key offers to work on. */
+  steer?: KeyFxSteer;
   /** How many pieces the Wear button puts on (main.ts presses the end screen's own Equip upgrade button). */
   wear?: number;
   /** Batch 16 step 5zzn: the slot the Wear button names when its one piece isn't the one shown ("Wear the helm"). */
   wearSlot?: Slot;
   /** Batch 16 step 5zzn: the best other find, by name: "Also on you: The Sweep's Ring (Epic ring)". */
   also?: string;
-  /** Batch 16 step 5zzn: "Max health 565 to 427", when the pieces the run put on lowered it (said in `also` when that piece did it). */
+  /** Batch 16 step 5zzn: "Max health 565 to 427" ("Bed Warmer, put on mid-run: max ..." when another piece did it), when the pieces the run put on lowered it (said in `also` when that piece did it). */
   hp?: string;
   /** Batch 16 step 5zzn: the piece shown was found on a foe, so none of the chest's pieces is "more". */
   found?: boolean;
+  /**
+   * Batch 16 step 5zzzl (5zzzb casual: "I expected the chest to show what was in the chest", under a Treasure from a foe
+   * and "1 from the chest"): when a foe's piece leads, the chest's own best waiting piece by name.
+   */
+  chestHeld?: string;
+  /** Batch 16 step 5zzzn: a worn Treasure that went up leads; the Treasure new to your bags in the same chest, by name. */
+  newTreasure?: string;
+  /** Batch 16 steps 5zzzze and 5zzzzr: a better roll or a higher copy here lowers a stat, so its line names that and more rises, three to five stats in all. */
+  longRoll?: boolean;
+  /** Batch 16 step 5zzzn: the piece shown is a Treasure you held that a copy changed, not one of the run's pieces. */
+  copy?: true;
   /** Other pieces this run found, waiting in the Bags (not worn, and not named in `also`). */
   more: number;
   /** Of `more`, the pieces foes dropped during the delve (not from the chest). */
@@ -309,7 +323,10 @@ export interface ChestPick {
   copies?: number;
 }
 
-/** The line under the piece about the rest: "Also in your Bags: 1 more from the chest, 6 found on foes". */
+/**
+ * The line under the piece about the rest: "Also in your Bags: 1 more from the chest, 6 found on foes". Under a foe's
+ * piece the chest's own is named first: "From the chest: Coat. From foes: 6 more".
+ */
 export function moreLine(p: ChestPick): string {
   const foes = p.foes ?? 0;
   const fromChest = p.more - foes;
@@ -318,6 +335,14 @@ export function moreLine(p: ChestPick): string {
   if (fromChest > 0) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
   const copyLine = copies > 0 ? copies === 1 ? '1 copy of a Treasure you already have' : `${copies} copies of Treasures you already have` : '';
+  // Short, for a 320 px phone with Large text: "From the chest: Coat and 1 more. From foes: 3 more". Batch 16 step 5zzzza
+  // (veteran: "New Treasure: ... From the chest: 1 more. Also: 1 copy of ..." reads like a log): what the chest held is one list.
+  const named = p.newTreasure ? `${p.newTreasure} (new Treasure)` : p.chestHeld;
+  if (named && fromChest > 0) {
+    const held = [named, fromChest > 1 ? `${fromChest - 1} more` : '', copies > 0 ? `${copies} Treasure ${copies === 1 ? 'copy' : 'copies'}` : ''].filter(Boolean);
+    const list = held.length > 1 ? `${held.slice(0, -1).join(', ')} and ${held[held.length - 1]}` : held[0];
+    return `${p.newTreasure ? 'Also in the chest' : 'From the chest'}: ${list}${foes > 0 ? `. From foes: ${foes} more` : ''}`;
+  }
   if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
   return `Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
 }
@@ -328,6 +353,10 @@ const be = (slot: Slot) => (slot === 'hands' ? 'are' : 'is');
 /**
  * The run's one piece the chest shows (the rest wait in the Bags, and on More about this delve): a Treasure first (a new
  * one, or a copy that raised yours), then the chest's piece that most improves what you wear, then the rarest and highest.
+ *
+ * Batch 16 step 5zzzn (5zzzm veteran: "The ring you wear is better" on the chest while the worn weapon had gone from iLvl
+ * 54 to 55): what you wear going up leads over a new Treasure that isn't better than yours, which is named under it. A
+ * new Treasure that is for you still leads. Every other worn piece that went up is named in `also`, whatever leads.
  *
  * Batch 16 step 5zzn (5zzl panel, all 3 party testers: "The helm you wear is better" while a better Epic found on a foe
  * was already on them, or waited under More): when the chest holds nothing you would wear, the best find that is for you
@@ -353,24 +382,55 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   const kindOf = (it: Item) => `${it.treasure ? 'Treasure' : RARITY[it.rarity].name} ${SLOT_WORD[it.slot]}`;
   /** What is for you: ready to wear first (it waits on a tap), then what is on you already; the best of each first. */
   const forYou = [...all.filter((i) => ups.some((u) => u.item.id === i.id)).sort(rarest), ...all.filter(isWorn).sort(rarest)];
+  const heldOf = (n: TreasureNote) => hero?.inventory.find((i) => i.treasure === n.treasure);
+  const raises = (n: TreasureNote) => !!n.ilvl || n.embers === undefined;
+  /** The worn Treasures copies raised, one note each (two copies: from the first's level to the last's), best news first. */
+  const wornUp: TreasureNote[] = [];
+  for (const n of notes) {
+    const h = heldOf(n);
+    if (!h || !isWorn(h) || !raises(n)) continue;
+    const had = wornUp.find((x) => x.treasure === n.treasure);
+    if (!had) { wornUp.push({ ...n }); continue; }
+    had.ilvl = n.ilvl ? [had.ilvl?.[0] ?? n.ilvl[0], n.ilvl[1]] : had.ilvl;
+    had.rank = Math.max(had.rank, n.rank);
+    // Both a rank and a roll: the roll is said (it is the last thing the held one took).
+    had.roll = n.roll ?? had.roll;
+    if (n.moves) had.moves = addMoves(had.moves, n.moves);
+  }
+  /** The copies no line here tells: they only ranked a spare up, or broke down for embers. */
+  const untold = notes.filter((n) => !(raises(n) && wornUp.some((x) => x.treasure === n.treasure)));
+  const news = (n: TreasureNote) => (n.ilvl ? 0 : n.roll ? 2 : 1);
+  wornUp.sort((a, b) => news(a) - news(b));
+  /** The rank a Treasure had before this run's copies. */
+  const rankWas = (n: TreasureNote) => (notes.find((x) => x.treasure === n.treasure)?.rank ?? n.rank) - 1;
+  /** A worn piece that went up, when another piece leads: "your weapon, iLvl 54 to 55". */
+  const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n, true)}` : n.roll ? `better roll (${rollWords(n, true)})` : `rank ${rankWas(n)} to ${n.rank}`}`;
   /** Fills in everything about the run's other pieces, for the one shown (`shown`: its id, or none for a raised copy). */
-  const finish = (p: ChestPick, shown?: string): ChestPick => {
+  const finish = (p: ChestPick, shown?: string, noted?: TreasureNote): ChestPick => {
+    const beside = wornUp.filter((n) => n.treasure !== noted?.treasure);
+    const alsoUp = beside.map(upShort);
+    const longRoll = [noted, ...beside].some((n) => (!!n?.roll || !!n?.ilvl) && (n.moves ?? []).some((m) => m.by < 0));
     const other = forYou.find((i) => i.id !== shown);
     // Others ready to wear are counted by the Wear button and in the Bags; others already on you only here.
     const others = other && isWorn(other) ? forYou.filter((i) => i.id !== shown).length - 1 : 0;
     const bags = all.filter((i) => i.id !== shown && i.id !== other?.id && !isWorn(i));
     const up = ups.length === 1 ? ups[0].item : undefined;
+    const held = p.found ? bags.filter((i) => inChest.has(i.id)).sort(rarest)[0] : undefined;
     const h = rewards?.wornHp;
     const hpOf = h && hero ? classHp(hero.cls ?? 'emberwright') : 0;
     const lost = h ? `ax health ${Math.round(hpOf + h.from)} to ${Math.round(hpOf + h.to)}` : '';
     // The health a named piece cost goes on its own line, so the screen gains one line, not two.
     const withOther = !!h && !!other && h.by === other.id;
     const by = h && h.by !== shown ? all.find((i) => i.id === h.by)?.name : undefined;
+    const otherLine = other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : '';
     return {
-      ...p, ...(rewards?.keyFx ? { effect: `${keyFxFindLine(rewards.keyFx)}. ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}` } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
+      ...p, ...(rewards?.keySteer ? { steer: rewards.keySteer } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
+      chestHeld: held?.name, longRoll: longRoll || undefined,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
-      also: other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : undefined,
-      hp: h && !withOther ? `M${lost}${by ? `: ${by}` : ''}` : undefined,
+      also: [alsoUp.length ? `Also up: ${alsoUp.join('; ')}` : '', otherLine].filter(Boolean).join('. ') || undefined,
+      newTreasure: noted ? bags.find((i) => i.treasure && (!rewards?.chest || inChest.has(i.id)))?.name : undefined,
+      // Batch 16 step 5zzzzj: the piece comes first. "Max health 259 to 240: Bed Warmer" read as the ring shown above it.
+      hp: h && !withOther ? (by ? `${by}, put on mid-run: m${lost}` : `M${lost}`) : undefined,
     };
   };
   const fromItem = (it: Item): ChestPick => {
@@ -388,14 +448,14 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const up = w && w.id === it.id ? `You are wearing it: ${from === undefined ? '' : from > it.ilvl ? `stronger stats, iLvl ${from} to ` : from < it.ilvl ? `iLvl ${from} to ` : 'stronger stats, same '}${from !== undefined && from !== it.ilvl ? it.ilvl : `iLvl ${it.ilvl}`}`
       : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${asIlvl}`
         : upgrade ? `Fills your empty ${SLOT_WORD[it.slot]} slot: iLvl ${it.ilvl}`
-          : stronger && w ? `Stronger stats than your worn ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `iLvl ${w.ilvl} to ${asIlvl}` : `the same iLvl ${asIlvl}`}`
+          : stronger && w ? `Stronger ${effectLed(hero!, asWorn(hero!, it), w) ? 'effect' : 'stats'} than your worn ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `iLvl ${w.ilvl} to ${asIlvl}` : `the same iLvl ${asIlvl}`}`
             : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
     const found = !!rewards?.chest && !inChest.has(it.id);
     return finish({
       heading: t ? 'TREASURE' : rare.toUpperCase(),
       kind: `${kindOf(it)}${found ? ', found on a foe' : ''}`,
       name: it.name, icon: it.slot, rarity: it.rarity, line: ITEM_LINES[it.name], up,
-      found: found || undefined, more: 0, copies: notes.length,
+      found: found || undefined, more: 0, copies: untold.length,
     }, it.id);
   };
   const fromNote = (n: TreasureNote): ChestPick => {
@@ -410,14 +470,17 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const wornId = hero?.equipped[slot];
     const spare = !!held && !!wornId && wornId !== held.id ? hero?.inventory.find((i) => i.id === wornId) : undefined;
     const up = n.ilvl && spare ? `Your spare ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]} (you wear ${spare.ilvl})`
-      : n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}`
-      : n.roll ? `Yours took a better roll: stats +${n.roll}%`
+      : n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n, true)}`
+      : n.roll ? `${spare ? 'Your spare one: better' : 'Better'} roll: ${rollWords(n, true)}`
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
-        : `A second copy: yours is now rank ${n.rank}`;
-    return finish({ heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: 0, copies: notes.length - 1 });
+        : held && isWorn(held) ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: rank ${rankWas(n)} to ${n.rank}`
+          : `A second copy: yours is now rank ${n.rank}`;
+    return finish({ heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: 0, copies: untold.filter((x) => x !== n).length, copy: true }, undefined, n);
   };
   const newTreasure = items.find((i) => i.treasure);
-  if (newTreasure) return fromItem(newTreasure);
+  const forMe = (it: Item) => forYou.some((i) => i.id === it.id);
+  if (newTreasure && (!wornUp.length || forMe(newTreasure))) return fromItem(newTreasure);
+  if (wornUp.length) return fromNote(wornUp[0]);
   const raised = notes.find((n) => n.ilvl) ?? notes.find((n) => n.embers === undefined);
   if (raised) return fromNote(raised);
   // The upgrades come from every piece the run found (Wear it puts them all on), but the one shown is the chest's.
@@ -452,6 +515,8 @@ export interface WinFlowInput {
   still?: boolean;
   /** The chest's look (default wooden, every win's chest until the loot design's chest steps land). */
   look?: ChestLook;
+  /** Batch 16 step 5zzzzl: an effect's card was tapped (main.ts moves the won Key's step there and saves). */
+  onSteer?: (id: RingFxId) => void;
   /** The chest burst open (main.ts plays the loot sounds the end screen's deal-in used to). */
   onOpen?: (p: ChestPick) => void;
 }
@@ -459,7 +524,9 @@ export interface WinFlowInput {
 type Phase = 'splash' | 'chest' | 'open';
 
 let shakeOff = false;
-const reduced = (): boolean => shakeOff || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+/** Screen shake Off in Settings plays both end layers (this one and client/lossflow.ts) as still as reduced motion. */
+export const setShakeOff = (off: boolean): void => { shakeOff = off; };
+export const reduced = (): boolean => shakeOff || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 class WinFlow {
   private root: HTMLElement;
@@ -498,7 +565,7 @@ class WinFlow {
         <div class="wf-loot" hidden>
           <p class="wf-hint wf-taphint">Tap the chest to open it</p>
           <div class="wf-item" aria-live="polite">
-            <p class="wf-kind"></p><p class="wf-name"></p><p class="wf-line"></p><p class="wf-up"></p><p class="wf-fx"></p><p class="wf-hp"></p><p class="wf-also"></p>
+            <p class="wf-kind"></p><p class="wf-name"></p><p class="wf-line"></p><p class="wf-up"></p><p class="wf-hp"></p><p class="wf-also"></p><div class="wf-steer" role="group" aria-labelledby="wfSteer" hidden></div>
             <button type="button" class="wf-wear" data-sfx="equip" hidden></button>
             <p class="wf-moreitems"></p>
           </div>
@@ -534,6 +601,8 @@ class WinFlow {
       if (t.closest('.wf-back')) return this.press('#menuBtn');
       if (t.closest('.wf-more')) return this.close(true);
       if (t.closest('.wf-wear')) return this.wear();
+      const fx = t.closest<HTMLElement>('[data-fx]')?.dataset.fx as RingFxId | undefined;
+      if (fx) return this.steer(fx);
       if (this.phase === 'splash') return this.toChest();
       if (this.phase === 'chest' || this.phase === 'open') return this.open();
     });
@@ -549,18 +618,11 @@ class WinFlow {
 
   show(input: WinFlowInput): void {
     this.input = input;
-    shakeOff = !!input.still;
+    setShakeOff(!!input.still);
     this.pick = chestPick(input.rewards, input.hero);
     this.bossArt = input.boss ? cooled(input.boss) : null;
-    const end = document.getElementById('end');
-    end?.classList.add('flowing');
-    document.body.classList.add('wf-on');
-    // Whatever leaves the end screen (Delve again, Back to town, Android's back) takes this layer with it.
-    this.watch?.disconnect();
-    if (end) {
-      this.watch = new MutationObserver(() => { if (end.hidden) this.close(); });
-      this.watch.observe(end, { attributes: true, attributeFilter: ['hidden'] });
-    }
+    this.lifted = false;
+    this.cover(document.getElementById('end'));
     const w = input.world;
     const boss = ENCOUNTERS[w.dungeonDef.boss]?.name.split(',')[0] ?? 'The boss';
     this.q('.wf-voice').textContent = `${boss} is broken.`;
@@ -588,6 +650,7 @@ class WinFlow {
    * end screen closing, or drawn again for another result (Hud.showEnd), just takes the layer away.
    */
   close(expand = false): void {
+    this.lifted = expand && !this.root.hidden;
     if (this.root.hidden) return;
     this.root.hidden = true;
     cancelAnimationFrame(this.raf);
@@ -601,6 +664,46 @@ class WinFlow {
     if (expand && end && !end.hidden && !end.classList.contains('more')) (document.getElementById('endMore') as HTMLButtonElement | null)?.click();
   }
 
+  /** More about this delve lifted this layer: Show less puts it back (reopen). */
+  private lifted = false;
+
+  /**
+   * Batch 16 step 5zzzzf (5zzzzb casual: "Show less" landed on another Victory screen than the one they left): back to the
+   * opened chest as it stood, with nothing played again. False when More didn't open the end screen from here.
+   */
+  reopen(): boolean {
+    const end = document.getElementById('end');
+    if (!this.lifted || !end || end.hidden || !this.pick) return false;
+    this.lifted = false;
+    this.cover(end);
+    this.waysOn();
+    // Put on from the full list meanwhile: nothing is left to wear.
+    if (!this.q('.wf-wear').hidden && !document.querySelector('#rewards .eqUp:not(:disabled)')) this.worn();
+    this.openAt = performance.now() - this.tease - SETTLE_MS;
+    this.root.hidden = false;
+    this.fit();
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+    this.q('.wf-more').focus({ preventScroll: true });
+    return true;
+  }
+
+  /** Lays this layer over the end screen; whatever leaves that (Delve again, Back to town, Android's back) takes it along. */
+  private cover(end: HTMLElement | null): void {
+    end?.classList.add('flowing');
+    document.body.classList.add('wf-on');
+    this.watch?.disconnect();
+    if (!end) return;
+    this.watch = new MutationObserver(() => { if (end.hidden) this.close(); });
+    this.watch.observe(end, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  /** The words on the ways on, as the end screen's own buttons have them. */
+  private waysOn(): void {
+    this.q('.wf-go').textContent = document.getElementById('againBtn')?.textContent?.trim() || 'Delve again';
+    // The Deeper Door's card waits on the end screen; its button there is the way in.
+    this.q('.wf-more').textContent = document.getElementById('endDeeper')?.hidden === false ? 'Go deeper, or see more' : 'More about this delve';
+  }
+
   private q<T extends HTMLElement = HTMLElement>(sel: string): T { return this.root.querySelector<T>(sel)!; }
 
   private press(sel: string): void {
@@ -609,9 +712,37 @@ class WinFlow {
     b?.click();
   }
 
+  /** Batch 16 step 5zzzzl: a tap on an effect's card sends this win there; the win is on the marked one until then. */
+  private steer(id: RingFxId): void {
+    if (id === this.pick?.steer?.picked) return;
+    this.input?.onSteer?.(id);
+    this.steerCards();
+    this.q(`[data-fx="${id}"]`).focus({ preventScroll: true });
+  }
+
+  /** The effects' cards: what each does now and next, and how many of its wins are in, this one lit. */
+  private steerCards(): void {
+    const box = this.q('.wf-steer'), st = this.pick?.steer;
+    box.hidden = !st;
+    if (!st) { box.innerHTML = ''; return; }
+    const card = (c: KeyFxCard) => {
+      const on = c.id === st.picked, { what, num } = fxShort(c.id, c.now, keyFxValue(c));
+      const pips = Array.from({ length: KEYS.fxWins }, (_, k) => `<i class="${k < c.had ? 'in' : k === c.had ? 'now' : ''}"></i>`).join('');
+      const goal = cardDone(c) ? `Rank ${c.rank} now` : `${c.had + 1} of ${KEYS.fxWins} wins`;
+      return `<button type="button" data-fx="${c.id}" data-sfx="select" aria-pressed="${on}"><b>${on ? '<span aria-hidden="true">✓ </span>' : ''}${RING_FX[c.id].name}</b>`
+        + `<span class="sw">${what}: <span class="sn">${num}</span></span><span class="sp" role="img" aria-label="${goal}">${pips}</span>`
+        + `<span class="sg" aria-hidden="true">${goal}</span></button>`;
+    };
+    box.innerHTML = `<p id="wfSteer">${st.cards.length > 1 ? 'Pick an effect to work on' : 'The last effect to work on'}</p><div class="sr">${st.cards.map(card).join('')}</div>`;
+  }
+
   private wear(): void {
     const eq = document.querySelector<HTMLButtonElement>('#rewards .eqUp');
     eq?.click();
+    this.worn();
+  }
+
+  private worn(): void {
     const b = this.q<HTMLButtonElement>('.wf-wear');
     b.disabled = true;
     b.textContent = 'Wearing it now';
@@ -624,6 +755,19 @@ class WinFlow {
    * the ways on already laid out (hidden), so the chest doesn't jump when it opens.
    */
   private fit(): void {
+    this.root.classList.remove('tight', 'tighter');
+    this.size(1);
+    // Batch 16 step 5zzzzl: a won Key's cards can fill a small phone: then small lines go, and the art shrinks further.
+    const over = () => this.root.scrollHeight > this.root.clientHeight + 1;
+    if (!this.pick?.steer || !over()) return;
+    this.root.classList.add('tight');
+    this.size(1);
+    if (!over()) return;
+    this.root.classList.add('tighter');
+    this.size(0.6);
+  }
+
+  private size(least: number): void {
     const W = innerWidth, H = innerHeight;
     const landscape = W > H && H <= 500;
     const share = H <= W ? 0.62 : H < 700 ? 0.37 : 0.5;
@@ -638,7 +782,7 @@ class WinFlow {
       const room = this.root.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - stage - need - 2;
       k = Math.min(k, room / ART_H);
     }
-    k = Math.max(1, k);
+    k = Math.max(least, k);
     this.cv.style.width = `${Math.floor(ART_W * k)}px`;
     this.cv.style.height = `${Math.floor(ART_H * k)}px`;
     this.root.style.setProperty('--px', `${k}px`);
@@ -672,15 +816,20 @@ class WinFlow {
     this.q('.wf-line').textContent = p.line ?? '';
     this.q('.wf-line').hidden = !p.line;
     this.q('.wf-up').textContent = p.up ?? '';
-    this.q('.wf-fx').textContent = p.effect ?? '';
+    this.steerCards();
     this.q('.wf-hp').textContent = p.hp ?? '';
     this.q('.wf-also').textContent = p.also ?? '';
     // A short phone drops the piece's flavour line to make room for these (winflow.css).
-    this.root.classList.toggle('full', !!(p.hp || p.also || p.effect));
+    this.root.classList.toggle('full', !!(p.hp || p.also || p.steer || p.chestHeld));
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.
-    this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect) && !!p.wear);
-    // Batch 16 step 5zzp: a Key's effect is the news; the run's numbers wait under More on any short or landscape phone.
-    this.root.classList.toggle('found-fx', !!p.effect);
+    this.root.classList.toggle('packed', !!(p.hp || p.also || p.steer || p.chestHeld) && !!p.wear);
+    // A roll that names what it lowers and what it raises needs the numbers' or the flavour line's room on a short or landscape phone.
+    this.root.classList.toggle('long-roll', !!p.longRoll);
+    // Batch 16 step 5zzzzj: one piece's fall in health under another, with a third named too, is two lines more.
+    this.root.classList.toggle('hp-other', !!(p.hp && p.also));
+    // Batch 16 step 5zzp: a Key's effects are the news; the run's numbers wait under More on any short or landscape phone.
+    this.root.classList.toggle('found-fx', !!p.steer);
+    this.root.classList.toggle('new-treasure', !!p.newTreasure);
     const wear = this.q<HTMLButtonElement>('.wf-wear');
     wear.hidden = !p.wear;
     wear.disabled = false;
@@ -697,10 +846,7 @@ class WinFlow {
     if (r?.heroXp) bits.push(`+${r.heroXp.toLocaleString()} XP`);
     if (r?.levelsGained && this.input.hero) bits.push(`Hero level ${this.input.hero.level}!`);
     this.q('.wf-embers').textContent = bits.join('   ');
-    const again = document.getElementById('againBtn');
-    this.q('.wf-go').textContent = again?.textContent?.trim() || 'Delve again';
-    // The Deeper Door's card waits on the end screen; its button there is the way in.
-    this.q('.wf-more').textContent = document.getElementById('endDeeper')?.hidden === false ? 'Go deeper, or see more' : 'More about this delve';
+    this.waysOn();
     // The rising piece's icon, on its own little canvas (drawn squeezed while it turns).
     const ic = ICONS[p.icon] ?? ICONS.ring;
     const art = document.createElement('canvas');
@@ -955,6 +1101,11 @@ export function showWinFlow(input: WinFlowInput): void {
 /** Takes the win screen away (a new run, or the end screen left by any way). */
 export function hideWinFlow(): void {
   flow?.close();
+}
+
+/** Show less on the end screen: back to the chest More was tapped on (false: it wasn't opened from there). */
+export function reopenWinFlow(): boolean {
+  return flow?.reopen() ?? false;
 }
 
 export function winFlowShowing(): boolean {

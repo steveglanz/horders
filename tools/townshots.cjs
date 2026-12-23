@@ -48,7 +48,7 @@ const SAVES = {
         return {
           plates: [...document.querySelectorAll('#townPlates [data-b]')].map((p) => p.dataset.b),
           badges: Object.fromEntries([...document.querySelectorAll('#townPlates [data-b]')].map((p) => [p.dataset.b, p.querySelector('.tb')?.textContent ?? ''])),
-          scale: cv.getBoundingClientRect().width / 128, scaleH: cv.getBoundingClientRect().height / 160,
+          dpr: devicePixelRatio, scale: cv.getBoundingClientRect().width / 192, scaleH: cv.getBoundingClientRect().height / 240,
           pill: vis(document.getElementById('placePill')) ? document.getElementById('placePill').textContent : null,
           say: vis(document.getElementById('townSay')) ? document.getElementById('townSay').textContent : null,
           start: vis(document.getElementById('startBtn')), tabbar: vis(document.getElementById('tabbar')),
@@ -57,7 +57,7 @@ const SAVES = {
       });
       console.log(tag, name, JSON.stringify(st));
       check(tag, `${name}: plates ${st.plates.join()}`, st.plates.join() === sv.want.join());
-      check(tag, `${name}: whole-number scale x${st.scale}`, Number.isInteger(st.scale) && st.scale === st.scaleH && st.scale >= 2);
+      check(tag, `${name}: whole-number scale x${st.scale}`, Number.isInteger(+(st.scale * st.dpr).toFixed(3)) && Math.abs(st.scale - st.scaleH) < 0.01 && st.scale >= 1.5);
       check(tag, `${name}: place pill, Delve, no tab bar`, !!st.pill && st.start && !st.tabbar);
       // Steve 14 Dec: nothing said the middle of the town could be tapped. The Hearth has its own plate (not on the home
       // hub, where it does nothing) and touches no other plate.
@@ -139,7 +139,7 @@ const SAVES = {
         const cv = r('townCanvas');
         return {
           tab: document.querySelector('.hub').dataset.tab, plates: [...document.querySelectorAll('#townPlates [data-b]')].map((p) => p.dataset.b),
-          scale: cv.width / 128, scaleH: cv.height / 160, sceneRight: cv.right,
+          dpr: devicePixelRatio, scale: cv.width / 192, scaleH: cv.height / 240, sceneRight: cv.right,
           tiers: vis(document.getElementById('tiers')) ? r('tiers').left : null, hero: vis(document.getElementById('heroCard')),
           start: vis(document.getElementById('startBtn')) && r('startBtn').bottom <= innerHeight, bags: vis(document.getElementById('bagBtn')),
           wide: document.documentElement.scrollWidth > window.innerWidth + 1, tall: document.documentElement.scrollHeight > window.innerHeight + 1,
@@ -148,7 +148,7 @@ const SAVES = {
       const st = await look();
       console.log(tag, name, JSON.stringify(st));
       check(tag, `${name}: plates ${st.plates.join()}`, st.plates.join() === sv.want.join());
-      check(tag, `${name}: whole-number scale x${st.scale}`, Number.isInteger(st.scale) && st.scale === st.scaleH && st.scale >= 3);
+      check(tag, `${name}: whole-number scale x${st.scale}`, Number.isInteger(+(st.scale * st.dpr).toFixed(3)) && Math.abs(st.scale - st.scaleH) < 0.01 && st.scale >= 2);
       check(tag, `${name}: Delve pane beside the town, Delve on screen, no Bags pill`, st.tab === 'delve' && st.start && !st.bags && (name === 'home' || st.tiers > st.sceneRight));
       check(tag, `${name}: one screen, no page scroll`, !st.wide && !st.tall);
       await page.screenshot({ path: `${out}/town-${name}-${tag}.png` });

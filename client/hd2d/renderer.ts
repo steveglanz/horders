@@ -17,6 +17,7 @@
  */
 import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
+import { ALT_MOVE, MOVE_OF, MOVE_S } from './moves';
 import { seeAt, seeThrough } from './seethrough';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from '../heroedge';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -205,9 +206,11 @@ let pixNow: Record<string, Record<string, { m: HTMLCanvasElement }>> | null = nu
 /**
  * The win screen (client/winflow.ts, hand-crafted UI step 1, 20 Dec 2026): a foe's standing frame from the 3D look's own
  * pixel sets, by its 2D texture key (GameScene.bossTex), or a hero's by class (`hero:emberwright`). Null when the
- * view never drew that set (the 2D look, or a key with no pixel set): the screen then draws without it.
+ * view never drew that set (the 2D look, or a key with no pixel set): the screen then draws without it. `down:<class>`
+ * is the hero's fallen frame, for the loss screen (client/lossflow.ts); null for a set with none.
  */
 export function standingFrame(key: string): HTMLCanvasElement | null {
+  if (key.startsWith('down:')) return (artFrames(true) as Record<string, Record<string, { m: HTMLCanvasElement } | undefined>>)[ART[key.slice(5)] ?? 'ew']?.down?.m ?? null;
   if (key.startsWith('hero:')) {
     const f = (artFrames(true) as Record<string, Record<string, { m: HTMLCanvasElement } | undefined>>)[ART[key.slice(5)] ?? 'ew'];
     return (f?.idle0 ?? f?.idle ?? f?.[0])?.m ?? null;
@@ -957,7 +960,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     tiles.geometry.dispose(); tiles.dispose();
     // Batch 6 fix 7m: the Crucible's and the Smeltery's boss rooms have floors of their own (look.bossFloor).
     const bf = look!.bossFloor;
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : id === 'smeltery' ? 0.3 : 0.02 }), pixelTex(bf ? bf.canvas() : pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift)), bf ? bf.texels * TEXEL : FLOOR_REPEAT));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : id === 'smeltery' ? 0.3 : 0.02 }), pixelTex(bf ? bf.canvas() : pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift, look!.pattern)), bf ? bf.texels * TEXEL : FLOOR_REPEAT));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
     if (id === 'foundry') {
       // Batch 6 fix 7h: standing water over the flags (the dry floor read as the Coldmarrow or the Glarewell), its
@@ -1480,7 +1483,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   }
   // Batch 6 fix 7b: a group/raid room (PLACE_PIT) keeps only the outer ring, in its own metal; its landmark lies in the
   // ring four times (north, south, east, west), so the place shows in a phone's fight view (one instanced draw).
-  let lmTick: ((t: number, hx?: number, hz?: number) => void) | null = null;
+  let lmTick: ((t: number, hx?: number, hz?: number, near?: readonly { x: number; z: number }[]) => void) | null = null;
   if (pp) {
     if (pp.ring) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
     const LM_R = 4.1, LM_SIZE = 3.0;
@@ -1553,7 +1556,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   // that every room has, ticked by frame(): faint shafts of light swaying down from above, low mist drifting over the
   // floor, and per room chains swaying on the walls (forges) or drips falling and ringing on the floor (wet rooms).
   // Each is given your hero's spot in room units too: the Flue's chimney folds away while you are behind it.
-  const life: ((t: number, hx?: number, hz?: number) => void)[] = [];
+  const life: ((t: number, hx?: number, hz?: number, near?: readonly { x: number; z: number }[]) => void)[] = [];
   if (lmTick) life.push(lmTick);
   // What sound can follow (Hd2dView.sounds): a drip landing, a chain at the end of its sway. Room units.
   const heard: { kind: 'drip' | 'chain'; x: number; z: number }[] = [];
@@ -1995,15 +1998,27 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const heroGeos = new Map<HeroGrid, THREE.BufferGeometry>(heroGrids.map((g) => [g, standGeo(g.pad / g.H)]));
   const gridOf = (cls: string): HeroGrid => setGrid.get(ART[cls] ?? 'ew') ?? HERO;
   /** How many numbered frames each pose of a hero's set has (0 = none; walk falls back to 6 or 4). */
-  const heroPoseN = new Map<object, { walk: number; idle: number; wind: number; strike: number; hit: number; cast: number }>();
+  const heroPoseN = new Map<object, { walk: number; idle: number; wind: number; strike: number; hit: number; cast: number; roll: number; low: number }>();
   const heroPoses = (h: { mats: Record<string, unknown> }) => {
     let p = heroPoseN.get(h.mats);
     if (!p) {
       const M = h.mats, cnt = (pre: string) => { let k = 0; while (M[pre + k]) k++; return k; };
-      p = { walk: cnt('walk') || 4, idle: cnt('idle'), wind: cnt('wind'), strike: cnt('strike'), hit: cnt('hit'), cast: cnt('cast') };
+      p = { walk: cnt('walk') || 4, idle: cnt('idle'), wind: cnt('wind'), strike: cnt('strike'), hit: cnt('hit'), cast: cnt('cast'), roll: cnt('roll'), low: cnt('low') };
       heroPoseN.set(h.mats, p);
     }
     return p;
+  };
+  /** How many numbered frames `pre` has in a hero's set. */
+  const moveFrames = (M: Record<string, unknown>, pre: string) => { let k = 0; while (M[pre + k]) k++; return k; };
+  /** Which side (1 right, -1 left) the nearest foe stands on: an ability's move faces it, as p.facing may still be the way you last ran. */
+  const towardFoe = (p: { x: number; y: number; facing?: number }) => {
+    let best = 260 ** 2, dir = Math.cos(p.facing ?? 0) < 0 ? -1 : 1;
+    for (const e of A.world().enemies) {
+      if (!e.alive) continue;
+      const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+      if (d < best && Math.abs(e.x - p.x) > 1) { best = d; dir = e.x < p.x ? -1 : 1; }
+    }
+    return dir;
   };
   /** A hero's hit frames play over this long after a hit lands. */
   const HERO_HIT = 0.24;
@@ -2015,7 +2030,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     const im = new THREE.InstancedMesh(geo, mat, MAX_HEROES); im.frustumCulled = false; im.renderOrder = 2; im.count = 0; scene.add(im); return im;
   };
   const heroRings = heroFlat(new THREE.RingGeometry(kilnLook ? KILN_RING.heroIn : 0.4, kilnLook ? KILN_RING.heroOut : 0.5, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-  const YOUR_RING = new THREE.Color('#5dff8a').multiplyScalar(1.3), YOUR_DISC = new THREE.Color('#5dff8a');
+  const YOUR_RING = new THREE.Color('#5dff8a').multiplyScalar(kilnLook ? 1.3 : 0.8), YOUR_DISC = new THREE.Color('#5dff8a');
   const heroDiscs = heroFlat(new THREE.CircleGeometry(0.4, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.18, depthWrite: false }));
   // The colours are there before the first draw, so each shader compiles once.
   for (let k = 0; k < MAX_HEROES; k++) { heroRings.setColorAt(k, YOUR_RING); heroDiscs.setColorAt(k, YOUR_DISC); }
@@ -2042,13 +2057,14 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const youMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(youCanvas), depthTest: false, depthWrite: false, transparent: true }));
   youMark.scale.set(YOU_MARK.size, YOU_MARK.size, 1); youMark.renderOrder = 10; youMark.frustumCulled = false; youMark.visible = false; scene.add(youMark);
   // Planted glow (PLANT, plant to shoot, 13 Dec 2026): your ranged hero (SIM.plantClasses) has stood still long enough
-  // that its basic attack is at full power. A soft glow in the class colour with a white-hot core and a bright rim, which
+  // that its basic attack is at full power. A ring of light in the class colour round the feet ring, clear in the middle
+  // (batch 17 step 11o: its white-hot core and wide pale halo washed out the very hero it marked), which
   // pops in (shrinks onto the hero, flaring) the moment the hero plants and then breathes. Additive and with no hatch or
   // dashes, so it never reads as a gold soak circle. One mesh, drawn only while planted in a fight.
   const plantCanvas = (() => {
     const c = mk(128, 128), k = c.getContext('2d')!;
     const g = k.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.3, 'rgba(255,255,255,0.6)'); g.addColorStop(0.44, 'rgba(255,255,255,0.4)');
+g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.9)'); g.addColorStop(0.56, 'rgba(255,255,255,0.7)'); g.addColorStop(0.68, 'rgba(255,255,255,0.18)'); g.addColorStop(0.85, 'rgba(255,255,255,0)');
     g.addColorStop(0.5, 'rgba(255,255,255,1)'); g.addColorStop(0.58, 'rgba(255,255,255,0.9)'); g.addColorStop(0.7, 'rgba(255,255,255,0.3)'); g.addColorStop(1, 'rgba(255,255,255,0)');
     k.fillStyle = g; k.fillRect(0, 0, 128, 128); return c;
   })();
@@ -2059,7 +2075,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const hfM = new THREE.Matrix4();
   type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; 
     /** Attack pose: when the last attack began (run time), and what the hero's attack timers read last frame. */
-    atkAt: number; castAt: number; lastVolley: number; lastSwings: number; lastCds: number[];
+    atkAt: number; castAt: number; /** The ability's own move now playing ('' = none) and when it began. */ move: string; moveAt: number; /** Which way that move faces, held to its end (0 = the way the hero travels). */ moveDir: number; lastVolley: number; lastSwings: number; lastCds: number[];
     /** Walk cycle: world units walked (picks the stride frame) and where the hero stood last frame. Which way the last swing swept. */
     walked: number; wx: number; wy: number; sweepDir: number;
     /** The art set's grid (texel size, canvas, feet pad), and whether its walk frames carry their own bob (48 px sets). */
@@ -2081,7 +2097,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     // Its shadow and green outline are drawn by the party's hero batch (heroBatch), so the sprite casts none itself.
     const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = false;
     mesh.scale.set(grid.W * grid.px, grid.H * grid.px, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
-    const h: HeroS = { cls, mesh, mats, frame: '', atkAt: -9, castAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
+    const h: HeroS = { cls, mesh, mats, frame: '', atkAt: -9, castAt: -9, move: '', moveAt: -9, moveDir: 0, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
     if (i === 0) h.twin = new THREE.Object3D();
     heroes[i] = h; return h;
   };
@@ -2594,21 +2610,21 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   // completely (23 Nov). Your hero's green one (heroRims) is the same with GOOD.
   /** `back`: a dark line just outside the coloured one, so it holds on pale floors too. */
   const instRimMat = (a: Atlas, tint = BAD, xray = true, back = false) => new THREE.ShaderMaterial({
-    uniforms: { map: { value: a.tex }, opacity: { value: 0.9 }, tint: { value: tint.clone() }, /** How far across (frame uv from the middle) and up the line runs before it stops: past the frame unless set. */ reach: { value: 9 }, top: { value: 9 } },
+    uniforms: { map: { value: a.tex }, opacity: { value: 0.9 }, tint: { value: tint.clone() }, /** The line's colour: 0 dark ink, 1 `tint`. */ lit: { value: 1 }, /** How far across (frame uv from the middle) and up the line runs before it stops: past the frame unless set. */ reach: { value: 9 }, top: { value: 9 } },
     vertexShader: `attribute vec4 iRect; attribute vec4 iK; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
       void main() { vUv = uv; vRect = iRect; vK = iK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; uniform float opacity; uniform float reach; uniform float top; uniform vec3 tint; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
+    fragmentShader: `uniform sampler2D map; uniform float opacity; uniform float reach; uniform float top; uniform vec3 tint; uniform float lit; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
       float A(vec2 u) { if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return 0.0; return texture2D(map, vRect.xy + u * vRect.zw).a; }
       void main() {
         vec2 u = (vUv - vec2(0.5, 0.0)) * vK.xy + vec2(0.5, 0.0);
         vec2 dx = vec2(vK.z * 1.5, 0.0), dy = vec2(0.0, vK.w * 1.5);
         float n = max(max(max(A(u + dx), A(u - dx)), max(A(u + dy), A(u - dy))), max(max(A(u + dx + dy), A(u - dx - dy)), max(A(u + dx - dy), A(u - dx + dy))));
         float e = step(0.5, n) * (1.0 - step(0.5, A(u))) * (1.0 - smoothstep(reach, reach * 1.35, abs(u.x - 0.5))) * step(u.y, top);
-        vec3 col = tint;
+        vec3 col = mix(vec3(0.006, 0.004, 0.004), tint, lit);
         ${back ? `if (n < 0.5) {
           vec2 ex = dx * 1.8, ey = dy * 1.8;
           float o = max(max(max(A(u + ex), A(u - ex)), max(A(u + ey), A(u - ey))), max(max(A(u + (ex + ey) * 0.75), A(u - (ex + ey) * 0.75)), max(A(u + (ex - ey) * 0.75), A(u - (ex - ey) * 0.75))));
-          e = 0.7 * step(0.5, o) * (1.0 - smoothstep(reach, reach * 1.35, abs(u.x - 0.5))) * step(u.y, top); col = vec3(0.07, 0.05, 0.04);
+          e = 0.7 * step(0.5, o) * (1.0 - smoothstep(reach, reach * 1.35, abs(u.x - 0.5))) * step(u.y, top); col = mix(vec3(0.006, 0.004, 0.004), vec3(0.07, 0.05, 0.04), lit);
         }` : ''}
         if (e * opacity < 0.01) discard;
         gl_FragColor = vec4(col, e * opacity);
@@ -2703,7 +2719,10 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   heroCasts.frustumCulled = false; heroCasts.count = 0; scene.add(heroCasts);
   // Batch 16 step 5zzf: only your own hero is outlined, and only while other bodies cover its space (heroedge.ts): drawn on
   // top already (SELF_LIFT), it still melted into a boss of its own colours. No depth test, over the foes and smears.
+  // Batch 17 step 11o: the rest of the time the same line is dark ink, so a gold robe parts from the Strongroom's gold and
+  // from any floor's light, whatever the figure looks like. One draw, at most, either way.
   const heroRims = new THREE.InstancedMesh(hrGeo, instRimMat(heroAtlas, GOOD, true, true), MAX_HEROES);
+  (heroRims.material as THREE.ShaderMaterial).uniforms.opacity.value = 0.95;
   heroRims.renderOrder = 8; heroRims.frustumCulled = false; heroRims.count = 0; scene.add(heroRims);
   let nHeroCast = 0, nHeroRim = 0;
   const hbM = new THREE.Matrix4(), padM = new THREE.Matrix4(), rimPose = new THREE.Object3D();
@@ -3500,6 +3519,12 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         h.atkAt = w.time; if (i === 0) attacks++;
         // An ability (a cooldown starting, not the basic attack) plays the set's cast frames when it has them (Lumen).
         if (cast && !shot && !swung) h.castAt = w.time;
+        // The button's own move, where the set has one.
+        const slot = cast ? cds.findIndex((c, k) => c > (h.lastCds[k] ?? 0) + 0.05) : -1;
+        if (slot >= 0) {
+          const alt = p.alts?.find((a) => ALT_MOVE[a]?.[0] === slot), mv = alt ? ALT_MOVE[alt][1] : MOVE_OF[slot] ?? '';
+          if (mv && h.mats[mv + '0']) { h.move = mv; h.moveAt = w.time; h.moveDir = mv === 'e' ? 0 : towardFoe(p); }
+        }
         // The blow's smear (30 Nov): melee classes sweep a bright crescent through the arc they hit, alternating sides
         // swing to swing; the cannon blows a flash out of the muzzle.
         if (!dead && (swung || shot)) {
@@ -3547,9 +3572,12 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       // (the blow on), hit0.., cast0..; heroPoses() counts them. Sets without a pose's numbered frames keep its one frame.
       const M = h.mats, N = heroPoses(h), nWalk = N.walk;
       const strideN = Math.floor(h.walked / (A_.stride * 4 / nWalk)) % nWalk;
-      const rollT = p.rollT ?? 0;
+      const rollT = p.rollT ?? 0, rolling = !dead && rollT > 0 && !!M.roll0;
       // Casters' cast frames (the Lumen's light burst, the Emberwright's fire breath), over HERO_ANIM.cast.
       const castSince = w.time - h.castAt, castNow = !dead && !!M.cast0 && castSince >= 0 && castSince < A_.cast;
+      const moveSince = w.time - h.moveAt, moveT = MOVE_S[h.move] ?? 0;
+      const moveNow = !dead && !!h.move && moveSince >= 0 && moveSince < moveT;
+      const nMove = moveNow ? moveFrames(M, h.move) : 0;
       // The strike: strike0 (the blow) holds for HERO_ANIM.strike, the rest play out over the settle.
       const strikePose = N.strike
         ? `strike${since < A_.strike ? 0 : Math.min(N.strike - 1, 1 + Math.floor((since - A_.strike) / A_.settle * (N.strike - 1)))}`
@@ -3560,12 +3588,14 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const hitSince = w.time - (h.hitAt ?? -9);
       // The idle loop keeps a one-second cycle whatever its length (4 frames at HERO_ANIM.idleFps).
       const pose = dead ? (M.down ? 'down' : 'idle')
-        : rollT > 0 && M.roll0 ? `roll${Math.min(3, Math.floor((1 - rollT / SIM.rollTime) * 4))}`
+        : rolling ? `roll${Math.min(N.roll - 1, Math.floor((1 - rollT / SIM.rollTime) * N.roll))}`
+        : moveNow ? `${h.move}${Math.min(nMove - 1, Math.floor(moveSince / moveT * nMove))}`
         : castNow ? `cast${Math.min(N.cast - 1, Math.floor(castSince / A_.cast * N.cast))}`
         : swing ? strikePose
         : winding ? (N.wind ? `wind${Math.min(N.wind - 1, Math.floor(windK * N.wind))}` : 'wind')
         : M.guard && (p.holdSlot ?? -1) === 1 ? 'guard'
         : p.hurtFlash > 0 || (N.hit > 1 && hitSince >= 0 && hitSince < HERO_HIT) ? (N.hit ? `hit${Math.min(N.hit - 1, Math.max(0, Math.floor(hitSince / HERO_HIT * N.hit)))}` : 'hit')
+        : moving && N.low ? `low${Math.floor(h.walked / (A_.stride * 4 / N.low)) % N.low}` // the Slagbinder's gun comes down on the move
         : moving ? `walk${strideN}`
         : N.idle ? `idle${Math.floor(t * A_.idleFps * N.idle / 4 + i) % N.idle}` : 'idle';
       const fr = M[pose] ? pose : 'idle';
@@ -3574,10 +3604,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       const bob = moving && !swing && !h.selfBob ? (strideN % 2 ? A_.bob : 0) : 0;
       const face = p.x - p.px < -0.05 ? -1 : p.x - p.px > 0.05 ? 1 : Math.sign(h.mesh.scale.x) || 1;
       // Strike: a fast ease-out to full reach in `strike` s, then a slow ease back over `settle` s. Wind-up: a pull back.
-      const k = swing && !castNow ? (since < A_.strike ? 1 - (1 - since / A_.strike) ** 2 : 1 - ((since - A_.strike) / A_.settle) ** 2 * (3 - 2 * ((since - A_.strike) / A_.settle))) : 0;
+      const k = swing && !castNow && !moveNow && !rolling ? (since < A_.strike ? 1 - (1 - since / A_.strike) ** 2 : 1 - ((since - A_.strike) / A_.settle) ** 2 * (3 - 2 * ((since - A_.strike) / A_.settle))) : 0;
       const wk = winding ? 1 - p.volleyT / period : 0;
       const fx = Math.cos(p.facing ?? 0), fz = Math.sin(p.facing ?? 0);
-      const faceNow = (swing || winding) && Math.abs(fx) > 0.2 ? Math.sign(fx) : face;
+      // (a dodge roll tumbles the way it travels, whatever the last blow was aimed at)
+      const faceNow = moveNow && !rolling ? h.moveDir || face : !rolling && (swing || winding) && Math.abs(fx) > 0.2 ? Math.sign(fx) : face;
       // The punch and the idle breath kept small, so a hero never reads as stretched (Steve, 25 Nov).
       const G = h.grid, breath = M.idle0 ? 0 : 0.015 * Math.sin(t * 2.4 + i);
       h.mesh.scale.set(faceNow * G.W * G.px * (1 + 0.04 * k), G.H * G.px * (1 + (moving ? 0 : breath) - 0.03 * k) * (dead && !M.down ? 0.35 : 1), 1);
@@ -3883,9 +3914,9 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         foeHeads[i].h = ey + R * 1.1;
       } else if (f.eye) { f.eye.g.visible = false; f.eye.beam.visible = false; }
       if (e.kind === 'kilnBellows') {
-        // A great bellows in 3D stands in for the sprite; its red ring and outline still say "hit this".
+        // A great bellows in 3D stands in for the sprite; the gold chevron over it says "hit this" (client/kilnhint.ts).
         if (!f.bellows) { f.bellows = makeKmBellows(); f.bellows.g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = !saver; }); scene.add(f.bellows.g); }
-        const B = f.bellows, sc = e.def.radius * S * 4.4 * rise; // big enough to see past a hero standing at it (QA phone shots, 25 Nov)
+        const B = f.bellows, sc = e.def.radius * S * 3.9 * rise; // big enough to see past a hero standing at it (QA phone shots, 25 Nov)
         B.g.visible = true; B.g.position.set(x, FLOOR, z); B.g.scale.setScalar(sc);
         B.g.rotation.y = Math.atan2(-x, -z); // its nozzle at the arena centre, where she waits in the kiln's light
         B.set(Math.max(0, e.hp / e.maxHp), t + i, e.flash);
@@ -3949,8 +3980,8 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       } else outline(f.rim, f.mesh, RIM_GROW * FOE_EDGE, ((f.mesh.material as THREE.MeshStandardMaterial).map?.userData as { pix?: boolean } | undefined)?.pix ? 0.7 : FOE_EDGE);
     }
     const edgeK = heroEdge.step(heroCover, dt);
-    if (edgeK > 0 && meBox) pushHeroRim(heroes[0]);
-    heroRims.count = nHeroRim; (heroRims.material as THREE.ShaderMaterial).uniforms.opacity.value = 0.95 * edgeK;
+    if (meBox) pushHeroRim(heroes[0]);
+    heroRims.count = nHeroRim; (heroRims.material as THREE.ShaderMaterial).uniforms.lit.value = edgeK;
     heroRims.instanceMatrix.needsUpdate = hrRect.needsUpdate = hrK.needsUpdate = true;
     foeBlobs.count = foeRings.count = feetN; foeBlobs.instanceMatrix.needsUpdate = foeRings.instanceMatrix.needsUpdate = true;
     for (let i = fi; i < foes.length; i++) { foes[i].mesh.visible = false; foes[i].rim.visible = false; if (foes[i].shield) foes[i].shield!.visible = false; if (foes[i].anchor) foes[i].anchor!.visible = false; if (foes[i].eye) { foes[i].eye!.g.visible = false; foes[i].eye!.beam.visible = false; } if (foes[i].horn) foes[i].horn!.g.visible = false; if (foes[i].conch) { foes[i].conch!.g.visible = false; foes[i].conch!.ripple.visible = false; } hideExtra(foes[i]); }
@@ -4132,7 +4163,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         ? (me.standT ?? 0) - SIM.plantSettle : -1;
       plantGlow.visible = age >= 0;
       if (age >= 0) {
-        if (plantCls !== cls) { plantCls = cls; plantMat.color.set(RING[cls] ?? '#ffffff').lerp(new THREE.Color('#ffffff'), 0.2).multiplyScalar(2.4); }
+        if (plantCls !== cls) { plantCls = cls; plantMat.color.set(RING[cls] ?? '#ffffff').multiplyScalar(1.3); }
         const pop = Math.max(0, 1 - age / 0.22);
         plantGlow.position.set(cx, FLOOR + 0.012, cz);
         plantGlow.scale.setScalar(1 + 0.9 * pop * pop);
@@ -4220,7 +4251,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     for (const d of drift) { d.offset.x = (t * 0.012) % 1; d.offset.y = (t * 0.007) % 1; }
     // Batch 16 step 5zzm: with the hero's spot. Without it the Flue's stack never hid here (it did on the map), and stood over
     // the hero at the Furnace Regent.
-    { const k = ROOM_R / (w.arenaR * S); for (const f of life) f(t, cx * k, cz * k); }
+    { const k = ROOM_R / (w.arenaR * S); const near = w.enemies.filter((q) => q.alive && q.def.rank === 'boss').map((q) => ({ x: q.x * S * k, z: q.y * S * k })); for (const f of life) f(t, cx * k, cz * k, near); }
     // Room units to world: the room is centred on the arena and scaled so ROOM_R is World.arenaR.
     for (const h of heard.splice(0)) if (sfx.length < 32) sfx.push({ kind: h.kind, x: (h.x * w.arenaR) / ROOM_R, y: (h.z * w.arenaR) / ROOM_R });
     glows.forEach((g, i) => g.color.copy(g.userData.base as THREE.Color).multiplyScalar(0.86 + 0.08 * Math.sin(t * 5 + i * 2.3) + 0.06 * Math.sin(t * 13 + i)));
@@ -4290,11 +4321,15 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
         seeAt(0, camera, seeFeet.set(cx, FLOOR, cz), seeHead.set(cx, FLOOR + ht * tiltCos, cz - ht * tiltSin), Math.min(SELF_LIFT, dist * 0.5));
       } else seeAt(0, camera);
       // Batch 17 step 11k: and over the boss (its body only: what stands in front of the boss, not what it stands before).
-      const bi = w.enemies.findIndex((q) => q.alive && q.def.rank === 'boss'), bh = foeHeads[bi];
-      if (bh && bh.at === frameNo) {
+      // Batch 16 step 5zzzzk: and over her other half (Cousin Fork's two flames), or in a room the foe your frame shows.
+      const bi = w.enemies.findIndex((q) => q.alive && q.def.rank === 'boss');
+      const two = bi >= 0 ? w.enemies.findIndex((q, k) => k > bi && q.alive && q.def.rank === 'boss') : A.framedFoe?.() ?? -1;
+      ([[1, bi], [2, two]] as const).forEach(([n, k]) => {
+        const bh = foeHeads[k];
+        if (!bh || bh.at !== frameNo) { seeAt(n, camera); return; }
         const up = (bh.h - FLOOR) / tiltCos;
-        seeAt(1, camera, seeFeet.set(bh.x, FLOOR, bh.z + up * tiltSin), seeHead.set(bh.x, bh.h, bh.z));
-      } else seeAt(1, camera); }
+        seeAt(n, camera, seeFeet.set(bh.x, FLOOR, bh.z + up * tiltSin), seeHead.set(bh.x, bh.h, bh.z));
+      }); }
     if (occ.visible) {
       // Sized and placed on the camera each frame (the zoom and the phone's shape change the view).
       const d = camDist * OCC.depth, hv = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), wv = hv * camera.aspect * 1.08, oh = hv * OCC.h;
@@ -4452,6 +4487,7 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
       if (p.z > 1) return null;
       return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H };
     },
+    heroPose(i) { return heroes[i]?.frame ?? ''; },
     foeHead(i) {
       const f = foeHeads[i];
       if (!f || f.at !== frameNo || !W || !H) return null;
