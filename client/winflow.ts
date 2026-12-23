@@ -20,7 +20,7 @@ import './winflow.css';
 import type { World } from '../sim/world';
 import { asWorn } from '../sim/forge';
 import { keyFxFindLine } from '../sim/progressline';
-import { gearUpgrades, statUpgrades, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { addMoves, gearUpgrades, statUpgrades, rollWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { ITEM_LINES, keyFxLine, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
@@ -388,6 +388,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     had.rank = Math.max(had.rank, n.rank);
     // Both a rank and a roll: the roll is said (it is the last thing the held one took).
     had.roll = n.roll ?? had.roll;
+    if (n.moves) had.moves = addMoves(had.moves, n.moves);
   }
   /** The copies no line here tells: they only ranked a spare up, or broke down for embers. */
   const untold = notes.filter((n) => !(raises(n) && wornUp.some((x) => x.treasure === n.treasure)));
@@ -396,7 +397,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   /** The rank a Treasure had before this run's copies. */
   const rankWas = (n: TreasureNote) => (notes.find((x) => x.treasure === n.treasure)?.rank ?? n.rank) - 1;
   /** A worn piece that went up, when another piece leads: "your weapon, iLvl 54 to 55". */
-  const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `better roll, stats +${n.roll}%` : `rank ${rankWas(n)} to ${n.rank}`}`;
+  const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `better roll (${rollWords(n, true)})` : `rank ${rankWas(n)} to ${n.rank}`}`;
   /** Fills in everything about the run's other pieces, for the one shown (`shown`: its id, or none for a raised copy). */
   const finish = (p: ChestPick, shown?: string, noted?: TreasureNote): ChestPick => {
     const alsoUp = wornUp.filter((n) => n.treasure !== noted?.treasure).map(upShort);
@@ -460,7 +461,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const spare = !!held && !!wornId && wornId !== held.id ? hero?.inventory.find((i) => i.id === wornId) : undefined;
     const up = n.ilvl && spare ? `Your spare ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]} (you wear ${spare.ilvl})`
       : n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}`
-      : n.roll ? `Yours took a better roll: stats +${n.roll}%`
+      : n.roll ? `${spare ? 'Your spare one: better' : 'Better'} roll: ${rollWords(n, true)}`
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
         : held && isWorn(held) ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: rank ${rankWas(n)} to ${n.rank}`
           : `A second copy: yours is now rank ${n.rank}`;

@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { KEYS } from '../sim/content/keys';
 import { SLOTS, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
-import { applyRun, equippedItems, gearUpgrades, itemScore, makeItem, newHero, rollLoot, type HeroProfile } from '../sim/hero';
+import { applyRun, equippedItems, gearUpgrades, heroScore, itemScore, makeItem, newHero, rollLoot, type HeroProfile } from '../sim/hero';
 import { lootFoldLine } from '../client/endbrief';
 import { Rng } from '../sim/rng';
 import type { RunSummary } from '../sim/world';
@@ -53,10 +53,11 @@ describe('a Key chest past the caps can beat Refired gear (L7b)', () => {
     for (let seed = 1; seed <= 50; seed++) {
       const h = capped();
       const mitts = equippedItems(h).find((i) => i.slot === 'hands')!;
-      const before = itemScore(mitts);
+      // Batch 16 step 5zzzo: its score for this hero, who always crits (more crit adds nothing).
+      const before = heroScore(h, mitts);
       const rw = applyRun(h, seed, keyWin(), false);
       expect(mitts.ilvl).toBe(77);
-      expect(itemScore(mitts)).toBeGreaterThan(before);
+      expect(heroScore(h, mitts)).toBeGreaterThan(before);
       expect(rw.treasures?.some((t) => t.treasure === 'kilnMothersMitts' && t.ilvl?.[1] === 77)).toBe(true);
     }
   });
@@ -87,12 +88,12 @@ describe('a Key chest past the caps can beat Refired gear (L7b)', () => {
       ring.ringFx = 'hotRim';
       delete ring.mythic;
       ring.stats = ring.stats.map((x) => ({ ...x, value: x.value * 10 }));
-      const scores = new Map(equippedItems(h).map((i) => [i.slot, itemScore(i)]));
+      const scores = new Map(equippedItems(h).map((i) => [i.slot, heroScore(h, i)]));
       const first = rollLoot(seed, keyWin(), h, false).items[0];
       expect(first.slot).not.toBe('ring');
       const rw = applyRun(h, seed, keyWin(), false);
       expect(rw.items!.length).toBeGreaterThan(0);
-      expect(equippedItems(h).some((i) => itemScore(i) > (scores.get(i.slot) ?? Infinity))
+      expect(equippedItems(h).some((i) => heroScore(h, i) > (scores.get(i.slot) ?? Infinity))
         || gearUpgrades(h, rw.items!).length > 0).toBe(true);
     }
   });

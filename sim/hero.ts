@@ -808,7 +808,7 @@ export function repairItemIds(hero: HeroProfile): number {
  * room promising "a Rare or better item" showed "No item this time". The remake rolls on its own stream (from the
  * item's id), so every other roll of the chest is the same. Design call, open to Steve's veto.
  */
-export function liveCopies(hero: Pick<HeroProfile, 'inventory'>, copies: readonly Item[], cls: ClassId | undefined, place: DungeonId | undefined, ahead: readonly Item[] = []): Item[] {
+export function liveCopies(hero: Pick<HeroProfile, 'inventory'> & Partial<Wearer>, copies: readonly Item[], cls: ClassId | undefined, place: DungeonId | undefined, ahead: readonly Item[] = []): Item[] {
   const held = new Map<TreasureId, Item>();
   for (const it of hero.inventory) if (it.treasure && !held.has(it.treasure)) held.set(it.treasure, it);
   const rank = new Map<TreasureId, number>();
@@ -824,7 +824,7 @@ export function liveCopies(hero: Pick<HeroProfile, 'inventory'>, copies: readonl
     }
     const top = rank.get(h.treasure!)! >= TREASURE_MAX_RANK;
     count(it);
-    if (!top || betterCopy(it, h) || betterRoll(it, h)) return it;
+    if (!top || betterCopy(it, h) || betterRoll(it, h, hero)) return it;
     const n = Number(it.id.replace(/\D/g, '')) || 0;
     return makeItem(new Rng((Math.imul(n, 0x9e3779b1) ^ 0x1767) >>> 0), it.id, it.slot, it.rarity, it.ilvl, cls, place, undefined, true);
   });
@@ -946,7 +946,8 @@ export function rollLoot(
       };
       const wornScore = (b: HeroProfile, slot: Slot) => {
         const now = b.inventory.find((i) => i.id === b.equipped[slot]);
-        return now ? itemScore(now) : 0;
+        // Batch 16 step 5zzzo: counted for this hero, as takeCopy picks between the two rolls.
+        return now ? heroScore(b, now) : 0;
       };
       let base: HeroProfile | undefined;
       const beats = (slot: Slot) => {
@@ -954,8 +955,10 @@ export function rollLoot(
         const it = make(new Rng(rng.state), slot);
         const trial = bags([it]);
         const loose = trial.inventory.includes(it);
-        const was = wornScore((base ??= bags([])), slot);
-        if (wornScore(trial, slot) > was) return true;
+        base ??= bags([]);
+        if (wornScore(trial, slot) > wornScore(base, slot)) return true;
+        const cur = base.inventory.find((i) => i.id === base!.equipped[slot]);
+        const was = cur ? itemScore(cur) : 0;
         // Batch 16 step 5zzy: a new ring has to beat the worn one's effect as well, or Equip best would leave it in the bags.
         return loose && itemScore(asWorn(trial, it)) > was && !losesEffect(trial, asWorn(trial, it));
       };
@@ -1967,6 +1970,36 @@ export interface TreasureNote {
    * whole percent. A copy of a rank-3 one that gives a better roll pays no embers.
    */
   roll?: number;
+  /** Batch 16 step 5zzzo: what that better roll changed for this hero, stat by stat (rollMoves). */
+  moves?: StatMove[];
+}
+
+/** How much one stat of a piece moved, in the stat's own points. */
+export interface StatMove { stat: Stat; by: number }
+
+/**
+ * Batch 16 step 5zzzo (5zzzm veteran: "better roll: stats +11%" on a weapon that lowered health, attack speed and pickup
+ * range): what a better roll changed, in the item card's words. All of it ("+12.5% move speed, -13 health, -48.9% pickup
+ * range"), or with `short` (the chest, one line on a phone) the biggest rise and the biggest fall.
+ */
+export function rollWords(n: Pick<TreasureNote, 'roll' | 'moves'>, short = false): string {
+  const word = (m: StatMove): string => (m.by > 0 ? STATS[m.stat].format(m.by) : STATS[m.stat].format(-m.by).replace('+', '-'));
+  const said = (n.moves ?? []).filter((m) => !/^[+-]0(\.0)?%? /.test(word(m)));
+  const shown = short ? [said.find((m) => m.by > 0), said.find((m) => m.by < 0)].filter((m): m is StatMove => !!m) : said;
+  return shown.length ? shown.map(word).join(', ') : `stats +${n.roll ?? 0}%`;
+}
+
+/** Two better rolls of one Treasure in one run, as one change. */
+export function addMoves(a: readonly StatMove[] = [], b: readonly StatMove[] = []): StatMove[] {
+  const by = new Map<Stat, number>();
+  for (const m of [...a, ...b]) by.set(m.stat, round1((by.get(m.stat) ?? 0) + m.by));
+  return sortMoves([...by].map(([stat, v]) => ({ stat, by: v })));
+}
+
+/** Rises first, then falls, each by how much it is worth (STAT_SCORE). */
+function sortMoves(moves: StatMove[]): StatMove[] {
+  const worth = (m: StatMove) => Math.abs(m.by) * STAT_SCORE[m.stat];
+  return moves.filter((m) => m.by !== 0).sort((x, y) => Number(y.by > 0) - Number(x.by > 0) || worth(y) - worth(x));
 }
 
 /** The end-screen line for a copy (rule 3): "A second Taster's Ring: yours is now rank 2." */
@@ -1977,7 +2010,7 @@ export function treasureLine(n: TreasureNote, bag?: Bag): string {
   const spare = !!held && !Object.values(bag?.equipped ?? {}).includes(held.id);
   const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
   const sp = spare ? 'spare ' : '';
-  if (n.roll) return `Your ${sp}${name} took a better roll: stats +${n.roll}%${n.embers !== undefined || n.rank >= TREASURE_MAX_RANK ? '' : `, rank ${n.rank}`}.`;
+  if (n.roll) return `Your ${sp}${name} took a better roll: ${rollWords(n)}${n.embers !== undefined || n.rank >= TREASURE_MAX_RANK ? '' : `, rank ${n.rank}`}.`;
   if (n.ilvl) return `Your ${sp}${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
   if (n.embers !== undefined) return `Your ${name} is at its best. ${n.embers} embers instead.`;
   return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
@@ -2041,8 +2074,12 @@ function fillSlot(bag: Bag, slot: Slot): void {
  * is as rare (as many bonus stats); otherwise undefined. Past the caps every slot is Epic or better and each place has
  * 2-3 Treasures a class, so copies of rank-3 Treasures are most of what a chest holds: a better roll keeps them worth
  * finding (best in slot is the best roll, not only the rarest piece).
+ *
+ * Batch 16 step 5zzzo: judged for the hero who holds it: crit past 100% counts for nothing on either side (critRoom).
+ * Counted in full, 42-49% of the copies it took were weaker for two of the Key saves (tools/rollworth.ts,
+ * docs/design/loot-chase.md section 32).
  */
-export function betterRoll(copy: Item, held: Item): { stats: Item['stats']; gain: number } | undefined {
+export function betterRoll(copy: Item, held: Item, hero: Partial<Wearer>): { stats: Item['stats']; gain: number; moves: StatMove[] } | undefined {
   if (RARITY[copy.rarity].bonusStats < RARITY[held.rarity].bonusStats || copy.slot !== held.slot) return undefined;
   const ratio = (held.ilvl + 5) / (copy.ilvl + 5);
   const main = SLOT_MAIN[held.slot];
@@ -2051,10 +2088,48 @@ export function betterRoll(copy: Item, held: Item): { stats: Item['stats']; gain
     // Batch L step L3: a strong ring copy (a chest's ring) keeps its RING.stats share on the main stat too.
     value: k === 0 && s.stat === main ? Math.round(STATS[main].perLevel * (held.ilvl + 5) * 1.6 * (copy.strong ? RING.stats : 1) * 10) / 10 : Math.round(s.value * ratio * 10) / 10,
   }));
-  const bare = (st: Item['stats']) => itemScore({ ...held, stats: st, treasure: undefined, mythic: undefined });
-  const before = bare(held.stats);
-  const after = bare(stats);
-  return before > 0 && after >= before * (1 + TREASURE_ROLL.min) ? { stats, gain: Math.round((after / before - 1) * 100) } : undefined;
+  const room = critRoom(hero, held);
+  const before = statScore(held.stats, room);
+  const after = statScore(stats, room);
+  return before > 0 && after >= before * (1 + TREASURE_ROLL.min)
+    ? { stats, gain: Math.round((after / before - 1) * 100), moves: rollMoves(held.stats, stats, room) } : undefined;
+}
+
+/** What critRoom reads of a hero. */
+type Wearer = Pick<HeroProfile, 'cls' | 'passives' | 'inventory' | 'equipped'>;
+
+/** How many points of crit `it` can add for this hero before every hit crits: 100% less what everything else gives. */
+export function critRoom(hero: Partial<Wearer>, it: Item): number {
+  let have = 100 * (BASE_CRIT + treeCritOf(hero.cls ?? 'emberwright', hero.passives ?? {}));
+  for (const [slot, id] of Object.entries(hero.equipped ?? {})) {
+    if (slot === it.slot || id === it.id) continue;
+    for (const s of hero.inventory?.find((i) => i.id === id)?.stats ?? []) if (s.stat === 'crit') have += s.value;
+  }
+  return Math.max(0, 100 - have);
+}
+
+/** The points of crit in `stats` past `room`, which do nothing. */
+function wastedCrit(stats: Item['stats'], room: number): number {
+  return Math.max(0, stats.reduce((a, s) => a + (s.stat === 'crit' ? s.value : 0), 0) - room);
+}
+
+/** itemScore for the hero who wears `it`: crit past 100% counts for nothing. What says whether a worn Treasure went up. */
+export function heroScore(hero: Partial<Wearer>, it: Item): number {
+  return itemScore(it) - wastedCrit(it.stats, critRoom(hero, it)) * STAT_SCORE.crit;
+}
+
+/** Item score of the stats alone, with crit past `room` left out. */
+function statScore(stats: Item['stats'], room: number): number {
+  return stats.reduce((a, s) => a + s.value * STAT_SCORE[s.stat], 0) - wastedCrit(stats, room) * STAT_SCORE.crit;
+}
+
+/** What changes between two rolls for a hero with `room` for crit (crit that does nothing is not a change). */
+function rollMoves(from: Item['stats'], to: Item['stats'], room: number): StatMove[] {
+  const of = (stats: Item['stats'], stat: Stat) => {
+    const v = stats.reduce((a, s) => a + (s.stat === stat ? s.value : 0), 0);
+    return stat === 'crit' ? Math.min(v, room) : v;
+  };
+  return sortMoves((Object.keys(STATS) as Stat[]).map((stat) => ({ stat, by: round1(of(to, stat) - of(from, stat)) })));
 }
 
 /** A copy of an item with its own stats list, for trials that must not touch the hero's bags. */
@@ -2063,7 +2138,7 @@ function cloneItem(it: Item): Item {
 }
 
 /** The held Treasure takes a better copy's rarity, item level, stats and slot; if it was worn, it stays worn. */
-function takeCopy(bag: Bag, held: Item, copy: Item): void {
+function takeCopy(bag: Bag & Partial<Wearer>, held: Item, copy: Item): void {
   const from = held.slot;
   const worn = bag.equipped[from] === held.id;
   // Batch L step L7b: a copy of the same rarity that is only higher keeps the held one's roll (raised to the copy's
@@ -2074,7 +2149,9 @@ function takeCopy(bag: Bag, held: Item, copy: Item): void {
   if (copy.rarity === held.rarity && copy.ilvl > held.ilvl && (!copy.strong || !!held.strong)) {
     const up: Item = { ...held, stats: held.stats.map((x) => ({ ...x })) };
     while (up.ilvl < copy.ilvl) { up.stats = raisedStats(up); up.ilvl++; }
-    if (itemScore(up) > itemScore({ ...held, ilvl: copy.ilvl, stats: copy.stats })) stats = up.stats;
+    // Batch 16 step 5zzzo: better for this hero, so crit past 100% never wins it.
+    const room = critRoom(bag, held);
+    if (statScore(up.stats, room) > statScore(copy.stats, room)) stats = up.stats;
   }
   held.rarity = copy.rarity;
   held.ilvl = copy.ilvl;
@@ -2112,7 +2189,7 @@ export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[
     if (worn) delete hero.equipped[copy.slot];
     let note: TreasureNote;
     // Batch L step L2b: a copy no rarer and no higher than the held one can still give it a better roll (betterRoll).
-    const roll = betterCopy(copy, h) ? undefined : betterRoll(copy, h);
+    const roll = betterCopy(copy, h) ? undefined : betterRoll(copy, h, hero);
     if ((h.rank ?? 1) >= TREASURE_MAX_RANK) {
       note = { treasure: copy.treasure, rank: TREASURE_MAX_RANK };
       if (!roll) {
@@ -2129,6 +2206,7 @@ export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[
       h.stats = roll.stats;
       if (copy.strong) h.strong = true;
       note.roll = roll.gain;
+      note.moves = roll.moves;
     } else if (betterCopy(copy, h)) {
       const from = h.ilvl;
       takeCopy(hero, h, copy);

@@ -16,7 +16,7 @@
 import { cloud } from './cloud';
 import { BUILD_ID } from './resume';
 import { TALENTS } from '../sim/content/emberwright';
-import { equippedItems, gearUpgrades, itemScore, type HeroProfile } from '../sim/hero';
+import { equippedItems, gearUpgrades, heroScore, type HeroProfile } from '../sim/hero';
 import type { Item } from '../sim/content/items';
 import type { ChestKind } from '../sim/content/chests';
 
@@ -283,9 +283,9 @@ export function jarOf(jar: WatchedWorld['jar']): string | undefined {
  */
 export type DeeperLog = 'offered' | 'left' | 'taken' | 'won' | 'lost';
 
-/** Batch 17 step 8: each worn piece's item score, taken before a run is banked, for `beatWorn`. */
+/** Batch 17 step 8: each worn piece's score for its hero (heroScore), taken before a run is banked, for `beatWorn`. */
 export function wornScores(hero: HeroProfile): Map<string, number> {
-  return new Map(equippedItems(hero).map((i) => [i.id, itemScore(i)]));
+  return new Map(equippedItems(hero).map((i) => [i.id, heroScore(hero, i)]));
 }
 
 /**
@@ -294,7 +294,7 @@ export function wornScores(hero: HeroProfile): Map<string, number> {
  * a copy raised. `before` is wornScores from before applyRun; `items` are the pieces that came home.
  */
 export function beatWorn(before: Map<string, number>, hero: HeroProfile, items: Item[]): boolean {
-  return gearUpgrades(hero, items).length > 0 || equippedItems(hero).some((i) => itemScore(i) > (before.get(i.id) ?? -Infinity));
+  return gearUpgrades(hero, items).length > 0 || equippedItems(hero).some((i) => heroScore(hero, i) > (before.get(i.id) ?? -Infinity));
 }
 
 /** What run_end can add (main.ts passes these). */
