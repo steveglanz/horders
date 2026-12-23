@@ -138,14 +138,19 @@ function pieceIcon(slot: Slot, size: number): string {
   return gridSvg(PIECES[slot], size, IPAL, false);
 }
 
+/** Batch 17 step 6b: an item card's picture, on a plate of its rarity's colour. */
+const piecePic = (it: Item): string => `<span class="it-pic" aria-hidden="true">${pieceIcon(it.slot, 48)}</span>`;
+
 /** The shared bottom sheet (docs/design/mobile-ux.md §3.6). Content is game data only. */
-export function openSheet(title: string, html: string): void {
+export function openSheet(title: string, html: string, hand?: 'item' | 'salvage' | 'journal'): void {
   $('sheetTitle').textContent = title;
   $('sheetBody').innerHTML = html;
   const sheet = $('sheet');
   delete sheet.dataset.prep;
   delete sheet.dataset.leave;
   delete sheet.dataset.seal;
+  // Batch 17 step 6b: 'item', 'salvage' or 'journal' puts a sheet in the win screen's hand (bagshand.css); the rest keep theirs.
+  if (hand) sheet.dataset.hand = hand; else delete sheet.dataset.hand;
   sheet.hidden = false;
 }
 
@@ -417,6 +422,10 @@ export class Hub {
     top.querySelector('.coin')!.innerHTML = townPix('flame');
     $('setBtn').innerHTML = townPix('gear');
     $('townBack').firstElementChild!.innerHTML = townPix('back');
+    // Batch 17 step 6b: the Bags' top bar and every sheet's close button, drawn.
+    $('bagBack').innerHTML = townPix('back');
+    $('bag').querySelector('.coin')!.innerHTML = townPix('flame');
+    document.querySelectorAll('.sheet-x').forEach((b) => { b.innerHTML = townPix('close'); });
     // The plates are measured (nudgePlates), so measure them again once their font is in.
     document.fonts?.addEventListener?.('loadingdone', () => this.layoutTown());
     $('townBack').addEventListener('click', () => this.go('town'));
@@ -1450,12 +1459,12 @@ export class Hub {
     let body: string;
     if (page === 'places') {
       const pick = places.length > 1 ? `<div class="jr-places">${places.map((d) =>
-        `<button type="button" data-jplace="${d}" class="${d === this.journalPlace ? 'on' : ''}" aria-pressed="${d === this.journalPlace}">${DUNGEONS[d].name}</button>`).join('')}</div>` : '';
+        `<button type="button" data-jplace="${d}" class="${d === this.journalPlace ? 'on' : ''}" aria-pressed="${d === this.journalPlace}">${placePix(d)}<span>${TILE_NAME[d] ?? DUNGEONS[d].name.replace(/^The /, '')}</span></button>`).join('')}</div>` : '';
       const here = journalTreasures(h, collectionOf(h)).places.find((p) => p.place === this.journalPlace);
       const link = here ? `<button type="button" class="jr-link" data-jto="${here.place}">Treasures here<b>${here.treasures.filter((r) => r.found).length}/${here.treasures.length}</b><i class="chev" aria-hidden="true"></i></button>` : '';
-      body = this.stillToOpen(h) + pick + `<div class="sec-h"><span>${DUNGEONS[this.journalPlace].name}</span></div>` + link + this.seenLine(this.journalPlace);
+      body = this.stillToOpen(h) + pick + `<div class="sec-h jr-here">${placePix(this.journalPlace, 3)}<span>${DUNGEONS[this.journalPlace].name}</span></div>` + link + this.seenLine(this.journalPlace);
     } else body = page === 'treasures' ? this.treasuresLine() : this.deedsLine();
-    openSheet('Journal', (first ? `<p class="jr-keeper">${JOURNAL_FIRST_LINE}</p>` : '') + tabs + body);
+    openSheet('Journal', `${tabs}<div class="jr-page">${first ? `<p class="jr-keeper">${JOURNAL_FIRST_LINE}</p>` : ''}${body}</div>`, 'journal');
     if (first) { writeFlag(JOURNAL_READ_KEY); this.render(); }
     const root = $('sheetBody');
     root.querySelectorAll<HTMLButtonElement>('[data-jpage]').forEach((b) => b.addEventListener('click', () => this.openJournal(b.dataset.jpage as JournalPage)));
@@ -1515,7 +1524,7 @@ export class Hub {
     };
     const places = book.places.map((p) => {
       const n = p.treasures.filter((r) => r.found).length;
-      return `<div class="tr-place" data-tplace="${p.place}"><div class="lbl">${DUNGEONS[p.place].name} <span class="wq-count">${n}/${p.treasures.length}</span></div>`
+      return `<div class="tr-place" data-tplace="${p.place}"><div class="lbl">${placePix(p.place)}<span>${DUNGEONS[p.place].name}</span> <span class="wq-count">${n}/${p.treasures.length}</span></div>`
         + (p.hoard ? '<div class="hint">Its foes also carry Treasures from every solo place.</div>' : '')
         + p.treasures.map(row).join('') + '</div>';
     }).join('');
@@ -1523,7 +1532,7 @@ export class Hub {
     const rewards = COLLECTION_REWARDS.map((r) => {
       const n = rewardProgress(r, have);
       const done = paid.has(r.id);
-      return `<div class="wq${done ? ' done' : ''}"><span class="pip" aria-hidden="true">${done ? '✓' : '❖'}</span><div class="wq-main">`
+      return `<div class="wq${done ? ' done' : ''}"><span class="pip" aria-hidden="true">${townPix(done ? 'tick' : 'gem')}</span><div class="wq-main">`
         + `<div class="wq-top"><b>${r.name}</b><span>${done ? 'Done' : `<span class="pay">+${r.embers}</span>`}</span></div>`
         + (r.title ? `<div class="wq-txt">Title: ${r.title}</div>` : '')
         + `<div class="wq-bar"><i style="width:${((100 * n) / r.need).toFixed(1)}%"></i></div><div class="wq-n">${n} / ${r.need}</div></div></div>`;
@@ -1925,10 +1934,10 @@ export class Hub {
     const tm = canTemper(h, it);
     // Batch 16 step 5h: the button's tip says what the raise adds before you pay ("+0.5% damage").
     const gain = upgradeGain(it, critFull(h, it));
-    const forge = `<button class="sbtn" data-u="${it.id}" data-sfx="forge" ${up.ok ? '' : 'disabled'} title="${up.ok ? (up.refire ? 'Refire: raise item level by 1, past the Forge cap' : 'Raise item level by 1') + (gain ? `: ${gain}` : '') : up.reason}">${up.refire ? 'Refire' : 'Upgrade'}<span class="cost">${up.cost}</span></button>`
+    const forge = `<button class="sbtn" data-u="${it.id}" data-sfx="forge" ${up.ok ? '' : 'disabled'} title="${up.ok ? (up.refire ? 'Refire: raise item level by 1, past the Forge cap' : 'Raise item level by 1') + (gain ? `: ${gain}` : '') : up.reason}">${up.refire ? 'Refire' : 'Upgrade'}<span class="cost">${townPix('flame', 1)}${up.cost}</span></button>`
       // Batch 16 step 5n (min-maxer): the Temper tip names the stat it would reroll.
-      + (it.stats.length > 1 || amuletTemper(it) ? `<button class="sbtn" data-tm="${it.id}" data-sfx="temper" ${tm.ok ? '' : 'disabled'} title="${tm.ok ? (amuletTemper(it) ? (amuletBuff(it) ? 'Reroll its skill buff' : 'Give it a skill buff') : `Reroll ${this.temperWord(it)} into a stat it lacks`) : tm.reason}">Temper<span class="cost">${tm.cost}</span></button>` : '');
-    return (isWorn ? '' : `<button class="sbtn eq" data-e="${it.id}" data-sfx="equip">Equip</button><button class="sbtn danger" data-s="${it.id}" data-sfx="salvage" title="Break it down for ${RARITY[it.rarity].salvage} embers">Salvage +${RARITY[it.rarity].salvage}</button>`) + forge;
+      + (it.stats.length > 1 || amuletTemper(it) ? `<button class="sbtn" data-tm="${it.id}" data-sfx="temper" ${tm.ok ? '' : 'disabled'} title="${tm.ok ? (amuletTemper(it) ? (amuletBuff(it) ? 'Reroll its skill buff' : 'Give it a skill buff') : `Reroll ${this.temperWord(it)} into a stat it lacks`) : tm.reason}">Temper<span class="cost">${townPix('flame', 1)}${tm.cost}</span></button>` : '');
+    return (isWorn ? '' : `<button class="sbtn eq" data-e="${it.id}" data-sfx="equip">Equip</button><button class="sbtn danger" data-s="${it.id}" data-sfx="salvage" title="Break it down for ${RARITY[it.rarity].salvage} embers">Salvage<span class="cost">${townPix('flame', 1)}+${RARITY[it.rarity].salvage}</span></button>`) + forge;
   }
 
   /**
@@ -2000,9 +2009,9 @@ export class Hub {
     // The button names the piece and the level; its card (one tap) lists what the raise adds.
     const what = `${verb} your ${SLOT_LABEL[best.it.slot].toLowerCase()} to iLvl ${best.it.ilvl + 1}`;
     const body = best.ok
-      ? `<button class="sbtn forge-go" data-fgo="${best.it.id}" data-sfx="open" title="${gain}">${what}<span class="cost fcost" aria-label="${best.cost} embers"><i class="coin"></i>${best.cost}</span></button>`
+      ? `<button class="sbtn forge-go" data-fgo="${best.it.id}" data-sfx="open" title="${gain}">${what}<span class="cost fcost" aria-label="${best.cost} embers">${townPix('flame')}${best.cost}</span></button>`
       : `<div class="muted small">${/^Needs|needs/.test(best.reason ?? '') ? `Next: ${what}${gain ? ` (${gain})` : ''}, ${best.cost} embers (you have ${h.embers.toLocaleString()}).` : best.reason ?? ''}</div>`;
-    return `<div class="sec-h"><span>Forge</span><span class="muted">Tap a piece to Upgrade or Temper it</span></div>${body}`;
+    return `<div class="sec-h"><span>Forge</span><span class="muted">Tap a piece to Upgrade or Temper it</span></div><div class="fg-plate">${townPix('anvil', 3)}<div class="fg-main">${body}</div></div>`;
   }
 
   /**
@@ -2015,10 +2024,10 @@ export class Hub {
     if (!boardOpen(h)) return '';
     const held = craftRank(h);
     const next = nextCraft(h);
-    const done = held ? `<div class="craft-held small">${CRAFT_RANKS.slice(0, held).map((r, i) => `<span class="craft-chip" data-crafted="${i}">\u2713 ${r.name}</span>`).join(' ')}</div>` : '';
+    const done = held ? `<div class="craft-held small">${CRAFT_RANKS.slice(0, held).map((r, i) => `<span class="craft-chip" data-crafted="${i}">${townPix('tick')}${r.name}</span>`).join(' ')}</div>` : '';
     const buy = next
       ? `<div class="craft-next"><div><b>Rank ${held + 1}: ${next.name}</b><div class="muted small">${next.text}</div></div>`
-        + `<button class="sbtn" data-craft data-sfx="forge" ${h.embers >= next.cost ? '' : 'disabled'} title="${h.embers >= next.cost ? 'Learn it' : `Needs ${next.cost} embers`}">Learn<span class="cost fcost" aria-label="${next.cost} embers"><i class="coin"></i>${next.cost.toLocaleString()}</span></button></div>`
+        + `<button class="sbtn" data-craft data-sfx="forge" ${h.embers >= next.cost ? '' : 'disabled'} title="${h.embers >= next.cost ? 'Learn it' : `Needs ${next.cost} embers`}">Learn<span class="cost fcost" aria-label="${next.cost} embers">${townPix('flame')}${next.cost.toLocaleString()}</span></button></div>`
       : '<div class="muted small">All five ranks learned.</div>';
     return `<div class="sec-h"><span>Delver's Craft</span><span class="muted">Better chests, not a stronger hero</span></div>${done}${buy}`;
   }
@@ -2134,9 +2143,9 @@ export class Hub {
     const firstForge = !h.tipsSeen?.includes('forge');
     if (firstForge) { (h.tipsSeen ??= []).push('forge'); this.save(); }
     const cur = isWorn ? undefined : equippedItems(h).find((i) => i.slot === it.slot);
-    const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets)}</div>`
+    const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets)}</div>`
       + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it)}</span></div>`
-        + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${itemHtml(cur, '', sets)}</div>` : '')
+        + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${piecePic(cur)}${itemHtml(cur, '', sets)}</div>` : '')
       + (isWorn ? `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>` : '')
       + (cur ? this.swapStats(it, cur) : '')
       + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`
@@ -2145,7 +2154,7 @@ export class Hub {
       // item a hero opens says it lit, the costs first; after that the plain grey line.
       + (firstForge ? `<div class="hint firstSight">${FIRST_SIGHT.forge}</div>`
         : '<div class="hint">Upgrade raises item level. Temper swaps the weakest bonus stat for a random other one. Salvage breaks spare gear into embers.</div>');
-    openSheet(SLOT_LABEL[it.slot], body);
+    openSheet(SLOT_LABEL[it.slot], body, 'item');
     $('sheet').dataset.item = it.id;
     this.bindActs($('sheetBody'), (done, gone) => {
       this.openBag();
@@ -2184,8 +2193,14 @@ export class Hub {
       if (!h.tipsSeen?.includes('bags')) { (h.tipsSeen ??= []).push('bags'); this.save(); this.bagsHint = true; }
       const hint = this.bagsHint ? `<div class="hint firstSight" data-bagshint>${FIRST_SIGHT.bags}${sorted.some((i) => i.set) ? ` ${FIRST_SIGHT.bagsSet}` : ''}</div>` : '';
       $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
-        + hint + this.equipBestBtn(h)
-        + (wornItems.length ? `<div class="igrid">${wornItems.map(tile).join('')}</div>` : '<div class="muted small">Nothing yet. Equip loot from your bag.</div>')
+        + hint
+        // Batch 17 step 6b: what you wear hangs on a rack of six pegs, always in the same order; a bare peg shows what goes there.
+        + `<div class="rack">${SLOTS.map((s) => {
+          const it = wornItems.find((i) => i.slot === s);
+          return it ? tile(it) : `<span class="itile peg" role="img" aria-label="${SLOT_LABEL[s]}: nothing worn"><span class="ig">${pieceIcon(s, 32)}</span></span>`;
+        }).join('')}</div>`
+        + (wornItems.length ? '' : '<div class="muted small">Nothing yet. Equip loot from your bag.</div>')
+        + this.equipBestBtn(h)
         // Batch 16 step 5r (min-maxer, 5o panel: the Forge line sat under 580 bag tiles, so nobody scrolled to it):
         // the Forge's line goes right under what you wear, above the bag grid.
         + this.forgeHere(h)
@@ -2203,7 +2218,7 @@ export class Hub {
       $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
         + this.equipBestBtn(h) + this.craftHtml(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
         const isWorn = worn.has(it.id);
-        return `<div class="item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', wornSets)}<div class="acts">${this.itemActs(it, isWorn)}</div></div>`;
+        return `<div class="item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', wornSets)}<div class="acts">${this.itemActs(it, isWorn)}</div></div>`;
       }).join('') || '<div class="muted">Your bags are empty. Loot drops during delves.</div>';
       this.bindActs($('bagList'), () => this.openBag());
     }
@@ -2301,7 +2316,7 @@ export class Hub {
   }
 
   private salvageAllBtn(plan: { items: Item[]; embers: number }): string {
-    return `<button class="sbtn danger sall" data-sall data-sfx="open" aria-label="Salvage all: ${plan.items.length} spare items for ${plan.embers} embers">Salvage all<span class="cost">+${plan.embers}</span></button>`;
+    return `<button class="sbtn danger sall" data-sall data-sfx="open" aria-label="Salvage all: ${plan.items.length} spare items for ${plan.embers} embers">Salvage all<span class="cost">${townPix('flame', 1)}+${plan.embers}</span></button>`;
   }
 
   /** Salvage all: what breaks, what it pays and what stays, then one confirm. */
@@ -2311,11 +2326,11 @@ export class Hub {
     if (!plan.items.length) { $('sheet').hidden = true; this.openBag(); return; }
     const n = plan.items.length;
     const items = [...plan.items].sort((a, b) => itemScore(b) - itemScore(a));
-    const body = `<div class="sa-sum"><b>${n} ${n === 1 ? 'item' : 'items'}</b><span class="sa-pay"><i class="coin"></i>+${plan.embers}</span></div>`
+    const body = `<div class="sa-sum"><b>${n} ${n === 1 ? 'item' : 'items'}</b><span class="sa-pay">${townPix('flame')}+${plan.embers}</span></div>`
       + `<div class="igrid sa-grid">${items.map((it) => this.bagTile(it, false, false)).join('')}</div>`
       + `<div class="hint">Only spares no better than what you wear in that slot${plan.kept ? `. Keeps ${plan.kept} other ${plan.kept === 1 ? 'spare' : 'spares'}` : ''}. Never breaks equipped gear, set pieces, Epic or Mythic items, class weapons, upgrades or gear for an empty slot.</div>`
-      + `<div class="sheet-acts"><button class="sbtn" data-sa-no data-sfx="back">Cancel</button><button class="sbtn eq sa-go" data-sa-go data-sfx="salvageAll">Salvage ${n} · +${plan.embers}</button></div>`;
-    openSheet('Salvage all', body);
+      + `<div class="sheet-acts"><button class="sbtn" data-sa-no data-sfx="back">Cancel</button><button class="sbtn eq sa-go" data-sa-go data-sfx="salvageAll">Salvage ${n}<span class="cost">${townPix('flame', 1)}+${plan.embers}</span></button></div>`;
+    openSheet('Salvage all', body, 'salvage');
     const wornSets = setsWorn(h);
     $('sheetBody').querySelectorAll<HTMLElement>('[data-ti]').forEach((t) => {
       const it = items.find((i) => i.id === t.dataset.ti)!;
