@@ -18,7 +18,9 @@ All the numbers are in `NAMED` in `sim/content/named.ts`.
 | Warded | A shield worth 35% of its max health | Burst through the shield |
 | Vengeful | When it dies, a 110-unit circle lands where it fell 1.2 s later, for 32 damage | Step out after the kill |
 
-**Names.** Twelve original titles: Old Scald, Ashjaw, Brindlecoat, Cinderveil, Grist, Hollowmark, Morrowfang, Quell, Sablehide, Tinderback, Vesk, Wickmother. They show as "Title, Kind", for example "Tinderback, Cinder Brute". I ran two web searches on 21 Nov 2026 for these titles together with "game". Neither turned up a game using any of them. That is a search check, not a legal clearance.
+**Names today (batch 18 step 6, 23 Dec 2026; open to Steve's veto).** Six stock fantasy names became potters' words and plain nicknames: Ashjaw is Thumbprint, Cinderveil is Potlid, Morrowfang is Bad Handle, Sablehide is Pinhole, Tinderback is Slump, Vesk is Spall. Old Scald, Brindlecoat, Grist, Hollowmark, Quell and Wickmother stay. Searched on warcraft.wiki.gg, Wowpedia and Wowhead: no character has one of the six; the nearest are the items [Copper Pot Lid](https://www.wowhead.com/item=250086/copper-pot-lid) and [Sturdy Pot Lid](https://www.wowhead.com/item=250084/sturdy-pot-lid), ordinary words. The first list, for the record:
+
+**Names (21 Nov).** Twelve original titles: Old Scald, Ashjaw, Brindlecoat, Cinderveil, Grist, Hollowmark, Morrowfang, Quell, Sablehide, Tinderback, Vesk, Wickmother. They show as "Title, Kind", for example "Tinderback, Cinder Brute". I ran two web searches on 21 Nov 2026 for these titles together with "game". Neither turned up a game using any of them. That is a search check, not a legal clearance.
 
 ## Events, for visuals and sound
 - `namedSpawn {index, name, affix}` when it joins a fight.

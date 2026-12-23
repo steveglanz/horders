@@ -1952,14 +1952,21 @@ export const TITLE_RENAMES: Record<string, string> = {
   'the Kilnbreaker': 'the Kilnstopper',
   // 30 Nov: deed titles with banned "-breaker" / "-bane" (world.md). Searched clean on both WoW wikis and wowsurvivors.com.
   'Kiln-Breaker': 'Kiln-Opener',
-  Anvilbreaker: 'the Hammerproof',
-  Pressbreaker: 'the Pressproof',
+  Anvilbreaker: 'Slightly Dented',
+  Pressbreaker: 'Unstamped',
   Sealbreaker: 'Flue-Sweep',
   Platebreaker: 'Rivet-Picker',
-  Crawbreaker: 'the Crawproof',
+  Crawbreaker: 'Spat Out',
   Slagbane: 'Slag-Skimmer',
   Namebreaker: 'Name-Taker',
   Lockbreaker: 'the Lock-Turner',
+  // Batch 18 step 6 (23 Dec): six boss deeds were one "-proof" formula. Entries don't chain, so the older names above go straight to these.
+  'the Lightproof': 'Seldom Seen',
+  'the Winterproof': 'Still Warm',
+  'the Ebbproof': 'High and Dry',
+  'the Hammerproof': 'Slightly Dented',
+  'the Pressproof': 'Unstamped',
+  'the Crawproof': 'Spat Out',
 };
 
 /**
