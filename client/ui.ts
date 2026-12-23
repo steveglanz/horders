@@ -32,8 +32,9 @@ import { roleOf } from './net/lobby';
 import { Coach, WORD_LINES, type CoachHold } from './coach';
 import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
+import { asShown } from './cbwords';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, topKeyWon, treasureLines, gritFor } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
@@ -1310,7 +1311,9 @@ export class Hud {
     const words = document.createRange();
     const cut = () => ([...$('buffs').children] as HTMLElement[]).filter((c) => {
       words.selectNodeContents(c);
-      return words.getBoundingClientRect().right > c.getBoundingClientRect().right + 1;
+      // The chip's inner edge: words lose their end to "..." there, not at its border (batch 16 step 5zzzl, "Phoe... Feather").
+      const cs = getComputedStyle(c), z = c.offsetWidth ? c.getBoundingClientRect().width / c.offsetWidth : 1;
+      return words.getBoundingClientRect().right > c.getBoundingClientRect().right - (parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth)) * z + 0.5;
     });
     if (!cut().length) return;
     row.classList.add('tight');
@@ -1904,7 +1907,9 @@ export class Hud {
 
   /** The words of the banner on screen, as one line or wrapped, in the width it has now. */
   private fitWords(): { one: boolean; full: boolean } {
-    const { title, sub, short, shortTitle, unlisted, oneLine, stack } = this.bannerCur!;
+    const { unlisted, oneLine, stack } = this.bannerCur!;
+    const title = asShown(this.bannerCur!.title), sub = asShown(this.bannerCur!.sub);
+    const short = this.bannerCur!.short && asShown(this.bannerCur!.short), shortTitle = this.bannerCur!.shortTitle && asShown(this.bannerCur!.shortTitle);
     const mustRead = this.bannerMustRead;
     const b = $('banner');
     const warn = b.classList.contains('warn');
@@ -2417,7 +2422,8 @@ export class Hud {
     // brings (batch 16 step 5zzh: "Win at Key +46 here: better gear"). Read from the fold's own words, so it follows whatever counts it.
     const chase = lootFold && hero && /(none|not) better/.test(lootFold.textContent ?? '') ? keyChase(hero, s.dungeon) : undefined;
     if (lootFold && chase) lootFold.insertAdjacentHTML('beforeend', `<small class="lootChase">${keyChaseLine(chase)}</small>`);
-    if (lootFold && chase && this.tipSeen && this.markTip && !this.tipSeen('keyWord')) {
+    // Batch 16 step 5zzzl (veteran, best Key +22, still told what a Key is): not to a hero who has won one.
+    if (lootFold && chase && hero && topKeyWon(hero) < 1 && this.tipSeen && this.markTip && !this.tipSeen('keyWord')) {
       this.markTip('keyWord');
       lootFold.insertAdjacentHTML('afterend', `<div class="firstSight">${FIRST_SIGHT.key}</div>`);
     }

@@ -48,9 +48,12 @@ export function keyParLine(time: number, from: number, to: number, victory: bool
  * The end screen's main button after a Key played at `played`, when the next one here is `next` (hero.ts keyPlayed).
  * Batch 16 step 5zzza (5zzw veteran: a lost +41 offered "Key +40 again"): "again" only for the same Key; one that moved
  * says which way. Words open to Steve's veto.
+ * Batch 16 step 5zzzl (5zzzb veteran: "On to Key +15" with an own Key of +19): `own` is the hero's own Key when a lower
+ * one was picked (RunRewards.keyOwn). A win there climbs back up toward it; "On to" is only for new ground.
  */
-export function keyButton(played: number, next: number): string {
+export function keyButton(played: number, next: number, own?: number): string {
   if (next === played) return `Key +${next} again`;
+  if (next > played && own !== undefined) return next >= own ? `Back to your Key +${next}` : `Back up to Key +${next}`;
   return next > played ? `On to Key +${next}` : `Down to Key +${next}`;
 }
 

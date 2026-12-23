@@ -4,12 +4,14 @@
  * markup stays the visuals team's. M toggles mute from the keyboard.
  */
 import { audio } from './index';
+import { townPix } from '../townicons';
 
-const ON = '\u{1F50A}';
-const OFF = '\u{1F507}';
+// Batch 17 step 6: drawn by hand; the phone's own emoji looked like another game's button.
+const ON = townPix('sound');
+const OFF = townPix('mute');
 
 const CSS = `
-.snd-toggle { pointer-events: auto; flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--panel, rgba(28,18,16,0.85)); border: 1px solid var(--line, #5a4038); font-size: 16px; line-height: 1; padding: 0; color: inherit; }
+.snd-toggle { pointer-events: auto; flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--panel, rgba(28,18,16,0.85)); border: 1px solid var(--line, #5a4038); font-size: 16px; line-height: 1; padding: 0; color: inherit; display: inline-flex; align-items: center; justify-content: center; }
 .snd-toggle.off { opacity: 0.6; }
 .hub-top .snd-toggle { width: 36px; height: 36px; flex: none; }
 .snd-cell { display: flex; align-items: center; gap: 6px; justify-self: end; }
@@ -109,7 +111,7 @@ export function installSoundControls(): void {
   const sync = () => {
     const off = audio.settings.muted;
     for (const b of toggles) {
-      b.textContent = off ? OFF : ON;
+      b.innerHTML = off ? OFF : ON;
       b.classList.toggle('off', off);
       b.setAttribute('aria-label', off ? 'Sound off. Tap to turn on' : 'Sound on. Tap to mute');
       b.title = off ? 'Sound off (M)' : 'Sound on (M)';
