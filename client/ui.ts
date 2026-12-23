@@ -1101,7 +1101,7 @@ export class Hud {
       $('tFill').style.width = `${(100 * w.shadowLeft) / 60}%`;
       $('tPct').textContent = `${Math.ceil(w.shadowLeft)}s · ${Math.round(w.shadowDamage).toLocaleString()} dmg`;
     } else {
-      const pct = Math.max(0, e.hp) / e.maxHp;
+      const pct = w.bossShare(e);
       $('tFill').style.width = `${100 * pct}%`;
       $('tPct').textContent = `${Math.ceil(pct * 100)}%`;
     }
@@ -1125,10 +1125,10 @@ export class Hud {
     // QA 11 Dec (phone): a Warded boss sat at 49% for 12 s with only "Warded" in small text. Show the shield on the bar,
     // after her health (or over its end when it would run past full), so you can see it go down as you hit it.
     const ward = $('tWard');
-    const share = shadow ? 0 : Math.min(1, Math.max(0, e.ward) / e.maxHp);
+    const share = shadow || e.ward <= 0 ? 0 : Math.min(1, w.bossShare(e, e.hp + e.ward) - w.bossShare(e));
     ward.hidden = share <= 0.002;
     if (!ward.hidden) {
-      const hp = Math.max(0, e.hp) / e.maxHp;
+      const hp = w.bossShare(e);
       ward.style.left = `${100 * Math.min(hp, 1 - share)}%`;
       ward.style.width = `${100 * share}%`;
     }

@@ -1,5 +1,5 @@
 import type { Enemy, World } from '../sim/world';
-import { BELLOWS_FURY, BOSS_FURY, EBB_FURY, FORK_FURY, HEIR_FURY, IRON_FURY, QUEEN_FURY, STAMP_FURY, YSMERETV2 } from '../sim/world';
+import { BELLOWS_FURY, BOSS_FURY, EBB_FURY, FORK_FURY, HEIR_FURY, IRON_FURY, QUEEN_FURY, STAMP_FURY } from '../sim/world';
 
 /**
  * Panel 12 Dec (roadmap follow-up 1b): Crack read, but no tester could say what the boss's Fury was or when the next
@@ -34,10 +34,8 @@ export function furyPlan(w: World, e: Enemy): FuryPlan | null {
   const open = w.kmOpen > 0;
   const names = e.kind === 'kilnMother' ? (open || w.kmStage > 0 ? KILN_NAMES(open) : undefined) : NAMES[e.kind];
   if (!names) return null;
-  // Cousin Fork's stage 2: her two flames share a pool that is YSMERETV2.split of her whole health (forkFuryCheck).
-  const whole = e.kind === 'ysmeret' && w.ysStage === 2 ? YSMERETV2.split : 1;
-  const notches: number[] = [];
-  for (let s = w.furyStep; s < BOSS_FURY.at.length; s++) notches.push(Math.min(1, BOSS_FURY.at[s] / whole));
+  // Cousin Fork's stage 2 needs no rescaling: her bar carries on through the split (World.bossShare, batch 16 step 5zzzj).
+  const notches = BOSS_FURY.at.slice(w.furyStep);
   const s = w.furyStep;
   return { notches, next: s < BOSS_FURY.at.length ? { name: names[s], at: notches[0] } : undefined };
 }

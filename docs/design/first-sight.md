@@ -606,6 +606,17 @@ Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, 
 | Twice the plate lay under the boss's bar or the party list | The arrow for it came only while nobody stood on it, and in 2D it didn't count the party list or the buttons | While the plate's middle is off screen or behind the boss's bar, party list or buttons, an arrow points at it with the words beside it: gold for you, pale for a friend. The words step clear of those and of the banner. (call) An ally's edge arrow that would print on them is left off |
 | "One hero who is not Pressed stands under the plate", and no plate in view | Not reproduced: in 114 simulated Downstrokes (6 seeds) every call had its plate and a name | The banner is left out if there is no plate |
 
+## Batch 16 step 5zzzj (23 Dec 2026): a boss that splits doesn't look healed
+
+Check: `npm run build && node tools/splitbar5zzzj.cjs <out>` (`SIZES=`, `DIST=`; 430x932, and 320x568 with Large text, 2D, under a minute; main fails four of its seven lines, branch ALL PASS), and `tests/ysmeretv2.test.ts`. Drawing only: her health, damage and moves are as they were. The design call (call) is open to Steve's veto.
+
+| Finding (casual, 5zzzb panel) | Cause | Change |
+|---|---|---|
+| Cousin Fork's bar fell to 59%, then read 81% under "Next at 80%" again: "she healed" | When she splits at half health, her two flames share a new pool, and the bar showed that pool from full | (call) The bar carries on: it goes on down from about 50%, and "Next at 40%: Flame Bridge" stays where it was. The frame still says "Two flames · one health". `World.bossShare` |
+| "81% left" after a loss to her flames, and in the closest try | The same new pool | Both use the share her bar showed. A closest try saved before this keeps its old number until it is beaten |
+
+The other way, announcing a second full bar, was not taken: it needs one more message in the busiest second of the fight, and the bar would still jump up for anyone who missed it. The flames hold 1.6 times what she had left (as before), so each hit now moves the bar less after the split than before it.
+
 ## Batch 16 step 5zzzh (23 Dec 2026): one set of words on your hero at a boss
 
 Checks: `npm run build && node tools/bosswords5zzzh.cjs <out>` (`KINDS=names,pain,coal`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 30 s; main fails every kind, branch ALL PASS) and `tests/heroline-5zzzh.test.ts`. Drawing and words only: the sim is untouched. Words, and the design calls marked (call), are open to Steve's veto.
