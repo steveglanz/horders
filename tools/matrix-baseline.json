@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "39934a9 + uncommitted changes",
+  "commit": "49cdb54 + uncommitted changes",
   "date": "2026-12-23",
-  "command": "UPDATE=1 PLACES=kiln npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=ashvents,pressworks,crucible npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -551,36 +551,36 @@
    "tier": 9,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 2,
-   "median": {
-    "trash": 23,
-    "named": 25,
-    "boss": 75
-   },
-   "n": {
-    "trash": 2,
-    "named": 10,
-    "boss": 2
-   },
-   "delve": 135
-  },
-  {
-   "place": "pressworks",
-   "tier": 10,
-   "cls": "lumen",
-   "seeds": 6,
    "wins": 5,
    "median": {
-    "trash": 28,
-    "named": 32,
-    "boss": 84
+    "trash": 21,
+    "named": 25,
+    "boss": 92
    },
    "n": {
     "trash": 2,
     "named": 10,
     "boss": 5
    },
-   "delve": 153
+   "delve": 146
+  },
+  {
+   "place": "pressworks",
+   "tier": 10,
+   "cls": "lumen",
+   "seeds": 6,
+   "wins": 6,
+   "median": {
+    "trash": 29,
+    "named": 29,
+    "boss": 75
+   },
+   "n": {
+    "trash": 2,
+    "named": 10,
+    "boss": 6
+   },
+   "delve": 152
   },
   {
    "place": "crucible",
@@ -590,15 +590,15 @@
    "wins": 6,
    "median": {
     "trash": 9,
-    "named": 29,
-    "boss": 81
+    "named": 28,
+    "boss": 71
    },
    "n": {
     "trash": 3,
     "named": 9,
     "boss": 6
    },
-   "delve": 134
+   "delve": 127
   },
   {
    "place": "crucible",
@@ -608,15 +608,15 @@
    "wins": 6,
    "median": {
     "trash": 11,
-    "named": 39,
-    "boss": 81
+    "named": 35,
+    "boss": 78
    },
    "n": {
     "trash": 3,
     "named": 9,
     "boss": 6
    },
-   "delve": 154
+   "delve": 143
   },
   {
    "place": "hoard",

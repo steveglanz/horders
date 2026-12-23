@@ -1276,6 +1276,8 @@ export type SimEvent =
   /** Batch 16 step 5zzzk: a tough foe's chest raised a Spark hero `hero` holds to `rank` (or gave a new one, rank 1), with no card. */
   | { type: 'sparkUp'; id: TalentId; rank: number; hero: number; x: number; y: number }
   | { type: 'revive'; hero?: number; /** Co-op: the ally who picked them up (absent for a Phoenix Feather). */ by?: number }
+  /** FILL_LEAD: hero `hero` did a job in a run with Fill bots, and the bots hit harder for a while. */
+  | { type: 'rally'; why: RallyWhy; hero: number }
   /** A Relic (1.0 CP2) did its thing: the Spare Wick caught a hero, or one was picked up (`picked`). */
   | { type: 'relic'; id: RelicId; hero: number; x: number; y: number; picked?: boolean }
   /** Top ten step 5, the Sealed Jar: 'ready' when the door guard's room is clear, 'broken' with what came out. */
@@ -1781,6 +1783,9 @@ export class World {
   tgPlanted = false;
   tgSpotX = 0;
   tgSpotY = 0;
+  /** FILL_LEAD: when a real hero last moved, rolled, guarded or used a skill (or a fight was not on), and how long the bots stay rallied (World.time). */
+  leadAt = 0;
+  rallyUntil = -1;
   /** STAMP_FURY (epic bosses step 5, Cousin Stamp): s until his next Platen Drop, and how many he has dropped (its side turns). */
   private csClock = { platen: 0, n: 0, restUntil: 0 };
   /** FORK_FURY (epic bosses step 5, Cousin Fork): s until her next Fork Fire, Flame Bridge and Tine Lash; Fork Fires thrown (in stage 2 the flames take turns). `clk`, `quiet`, `wait`: whose turn it is (forkTurn). */
@@ -2595,6 +2600,43 @@ export class World {
     return this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && this.encounterDef.id !== this.dungeonDef.boss && !this.bossUp;
   }
 
+  /** FILL_LEAD: whether hero `k` is a real hero in a run with Fill bots. */
+  private leads(k: number): boolean {
+    return this.fillBots > 0 && k >= 0 && k < this.heroes.length - this.fillBots;
+  }
+
+  /** FILL_LEAD: every real hero has stood idle for `wait` s of a fight, so the Fill bots hold back. */
+  get botsWait(): boolean {
+    return FILL_LEAD.on && this.leads(0) && this.phase === 'fight' && this.time - this.leadAt >= FILL_LEAD.wait;
+  }
+
+  /** FILL_LEAD: the Fill bots are rallied by a job a real hero did. */
+  get rallied(): boolean {
+    return this.fillBots > 0 && this.time < this.rallyUntil;
+  }
+
+  /** FILL_LEAD: what the Fill bots' damage is worth right now. */
+  private get leadMult(): number {
+    return !FILL_LEAD.on ? 1 : this.rallied ? FILL_LEAD.rally : this.botsWait ? FILL_LEAD.idle : 1;
+  }
+
+  /** FILL_LEAD: notes whether a real hero is playing this tick. Down or swallowed there is nothing to do, so the bots never wait then. */
+  private noteLead(inputs: Input[]): void {
+    if (this.phase !== 'fight') { this.leadAt = this.time; return; }
+    for (let k = 0; this.leads(k); k++) {
+      const q = this.heroPlayer(k), i = inputs[k];
+      if (q.hp <= 0 || (q.swallowT ?? 0) > 0 || (i && (dhypot(i.x, i.y) > 0.01 || i.roll || i.hold !== undefined))) { this.leadAt = this.time; return; }
+    }
+  }
+
+  /** FILL_LEAD: hero `k` did a job (`why`); if it is a real hero, the Fill bots rally. */
+  private rally(k: number, why: RallyWhy): void {
+    if (!FILL_LEAD.on || !this.leads(k)) return;
+    this.leadAt = this.time;
+    this.rallyUntil = this.time + FILL_LEAD.rallyS;
+    this.events.push({ type: 'rally', why, hero: k });
+  }
+
   /** FILL_AIM: the acting hero is a Fill bot, outside a boss fight (it picks the player's foes last). */
   private fillBotActing(): boolean {
     return this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots && !this.bossUp;
@@ -2717,7 +2759,7 @@ export class World {
     const guard = 1 + clinker;
     const party = this.cls !== 'slagbinder' || p.stance === 'anvil' ? 1 : this.heroes.length > 1 ? (this.dungeonId === 'flue' ? SLAG_KIT.fluePartyDmg : SLAG_KIT.partyDmg) : this.gunner ? SLAG_KIT.gunnerSoloDmg : SLAG_KIT.soloDmg;
     const hot = this.cls === 'emberwright' && p.heat >= OVERHEAT.from ? OVERHEAT.mult : 1;
-    const fillBot = this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots ? FILL_PLAYER_JOB.botDmg : 1;
+    const fillBot = this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots ? FILL_PLAYER_JOB.botDmg * this.leadMult : 1;
     return fillBot * hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
   }
   get volleyCooldown(): number {
@@ -2920,6 +2962,7 @@ export class World {
       this.checkEnd();
       return;
     }
+    if (this.fillBots) this.noteLead(inputs);
     this.eachHero((h) => this.updatePlayer((this.player.swallowT ?? 0) > 0 ? idle : inputs[h] ?? idle, dt));
     this.rebuildHash();
     this.eachHero((h) => {
@@ -3018,6 +3061,7 @@ export class World {
         d.hp = d.maxHp * REVIVE_HEALTH;
         if (this.bossUp) this.bossRevives++;
         this.events.push({ type: 'revive', hero: i, by });
+        this.rally(by, 'revive');
       }
     }
   }
@@ -6294,6 +6338,7 @@ export class World {
     const e = from >= 0 ? this.enemies[from] : undefined;
     if (e && e.alive && !e.def.stationary && !e.castId) e.stunT = Math.max(e.stunT, e.def.rank === 'boss' ? PARRY.bossStagger : PARRY.stagger);
     this.events.push({ type: 'shieldParry', x: p.x, y: p.y, hero: this.acting });
+    this.rally(this.acting, 'guard');
   }
 
   // ---------------------------------------------------------------- action bar
@@ -6338,6 +6383,7 @@ export class World {
     this.addHeat((this.cls === 'duskblade' ? 3 : this.cls === 'bulwark' || this.cls === 'slagbinder' ? 1 : this.cls === 'lumen' ? 4 : 2) * dt);
     const slot = input.cast;
     if (slot === undefined || slot < 0 || slot >= this.abilities.length || !this.canCast(slot)) return;
+    if (this.leads(this.acting)) this.leadAt = this.time;
     p.heat -= this.abilityCost(slot);
     if (slot === 1 && p.cds[1] > 0 && !this.isAlt(1)) {
       // Spend the stored charge; the main cooldown keeps running.
@@ -6569,6 +6615,7 @@ export class World {
     if (t >= 0) {
       const e = this.enemies[t];
       this.events.push({ type: 'interrupt', x: e.x, y: e.y, name: e.castName, hero: this.acting });
+      this.rally(this.acting, 'quench');
       p.interrupts = (p.interrupts ?? 0) + 1;
       this.cancelCast(t);
       e.stunT = 2;
@@ -7583,9 +7630,11 @@ export class World {
     const a = this.heroPlayer(k);
     this.player.healAim = undefined;
     this.aiming = true;
+    const hurt = a.hp < a.maxHp * FILL_LEAD.healUnder;
     const healed = this.healAllies(a.x, a.y, 1, a.maxHp * HEAL_AIM.share, k);
     this.aiming = false;
     this.events.push({ type: 'aimHeal', hero: k, x1: p.x, y1: p.y, x2: a.x, y2: a.y, amount: healed });
+    if (hurt) this.rally(this.acting, 'heal');
     return true;
   }
 
@@ -12010,6 +12059,7 @@ export class World {
     this.soaks++;
     if (ok) this.soaksMade++;
     this.events.push({ type: 'soak', ok, x: t.x, y: t.y, owner: t.owner });
+    if (ok) this.rallySoak(took);
     const name = t.cause || this.tgName;
     if (ok) {
       const share = this.heroes.length === 1 ? S.solo : Math.min(TOGETHER.cap, S.share / took.length);
@@ -12038,7 +12088,8 @@ export class World {
     else for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); if (q.hp > 0) centres.push(k === 0 && zmPlant ? { x: this.tgSpotX, y: this.tgSpotY } : { x: q.x, y: q.y }); }
     if (zmPlant) {
       // FILL_PLAYER_JOB: the player's planted spot costs `plant` to whoever stands in it (the bots' marks follow them as before).
-      const c0 = centres[0];
+      const c0 = centres[0], you = this.heroPlayer(0);
+      if (you.hp > 0 && dist2(you.x, you.y, c0.x, c0.y) > sq(S.r + PLAYER_RADIUS)) this.rally(0, 'mark');
       this.eachHero(() => { const q = this.player; if (dist2(q.x, q.y, c0.x, c0.y) <= sq(S.r + PLAYER_RADIUS)) this.hurtPlayer(q.maxHp * Math.min(TOGETHER.cap, FILL_PLAYER_JOB.plant) * this.tgScale(), -1, true, this.tgName); });
       centres.shift();
     }
@@ -12071,6 +12122,7 @@ export class World {
       q.chill = 0;
     }
     this.events.push({ type: 'soak', ok: took.length > 0, x: t.x, y: t.y, owner: t.owner });
+    this.rallySoak(took);
   }
 
   // ---------------------------------------------------------------- the Wrackline
@@ -13035,6 +13087,12 @@ export class World {
       if (q.hp > 0 && dist2(q.x, q.y, t.x, t.y) <= sq(t.r + PLAYER_RADIUS)) out.push(k);
     }
     return out;
+  }
+
+  /** FILL_LEAD: a real hero among those who filled a gold circle rallies the Fill bots. */
+  private rallySoak(took: number[]): void {
+    const k = took.find((h) => this.leads(h));
+    if (k !== undefined) this.rally(k, 'circle');
   }
 
   /** Relay (verb set): a soaker with 2 pieces deals more damage for a while; with 3, so does the nearest ally. */
@@ -14551,6 +14609,7 @@ export class World {
         if (ok) this.soaksMade++;
         if (ok) this.relaySoak(took);
         this.events.push({ type: 'soak', ok, x: t.x, y: t.y, owner: t.owner });
+        if (ok) this.rallySoak(took);
         // Ventwalker (3): every wearer standing in the gold circle heals.
         if (ok) {
           this.eachHero(() => {
@@ -15190,6 +15249,17 @@ export const FILL_BOT_AIM = { every: 2, hit: 1.5, forget: 0.8, doorHeal: true, r
  * and a moving player's wins held (avg 7/8/8 -> 7/7/8). Seeds 1-8, project files horders/classes/batch16-step5zs/.
  */
 export const FILL_PLAYER_JOB = { plant: 0.28, botDmg: 0.8, botHurt: 1.3, hp: 0.85, every: 21 };
+/**
+ * FILL_LEAD (batch 16 step 5zzzzq, design call, Steve may veto): a Fill party fights as hard as you do. Fill runs only.
+ * - A job a real hero does rallies the Fill bots: they deal `rally` of their damage for `rallyS` s. The jobs are a Quench,
+ *   a blow caught on a raised shield, a gold circle filled, the boss's mark stepped off, a friend picked up, and an aimed
+ *   heal on a friend under `healUnder` of their health.
+ * - After `wait` s of a fight with no real hero moving, rolling, guarding or using a skill, the bots hold back to `idle`
+ *   of their damage until one does. Lying down or swallowed never counts as idle.
+ * Measured with tools/partyplay.ts; docs/design/party-share.md "Step 5zzzzq".
+ */
+export type RallyWhy = 'quench' | 'guard' | 'circle' | 'mark' | 'revive' | 'heal';
+export const FILL_LEAD = { on: true, wait: 4, idle: 0.5, rally: 1.5, rallyS: 5, healUnder: 0.5 };
 export const FILL_LEASH = { walk: 300, back: 1.6, fight: 380, ramp: 200, pull: 0.6 };
 export const FILL_AIM = { every: 2, walk: 1.5, botFar: 4, botFarPx: 200, titles: ['Charger', 'Caster', 'Spitter', 'Bomber'] as string[] };
 export const FOE_PACE = { walk: 1.25, boss: 1, windMove: 0.4, swingHit: 0.75, easeIn: 0.5, ranged: ['Caster', 'Spitter', 'Bomber', 'Mender'] };

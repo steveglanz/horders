@@ -204,6 +204,9 @@
   .pf.low { border-color: rgba(255,77,61,0.85); animation: pfLow 0.8s ease-in-out infinite alternate; }
   .pf.low .pfd { color: #fff2ee; background: #c42a2a; }
   .pf.low .pfr { display: none; }
+  /* Batch 16 step 5zzzzq (ui.ts tickLead): a bot you rallied glows gold; one that holds back while you do nothing goes dull. */
+  #hud .pf.rally:not(.down, .low, .decree, .aimed) { border-color: #ffd27a; box-shadow: 0 0 0 1px #ffd27a, 0 0 10px rgba(255,210,122,0.55); }
+  .pf.waits:not(.down, .low) { filter: saturate(0.35) brightness(0.75); }
   .pf.fell { animation: pfFell 0.9s ease-out; }
   /* Batch 16 step 5zs part 2: the Lumen's rows take a tap (aim her next heal; ui.ts AIM_WORDS). The hit area reaches a few
      px past the row so a thin phone row is still easy to hit; the aimed row wears a light-green ring and an "Aimed" tag. */

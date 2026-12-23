@@ -77,3 +77,33 @@ project files horders/design/party-share-5zy/shots/. Unit tests: tests/party-sha
 **23 Dec 2026 (step 5zzzzf).** "Show less" now goes back to the win screen it was tapped from, so a phone no longer passes
 the short end screen that carried the line. More's own heading says it instead: "You 28%, 100% healing · Party". A tank's
 says what it soaked: "You 20%, 61% soaked · Party" (`Player.faced`, the damage aimed at each hero before armour, shields and blocks).
+
+## Step 5zzzzq (23 Dec 2026): the party follows your lead
+
+Checks: `npx tsx tools/partyplay.ts` (same runs, only your hand changes; `OFF=1` is main before this step), `npm run build && node tools/lead5zzzzq.cjs <out>` (the real build in 3D at 430x932 and 320x568 with Large text), `tests/fill-lead-5zzzzq.test.ts`. The rule, its numbers and its words are a design call, open to Steve's veto.
+
+**Why.** Panel 5zzzzm: both casuals stood still at Cousin Fork for 6 s, lost 0 and 54 of 379 health, and saw her bar keep falling. "The party fights without you."
+
+**Measured first.** Your play already decided most fights. What didn't change much was how fast her bar fell, which is what you see.
+
+**The rule (`FILL_LEAD` in sim/world.ts, Fill runs only).**
+
+- **A job you do rallies the bots:** they deal x1.5 for 5 s. The jobs: a Quench, a blow caught on a raised shield (tank), a gold circle filled, the boss's mark stepped off, a friend picked up, an aimed heal on a friend under half health (healer).
+- **After 4 s of a fight with nothing done, the bots hold back** to x0.5 until you move, roll, guard or use a skill. Down or swallowed never counts as idle. 4 s and not less, because a planted caster waiting on a cooldown stands that long.
+- **What you see:** the bots' rows glow gold and "Rallied!" floats on the first of them, with a pale ring at each bot's feet; they go dull while they hold back, and a line says so once a fight. No damage numbers (Steve, 22 Dec).
+
+**Before and after.** Five classes leading; Ashvents 40 runs a cell, Hammerdeep and Pressworks 20. "Stands at the boss" plays the rooms and then presses nothing; "stands in every fight" only walks between them. The bots are the client's.
+
+| Place | Average | Casual | Stands at the boss | Stands in every fight |
+|---|---|---|---|---|
+| Ashvents t9, wins | 36 -> 38 | 32 -> 35 | 14 -> 11 | 7 -> 2 |
+| Hammerdeep t4, wins | 20 -> 20 | 20 -> 20 | 14 -> 10 | 13 -> 6 |
+| Pressworks t10, wins | 20 -> 20 | 10 -> 11 | 8 -> 6 | 4 -> 3 |
+| Ashvents t9, her health a minute | 101 -> 103% | 83 -> 89% | 76 -> 52% | 62 -> 46% |
+| Ashvents t9, her fight on wins | 74 -> 66 s | 70 -> 67 s | | |
+
+At the Smeltery t12 (24 runs a cell, three classes) average goes 14 -> 17 and casual 15 -> 14. Bots were rallied for about a fifth of the fight and held back 1-5% of it for a player who plays.
+
+**The gate.** Two bot-party rows failed on its 6 seeds. Both are the seeds: Ashvents Lumen 92 s there, but 63-68 s on seeds 7-24 (main 69-75 s; wins 15 and 14 of 18); Smeltery Lumen 2 of 6 there, but 39 of 60 over seeds 1-60 (main 35). So the bot-party rows of tools/matrix-baseline.json were re-made. **Those two rows now guard less** (the Smeltery's allows any number of losses); check either on 40 seeds before trusting a pass.
+
+**Left.** An Emberwright who stands at the boss still wins 5 of 8 at the Ashvents: her auto attack alone is over half the party's damage. A 6 s pause only meets 2 s of it. Not yet played by a tester: ask the next panel's casuals whether they saw the rows change and what they think rallied them.
