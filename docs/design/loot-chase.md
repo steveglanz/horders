@@ -959,3 +959,34 @@ Other classes, hero-t13 files at Key +5, 16 runs each: Slagbinder 6 -> 12 (one s
 These runs were on main 8fb88ff plus the cap. #1630 (Aunt Ebb at tiers 11-14) and later merges are not in them.
 
 Checks: tests/mirror-plant.test.ts ("Mirror Ward cap"); the fight gate passes for the Foundry, Ashvents and Hammerdeep, no baseline change. Files: project files horders/design/batch17-step12a/ (`ward.ts`, copy to tools/pt/, with `MCAP=99` for no cap; logs, reports and hour-20 heroes).
+
+## 39. Step 5zzzzl (23 Dec 2026): something to decide on a won Key, options for Steve
+
+Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied for them. Steve's 22 Dec pick, "Effects to collect" (sections 23 and 29), gave today's prize: every won own Key lifts one worn piece 1 iLvl, and 1 in 5 also adds or raises one of four named effects, at random. **Nothing below is built; it waits on Steve's pick.**
+
+**What one item level is worth** on the panel's save (`hero-key-3fx.json`, worn iLvl 53-54): 0.30% to 0.52% damage by slot, and 0 to 3 health. So a choice between two pieces decides very little.
+
+**What each option does to power.** Each save after 20 own-Key wins under each rule (`climb.ts`, 4 climbs, Key held still, no Forge spending), then the Kiln at one fixed Key with the average bot, 12 seeds a climb. 48 runs are about +-14 points, so only the bold number is clearly different.
+
+| Rule | Hour-10 save, Key +34 | Panel's save, Key +40 |
+|---|---|---|
+| No new wins | not run | 23/48 |
+| Today | 19/48 | 31/48 |
+| Same prizes, the player picks which effect | 20/48 | 31/48 |
+| Gear or effect: always gear | 18/48 | 29/48 |
+| Gear or effect: always the effect | **3/48** | 23/48 |
+
+**The options on the card**
+
+1. **Steer the effects (recommended).** The piece still goes up by itself. Every own-Key win also offers two of the effects; the one picked gets 1 of the 5 wins it needs for its next rank. Same pace as today's 1 in 5, no added power seen. It changes the 22 Dec pick in one way: the lucky find becomes a sure one you steer.
+2. **Pick 1 of 2.** The veteran's own wish: two worn pieces to choose from, and on 1 win in 5 two effects. Keeps the lucky find; the piece is no longer chosen for you. No added power seen. Four picks in five are between two gains of under 1% damage.
+3. **Gear or effect.** Each win is the piece or a step toward an effect, not both. The biggest choice, and never more power than today, but always taking the effect is a trap on the hour-10 save, so it would need its own balancing.
+4. **Keep it as it is.**
+
+**None adds power late on**, so row 12e's retune does not depend on the pick. Effects are the same four with three ranks. The 20-hour bots held them all by about hour 10 (section 29), and options 1 and 3 stop offering an effect then; making them last longer means new effects, which would add power.
+
+**Not measured:** a casual player, other classes or places, a 20-hour run, or whether any option lifts a tester's Keep. For option 1 the test finished every rank on time and chose damage first; two half-filled effects would be slower.
+
+**If option 1 is picked:** leaving without picking should take the marked card, so the screen never traps anyone. In the mock at 320x568 its cards push the last row 13 px off the screen, so the chest art has to shrink there. A lower picked Key should fill a step less often, as its prizes do now (`keyPieceShare`).
+
+Files: project files horders/design/batch16-step5zzzzl/ (`key-prize-options.png`, `mock-320.png`, `mock.cjs`, `climb.ts`).
