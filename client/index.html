@@ -342,7 +342,9 @@
   @keyframes abflash { from { transform: scale(0.9); } to { transform: scale(1); } }
   /* Batch 16 step 5x: a press that can't fire says why over its button (UI.abNote), with a small shake. */
   .abnote { position: fixed; z-index: 14; white-space: nowrap; pointer-events: none; font-size: 12px; font-weight: 800; line-height: 1.2; padding: 2px 6px; border-radius: 4px; background: rgba(14,11,10,0.92); color: #ffe2a0; border: 1px solid rgba(255,226,160,0.6); text-shadow: none; animation: abNote 1.4s ease-out forwards; }
-  @keyframes abNote { 0% { opacity: 0; transform: scale(0.85); } 12% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; } }
+  /* Batch 16 step 5zzzzp ("Ready in 4 s" caught half faded over the tile's own 4): full strength nearly to its end, and the count waits under it. */
+  @keyframes abNote { 0% { opacity: 0; transform: scale(0.85); } 7% { opacity: 1; transform: none; } 94% { opacity: 1; } 100% { opacity: 0; } }
+  #actionbar .ab.denied .cd { color: transparent; text-shadow: none; }
   .ab.denied { animation: abDenied 0.3s; }
   @keyframes abDenied { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   @media (prefers-reduced-motion: reduce) { .ab.denied { animation: none; } }

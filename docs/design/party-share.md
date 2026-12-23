@@ -90,7 +90,7 @@ Checks: `npx tsx tools/partyplay.ts` (same runs, only your hand changes; `OFF=1`
 
 - **A job you do rallies the bots:** they deal x1.5 for 5 s. The jobs: a Quench, a blow caught on a raised shield (tank), a gold circle filled, the boss's mark stepped off, a friend picked up, an aimed heal on a friend under half health (healer).
 - **After 4 s of a fight with nothing done, the bots hold back** to x0.5 until you move, roll, guard or use a skill. Down or swallowed never counts as idle. 4 s and not less, because a planted caster waiting on a cooldown stands that long.
-- **What you see:** the bots' rows glow gold and "Rallied!" floats on the first of them, with a pale ring at each bot's feet; they go dull while they hold back, and a line says so once a fight. No damage numbers (Steve, 22 Dec).
+- **What you see** (docs/art/party-lead/waits-and-rally-430.jpg): the bots' rows glow gold and "Rallied!" floats on the first of them, with a pale ring at each bot's feet; they go dull while they hold back, and a line says so once a fight. No damage numbers (Steve, 22 Dec).
 
 **Before and after.** Five classes leading; Ashvents 40 runs a cell, Hammerdeep and Pressworks 20. "Stands at the boss" plays the rooms and then presses nothing; "stands in every fight" only walks between them. The bots are the client's.
 
