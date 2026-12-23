@@ -12439,9 +12439,10 @@ export class World {
       this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmCrack', name: 'Cracked' });
       this.events.push({ type: 'castDone', x: e.x, y: e.y, id: 'kmFury', name: C.names[step - 1] });
       // (Her Fury clocks wait while she reels, so `after` counts from the end of the Crack.)
-      if (step === 1) this.cfClock.fork = C.after;
-      if (step === 3) this.cfClock.bridge = C.after;
-      if (step === 4) this.cfClock.lash = C.after;
+      // The move the step brings goes ahead of any that are waiting (forkTurn): its banner has just named it.
+      if (step === 1) { this.cfClock.fork = C.after; this.cfClock.wait.fork = [-1, -1]; }
+      if (step === 3) { this.cfClock.bridge = C.after; this.cfClock.wait.bridge = [-1, -1]; }
+      if (step === 4) { this.cfClock.lash = C.after; this.cfClock.wait.lash = [-1, -1]; }
     }
   }
 
