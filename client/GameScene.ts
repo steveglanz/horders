@@ -61,6 +61,7 @@ import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
+import { barMarks, isUnderBar, type UnderBar } from './underbar';
 import { BESIDE, besideHero, sideOf, stepAside, type Box, clearY, overlaps } from './besidehero';
 
 /** Step 5zu: the solo Long Night line. Its hit is nightMax x (1 - your coal's warmth), wherever you stand. */
@@ -1368,6 +1369,11 @@ export class GameScene extends Phaser.Scene {
       });
     }
     return out;
+  }
+
+  /** Batch 17 step 7: a door sign with this right and bottom edge (page px) would print under the action bar or off the screen's bottom. */
+  private signHidden(right: number, bottom: number, end: number): boolean {
+    return bottom > end || (this.hudCover.bar > 0 && right > this.hudCover.barL && bottom > this.hudCover.bar);
   }
 
   /**
@@ -3898,8 +3904,12 @@ export class GameScene extends Phaser.Scene {
           if (v.width > 2 * half) txt.x = Math.min(Math.max(sign.x, v.x + half), v.right - half);
           // Batch 16 step 5ze: both slid to one edge printed over each other ("Easy doorard door"): the second moves beside.
           const box: SignBox = { x: txt.x, y: txt.y, half: half - 6 / z, h: txt.height * up };
-          if (firstSign) { const q = placeBeside(firstSign, box, v.x, v.right, 6 / z); txt.setPosition(q.x, q.y); }
-          else firstSign = box;
+          if (firstSign) { const q = placeBeside(firstSign, box, v.x, v.right, 6 / z); txt.setPosition(q.x, q.y); box.x = q.x; box.y = q.y; }
+          // Batch 17 step 7 (small phone: "An extra Spark" half under the Roll button): walking on through one door, the
+          // signs fall behind you into the buttons' corner. A sign that would print under them, or off the bottom, is left off.
+          const c = this.canvasBox.rect, k = (c.width || 1) / v.width;
+          if (this.hud.compact && this.signHidden(c.left + (box.x + box.half - v.x) * k, c.top + (box.y - v.y) * k, c.bottom)) txt.setVisible(false);
+          else firstSign ??= box;
         }
         return;
       }
@@ -5744,8 +5754,29 @@ export class GameScene extends Phaser.Scene {
     const sy = new Array<number>(SECTORS).fill(0);
     const cx = v.centerX;
     const cy = v.centerY;
+    // The action bar covers the bottom-right corner of a phone's view: a mark that would land under it slides
+    // along the edge to clear it (left along the bottom edge, up along the right edge).
+    if (now - this.barCover.at > 500) {
+      this.barCover.at = now;
+      const el = document.getElementById('actionbar');
+      const r = el && !el.hidden ? el.getBoundingClientRect() : undefined;
+      const c = this.game.canvas.getBoundingClientRect();
+      this.barCover.r = r && r.width > 0 && c.width > 0
+        ? { left: (r.left - c.left) / c.width, top: (r.top - c.top) / c.height }
+        : undefined;
+      // The party frames sit on the left edge in co-op: a mark that would land under them drops just below them.
+      const pe = document.getElementById('party');
+      const pr = pe && !pe.hidden ? pe.getBoundingClientRect() : undefined;
+      this.barCover.party = pr && pr.width > 0 && c.width > 0
+        ? { right: (pr.right - c.left) / c.width, top: (pr.top - c.top) / c.height, bottom: (pr.bottom - c.top) / c.height }
+        : undefined;
+    }
+    const wv = cam.worldView;
+    const bar = this.barCover.r ? { left: wv.x + this.barCover.r.left * wv.width, top: wv.y + this.barCover.r.top * wv.height } : undefined;
+    const under: UnderBar[] = []; // foes on screen but behind the action bar (phones)
     for (const e of w.enemies) {
       if (!e.alive || e.def.stationary) continue;
+      if (this.hud.compact && isUnderBar(e.x, e.y, bar) && e.x < v.right - inset && e.y < v.bottom - inset) { under.push({ x: e.x, y: e.y, big: e.def.rank !== 'normal' }); continue; }
       if (e.x > v.x + inset && e.x < v.right - inset && e.y > v.y + inset && e.y < v.bottom - inset) continue;
       const a = Math.atan2(e.y - cy, e.x - cx);
       const k = ((Math.round((a / (Math.PI * 2)) * SECTORS) % SECTORS) + SECTORS) % SECTORS;
@@ -5773,26 +5804,18 @@ export class GameScene extends Phaser.Scene {
     const hw = v.width / 2 - pad;
     const hh = v.height / 2 - pad;
     const pulse = 0.8 + 0.2 * Math.sin(now / 160);
-    // The action bar covers the bottom-right corner of a phone's view: a mark that would land under it slides
-    // along the edge to clear it (left along the bottom edge, up along the right edge).
-    if (now - this.barCover.at > 500) {
-      this.barCover.at = now;
-      const el = document.getElementById('actionbar');
-      const r = el && !el.hidden ? el.getBoundingClientRect() : undefined;
-      const c = this.game.canvas.getBoundingClientRect();
-      this.barCover.r = r && r.width > 0 && c.width > 0
-        ? { left: (r.left - c.left) / c.width, top: (r.top - c.top) / c.height }
-        : undefined;
-      // The party frames sit on the left edge in co-op: a mark that would land under them drops just below them.
-      const pe = document.getElementById('party');
-      const pr = pe && !pe.hidden ? pe.getBoundingClientRect() : undefined;
-      this.barCover.party = pr && pr.width > 0 && c.width > 0
-        ? { right: (pr.right - c.left) / c.width, top: (pr.top - c.top) / c.height, bottom: (pr.bottom - c.top) / c.height }
-        : undefined;
-    }
-    const wv = cam.worldView;
-    const bar = this.barCover.r ? { left: wv.x + this.barCover.r.left * wv.width, top: wv.y + this.barCover.r.top * wv.height } : undefined;
     const pc = this.barCover.party;
+    const mark = (ex: number, ey: number, a: number, n: number, isBig: boolean, pk: number): void => {
+      const sz = (n >= 5 ? 14 : n >= 2 ? 12 : 10) / cam.zoom;
+      const tri = (s: number) => [
+        ex + Math.cos(a) * s, ey + Math.sin(a) * s,
+        ex + Math.cos(a + 2.5) * s * 0.85, ey + Math.sin(a + 2.5) * s * 0.85,
+        ex + Math.cos(a - 2.5) * s * 0.85, ey + Math.sin(a - 2.5) * s * 0.85,
+      ] as const;
+      b.fillStyle(0x000000, 0.55).fillTriangle(...tri(sz * 1.45));
+      if (isBig) b.fillStyle(0xffc861, pk).fillTriangle(...tri(sz * 1.25));
+      b.fillStyle(0xff4d3d, pk).fillTriangle(...tri(sz));
+    };
     const party = pc ? { right: wv.x + pc.right * wv.width, top: wv.y + pc.top * wv.height, bottom: wv.y + pc.bottom * wv.height } : undefined;
     for (let k = 0; k < SECTORS; k++) {
       if (!count[k]) continue;
@@ -5805,17 +5828,9 @@ export class GameScene extends Phaser.Scene {
         else ey = bar.top - pad;
       }
       if (party && ex < party.right + pad && ey > party.top - pad && ey < party.bottom + pad) ey = party.bottom + pad;
-      const sz = (count[k] >= 5 ? 14 : count[k] >= 2 ? 12 : 10) / cam.zoom;
-      const tri = (s: number) => [
-        ex + Math.cos(a) * s, ey + Math.sin(a) * s,
-        ex + Math.cos(a + 2.5) * s * 0.85, ey + Math.sin(a + 2.5) * s * 0.85,
-        ex + Math.cos(a - 2.5) * s * 0.85, ey + Math.sin(a - 2.5) * s * 0.85,
-      ] as const;
-      b.fillStyle(0x000000, 0.55).fillTriangle(...tri(sz * 1.45));
-      const pk = fast[k] ? 0.7 + 0.3 * Math.sin(now / 70) : pulse;
-      if (big[k]) b.fillStyle(0xffc861, pk).fillTriangle(...tri(sz * 1.25));
-      b.fillStyle(0xff4d3d, pk).fillTriangle(...tri(sz));
+      mark(ex, ey, a, count[k], big[k], fast[k] ? 0.7 + 0.3 * Math.sin(now / 70) : pulse);
     }
+    if (bar) for (const m of barMarks(under, bar, v.bottom, pad)) mark(m.x, m.y, m.a, m.n, m.big, pulse);
   }
 
   /** HD-2D: this frame's foe health and cast bars, for the overlay (world units, as drawBar draws them in 2D). */
@@ -5881,7 +5896,18 @@ export class GameScene extends Phaser.Scene {
       if (isBig) big[k] = true;
       if (isFast) fast[k] = true;
     };
-    if (foes) for (const e of w.enemies) if (e.alive && !e.def.stationary) add(e.x, e.y, 1, e.def.rank !== 'normal', false);
+    const rel = (id: string) => {
+      const el = document.getElementById(id);
+      const r = el && !el.hidden ? el.getBoundingClientRect() : undefined;
+      return r && r.width > 0 ? { left: r.left - hr.left, top: r.top - hr.top, right: r.right - hr.left, bottom: r.bottom - hr.top } : undefined;
+    };
+    const bar = rel('actionbar');
+    const under: UnderBar[] = []; // foes on screen but behind the action bar (phones), as in 2D
+    if (foes) for (const e of w.enemies) if (e.alive && !e.def.stationary) {
+      const p = this.hud.compact && bar ? view.project(e.x, e.y) : null;
+      if (p && isUnderBar(p.x, p.y, bar) && p.x < W - inset && p.y < H - inset) under.push({ x: p.x, y: p.y, big: e.def.rank !== 'normal' });
+      else add(e.x, e.y, 1, e.def.rank !== 'normal', false);
+    }
     // Pillar 2 ("read it, answer it"): an attack's tell starts on screen or an edge arrow shows. A hostile telegraph whose
     // nearest part to your hero is off screen gets a fast-pulsing arrow in its sector.
     if (foes) {
@@ -5907,12 +5933,6 @@ export class GameScene extends Phaser.Scene {
     }
     const pad = 20;
     const hw = W / 2 - pad, hh = (H - top) / 2 - pad;
-    const rel = (id: string) => {
-      const el = document.getElementById(id);
-      const r = el && !el.hidden ? el.getBoundingClientRect() : undefined;
-      return r && r.width > 0 ? { left: r.left - hr.left, top: r.top - hr.top, right: r.right - hr.left, bottom: r.bottom - hr.top } : undefined;
-    };
-    const bar = rel('actionbar');
     const party = rel('party');
     const pulse = 0.8 + 0.2 * Math.sin(now / 160);
     const tri = (ex: number, ey: number, a: number, s: number, col: string, alpha: number) => {
@@ -5924,6 +5944,12 @@ export class GameScene extends Phaser.Scene {
       g.lineTo(ex + Math.cos(a - 2.5) * s * 0.85, ey + Math.sin(a - 2.5) * s * 0.85);
       g.closePath();
       g.fill();
+    };
+    const mark = (ex: number, ey: number, a: number, n: number, isBig: boolean, pk: number): void => {
+      const sz = n >= 5 ? 14 : n >= 2 ? 12 : 10;
+      tri(ex, ey, a, sz * 1.45, '#000000', 0.55);
+      if (isBig) tri(ex, ey, a, sz * 1.25, '#ffc861', pk);
+      tri(ex, ey, a, sz, '#ff4d3d', pk);
     };
     for (let k = 0; k < SECTORS; k++) {
       if (!count[k]) continue;
@@ -5937,12 +5963,9 @@ export class GameScene extends Phaser.Scene {
         else ey = bar.top - pad;
       }
       if (party && ex < party.right + pad && ey > party.top - pad && ey < party.bottom + pad) ey = party.bottom + pad;
-      const sz = count[k] >= 5 ? 14 : count[k] >= 2 ? 12 : 10;
-      const pk = fast[k] ? 0.7 + 0.3 * Math.sin(now / 70) : pulse;
-      tri(ex, ey, a, sz * 1.45, '#000000', 0.55);
-      if (big[k]) tri(ex, ey, a, sz * 1.25, '#ffc861', pk);
-      tri(ex, ey, a, sz, '#ff4d3d', pk);
+      mark(ex, ey, a, count[k], big[k], fast[k] ? 0.7 + 0.3 * Math.sin(now / 70) : pulse);
     }
+    if (bar) for (const m of barMarks(under, bar, H, pad)) mark(m.x, m.y, m.a, m.n, m.big, pulse);
     // Allies off screen or under the top panels: a class-coloured arrow on a dark disc (grey when down), as in 2D.
     for (const al of this.allies) {
       const q = w.heroData(al.hero).player;
@@ -6286,7 +6309,9 @@ export class GameScene extends Phaser.Scene {
         if (this.gateTexts.includes(t)) {
           const box: SignBox = { x: p.x, y: p.y, half: half - 6, h: lines.length * lh };
           if (firstSign3d) p = placeBeside(firstSign3d, box, 0, W, 6);
-          else firstSign3d = box;
+          // Left off under the buttons or off the bottom, as in 2D.
+          if (this.hud.compact && this.signHidden(cr.left + p.x + box.half, cr.top + p.y, cr.top + H)) continue;
+          firstSign3d ??= box;
         }
       }
       lines.forEach((line, i) => {
@@ -6721,6 +6746,18 @@ export class GameScene extends Phaser.Scene {
     const shown = this.hud.targetShown;
     const foe = !fight ? -1 : w.enemies.findIndex((e, i) => e.alive && (e.def.rank === 'boss' || (i === shown && e.def.rank !== 'normal' && near(e.x, e.y) > 0)));
     const caller = !fight ? -1 : w.enemies.findIndex((e, i) => i !== foe && e.alive && e.castId === 'darkCall' && near(e.x, e.y) > 0);
+    // Batch 17 step 7: the nearest other tough foe counts too, last of all: neither in the frame nor calling, it could
+    // stand behind the buttons. (A small foe there gets a mark at their edge: client/underbar.ts.)
+    let other = -1;
+    if (fight) {
+      let best = Infinity;
+      w.enemies.forEach((e, i) => {
+        if (!e.alive || i === foe || i === caller || e.def.rank === 'normal' || !near(e.x, e.y)) return;
+        const d = Math.hypot(e.x - px, e.y - py) - (i === this.watchOther ? 40 : 0);
+        if (d < best) { best = d; other = i; }
+      });
+    }
+    this.watchOther = other;
     let ring: World['telegraphs'][number] | undefined;
     if (fight) {
       let best = Infinity;
@@ -6732,7 +6769,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.watchRing = ring;
-    this.watching = foe >= 0 || caller >= 0 || !!ring;
+    this.watching = foe >= 0 || caller >= 0 || other >= 0 || !!ring;
     let wantY = 0, wantX = 0;
     if (this.watching) {
       this.clearView();
@@ -6754,17 +6791,20 @@ export class GameScene extends Phaser.Scene {
       };
       type Box = { l: number; r: number; t: number; b: number; near: number };
       const boxes: Box[] = []; // least pressing first: each later one may move the camera again
+      const body = (i: number): void => {
+        if (i < 0) return;
+        const e = w.enemies[i], rad = e.def.radius ?? 30;
+        const l = at(e.x - rad * WATCH.wide, e.y), r = at(e.x + rad * WATCH.wide, e.y), b = at(e.x, e.y + rad);
+        const head = view?.foeHead?.(i), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
+        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: near(e.x, e.y) });
+      };
+      body(other);
       if (ring) {
         const l = at(ring.x - ring.r, ring.y), r = at(ring.x + ring.r, ring.y), t = at(ring.x, ring.y - ring.r), b = at(ring.x, ring.y + ring.r);
         if (l && r && t && b) boxes.push({ l: l.x, r: r.x, t: t.y, b: b.y + WATCH.label, near: near(ring.x, ring.y) });
       }
-      for (const foeI of [foe, caller]) {
-        if (foeI < 0) continue;
-        const e = w.enemies[foeI], rad = e.def.radius ?? 30;
-        const l = at(e.x - rad * WATCH.wide, e.y), r = at(e.x + rad * WATCH.wide, e.y), b = at(e.x, e.y + rad);
-        const head = view?.foeHead?.(foeI), up = head ? { y: head.y + this.focusY * k } : at(e.x, e.y - rad * (view ? 2.4 : 1.6));
-        if (l && r && b && up) boxes.push({ l: l.x, r: r.x, t: up.y, b: b.y, near: near(e.x, e.y) });
-      }
+      body(foe);
+      body(caller);
       const h = at(px, py);
       if (h && boxes.length) {
         const top = Math.max(this.hudCover.px, this.hudCover.row) - rect.top + WATCH.gap;
@@ -6798,6 +6838,7 @@ export class GameScene extends Phaser.Scene {
   /** bossInView has something to keep in view this frame, so it owns the camera offset and heroBand rests. */
   private watching = false;
   private watchRing?: World['telegraphs'][number];
+  private watchOther = -1;
   private pxPerUnit = 1;
   private pxPerUnitX = 1;
 
