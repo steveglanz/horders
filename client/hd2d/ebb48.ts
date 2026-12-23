@@ -27,8 +27,7 @@
 import { MASTER, ACCENTS } from '../style';
 import { Pix, finalize, lazy, ball, px1, tone } from './art';
 import { poly, line } from './foes48';
-import { kitAll, KIT_FOE_K, KIT_NO_RIM } from './kit';
-import { EBB_KIT } from './kitbosses';
+import { KIT_NO_RIM } from './kit';
 
 const { soot: SO, clay: CL, fire: FI, hearth: HE, iron: IR } = MASTER;
 const [SLATE, AMBER] = ACCENTS.wrackline;
@@ -195,32 +194,38 @@ function ebb(P, o = {}) {
   // The knit's ribs along its edge.
   line(P, sx0 - 15, sh + 2, sx0 - 8, sh + 12, SHAWL[1]); line(P, sx0 + 15, sh + 2, sx0 + 3, sh + 18, SHAWL[1]);
 
-  // Head: a broad clay face under the rust-coral headscarf, knotted under her chin.
+  // Head: a broad clay face, chin out, in a rust-coral headscarf tied at the nape: a band across the brow with grey hair
+  // rolled under it, folds running back to the knot, bone polka dots, two tails blowing behind her.
   const hx = bx + 4 + lean, hy = sh - 13;
-  ball(P, hx + 1, hy + 2, 9, 9, CLAY, 1); // the face
-  // The scarf over it: the crown and the back of her head, its front edge low on the brow.
-  ball(P, hx - 1, hy - 1, 11, 10, SCARF, 0, (x, y) => (y > hy - 2 && x > hx - 3) || (y > hy + 5));
-  for (let x = hx - 3; x <= hx + 9; x++) px1(P, x, hy - 2 + (x > hx + 6 ? 1 : 0), x % 2 ? SCARF[0] : SCARF[1]); // the hem of the scarf
-  [[-3, 0], [-3, 2], [-2, 3]].forEach(([dx, dy]) => { px1(P, hx + dx, hy + dy, ASHGREY); px1(P, hx + dx + 1, hy + dy, BONE); }); // grey curls at the temple
-  // The scarf's knot and tails under her chin.
-  ball(P, hx - 1, hy + 11, 3, 2.4, SCARF, 0);
-  [[-3, 13], [-4, 14], [-4, 15], [1, 13], [2, 14]].forEach(([dx, dy]) => px1(P, hx + dx, hy + dy, SCARF[1]));
+  [[-11, 5, -17, 8], [-11, 6, -15, 12]].forEach(([x0, y0, x1, y1], i) => { for (const k of [0, 1, 2]) line(P, hx + x0, hy + y0 + k, hx + x1 + (fringe & 1), hy + y1 + k, SCARF[k === 0 ? 2 : i ? 0 : 1]); }); // the tails
+  ball(P, hx + 1, hy + 3, 10, 9.5, CLAY, 1); // the face
+  ball(P, hx + 4, hy + 10, 6, 3.6, CLAY, 0); // a double chin
+  const brow = (x) => hy - 3 + Math.round((hx + 8 - x) * 0.22); // the scarf's front edge, dropping toward her ear
+  ball(P, hx - 1, hy - 1, 11.5, 11, SCARF, 0, (x, y) => (x > hx - 5 && y > brow(x)) || y > hy + 6);
+  for (const [a, b] of [[4, -9], [-2, -11], [-7, -8]]) line(P, hx + a, hy + b, hx - 10, hy + 4, SCARF[1]); // folds to the knot
+  [[6, -7], [1, -8], [-4, -9], [3, -5], [-2, -5], [-7, -4], [-5, 0], [-9, 0]].forEach(([dx, dy]) => px1(P, hx + dx, hy + dy, BONE)); // dots
+  ball(P, hx - 11, hy + 5, 2.8, 2.6, SCARF, 1); // the knot
+  for (let x = hx - 4; x <= hx + 10; x++) { // the band's edge, and a roll of grey hair under it
+    const y = brow(x); px1(P, x, y, SCARF[0]);
+    px1(P, x, y + 1, x % 3 ? ASHGREY : BONE); if (x < hx + 1) px1(P, x, y + 2, x % 2 ? ASHGREY : SO[4]);
+  }
   // Brass hoop earring.
-  [[-5, 5], [-6, 6], [-6, 7], [-5, 8], [-4, 7]].forEach(([dx, dy], i) => px1(P, hx + dx, hy + dy, i === 0 ? BRASS[4] : BRASS[2]));
-  // Eyes: lamp-lit glints under heavy lids, narrowed (she is pricing you).
-  P.r(hx + 1, hy, 3, 2, SO[0]); P.r(hx + 6, hy, 3, 2, SO[0]);
-  hot(P, hx + 2, hy + 1, glow > 1 ? FI[4] : AMBER); hot(P, hx + 7, hy + 1, glow > 1 ? FI[4] : AMBER);
-  if (glow > 0) { hot(P, hx + 3, hy + 1, FI[3]); hot(P, hx + 8, hy + 1, FI[3]); }
-  line(P, hx, hy - 1, hx + 4, hy - 1, SO[1]); line(P, hx + 5, hy - 1, hx + 9, hy - 2, SO[1]); // the lids, one brow up
-  // A big nose and ruddy cheeks.
-  px1(P, hx + 9, hy + 2, CL[3]); px1(P, hx + 10, hy + 3, CL[3]); px1(P, hx + 10, hy + 4, CL[2]); px1(P, hx + 9, hy + 5, CL[1]);
-  px1(P, hx + 1, hy + 4, CL[0]); px1(P, hx + 2, hy + 4, CL[0]); px1(P, hx + 8, hy + 6, CL[0]);
-  // The bargainer's grin: wide, turned up at one corner, teeth with one brass one; open in a shout when she strikes.
-  const open = o.shout ? 3 : 2;
-  P.r(hx + 2, hy + 6, 7, open, SO[0]); px1(P, hx + 9, hy + 5, SO[0]); px1(P, hx + 1, hy + 7, SO[0]);
-  for (let i = 0; i < 7; i++) px1(P, hx + 2 + i, hy + 6, i === 4 ? BRASS[3] : i % 2 ? ASHGREY : BONE);
-  if (o.shout) [[3, 8], [5, 8], [7, 8]].forEach(([dx, dy]) => px1(P, hx + dx, hy + dy, ASHGREY));
-  px1(P, hx + 3, hy + 9, CL[0]); px1(P, hx + 4, hy + 9, CL[0]); px1(P, hx + 5, hy + 9, CL[0]); // a double chin
+  [[-5, 5], [-6, 6], [-6, 7], [-5, 8], [-4, 7], [-4, 6]].forEach(([dx, dy], i) => px1(P, hx + dx, hy + dy, i === 0 ? BRASS[4] : BRASS[3]));
+  // Eyes: lamp-lit glints under heavy lids, one brow up (she is pricing you).
+  P.r(hx + 2, hy + 1, 3, 2, SO[0]); P.r(hx + 7, hy + 1, 3, 2, SO[0]);
+  hot(P, hx + 3, hy + 2, glow > 1 ? FI[4] : AMBER); hot(P, hx + 8, hy + 2, glow > 1 ? FI[4] : AMBER);
+  if (glow > 0) { hot(P, hx + 4, hy + 2, FI[3]); hot(P, hx + 9, hy + 2, FI[3]); }
+  line(P, hx + 1, hy, hx + 4, hy, SO[3]); line(P, hx + 7, hy, hx + 10, hy - 1, SO[3]);
+  // A big ruddy nose and cheeks.
+  ball(P, hx + 10, hy + 5, 2.6, 2.2, CLAY, 1); px1(P, hx + 9, hy + 4, CLAY[4]); P.r(hx + 8, hy + 7, 3, 1, CL[0]);
+  px1(P, hx + 2, hy + 5, SCARF[2]); px1(P, hx + 3, hy + 5, SCARF[2]); px1(P, hx + 2, hy + 6, SCARF[1]);
+  // The bargainer's smirk: lips shut, turned up at one corner over one brass tooth; open in a shout when she strikes.
+  if (o.shout) {
+    P.r(hx + 3, hy + 8, 6, 4, SO[0]); P.r(hx + 4, hy + 8, 4, 1, BONE); px1(P, hx + 6, hy + 8, BRASS[3]); P.r(hx + 4, hy + 11, 4, 1, FI[0]);
+  } else {
+    line(P, hx + 3, hy + 9, hx + 8, hy + 9, SO[1]); px1(P, hx + 2, hy + 8, SO[1]); px1(P, hx + 1, hy + 7, SO[1]);
+    px1(P, hx + 4, hy + 10, BRASS[3]); px1(P, hx + 5, hy + 10, BONE); line(P, hx + 4, hy + 11, hx + 7, hy + 11, CL[0]);
+  }
 
   // The near arm (in front): her right, gripping the boathook.
   const shR = [bx + 12 + lean, sh + 3];
@@ -259,8 +264,9 @@ export function ebbSets() {
   m.wind = make({ swirl: 1, lean: -1, hook: 'up', lamp: 'up', glow: 2 });
   // Sink goes off: the boathook driven down and out, a splash where it lands, a shout.
   m.atk = make({ swirl: 2, lean: 2, hook: 'down', glow: 1, splash: true, shout: true, fringe: 1 });
-  // Free sprite (tools/kit/kitbosses.py, credits in docs/art/credits.md) over the drawn frames, by key; no glow rim on it.
-  kitAll(m, EBB_KIT, KIT_FOE_K); KIT_NO_RIM.add('hessa');
+  // Batch 17 row 11a (docs/art/stock-bosses/): the free sprite that covered these frames (a bat-winged gargoyle) read as a stock
+  // creature, so it no longer does. No glow rim, as the sprite had (KIT_NO_RIM). Hit and idle frames: framefill.ts.
+  KIT_NO_RIM.add('hessa');
   _sets = { hessa: m };
   return _sets;
 }

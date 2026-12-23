@@ -1994,7 +1994,13 @@ export class Hub {
       }
       return r;
     };
-    act('[data-u]', 'u', (id) => forged(id, 'up', () => upgradeItem(h, id)));
+    act('[data-u]', 'u', (id) => forged(id, 'up', () => {
+      const it = h.inventory.find((i) => i.id === id);
+      const refire = !!it && !!canUpgrade(h, it).refire;
+      const ok = upgradeItem(h, id);
+      if (ok && refire) telemetry.refired();
+      return ok;
+    }));
     // Batch L step L4: Temper on a Rare+ amulet rerolls its skill buff.
     const isAmulet = (id: string): boolean => { const it = h.inventory.find((i) => i.id === id); return !!it && amuletTemper(it); };
     act('[data-tm]', 'tm', (id) => forged(id, 'temper', () => (isAmulet(id) ? temperAmulet(h, id) : temperItem(h, id))));

@@ -16,6 +16,9 @@
 import { cloud } from './cloud';
 import { BUILD_ID } from './resume';
 import { TALENTS } from '../sim/content/emberwright';
+import { equippedItems, gearUpgrades, itemScore, type HeroProfile } from '../sim/hero';
+import type { Item } from '../sim/content/items';
+import type { ChestKind } from '../sim/content/chests';
 
 /** Every event name the table takes (migration 0010's check; tests/telemetry.test.ts keeps them the same). */
 export const EVENT_NAMES = [
@@ -280,6 +283,20 @@ export function jarOf(jar: WatchedWorld['jar']): string | undefined {
  */
 export type DeeperLog = 'offered' | 'left' | 'taken' | 'won' | 'lost';
 
+/** Batch 17 step 8: each worn piece's item score, taken before a run is banked, for `beatWorn`. */
+export function wornScores(hero: HeroProfile): Map<string, number> {
+  return new Map(equippedItems(hero).map((i) => [i.id, itemScore(i)]));
+}
+
+/**
+ * Batch 17 step 8: whether anything a run won beat what was worn when it started, as tools/keyups.ts counts it: a piece
+ * the end screen calls better (gearUpgrades), one already put on (by the run, or into an empty slot), or a worn Treasure
+ * a copy raised. `before` is wornScores from before applyRun; `items` are the pieces that came home.
+ */
+export function beatWorn(before: Map<string, number>, hero: HeroProfile, items: Item[]): boolean {
+  return gearUpgrades(hero, items).length > 0 || equippedItems(hero).some((i) => itemScore(i) > (before.get(i.id) ?? -Infinity));
+}
+
 /** What run_end can add (main.ts passes these). */
 export interface RunEnd {
   won: boolean; fights: number; level: number; cause?: string; embers: number; opening: boolean; quit?: boolean; blueprint?: string;
@@ -287,11 +304,19 @@ export interface RunEnd {
   deeper?: boolean;
   /** Boss Rush: each felled leg's seconds. */
   legs?: number[];
+  /** Batch 17 step 8: the won delve's chest (wooden, iron, gilded, hoard). */
+  chest?: ChestKind;
+  /** Batch 17 step 8: whether the gear won beat what was worn (beatWorn); left out when the run brought no gear home. */
+  better?: boolean;
 }
 
 export interface RunStart {
   dungeon: string; tier: number; cls: string; heroes: number; bots: number;
   mode: 'delve' | 'quick' | 'daily' | 'keys' | 'rush'; omens: string[]; opening: boolean;
+  /** Batch 17 step 8: a Key run's level, and whether it was picked under the hero's own Key there. */
+  key?: number; keyLower?: boolean;
+  /** Batch 17 step 8: Delver's Craft ranks bought (0-5). */
+  craft?: number;
 }
 
 /**
@@ -318,6 +343,8 @@ const ERRORS_KEY = 'horders.errors.v1';
  */
 const RECENT_KEY = 'horders.recentErrors.v1';
 const LAST_DELVE_KEY = 'horders.lastDelve.v1';
+/** Batch 17 step 8: Refires bought since the last logged delve, kept over a page load; the next run_start sends and clears it. */
+const REFIRES_KEY = 'horders.refires.v1';
 export const RECENT_ERRORS = 5;
 export interface RecentError { k: ErrorKind; m: string; p: string; f?: string; at: number }
 export interface LastDelve { dungeon: string; tier: number; mode: string; at: number }
@@ -392,6 +419,7 @@ export class Telemetry {
       this.store?.removeItem(ERRORS_KEY);
       this.store?.removeItem(RECENT_KEY);
       this.store?.removeItem(LAST_DELVE_KEY);
+      this.store?.removeItem(REFIRES_KEY);
     } catch {
       // Nothing stored.
     }
@@ -522,6 +550,24 @@ export class Telemetry {
     this.track('purchase', { kind });
   }
 
+  /** Batch 17 step 8: a Refire was bought at the Forge (hub.ts); counted until the next run_start. */
+  refired(): void {
+    if (!this.enabled) return;
+    try {
+      this.store?.setItem(REFIRES_KEY, String(this.refires() + 1));
+    } catch {
+      // Blocked storage: not counted.
+    }
+  }
+
+  private refires(): number {
+    try {
+      return Math.max(0, Math.floor(Number(this.store?.getItem(REFIRES_KEY)) || 0));
+    } catch {
+      return 0;
+    }
+  }
+
   startRun(r: RunStart): void {
     this.release();
     const run = randomUuid();
@@ -533,15 +579,26 @@ export class Telemetry {
     } catch {
       // Blocked storage: the report says no delve yet.
     }
+    const refires = this.refires();
+    try {
+      this.store?.removeItem(REFIRES_KEY);
+    } catch {
+      // Blocked storage: nothing was counted.
+    }
     if (r.opening) this.tutorial('opening_start');
-    this.starting = { run, dungeon: r.dungeon, tier: r.tier, cls: r.cls, party: { heroes: r.heroes, bots: r.bots }, mode: r.mode, omens: r.omens };
+    this.starting = { run, dungeon: r.dungeon, tier: r.tier, cls: r.cls, party: { heroes: r.heroes, bots: r.bots }, mode: r.mode, omens: r.omens,
+      ...(r.key ? { key: r.key, ...(r.keyLower ? { keyLower: true } : {}) } : {}),
+      ...(r.craft === undefined ? {} : { craft: r.craft }), ...(refires ? { refires } : {}),
+    };
   }
 
   watch(w: WatchedWorld): void {
     if (this.starting) {
-      if (w.dares?.length) this.starting.dares = [...w.dares];
-      this.track('run_start', this.starting);
+      // Straight to the queue: track() sends a waiting run_start first, so going through it logged every delve's start twice.
+      const start = this.starting;
       this.starting = null;
+      if (w.dares?.length) start.dares = [...w.dares];
+      this.queue.push('run_start', start);
     }
     this.run?.watch(w);
   }
@@ -568,6 +625,8 @@ export class Telemetry {
     const data: Record<string, unknown> = {
       run: run.run, won: r.won, secs: Math.round(w.time), fights: r.fights, level: r.level, ...(r.won || !r.cause ? {} : { cause: r.cause }), embers: r.embers,
       ...(r.blueprint ? { blueprint: r.blueprint } : {}),
+      ...(r.chest ? { chest: r.chest } : {}),
+      ...(r.better === undefined ? {} : { better: r.better }),
       ...(jar ? { jar } : {}),
       ...(job ? { job } : {}),
       ...(fusions.length ? { fusions } : {}),

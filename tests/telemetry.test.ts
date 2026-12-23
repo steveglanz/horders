@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { botChoose, botInput } from '../sim/bot';
 import { JOB_ROLL } from '../sim/halls';
-import { BATCH, ERROR_MSG, EVENT_NAMES, ErrorLog, EventQueue, MAX_QUEUE, NEW_SESSION_MS, QUIT_AFTER_MS, QueuedEvent, RunWatch, STALL_MS, Sender, Telemetry, WatchedWorld, platformOf, trimMessage, watchErrors } from '../client/telemetry';
+import { BATCH, ERROR_MSG, EVENT_NAMES, ErrorLog, EventQueue, MAX_QUEUE, NEW_SESSION_MS, QUIT_AFTER_MS, QueuedEvent, RunWatch, STALL_MS, Sender, Telemetry, WatchedWorld, platformOf, beatWorn, trimMessage, watchErrors, wornScores } from '../client/telemetry';
+import { applyRun, equippedItems, keyLevelOf, keyPlayed, newHero, pickKey, type HeroProfile } from '../sim/hero';
+import { buyCraft, craftRank, CRAFT_RANKS } from '../sim/content/craft';
+import { CHEST_KINDS } from '../sim/content/chests';
 
 function memStore() {
   const m = new Map<string, string>();
@@ -354,6 +357,120 @@ describe('the event log sees the new systems', () => {
     expect(page).toMatch(/job room/);
     expect(page).toMatch(/Fusions/);
     expect(page).toMatch(/Boss Rush/);
+  });
+});
+
+// Batch 17 step 8: the chest's kind, the Key's level and whether it was a lower pick, whether anything won beat what was
+// worn, Refires since the last delve and Delver's Craft ranks. Fields in `data` only: no new event name, no migration.
+describe('the event log sees the loot chase (batch 17 step 8)', () => {
+  function setup(store = memStore()) {
+    const tel = new Telemetry(async () => ({ ok: true, offline: false }), store, 'b1', 'web');
+    const data = (e: string) => tel.queue.items.filter((i) => i.event === e).map((i) => i.data);
+    return { tel, data, store };
+  }
+  const run = { dungeon: 'kiln', tier: 15, cls: 'emberwright', heroes: 1, bots: 0, mode: 'keys' as const, omens: [], opening: false };
+  const hero = (): HeroProfile => {
+    const h = newHero();
+    Object.assign(h, { cls: 'emberwright', level: 20, maxTier: 15, embers: 5000, keys: { kiln: 9 }, keyBest: { kiln: 8 } });
+    return h;
+  };
+
+  it('a scripted Key run: level, lower pick and Craft on run_start; chest and better on run_end', () => {
+    const h = hero();
+    buyCraft(h);
+    buyCraft(h);
+    pickKey(h, 'kiln', 4);
+    const level = keyPlayed(h, 'kiln');
+    const { tel, data } = setup();
+    const w = new World({ seed: 4, dungeon: 'kiln', tier: 15, cls: 'emberwright', halls: true, omens: [], keyLevel: level, gear: equippedItems(h), invulnerable: true });
+    tel.startRun({ ...run, key: level, keyLower: level < keyLevelOf(h, 'kiln'), craft: craftRank(h) });
+    for (let i = 0; i < 30; i++) { if (w.state === 'draft') w.choose(botChoose(w), 0); else w.step(botInput(w)); tel.watch(w); }
+    expect(data('run_start')[0]).toMatchObject({ mode: 'keys', key: 4, keyLower: true, craft: 2 });
+    expect('refires' in data('run_start')[0]).toBe(false);
+    // The delve is won: banked as main.ts does.
+    const before = wornScores(h);
+    const rewards = applyRun(h, 4, { ...w.summary(), victory: true }, false, [], []);
+    tel.endRun(w, { won: true, fights: 3, level: 6, embers: 9, opening: false, chest: rewards.chest?.kind, better: beatWorn(before, h, rewards.items) });
+    const end = data('run_end')[0];
+    expect(CHEST_KINDS).toContain(end.chest);
+    expect(end.chest).toBe(rewards.chest!.kind);
+    expect(end.better).toBe(true); // a hero wearing nothing: any piece is better
+  });
+
+  it('logs each delve once: the first sim step sends one run_start, not two', () => {
+    const { tel, data } = setup();
+    tel.startRun({ ...run, craft: 0 });
+    for (let i = 0; i < 3; i++) tel.watch({ time: i, hallsOn: true, halls: { packs: [] }, events: [] });
+    expect(data('run_start')).toHaveLength(1);
+  });
+
+  it('own Key has no keyLower, a plain delve no key, and a run with no gear neither chest nor better', () => {
+    const { tel, data } = setup();
+    const w: WatchedWorld = { time: 60, hallsOn: true, halls: { packs: [] }, events: [] };
+    tel.startRun({ ...run, key: 9, keyLower: false, craft: 0 });
+    tel.endRun(w, { won: false, fights: 1, level: 3, embers: 2, opening: false });
+    expect(data('run_start')[0]).toMatchObject({ key: 9, craft: 0 });
+    expect('keyLower' in data('run_start')[0]).toBe(false);
+    expect('chest' in data('run_end')[0]).toBe(false);
+    expect('better' in data('run_end')[0]).toBe(false);
+    tel.startRun({ ...run, mode: 'delve', craft: 0 });
+    tel.watch(w);
+    expect('key' in data('run_start')[1]).toBe(false);
+  });
+
+  it('beatWorn: worse gear is no, a better piece in the Bags, one put on and a raised worn piece are yes', () => {
+    // A won Key gives a real piece to compare with; `strong` wears it, `weak` wears the same piece much weaker.
+    const src = hero();
+    const [it] = applyRun(src, 4, { ...new World({ seed: 4, dungeon: 'kiln', tier: 15 }).summary(), victory: true, keyLevel: 9 }, false, [], []).items;
+    const at = (id: string, k: number) => ({ ...it, id, treasure: undefined, ilvl: Math.round(it.ilvl * k), stats: it.stats.map((s) => ({ ...s, value: s.value * k })) });
+    const wearing = (k: number, won: number) => {
+      const h = hero();
+      const [a, b] = [at('worn', k), at('won', won)];
+      h.inventory = [a, b];
+      h.equipped = { [it.slot]: 'worn' };
+      return { h, a, b };
+    };
+    const worse = wearing(2, 1);
+    expect(beatWorn(new Map([...wornScores(worse.h)]), worse.h, [worse.b])).toBe(false);
+    const better = wearing(1, 2);
+    const was = wornScores(better.h);
+    expect(beatWorn(was, better.h, [better.b])).toBe(true);
+    better.h.equipped = { [it.slot]: 'won' };
+    expect(beatWorn(was, better.h, [better.b])).toBe(true);
+    const raised = wearing(1, 1);
+    const then = wornScores(raised.h);
+    expect(beatWorn(then, raised.h, [])).toBe(false);
+    raised.a.stats = raised.a.stats.map((s) => ({ ...s, value: s.value * 2 }));
+    expect(beatWorn(then, raised.h, [])).toBe(true);
+  });
+
+  it('Refires are counted over a page load, sent once with the next run_start, and forgotten with Play stats Off', () => {
+    const w: WatchedWorld = { time: 1, hallsOn: true, halls: { packs: [] }, events: [] };
+    const a = setup();
+    a.tel.refired();
+    a.tel.refired();
+    const b = setup(a.store); // the page loaded again
+    b.tel.refired();
+    b.tel.startRun({ ...run, craft: 5 });
+    b.tel.watch(w);
+    b.tel.startRun({ ...run, craft: 5 });
+    b.tel.watch(w);
+    expect(b.data('run_start').map((d) => d.refires)).toEqual([3, undefined]);
+    b.tel.refired();
+    b.tel.enabled = false;
+    b.tel.refired();
+    expect(a.store.m.has('horders.refires.v1')).toBe(false);
+  });
+
+  it('main.ts and hub.ts pass them, the privacy page names them, and a full row stays under 1 KB', () => {
+    const main = readFileSync('client/main.ts', 'utf8');
+    expect(main).toMatch(/chest: rewards\.chest\?\.kind, better: /);
+    expect(main).toMatch(/key: runOpts\.keyLevel, keyLower: /);
+    expect(main.match(/craft: craftRank\(hero\)/g)).toHaveLength(2);
+    expect(readFileSync('client/hub.ts', 'utf8')).toMatch(/if \(ok && refire\) telemetry\.refired\(\)/);
+    const page = readFileSync('client/public/privacy.html', 'utf8');
+    for (const words of [/Delver's Key run's level and whether you picked a lower Key/, /Delver's Craft ranks/, /Refires you bought/, /kind of chest you won/, /better than what you wore/]) expect(page).toMatch(words);
+    expect(CRAFT_RANKS).toHaveLength(5);
   });
 });
 

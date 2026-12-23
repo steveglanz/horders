@@ -652,3 +652,14 @@ Checks: `npm run build && node tools/bosswords5zzzh.cjs <out>` (`KINDS=names,pai
 | "The brighter your coal, the less it takes": the tester never found a coal | The line named neither the light round you nor what feeds it | Solo: "Your coal, the light round you, holds it off. Kill Snuffers to widen it", "... Walk over embers to widen it" when embers lie on the floor, or "... The wider, the less it takes" when there is nothing to do. Snuff, solo: "Quench it, or the light round you shrinks" |
 
 Not changed: "Being Frozen!" still doesn't say what to do about it.
+
+## Batch 17 step 11l (23 Dec 2026): swallowed by Uncle Glut
+
+Check: `npm run build && node tools/swallowed17s11l.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 30 s a size; main fails, branch ALL PASS). Drawing and words only: the sim is untouched. Words (client/inside.ts), and the design calls marked (call), are open to Steve's veto.
+
+| Finding (Strongroom tester, step 11) | Cause, replayed on main | Change |
+|---|---|---|
+| "Hold on: your party is breaking the Craw" and "Swallowed! Break the Craw" at once | The words over a swallowed hero were the same for everyone | Inside, only the banner speaks: "Swallowed! Wait: your party is breaking you out", then the chip "Swallowed 5s: wait for your party". No words over your own head. For the others nothing changed: "Break the Craw" |
+| (found while replaying) Another warning, a phase banner or "tap Quench!" could still give you an order inside | They didn't look at who is inside | (call) While you are inside nothing else gives an order. A warning is dropped; a phase banner waits its turn, as behind any order |
+| Skill buttons lit for up to 8 s, doing nothing | The buttons knew only cooldowns and Heat | All five are grey and dim until you are out, Quench never lights up, and no "Combustion ready" chip shows. A tap on a skill says "Swallowed: wait" |
+| (found while replaying) "Break the Craw" stayed up after the Craw had broken | The banner kept its own time | Both banners go the moment the hero is out |
