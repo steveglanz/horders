@@ -114,8 +114,11 @@ export const STALL = { fight: 240, named: 60, ramp: 0.04, addCap: 150 };
  * every `huntEvery` s (no more while `huntCap` of the room's foes stand). The last ember set flares the brazier: every
  * foe left in the room burns away and the room clears (still paying the easy door's extra Spark). A carrier who falls
  * drops the ember where they stood. Spots: EMBER_SPOTS in sim/halls.ts.
+ * Batch 16 step 5zzzzo: with a fight on (more than `busyN` of the room's foes within `busyR` of the hero) walking over an
+ * ember does nothing; standing on it, within `holdR`, for `hold` s takes it. Backing off a Hound used to take your attack
+ * away by accident (tools/emberpick.ts).
  */
-export const EMBER_JOB = { speed: 0.7, pickR: 44, setR: 70, huntEvery: 8, huntFirst: 5, huntN: 1, huntCap: 4, huntGap: 280 };
+export const EMBER_JOB = { speed: 0.7, pickR: 44, setR: 70, huntEvery: 8, huntFirst: 5, huntN: 1, huntCap: 4, huntGap: 280, busyR: 320, busyN: 1, hold: 1, holdR: 28 };
 
 /**
  * Top ten step 11 (docs/design/top-ten.md idea 6), "Hold the hearth", a Kiln easy-door job (JOB_ROLL in sim/halls.ts).
@@ -2044,9 +2047,9 @@ export class World {
   coalEmbers: { x: number; y: number; t: number }[] = [];
   /**
    * Carry the ember (EMBER_JOB), while its room is awake: which pack, the brazier, each ember (where it lies or which hero
-   * carries it, -1 none; `set` once in the brazier), and seconds to the next Hounds. A plain object a guest draws.
+   * carries it, -1 none; `set` once in the brazier; `t` s stood on in a fight), and seconds to the next Hounds. A plain object a guest draws.
    */
-  emberJob: { pack: number; bx: number; by: number; embers: { x: number; y: number; carrier: number; set: boolean }[]; huntT: number } | null = null;
+  emberJob: { pack: number; bx: number; by: number; embers: { x: number; y: number; carrier: number; set: boolean; t?: number }[]; huntT: number } | null = null;
   /**
    * Hold the hearth (HEARTH_JOB), while its room is awake: which pack, the brazier, its fire (0-1), seconds held, seconds to
    * the next Douser, the Dousers' enemy indices, and how many stand at the bowl now. A plain object a guest draws.
@@ -4724,9 +4727,18 @@ export class World {
     return !!this.emberJob && this.emberJob.embers.some((m) => m.carrier === h);
   }
 
+  /** Carry the ember: whether hero `h` has a fight on, more than `busyN` of the room's foes within `busyR`. */
+  emberBusy(h: number): boolean {
+    const job = this.emberJob, J = EMBER_JOB, q = this.heroPlayer(h);
+    if (!job) return false;
+    let n = 0;
+    for (const e of this.enemies) if (e.alive && e.pack === job.pack && sq(e.x - q.x) + sq(e.y - q.y) < sq(J.busyR)) n++;
+    return n > J.busyN;
+  }
+
   /**
    * Carry the ember, every step of its fight: carried embers move with their carriers (and drop where one falls), a hero
-   * who walks over a loose ember picks it up, one brought within reach of the brazier is set, the Hounds come in while
+   * who walks over a loose ember picks it up (in a fight: who stays on it), one brought within reach of the brazier is set, the Hounds come in while
    * any ember is out, and the last one set flares the brazier, burning every foe left in the room away.
    */
   private emberTick(dt: number): void {
@@ -4753,6 +4765,12 @@ export class World {
         const d = sq(q.x - e.x) + sq(q.y - e.y);
         if (d <= bd) { bd = d; best = h; }
       }
+      if (best >= 0 && this.emberBusy(best)) {
+        // A fight on: only a hero who stays on it takes it (EMBER_JOB.hold).
+        e.t = bd <= sq(J.holdR) ? (e.t ?? 0) + dt : 0;
+        if (e.t < J.hold) continue;
+      }
+      e.t = 0;
       if (best >= 0) {
         e.carrier = best;
         this.events.push({ type: 'emberJob', stage: 'take', x: e.x, y: e.y, left: left() });
