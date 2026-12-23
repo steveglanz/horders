@@ -565,3 +565,14 @@ Check: `npm run build && node tools/partybanner17s11b.cjs <out>` (about a minute
 | "The Solder Pot  Br" ran off a 320 screen in a party (Hammerdeep) | On a short phone the banner moves beside the party frames, but kept the whole screen's width there, so its words were fitted to room it didn't have | It is as wide as the room beside the frames and its words are fitted to that: the name, then the line under it, a little closer to the edges. Fitted again when the foe frame comes or goes while it is up |
 
 Seen, not changed: at 320 with Large text a boss's two-line warning reaches up to 25 px into the last party frame, as on main.
+
+## Batch 17 step 11c (23 Dec 2026): whose turn it is, on Cousin Stamp's plate
+
+Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; the plate at 48 spots a size and view; main fails all 48 in each, branch ALL PASS) and `tests/plateword.test.ts`. Drawing only. Words, and the design calls marked (call), are open to Steve's veto.
+
+| Finding (Pressworks testers, step 11) | Cause | Change |
+|---|---|---|
+| 3 of 11 Downstrokes had no word of whose turn at first look | The banner and the chip that say it give way to "Cracked!" and stage banners (one message at a time) | The plate says it itself for its whole count, so nothing can push it aside. The other messages keep their order |
+| "Stand here 3.0" reads the same on your turn and a friend's | One label for every gold circle | "Your turn! 3.0", larger and gold; "Cutwick's turn 3.0", smaller and pale, also while you are Pressed; "Stay out 3.0" when you are Pressed and nobody could be called. Other gold circles still say "Stand here" |
+| Twice the plate lay under the boss's bar or the party list | The arrow for it came only while nobody stood on it, and in 2D it didn't count the party list or the buttons | While the plate's middle is off screen or behind the boss's bar, party list or buttons, an arrow points at it with the words beside it: gold for you, pale for a friend. The words step clear of those and of the banner. (call) An ally's edge arrow that would print on them is left off |
+| "One hero who is not Pressed stands under the plate", and no plate in view | Not reproduced: in 114 simulated Downstrokes (6 seeds) every call had its plate and a name | The banner is left out if there is no plate |
