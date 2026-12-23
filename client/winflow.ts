@@ -305,6 +305,10 @@ export interface ChestPick {
    * and "1 from the chest"): when a foe's piece leads, the chest's own best waiting piece by name.
    */
   chestHeld?: string;
+  /** Batch 16 step 5zzzn: a worn Treasure that went up leads; the Treasure new to your bags in the same chest, by name. */
+  newTreasure?: string;
+  /** Batch 16 step 5zzzn: the piece shown is a Treasure you held that a copy changed, not one of the run's pieces. */
+  copy?: true;
   /** Other pieces this run found, waiting in the Bags (not worn, and not named in `also`). */
   more: number;
   /** Of `more`, the pieces foes dropped during the delve (not from the chest). */
@@ -328,7 +332,8 @@ export function moreLine(p: ChestPick): string {
   if (fromChest > 0) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
   const copyLine = copies > 0 ? copies === 1 ? '1 copy of a Treasure you already have' : `${copies} copies of Treasures you already have` : '';
-  const held = p.chestHeld && fromChest > 0 ? `From the chest: ${p.chestHeld}${fromChest > 1 ? ` and ${fromChest - 1} more` : ''}` : '';
+  const held = p.newTreasure && fromChest > 0 ? `New Treasure: ${p.newTreasure}${fromChest > 1 ? `. From the chest: ${fromChest - 1} more` : ''}`
+    : p.chestHeld && fromChest > 0 ? `From the chest: ${p.chestHeld}${fromChest > 1 ? ` and ${fromChest - 1} more` : ''}` : '';
   // Short, for a 320 px phone with Large text: "From the chest: Coat and 1 more. From foes: 3 more".
   if (held) return [held, foes > 0 ? `From foes: ${foes} more` : '', copyLine ? `Also: ${copyLine}` : ''].filter(Boolean).join('. ');
   if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
@@ -341,6 +346,10 @@ const be = (slot: Slot) => (slot === 'hands' ? 'are' : 'is');
 /**
  * The run's one piece the chest shows (the rest wait in the Bags, and on More about this delve): a Treasure first (a new
  * one, or a copy that raised yours), then the chest's piece that most improves what you wear, then the rarest and highest.
+ *
+ * Batch 16 step 5zzzn (5zzzm veteran: "The ring you wear is better" on the chest while the worn weapon had gone from iLvl
+ * 54 to 55): what you wear going up leads over a new Treasure that isn't better than yours, which is named under it. A
+ * new Treasure that is for you still leads. Every other worn piece that went up is named in `also`, whatever leads.
  *
  * Batch 16 step 5zzn (5zzl panel, all 3 party testers: "The helm you wear is better" while a better Epic found on a foe
  * was already on them, or waited under More): when the chest holds nothing you would wear, the best find that is for you
@@ -366,8 +375,31 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   const kindOf = (it: Item) => `${it.treasure ? 'Treasure' : RARITY[it.rarity].name} ${SLOT_WORD[it.slot]}`;
   /** What is for you: ready to wear first (it waits on a tap), then what is on you already; the best of each first. */
   const forYou = [...all.filter((i) => ups.some((u) => u.item.id === i.id)).sort(rarest), ...all.filter(isWorn).sort(rarest)];
+  const heldOf = (n: TreasureNote) => hero?.inventory.find((i) => i.treasure === n.treasure);
+  const raises = (n: TreasureNote) => !!n.ilvl || n.embers === undefined;
+  /** The worn Treasures copies raised, one note each (two copies: from the first's level to the last's), best news first. */
+  const wornUp: TreasureNote[] = [];
+  for (const n of notes) {
+    const h = heldOf(n);
+    if (!h || !isWorn(h) || !raises(n)) continue;
+    const had = wornUp.find((x) => x.treasure === n.treasure);
+    if (!had) { wornUp.push({ ...n }); continue; }
+    had.ilvl = n.ilvl ? [had.ilvl?.[0] ?? n.ilvl[0], n.ilvl[1]] : had.ilvl;
+    had.rank = Math.max(had.rank, n.rank);
+    // Both a rank and a roll: the roll is said (it is the last thing the held one took).
+    had.roll = n.roll ?? had.roll;
+  }
+  /** The copies no line here tells: they only ranked a spare up, or broke down for embers. */
+  const untold = notes.filter((n) => !(raises(n) && wornUp.some((x) => x.treasure === n.treasure)));
+  const news = (n: TreasureNote) => (n.ilvl ? 0 : n.roll ? 2 : 1);
+  wornUp.sort((a, b) => news(a) - news(b));
+  /** The rank a Treasure had before this run's copies. */
+  const rankWas = (n: TreasureNote) => (notes.find((x) => x.treasure === n.treasure)?.rank ?? n.rank) - 1;
+  /** A worn piece that went up, when another piece leads: "your weapon, iLvl 54 to 55". */
+  const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `better roll, stats +${n.roll}%` : `rank ${rankWas(n)} to ${n.rank}`}`;
   /** Fills in everything about the run's other pieces, for the one shown (`shown`: its id, or none for a raised copy). */
-  const finish = (p: ChestPick, shown?: string): ChestPick => {
+  const finish = (p: ChestPick, shown?: string, noted?: TreasureNote): ChestPick => {
+    const alsoUp = wornUp.filter((n) => n.treasure !== noted?.treasure).map(upShort);
     const other = forYou.find((i) => i.id !== shown);
     // Others ready to wear are counted by the Wear button and in the Bags; others already on you only here.
     const others = other && isWorn(other) ? forYou.filter((i) => i.id !== shown).length - 1 : 0;
@@ -380,11 +412,13 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     // The health a named piece cost goes on its own line, so the screen gains one line, not two.
     const withOther = !!h && !!other && h.by === other.id;
     const by = h && h.by !== shown ? all.find((i) => i.id === h.by)?.name : undefined;
+    const otherLine = other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : '';
     return {
       ...p, ...(rewards?.keyFx ? { effect: `${keyFxFindLine(rewards.keyFx)}. ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}` } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
       chestHeld: held?.name,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
-      also: other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : undefined,
+      also: [alsoUp.length ? `Also up: ${alsoUp.join('; ')}` : '', otherLine].filter(Boolean).join('. ') || undefined,
+      newTreasure: noted ? bags.find((i) => i.treasure && (!rewards?.chest || inChest.has(i.id)))?.name : undefined,
       hp: h && !withOther ? `M${lost}${by ? `: ${by}` : ''}` : undefined,
     };
   };
@@ -410,7 +444,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
       heading: t ? 'TREASURE' : rare.toUpperCase(),
       kind: `${kindOf(it)}${found ? ', found on a foe' : ''}`,
       name: it.name, icon: it.slot, rarity: it.rarity, line: ITEM_LINES[it.name], up,
-      found: found || undefined, more: 0, copies: notes.length,
+      found: found || undefined, more: 0, copies: untold.length,
     }, it.id);
   };
   const fromNote = (n: TreasureNote): ChestPick => {
@@ -428,11 +462,14 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
       : n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}`
       : n.roll ? `Yours took a better roll: stats +${n.roll}%`
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
-        : `A second copy: yours is now rank ${n.rank}`;
-    return finish({ heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: 0, copies: notes.length - 1 });
+        : held && isWorn(held) ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: rank ${rankWas(n)} to ${n.rank}`
+          : `A second copy: yours is now rank ${n.rank}`;
+    return finish({ heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: 0, copies: untold.filter((x) => x !== n).length, copy: true }, undefined, n);
   };
   const newTreasure = items.find((i) => i.treasure);
-  if (newTreasure) return fromItem(newTreasure);
+  const forMe = (it: Item) => forYou.some((i) => i.id === it.id);
+  if (newTreasure && (!wornUp.length || forMe(newTreasure))) return fromItem(newTreasure);
+  if (wornUp.length) return fromNote(wornUp[0]);
   const raised = notes.find((n) => n.ilvl) ?? notes.find((n) => n.embers === undefined);
   if (raised) return fromNote(raised);
   // The upgrades come from every piece the run found (Wear it puts them all on), but the one shown is the chest's.
@@ -698,6 +735,7 @@ class WinFlow {
     this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect || p.chestHeld) && !!p.wear);
     // Batch 16 step 5zzp: a Key's effect is the news; the run's numbers wait under More on any short or landscape phone.
     this.root.classList.toggle('found-fx', !!p.effect);
+    this.root.classList.toggle('new-treasure', !!p.newTreasure);
     const wear = this.q<HTMLButtonElement>('.wf-wear');
     wear.hidden = !p.wear;
     wear.disabled = false;

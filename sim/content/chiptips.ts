@@ -5,6 +5,7 @@
  *
  * Each line says what the chip means for you now, from the rule in the sim (sim/world.ts), not from the chip's name.
  */
+import { setBonusText } from './ruletext';
 import { SETS, type SetId } from './sets';
 
 export const CHIP_TIPS = {
@@ -39,7 +40,7 @@ export const CHIP_TIPS = {
   summons: 'When the count ends, anyone outside his gold ring takes a big hit.',
   /** The Brimming's islands. */
   islands: 'The pit burns anyone off the cooling islands. Each island sinks when its count ends.',
-  /** A Mythic power or a Treasure's power from worn gear (MYTHICS[m].text follows). */
+  /** A Mythic power or a Treasure's power from worn gear (effectText follows, at the worn rank). */
   gear: (name: string, text: string) => `${name} (from your gear): ${text}`,
   /** The "+N" chip on a narrow phone: the chips that didn't fit, one line each. */
   more: 'More effects on you now:',
@@ -57,10 +58,10 @@ export const CHIP_TIPS = {
   bossDoor: 'The door guard is beaten: walk to the boss door and through it to the boss.',
 };
 
-/** A verb set's live chip ("Kilnstopper +10%", "Planted"): the set's name and the bonus that chip shows (`both`: the
+/** `rank`: the worn set Treasure's. A verb set's live chip ("Kilnstopper +10%", "Planted"): the set's name and the bonus that chip shows (`both`: the
  *  2-piece line that says what the state is, then the 3-piece line it adds, as Planted with 3 pieces). */
-export function setChipTip(set: SetId, piece: 0 | 1, both = false): string {
-  return `${SETS[set].name} set: ${both ? SETS[set].bonus.join(' ') : SETS[set].bonus[piece]}`;
+export function setChipTip(set: SetId, piece: 0 | 1, both = false, rank = 1): string {
+  return `${SETS[set].name} set: ${both ? `${setBonusText(set, 0, rank)} ${setBonusText(set, 1, rank)}` : setBonusText(set, piece, rank)}`;
 }
 
 /** The Halls goal line's tap tip, from the line guardLine (sim/halls.ts) gave. */

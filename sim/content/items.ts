@@ -468,7 +468,7 @@ export const MYTHICS: Record<MythicId, { name: string; text: string; cls?: Class
   giantsBane: { name: "Giant's Bane", text: '+30% damage to elites and bosses.' },
   gluttonsGem: { name: "Glutton's Gem", text: '+25% experience in runs.' },
   splittingCinders: { name: 'Splitting Cinders', text: 'Your attacks deal 15% extra damage to a nearby foe.' },
-  wanderersWake: { cls: 'emberwright', name: "Wanderer's Wake", text: 'Blink recovers twice as fast and burns its whole path, but Flame Wave no longer knocks back.' },
+  wanderersWake: { cls: 'emberwright', name: "Wanderer's Wake", text: 'Blink recovers 50% sooner and burns its whole path, but Flame Wave no longer knocks back.' },
   bankedHeart: { cls: 'emberwright', name: 'Banked Heart', text: 'Combustion bursts around you, wider (except on a healer), and each kill gives back 15 Heat.' },
   mirrorstep: { cls: 'duskblade', name: 'Mirrorstep', text: 'Sidestep recovers 2s sooner and leaves an afterimage for 2s that strikes with your swings at half damage.' },
   redLedger: { cls: 'duskblade', name: 'Red Ledger', text: 'Execution doubles below 50% health instead of 35%, and an Execution kill brings Rending Dash back.' },
@@ -550,7 +550,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   kilnMothersMitts: {
     id: 'kilnMothersMitts', place: 'kiln', slot: 'hands', rule: { set: 'kilnbreaker' }, name: "The Kiln Mother's Mitts",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   urnWardensLid: {
     id: 'urnWardensLid', place: 'kiln', slot: 'head', cls: 'bulwark', rule: { mythic: 'tetheredShield' }, name: "The Urn Warden's Lid",
@@ -575,11 +575,11 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   floodgateKey: {
     id: 'floodgateKey', place: 'foundry', slot: 'trinket', rule: { set: 'tidewalker' }, name: 'The Floodgate Key',
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   dowagersShawl: {
     id: 'dowagersShawl', place: 'foundry', slot: 'chest', cls: 'emberwright', rule: { mythic: 'wanderersWake' }, name: "The Dowager's Shawl",
-    ranks: [0.5, 0.45, 0.4], rankText: ['Blink recovery x0.5', 'Blink recovery x0.45', 'Blink recovery x0.4'],
+    ranks: [0.5, 0.45, 0.4], rankText: ['Blink recovers 50% sooner', 'Blink recovers 55% sooner', 'Blink recovers 60% sooner'],
   },
   diversHelm: {
     id: 'diversHelm', place: 'foundry', slot: 'head', cls: 'slagbinder', rule: { mythic: 'moltenCore' }, name: "The Diver's Helm",
@@ -600,7 +600,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   lensGrindersCoat: {
     id: 'lensGrindersCoat', place: 'glarewell', slot: 'chest', rule: { set: 'glarewarden' }, name: "The Lens-Grinder's Coat",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   mirrorGloves: {
     id: 'mirrorGloves', place: 'glarewell', slot: 'hands', cls: 'duskblade', rule: { mythic: 'mirrorstep' }, name: 'The Mirror Gloves',
@@ -625,7 +625,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   tinderbox: {
     id: 'tinderbox', place: 'coldmarrow', slot: 'trinket', rule: { set: 'hearthkeeper' }, name: "The Hearthkeeper's Tinderbox",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   queensQuilt: {
     id: 'queensQuilt', place: 'coldmarrow', slot: 'chest', cls: 'emberwright', rule: { mythic: 'bankedHeart' }, name: "The Banked Queen's Quilt",
@@ -646,7 +646,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   // The Wrackline (no shared Mythic: the four went to the other solo places, treasures.md).
   bargeesGloves: {
     id: 'bargeesGloves', place: 'wrackline', slot: 'hands', rule: { set: 'wrackrider' }, name: "The Bargee's Gloves",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   tallymansCap: {
     id: 'tallymansCap', place: 'wrackline', slot: 'head', cls: 'duskblade', rule: { mythic: 'redLedger' }, name: "The Tallyman's Cap",
@@ -668,17 +668,17 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   // (GROUP_HOARD below, group-items.md).
   ironUnclesMail: {
     id: 'ironUnclesMail', place: 'hammerdeep', slot: 'chest', rule: { set: 'deepguard' }, name: "The Iron Uncle's Mail",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   glutsToothpick: {
     id: 'glutsToothpick', place: 'hoard', slot: 'trinket', rule: { set: 'crawsplitter' }, name: "Uncle Glut's Toothpick",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   // The later places (batch 7 step 1, docs/design/later-places-items.md): each has its set Treasure and one more whose
   // rule (a court Mythic, MYTHICS) answers its must-do; the Hammerdeep and the Strongroom get one more each.
   forksHood: {
     id: 'forksHood', place: 'ashvents', slot: 'head', rule: { set: 'ventwalker' }, name: "Cousin Fork's Hood",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   ventKeepersRing: {
     id: 'ventKeepersRing', place: 'ashvents', slot: 'ring', rule: { mythic: 'ventWard' }, name: "The Vent-Keeper's Ring",
@@ -686,7 +686,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   stampsGloves: {
     id: 'stampsGloves', place: 'pressworks', slot: 'hands', rule: { set: 'relay' }, name: "Cousin Stamp's Gloves",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   pressmansApron: {
     id: 'pressmansApron', place: 'pressworks', slot: 'chest', rule: { mythic: 'pressTurn' }, name: "The Pressman's Apron",
@@ -694,7 +694,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   slagsWeddingRing: {
     id: 'slagsWeddingRing', place: 'crucible', slot: 'ring', rule: { set: 'kinbound' }, name: "Grandmother Slag's Wedding Ring",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   ladleRag: {
     id: 'ladleRag', place: 'crucible', slot: 'hands', rule: { mythic: 'ladleCool' }, name: 'The Ladle Rag',
@@ -702,7 +702,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   spareBackPlate: {
     id: 'spareBackPlate', place: 'smeltery', slot: 'chest', rule: { set: 'platewalker' }, name: 'The Spare Back Plate',
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   pourersVisor: {
     id: 'pourersVisor', place: 'smeltery', slot: 'head', rule: { mythic: 'frontGuard' }, name: "The Pourer's Visor",
@@ -710,7 +710,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   regentsSeal: {
     id: 'regentsSeal', place: 'flue', slot: 'trinket', rule: { set: 'handover' }, name: "The Regent's Seal",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   sweepsRing: {
     id: 'sweepsRing', place: 'flue', slot: 'ring', rule: { mythic: 'decreeRelief' }, name: "The Sweep's Ring",

@@ -17,6 +17,7 @@ import { MAX_HEAT } from '../sim/content/emberwright';
 import { SET_TUNING } from '../sim/content/sets';
 import { HEATS } from '../sim/content/heat';
 import { MYTHICS } from '../sim/content/items';
+import { effectText } from '../sim/content/ruletext';
 import { CHIP_TIPS } from '../sim/content/chiptips';
 import { INTERRUPT_SLOT } from './icons';
 import { CLASSES } from '../sim/content/classes';
@@ -121,7 +122,7 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   ward: () => 'Ward: a shield on you. The number is how much damage it takes before your health does.',
   // Batch 16 step 5ze (5z panel: "Phoenix Feather" chip for the small phone and the casual, "Banked Heart" for the
   // veteran, never tapped): the first gear-power chip says it is a power on your gear and what it does, once.
-  gear: (w) => { const m = gearChip(w); return m ? CHIP_TIPS.gear(MYTHICS[m].name, MYTHICS[m].text) : ''; },
+  gear: (w) => { const m = gearChip(w); return m ? CHIP_TIPS.gear(MYTHICS[m].name, effectText(m, w.loadout.ranks?.[m])) : ''; },
   planted: () => `Planted: you stood still, so your Wrackrider set cuts the damage you take. It ends ${SET_TUNING.wrHold} s after you move.`,
 };
 /** The first gear power standing as a chip under the health bar (client/ui.ts buffs), if any. */
