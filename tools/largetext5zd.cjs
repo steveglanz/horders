@@ -60,10 +60,10 @@ const SAY = 'The Wrackline is open. What floats ends up there. Try not to.';
         const off = ps.filter(([, a]) => a.left < 0 || a.right > innerWidth || a.top < box.top).map(([n]) => n);
         const delve = document.querySelector('.hub-foot .primary.big').getBoundingClientRect();
         const say = document.getElementById('townSay').getBoundingClientRect();
-        return { scale: sc.width / 128, box: Math.round(box.height), sayH: Math.round(say.height), plates: ps.length, on, off, delveIn: delve.bottom <= innerHeight };
+        return { scale: sc.width / 192, box: Math.round(box.height), sayH: Math.round(say.height), plates: ps.length, on, off, delveIn: delve.bottom <= innerHeight };
       });
       await page.screenshot({ path: path.join(out, `${file}-${viewport.width}x${viewport.height}-hub${two ? '-say2' : ''}.png`) });
-      ok(r.scale >= 2 && r.plates >= 5 && !r.on.length && !r.off.length && r.delveIn, `(${tag}) hub${two ? ' two-row line' : ''} ${JSON.stringify(r)}`);
+      ok(r.scale >= 1.5 && r.plates >= 5 && !r.on.length && !r.off.length && r.delveIn, `(${tag}) hub${two ? ' two-row line' : ''} ${JSON.stringify(r)}`);
     }
     ok(!errs.length, `(${tag}) hub: no page errors ${errs.slice(0, 2).join(' | ')}`);
     await ctx.close();

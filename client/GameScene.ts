@@ -841,8 +841,8 @@ export class GameScene extends Phaser.Scene {
         ping: bot ? this.add.image(0, 0, 'ping:low').setDepth(9.6).setVisible(false) : undefined,
         shadow: this.add.image(0, 0, 'shadow').setDepth(2.5),
         img: this.add.image(0, 0, heroTex(cls, w.heroData(j).player.stance), '0').setScale(BASE).setDepth(5.9),
-        label: this.add.text(0, 0, name, { fontFamily: 'Georgia, serif', fontSize: '12px', fontStyle: 'bold', color: CLASS_ICON[cls].color, stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(9.5),
-        tag: look.title ? this.add.text(0, 0, look.title, { fontFamily: 'Georgia, serif', fontSize: '10px', fontStyle: 'italic', color: '#e8d9a8', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(9.5) : undefined,
+        label: this.add.text(0, 0, name, { fontFamily: "'Wick Body', Georgia, serif", fontSize: '12px', fontStyle: 'bold', color: CLASS_ICON[cls].color, stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(9.5),
+        tag: look.title ? this.add.text(0, 0, look.title, { fontFamily: "'Wick Body', Georgia, serif", fontSize: '10px', fontStyle: 'italic', color: '#e8d9a8', stroke: '#000000', strokeThickness: 3 }).setOrigin(0.5, 1).setDepth(9.5) : undefined,
         glow: ag ? this.glowImage(ag) : undefined,
       });
       // An ally's trail: a smaller pool, since it is somebody else's flourish.
@@ -873,7 +873,7 @@ export class GameScene extends Phaser.Scene {
       });
     }
     this.bars = this.add.graphics().setDepth(9);
-    const plateStyle = { fontFamily: 'Georgia, serif', fontSize: '12px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 };
+    const plateStyle = { fontFamily: "'Wick Body', Georgia, serif", fontSize: '12px', color: '#ffffff', stroke: '#000000', strokeThickness: 3 };
     for (let i = 0; i < 10; i++) this.plates.push(this.add.text(0, 0, '', plateStyle).setOrigin(0.5, 1).setVisible(false).setDepth(9.5));
     for (let k = 0; k < 2; k++) this.gateTexts.push(this.add.text(0, 0, '', { ...plateStyle, fontSize: '13px', align: 'center' }).setOrigin(0.5, 1).setVisible(false).setDepth(9.5));
     this.soakText = this.add.text(0, 0, 'Stand here', { ...plateStyle, fontSize: '13px', color: '#ffe08a' }).setOrigin(0.5, 0).setVisible(false).setDepth(9.5);
@@ -886,7 +886,7 @@ export class GameScene extends Phaser.Scene {
       for (let i = 0; i < 4; i++) this.spentImgs.push(this.add.image(0, 0, 'spentMark').setVisible(false).setDepth(9.4));
     }
     for (let i = 0; i < 28; i++) {
-      const txt = this.add.text(0, 0, '', { fontFamily: 'system-ui, sans-serif', fontSize: '16px', fontStyle: 'bold', color: '#ffe08a', stroke: '#2a0d06', strokeThickness: 4 }).setOrigin(0.5).setVisible(false).setDepth(10);
+      const txt = this.add.text(0, 0, '', { fontFamily: "'Wick Body', system-ui, sans-serif", fontSize: '16px', fontStyle: 'bold', color: '#ffe08a', stroke: '#2a0d06', strokeThickness: 4 }).setOrigin(0.5).setVisible(false).setDepth(10);
       this.floats.push({ txt, life: 0, age: 0, vx: 0 });
     }
 

@@ -63,7 +63,7 @@ const judge = (tag, L) => {
   check(`${tag}: buttons 44 px (${L.small})`, !L.small.length);
   check(`${tag}: no scroll (${L.scroll})`, L.scroll <= 1);
   check(`${tag}: nothing off screen (${L.off}) or cut (${L.cut})`, !L.off.length && !L.cut.length);
-  check(`${tag}: only pixel fonts (${L.fonts})`, L.loaded && L.fonts.every((f) => ['Jersey 10', 'Pixelify Sans', 'Silkscreen'].includes(f)));
+  check(`${tag}: only pixel fonts (${L.fonts})`, L.loaded && L.fonts.every((f) => ['Wick Sign', 'Wick Head', 'Wick Text', 'Wick Body'].includes(f)));
   check(`${tag}: no text under 15 px (${L.tiny})`, !L.tiny.length);
 };
 

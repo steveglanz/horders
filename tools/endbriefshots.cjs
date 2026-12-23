@@ -79,7 +79,7 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
       const lines = [...document.querySelectorAll('#endBrief > div')].filter((d) => d.offsetParent).map((d) => d.textContent.trim()).concat(document.getElementById('endTip').textContent.trim());
       const missing = lines.filter((l) => l && !texts.includes(l));
       const cut = shown.filter((e) => { const r = e.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1; }).map((e) => e.textContent);
-      const fonts = shown.map((e) => getComputedStyle(e).fontFamily.split(',')[0].replace(/"/g, '')).filter((f) => !['Jersey 10', 'Pixelify Sans', 'Silkscreen'].includes(f));
+      const fonts = shown.map((e) => getComputedStyle(e).fontFamily.split(',')[0].replace(/"/g, '')).filter((f) => !['Wick Sign', 'Wick Head', 'Wick Text', 'Wick Body'].includes(f));
       const boxes = [...root.querySelectorAll('canvas.lf-art, p, .lf-kept, button')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()).sort((a, b) => a.top - b.top);
       let at = 0, gap = 0; for (const r of boxes) { gap = Math.max(gap, r.top - at); at = Math.max(at, r.bottom); }
       gap = Math.max(gap, innerHeight - at);

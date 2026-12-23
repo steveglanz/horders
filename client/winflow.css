@@ -1,11 +1,6 @@
 /*
- * The win screen (client/winflow.ts, hand-crafted UI step 1, 20 Dec 2026). Pixel fonts are self-hosted (OFL, credits in
- * docs/art/credits.md, licence in client/fonts/OFL.txt) so the app keeps working offline. Numbers are in Jersey 10:
- * Pixelify Sans's 5 reads as an S or an 8 at small sizes.
+ * The win screen (client/winflow.ts, hand-crafted UI step 1, 20 Dec 2026). Its fonts are the game's own (lettering.css).
  */
-@font-face { font-family: 'Jersey 10'; font-style: normal; font-weight: 400; font-display: swap; src: url('./fonts/jersey10.woff2') format('woff2'); }
-@font-face { font-family: 'Pixelify Sans'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('./fonts/pixelifysans.woff2') format('woff2'); }
-@font-face { font-family: 'Silkscreen'; font-style: normal; font-weight: 400; font-display: swap; src: url('./fonts/silkscreen.woff2') format('woff2'); }
 
 /* The end screen stays underneath, whole, for More about this delve; while this plays its contents are out of sight and
    its backdrop clear, so the room shows through (the #end box itself stays shown: tools wait on it). */
@@ -21,10 +16,9 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
   padding: max(10px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
   /* The last moment of the fight shows through at the top, cooled; the words sit on the dark. */
   background: linear-gradient(rgba(30, 10, 10, 0.7), rgba(18, 12, 14, 0.94) 38%, #120c0e 60%);
-  color: #efe5d6; font: 400 17px/1.3 'Pixelify Sans', var(--sans, sans-serif); text-align: center;
+  color: #efe5d6; font: 400 17px/1.3 'Wick Body', var(--sans, sans-serif); text-align: center;
   outline: none; user-select: none; -webkit-user-select: none;
-  /* Pixelify Sans's own "fi" ligature reads as an A ("firings" -> "Arings", 5zv panel): no ligatures. font-feature-settings
-     inherits and the font shorthand below doesn't reset it, unlike font-variant-ligatures. */
+  /* No ligatures: a drawn letter stays as drawn. */
   font-feature-settings: 'liga' 0, 'clig' 0;
 }
 #winflow[hidden] { display: none; }
@@ -37,7 +31,7 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow .wf-body { width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; flex: 1 0 auto; }
 
 #winflow .wf-voice { margin-top: 10px; font-size: 21px; text-shadow: 0 3px 0 #140f12; }
-#winflow .wf-hint { margin-top: 14px; font: 400 15px 'Silkscreen', monospace; color: #ddb255; letter-spacing: 0.02em; animation: wfBlink 1.6s steps(2, end) infinite; }
+#winflow .wf-hint { margin-top: 14px; font: 400 15px 'Wick Body', monospace; color: #ddb255; letter-spacing: 0.02em; animation: wfBlink 1.6s steps(2, end) infinite; }
 #winflow .wf-loot { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; flex: 1 0 auto; }
 #winflow .wf-loot[hidden], #winflow .wf-splash[hidden] { display: none; }
 /* The tap hint floats over the piece's place, so the piece and the ways on are laid out (hidden) from the start: the art
@@ -50,19 +44,19 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow.opened .wf-item { visibility: visible; animation: wfIn 0.45s 0.35s both steps(4, end); }
 /* The name lands like a stamp. */
 #winflow.opened .wf-name { animation: wfSlam 0.32s 0.3s both steps(5, end); }
-#winflow .wf-kind { font: 400 15px 'Silkscreen', monospace; color: var(--rc, #ddb255); }
-#winflow .wf-name { font: 400 clamp(30px, 9vw, 40px)/1 'Jersey 10', monospace; color: #f6e19a; text-shadow: 0 3px 0 #4f2417; max-width: 100%; overflow-wrap: anywhere; }
+#winflow .wf-kind { font: 400 15px 'Wick Body', monospace; color: var(--rc, #ddb255); }
+#winflow .wf-name { font: 400 clamp(30px, 9vw, 40px)/1 'Wick Text', monospace; color: #f6e19a; text-shadow: 0 3px 0 #4f2417; max-width: 100%; overflow-wrap: anywhere; }
 #winflow .wf-name::after { content: ''; display: block; height: 3px; margin: 4px auto 0; width: 60%; background: var(--rc, #ddb255); clip-path: polygon(0 0, 100% 0, 96% 100%, 3% 100%); opacity: 0.85; }
 #winflow .wf-line { font-size: 15px; color: #c9bcb2; font-style: normal; max-width: 34ch; }
-#winflow .wf-up { font: 400 22px/1.1 'Jersey 10', monospace; color: #84c2a0; }
+#winflow .wf-up { font: 400 22px/1.1 'Wick Text', monospace; color: #84c2a0; }
 /* Batch 16 step 5zzn: the other best find by name, in the green of good news, and health lost in the in-run line's colour. */
-#winflow .wf-also { font: 400 19px/1.05 'Jersey 10', monospace; color: #84c2a0; max-width: 100%; }
-#winflow .wf-fx { font: 400 21px/1.1 'Jersey 10', monospace; color: #ffc65c; max-width: 100%; }
-#winflow .wf-hp { font: 400 20px/1.1 'Jersey 10', monospace; color: #ffd9c2; }
+#winflow .wf-also { font: 400 19px/1.05 'Wick Text', monospace; color: #84c2a0; max-width: 100%; }
+#winflow .wf-fx { font: 400 21px/1.1 'Wick Text', monospace; color: #ffc65c; max-width: 100%; }
+#winflow .wf-hp { font: 400 20px/1.1 'Wick Text', monospace; color: #ffd9c2; }
 #winflow .wf-moreitems { font-size: 15px; color: #c9bcb2; }
 #winflow :is(.wf-moreitems, .wf-also, .wf-hp, .wf-fx):empty { display: none; }
 #winflow .wf-wear {
-  margin-top: 4px; min-height: 44px; padding: 0 20px; font: 400 22px 'Jersey 10', monospace; color: #efe5d6; cursor: pointer;
+  margin-top: 4px; min-height: 44px; padding: 0 20px; font: 400 22px 'Wick Text', monospace; color: #efe5d6; cursor: pointer;
   background: #4a8a70; border: 3px solid #140f12; box-shadow: inset 0 3px 0 #7fbf9f, inset 0 -3px 0 #2f5c49;
   clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px);
 }
@@ -87,13 +81,13 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 }
 #winflow .wf-cell { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 7px; }
 #winflow .wf-icon { width: calc(var(--px, 3px) * 10); height: auto; image-rendering: pixelated; grid-row: span 2; max-width: 34px; }
-#winflow .wf-cell b { font: 400 26px/1 'Jersey 10', monospace; color: #efe5d6; text-align: left; }
-#winflow .wf-cell span { font: 400 15px/1 'Pixelify Sans', sans-serif; color: #9b8f8c; text-align: left; }
-#winflow .wf-embers { margin-top: 8px; font: 400 24px/1.1 'Jersey 10', monospace; color: #ffd870; white-space: pre-wrap; }
+#winflow .wf-cell b { font: 400 26px/1 'Wick Text', monospace; color: #efe5d6; text-align: left; }
+#winflow .wf-cell span { font: 400 15px/1 'Wick Body', sans-serif; color: #9b8f8c; text-align: left; }
+#winflow .wf-embers { margin-top: 8px; font: 400 24px/1.1 'Wick Text', monospace; color: #ffd870; white-space: pre-wrap; }
 #winflow .wf-embers:empty { display: none; }
 #winflow .wf-go {
   margin-top: 14px; width: 100%; min-height: 60px; cursor: pointer;
-  font: 400 34px/1 'Jersey 10', monospace; letter-spacing: 0.04em; color: #241b1f; text-shadow: 0 2px 0 #f6e19a; text-transform: uppercase;
+  font: 400 34px/1 'Wick Text', monospace; letter-spacing: 0.04em; color: #241b1f; text-shadow: 0 2px 0 #f6e19a; text-transform: uppercase;
   background: #ddb255; border: 3px solid #140f12; box-shadow: inset 0 4px 0 #f6e19a, inset 0 -5px 0 #a8792c;
   clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
 }
@@ -102,7 +96,7 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow .wf-row { display: flex; justify-content: space-between; width: 100%; margin-top: 6px; }
 #winflow .wf-row button {
   min-height: 44px; padding: 0 6px; white-space: nowrap; background: none; border: 0; cursor: pointer;
-  font: 400 17px 'Pixelify Sans', sans-serif; color: #c9bcb2; text-decoration: underline; text-underline-offset: 4px;
+  font: 400 17px 'Wick Body', sans-serif; color: #c9bcb2; text-decoration: underline; text-underline-offset: 4px;
 }
 #winflow .wf-row .wf-back { color: #efe5d6; }
 
