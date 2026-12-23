@@ -15680,11 +15680,13 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // Group bosses 60-90 s (22 Dec 2026): t10 x1.1 health, hits 0.92 -> 0.8 (Emberwright/Duskblade/Lumen leads ran 42-61 s;
   // seeds 1-12 now 56-74 s, wins 35 -> 39 of 60).
   // Batch 16 step 5zzzq (23 Dec 2026): her moves take turns (World.forkTurn), so parties live through longer fights; the
-  // parties with an Emberwright ran 80-99 s at t7-9 and t11, so their health there is about 8% less. first-sight.md.
+  // parties with an Emberwright ran 80-99 s at t7-9 and t11, so their health there is about 8% less. With
+  // turns alone a player who stood still won 7 of 8 at t9 (main 1), so one blow at a time hits harder at t7-11 and t13.
+  // Table: docs/design/first-sight.md "Batch 16 step 5zzzq".
   ashvents: {
-    7: { hp: 0.85 * 2 / 1.56, hit: 0.93, party: { emberwright: 1.42 } }, 8: { hp: 0.85 * 1.75 / 1.5, hit: 0.89, party: { emberwright: 1.36 } }, 9: { hp: 0.85 * 1.55 / 1.46, hit: 0.85, party: { emberwright: 1.34 } },
-    10: { hp: 1.1 * 0.85 * 1.2 / 1.4, hit: 0.8, party: { emberwright: 1.4 } }, 11: { hp: 0.85 * 1.25 / 1.39, hit: 0.92, party: { emberwright: 1.3 } }, 12: { hp: 0.85 * 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.35 } },
-    13: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 14: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 16: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
+    7: { hp: 0.85 * 2 / 1.56, hit: 1.1, party: { emberwright: 1.42 } }, 8: { hp: 0.85 * 1.75 / 1.5, hit: 1.1, party: { emberwright: 1.36 } }, 9: { hp: 0.85 * 1.55 / 1.46, hit: 1.1, party: { emberwright: 1.34 } },
+    10: { hp: 1.1 * 0.85 * 1.2 / 1.4, hit: 1.04, party: { emberwright: 1.4 } }, 11: { hp: 0.85 * 1.25 / 1.39, hit: 1.05, party: { emberwright: 1.3 } }, 12: { hp: 0.85 * 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.35 } },
+    13: { hp: 0.85 * 1.35 / 1.31, hit: 1.1, party: { emberwright: 1.31 } }, 14: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 16: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
   },
   // Batch 13 step 3: the Slagbinder's party ran 115-117 s at t10/t12 (seeds 1-3), now 78-81 s; parties with an Emberwright
   // unchanged (hp x party). t14-15 measured 66-67 s for both parties, no change.
