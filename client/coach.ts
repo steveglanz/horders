@@ -189,6 +189,10 @@ export class Coach {
   runs = 0;
   /** Something more pressing is on screen (Hud.oneMessage): the opening's "stand still" line waits for a quiet moment. */
   busy = false;
+  /** The foe frame's cast bar asks for Quench right now (Hud.barAsksQuench). */
+  barAsks = false;
+  /** The Sealed Jar's banner is up (Hud.jarSaid): a tip not yet begun waits, as the jar has words enough. */
+  jarSaid = false;
   /** Tips whose moment came in a fight, said once it ends, oldest first, with the class they came up for. */
   private queue: { id: string; cls: string }[] = [];
   private gapTips = 0;
@@ -272,6 +276,9 @@ export class Coach {
         if (now - this.kickSince > 5) return this.next('done', now, w);
         // The Lumen's and Slagbinder's F is a stun (the interrupt split): it breaks the cast all the same.
         const verb = 'Quench that cast'; // batch 16 step 5q: one verb for every class (was interrupt / stun)
+        // Batch 16 step 5zzzzp (both small phones, 5zzzzm panel: this line lay over the hero while the foe's cast bar said
+        // "tap Quench!"): when the bar asks, the button is lit and the words are left to the bar.
+        if (this.barAsks) return this.light(b);
         return this.show('kick', this.touch ? `Tap to ${verb}!` : `${verb}!`, b);
       }
       if (this.kickSince) return this.next('done', now, w);
@@ -401,7 +408,7 @@ export class Coach {
       if (found) this.holdForLater(w, found);
       return this.hide();
     }
-    if (w.state !== 'running' || w.victory || this.gapTips >= TIPS_PER_GAP) return this.hide();
+    if (w.state !== 'running' || w.victory || this.jarSaid || this.gapTips >= TIPS_PER_GAP) return this.hide();
     let id = found, late = false;
     while (!id && this.queue.length) {
       const q = this.queue.shift()!;
@@ -598,6 +605,12 @@ export class Coach {
     }
     if (lift) b.style.setProperty('--coachLift', `${lift}px`);
     if (b.classList.contains('coachLift') !== !!lift) b.classList.toggle('coachLift', !!lift);
+  }
+
+  /** Lights a button with no words: the foe's cast bar already says them. */
+  private light(b: HTMLElement): void {
+    this.hide();
+    b.classList.add('coach');
   }
 
   hide(): void {

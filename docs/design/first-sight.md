@@ -970,3 +970,17 @@ Checks: `npm run build && KINDS=doors node tools/smallthings5zzzza.cjs <out>` (2
 **Balance.** Only the walk changed, but every seeded Kiln run plays out differently. Tiers 1-15, five classes, seeds 1-6: 405 of 450 wins before and after; boss fights inside 60-90 s 64 and 63 of 75. Tier 1 on 40 seeds: 176 and 178 of 200. The gate's six seeds put the Cutwick's boss at 89 s (was 69), which trips its 20% rule; on 40 seeds it is 72 and 76 s, so the Kiln rows of the baseline were re-made.
 
 **Not checked.** A hand-played run by a tester: ask the next panel (5zzzzm) whether they chose a door and whether the start felt slow.
+
+## Batch 16 step 5zzzzp (23 Dec 2026): one fight order at a time
+
+Checks: `npm run build && node tools/fightwords5zzzzp.cjs <out>` (`KINDS=quench,kiln,jar,note`, `VIEWS=2d,3d`, `SIZES=320,430`, `DIST=` split it up; 430x932, and 320x568 with Large text; about a minute; main fails every kind, the branch passes) and `tests/fightwords-5zzzzp.test.ts`. Words and drawing only: the sim's fight is untouched. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzm panel) | Cause | Change |
+|---|---|---|
+| "Tap to Quench that cast!" over the hero while the cast bar says "tap Quench!" (small phone) | The coach's lesson didn't know what the bar said | While the bar asks, the coach only lights the Quench button. With a boss in the frame and another foe casting, the bar can't ask, so the coach still does |
+| Three orders at once in the kiln phase (both veterans) | Her version's order ("Get behind her"), the bellows line and "Stand in the green!" came from three places | (call) In the kiln her version's order is gone until she comes out. Her frame has one line: "Can't be hurt: break the gold-marked bellows", or "Can't be hurt while she is in the kiln" while "Stand in the green!" (or any other order) speaks. Same height, so nothing jumps |
+| (same) | A blow on her floats "No effect: break the bellows", and the stage's banner said "Stand in the cool quarter. Break each bellows as it appears" | The float is "No effect" while another order speaks. The banner says "Break each bellows as it appears to get her out": the green has its own call |
+| The Sealed Jar's odds are bare text on the scenery beside a banner and a tip | No plate, and its first line repeated the banner's | A dark plate behind them. On a phone "stand on it to break" joins the odds once the banner has gone, and a new tip waits for the banner |
+| "Ready in 4 s" can hardly be read | It was fading: only 63% of its 1.4 s was at full strength, with the tile's own 4 behind it | Full strength for 87% of it, and the tile's count waits under it |
+
+**Left, on purpose.** The "Max health 259 → 220" line and the loot boxes can still show with the jar's banner. Each says something that just happened to your hero, once, and they already keep off the banner and the odds.
