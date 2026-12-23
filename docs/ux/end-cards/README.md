@@ -15,4 +15,13 @@ Design calls, open to Steve's veto:
 - Embers and what you now hold share one row ("+6 embers, 2 a boss", "You have 57").
 - The Sparks picked in a Rush moved behind "See your Sparks".
 - When space runs out, the row of dodge rolls and stopped casts goes first, or the Rush's old best time.
-- The opening's won card ("Home to the Forge") keeps the old look; it was not part of this step.
+
+## The opening's won card (step 6d, 23 Dec 2026)
+
+The last end screen in the old look, now drawn by the same layer (`homeView` in `client/endcards.ts`). `won-before-after.jpg`: 390x844, main on the left. `won-sizes.jpg`: 320x568, 320x568 Large, 375x553, 390x844 Large, 568x320. Check: `KIND=home node tools/endcardscheck.cjs <outDir>`.
+
+Design calls, open to Steve's veto:
+
+- The words are the old card's. "Back in Wick, the Forge lights." moved down to the button that goes there.
+- What the new Spark does (the old card's "More") and the item's level, slot and stats (its hold) are left off. The Spark's card says it when it is first offered; the Forge and the Bags show the item.
+- When space runs out, the row of dodge rolls and stopped casts goes first, as on the lost card.

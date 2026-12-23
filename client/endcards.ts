@@ -1,11 +1,11 @@
 /**
- * What the three small end screens say in the loss screen's hand (batch 17 step 6c): the opening's lost fight, a Boss Rush
- * and the Deeper Door's room. client/lossflow.ts draws them; client/ui.ts hands them what its own end screen says. The
+ * What the small end screens say in the loss screen's hand (batch 17 step 6c): the opening's lost fight, its won one (step
+ * 6d), a Boss Rush and the Deeper Door's room. client/lossflow.ts draws them; client/ui.ts hands them what its own end screen says. The
  * words are the ones those screens had, with nothing added; only their shape changes.
  */
 import type { LossRow, LossView } from './lossflow';
 import { wordWidth, type ChestPick } from './winflow';
-import { LOSS_LINES } from './opening';
+import { HOME_LINES, LOSS_LINES } from './opening';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import type { DeeperResult } from '../sim/hero';
 
@@ -30,14 +30,18 @@ export function titleWords(title: string): string[] {
   return best;
 }
 
+/** The two answers the opening taught, as one row; none when neither was used. */
+function answersRow(rolls: number, stops: number): LossRow[] {
+  const did = [rolls ? count(rolls, 'dodge roll') : '', stops ? `${count(stops, 'blue cast')} stopped` : ''].filter(Boolean).join(', ');
+  return did ? [{ icon: 'swords', text: did, spare: true }] : [];
+}
+
 /** The opening's lost fight: how close it was, then the skill the hero takes back to her door. */
 export function openingView(i: {
   boiled: boolean; first: boolean; kept: boolean; skill: string; key: string; boss?: string; left: number; rolls: number; stops: number;
 }): LossView {
   const [title, why] = (i.boiled ? LOSS_LINES.title : LOSS_LINES.titleEarly).split(': ');
-  const did = [i.rolls ? count(i.rolls, 'dodge roll') : '', i.stops ? `${count(i.stops, 'blue cast')} stopped` : ''].filter(Boolean).join(', ');
-  const rows: LossRow[] = [];
-  if (did) rows.push({ icon: 'swords', text: did, spare: true });
+  const rows = answersRow(i.rolls, i.stops);
   const line = i.first ? (i.kept ? LOSS_LINES.kept : LOSS_LINES.forge)(i.skill, i.key) : LOSS_LINES.again;
   rows.push({ icon: i.first ? 'spark' : 'flame', text: line.replace(/<\/?b>/g, ''), tone: i.first ? 'new' : undefined });
   return {
@@ -45,6 +49,21 @@ export function openingView(i: {
     meter: i.boss ? { name: i.boss, text: `${i.left}% left`, share: i.left / 100 } : undefined,
     voice: i.first ? LOSS_LINES.keeper : LOSS_LINES.keeperAgain,
   };
+}
+
+/** The opening's won fight, on the way home: what the hero gained, her one item, and the embers the button is about. */
+export function homeView(i: {
+  level: string; skills: string; spark?: string; item?: { name: string; kind: string; color: string }; embers: number; rolls: number; stops: number;
+}): LossView {
+  // "The Kiln Mother falls." leads; "Back in Wick, the Forge lights." stands over the button that goes there.
+  const [falls, forge] = HOME_LINES.sub.split(/(?<=\.) /);
+  const rows: LossRow[] = [];
+  const up = [i.level, i.skills].filter(Boolean).join(' ');
+  if (up) rows.push({ icon: 'up', text: up, tone: 'new' });
+  if (i.spark) rows.push({ icon: 'spark', text: i.spark });
+  if (i.item) rows.push({ icon: 'piece', text: i.item.name, value: i.item.kind, color: i.item.color });
+  rows.push({ icon: 'flame', text: HOME_LINES.embers(i.embers) }, ...answersRow(i.rolls, i.stops));
+  return { word: titleWords(HOME_LINES.title), head: '', lead: falls, rows, voice: `${forge} "${HOME_LINES.keeper}"` };
 }
 
 /** A Boss Rush: a row per boss, then the best time and the embers. */

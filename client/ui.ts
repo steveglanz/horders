@@ -16,7 +16,7 @@ import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon'
 import { keyPar } from '../sim/content/keys';
 import { chestPick, hideWinFlow } from './winflow';
 import { hideLossFlow, showEndCard, showLossFlow, type LossArt } from './lossflow';
-import { deeperView, openingView, rushView } from './endcards';
+import { deeperView, homeView, openingView, rushView } from './endcards';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
@@ -2546,12 +2546,13 @@ export class Hud {
       })
       .join('');
     this.endParty(w);
-    this.homeCard(w, rewards, hero);
+    const home = this.homeCard(w, rewards, hero);
     $('end').hidden = false;
     // Batch 17 step 4: a lost delve opens on the hand-made loss screen over this one (client/lossflow.ts), with the lines
     // chosen above. The opening's lost fight, a Boss Rush and the Deeper Door have their own words for it (step 6c,
     // client/endcards.ts; the last two pass no rewards and show theirs once their screen is written).
     if ($('end').classList.contains('openloss')) this.openingLossFlow(w);
+    if (home) this.homeFlow(w, home, rewards, hero);
     if (!s.victory && rewards && hero && !$('end').classList.contains('home')) {
       const better = gearUpgrades(hero, rewards.items).length;
       const worn = rewards.items.filter((it) => Object.values(hero.equipped).includes(it.id)).length;
@@ -2583,6 +2584,22 @@ export class Hud {
         rolls: w.player.rolls ?? 0, stops: slotOpen(3, w.player.unlockLevel) ? w.player.interrupts ?? 0 : 0,
       }),
       ...(this.lossArt?.('boss') ?? {}),
+    });
+  }
+
+  /** The opening's won card in the same hand, over homeCard (batch 17 step 6d). */
+  private homeFlow(w: World, said: { level: string; skills: string; spark?: string }, rewards?: RunRewards, hero?: HeroProfile): void {
+    const pick = rewards?.items.length ? chestPick(rewards, hero) : undefined;
+    const worn = !!pick && !!hero && equippedItems(hero).some((i) => i.name === pick.name);
+    showEndCard({
+      title: $('endTitle').textContent ?? '', won: true, more: false, back: false,
+      view: homeView({
+        ...said, embers: rewards?.embersGained ?? 0,
+        // Her first piece goes on by itself, which a new player should know; its colour says how rare it is.
+        item: pick && { name: pick.name, kind: worn ? 'Equipped' : pick.kind, color: pick.rarity ? RARITY[pick.rarity].color : '' },
+        rolls: w.player.rolls ?? 0, stops: slotOpen(3, w.player.unlockLevel) ? w.player.interrupts ?? 0 : 0,
+      }),
+      ...(this.lossArt?.('broken') ?? {}),
     });
   }
 
@@ -2740,13 +2757,13 @@ export class Hud {
    * (Rolled N, Quenched N), the Hearthkeeper's "Bring more." and one button, Home to the Forge (main.ts: it opens the Delve-and-Forge hub, homeHub). Everything else on the end
    * screen (XP, stats, run chips, Sparks, the world boss, Main menu) is hidden by #end.home (rule 4, rule 5).
    */
-  private homeCard(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
+  private homeCard(w: World, rewards?: RunRewards, hero?: HeroProfile): { level: string; skills: string; spark?: string } | undefined {
     const loss = isOpeningLoss(w);
     const home = isHome(w) || loss;
     $('end').classList.toggle('home', home);
     $('end').classList.toggle('openloss', loss);
-    if (loss) { this.openingLossCard(w); return; }
-    if (!home) return;
+    if (loss) { this.openingLossCard(w); return undefined; }
+    if (!home) return undefined;
     // The Forge card may have set the button before the rematch (main.ts coopButton leaves it alone only on that card).
     $('againBtn').textContent = 'Home to the Forge';
     const n = rewards?.embersGained ?? 0;
@@ -2772,6 +2789,7 @@ export class Hud {
       + (tiles.length ? `<div class="m-tiles">${tiles.join('')}</div>` : '')
       + `<div class="m-keeper">${HOME_LINES.keeper}</div>`;
     $('rewards').querySelector('.eqUp')?.remove();
+    return { level: lvl, skills, spark: bp?.head };
   }
 
   /**

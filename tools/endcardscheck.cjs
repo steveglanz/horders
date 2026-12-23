@@ -1,17 +1,17 @@
-// Batch 17 step 6c (23 Dec 2026): the opening's lost fight, a Boss Rush and the Deeper Door in the loss screen's hand
-// (client/lossflow.ts, words client/endcards.ts). KIND=opening plays a fresh save to the Kiln Mother and falls to her;
+// Batch 17 step 6c (23 Dec 2026): the opening's lost fight, its won one (step 6d), a Boss Rush and the Deeper Door in the loss screen's hand
+// (client/lossflow.ts, words client/endcards.ts). KIND=opening plays a fresh save to the Kiln Mother and falls to her; KIND=home wins it;
 // KIND=rush and KIND=deeper start a delve and draw their cases on it (Hud.showRushEnd / showDeeperEnd with every shape of
 // result), then play the real way in once (deeper: win, Go deeper, fall, Delve again). On each phone size it checks: the
 // layer lies over the end screen, the picture is drawn, every row is whole and on screen, buttons are 44 px with the end
 // screen's own words, no scroll, only the pixel fonts, no text under 15 px, no page errors.
-// Usage: npm run build && node tools/endcardscheck.cjs <outDir>   (KIND=opening|rush|deeper, default all, one after the
+// Usage: npm run build && node tools/endcardscheck.cjs <outDir>   (KIND=opening|home|rush|deeper, default all, one after the
 // other; about a minute each. VPS= LARGE=0 REDUCED=0 WAYS=0 LOOK=2d DIST= BEFORE=1 only takes pictures, for an old build)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || 'tools/shots/endcards');
 fs.mkdirSync(out, { recursive: true });
 const dist = path.resolve(process.env.DIST || 'dist'), BEFORE = !!process.env.BEFORE;
-const KINDS = (process.env.KIND || 'opening,rush,deeper').split(',');
+const KINDS = (process.env.KIND || 'opening,home,rush,deeper').split(',');
 const VPS = (process.env.VPS || '390x844,430x932,393x690,375x553,320x568,568x320').split(',').map((v) => v.split('x').map(Number));
 const FLAT = process.env.LOOK === '2d';
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.png': 'image/png', '.css': 'text/css' };
@@ -60,6 +60,7 @@ const judge = (tag, L, want) => {
 const NAMES = ['the Kiln Mother', 'Dowager Bellows', 'the Glass Heir', 'the Banked Queen', 'Aunt Ebb', 'the Iron Uncle'];
 const CASES = {
   opening: { first: [], again: [] },
+  home: { won: [] },
   rush: { lost: ['Back to town', 'See your Sparks'], none: ['Back to town', 'See your Sparks'], done: ['Back to town', 'See your Sparks'], six: ['Back to town', 'See your Sparks'] },
   deeper: { won: ['Back to town', 'See its stats'], full: ['Back to town', 'See their stats'], empty: ['Back to town'], fell: ['Back to town'] },
 };
@@ -70,6 +71,7 @@ const draw = (page, kind, name) => page.evaluate(({ kind, name, NAMES }) => {
     hud.showEnd(...window.__args);
     return;
   }
+  if (kind === 'home') { hud.showEnd(...window.__args); return; }
   hero.embers = 1124;
   if (kind === 'rush') {
     const [felled, of, res] = { lost: [1, 3, { embers: 2, newBest: false }], none: [0, 3, { embers: 0, newBest: false, best: 171 }], done: [3, 3, { embers: 6, newBest: true, best: 158 }], six: [4, 6, { embers: 8, newBest: false, best: 262 }] }[name];
@@ -89,8 +91,9 @@ const draw = (page, kind, name) => page.evaluate(({ kind, name, NAMES }) => {
 const ready = (page) => page.waitForFunction(() => ['running', 'draft'].includes(window.__ember?.scene()?.world?.state), null, { timeout: 90000 });
 
 async function run(b, kind) {
+  const first = kind === 'opening' || kind === 'home';
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  if (kind !== 'opening') {
+  if (!first) {
     const hero = fs.readFileSync(path.resolve('tools/heroes/matrix/emberwright/hero-t4.json'), 'utf8');
     await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
   }
@@ -98,21 +101,21 @@ async function run(b, kind) {
   const page = await ctx.newPage(), errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=4${FLAT ? '&hd2d=0' : ''}`);
-  if (kind === 'opening') {
+  if (first) {
     await page.waitForFunction(() => !!window.__ember && document.getElementById('wake')?.hidden === false, null, { timeout: 60000 });
     for (let k = 0; k < 6 && !(await page.evaluate(() => !!window.__ember.scene()?.world)); k++) { await page.touchscreen.tap(195, 500); await page.waitForTimeout(500); }
     await ready(page);
-    await page.waitForFunction(() => {
+    await page.waitForFunction((win) => {
       const s = window.__ember.scene(), w = s.world;
       if (!window.__args) { const show = s.hud.showEnd.bind(s.hud); s.hud.showEnd = (...a) => { window.__args = a; return show(...a); }; window.__args = []; }
       s.autopilot = true; s.autoPick = true; s.warp = 6;
       if (w.state === 'draft') { if (w.choicesOf(0).length) w.choose(0); return false; }
       const boss = w.enemies.find((e) => e.alive && e.def.rank === 'boss');
-      if (boss && w.state === 'running') { boss.hp = Math.min(boss.hp, boss.maxHp * 0.4); w.player.hp = 0; } else if (w.state === 'running') w.enemies.forEach((e, i) => { if (e.alive) w.damageEnemy(i, 60, false); });
+      if (win && w.state === 'running') { w.player.hp = w.player.maxHp; w.enemies.forEach((e, i) => { if (e.alive) w.damageEnemy(i, 60, false); }); } else if (boss && w.state === 'running') { boss.hp = Math.min(boss.hp, boss.maxHp * 0.4); w.player.hp = 0; } else if (w.state === 'running') w.enemies.forEach((e, i) => { if (e.alive) w.damageEnemy(i, 60, false); });
       return !document.getElementById('end').hidden;
-    }, null, { timeout: 200000, polling: 100 });
+    }, kind === 'home', { timeout: 200000, polling: 100 });
     await page.waitForTimeout(500);
-    if (!BEFORE) judge('the real fall', await look(page), []);
+    if (!BEFORE) judge(kind === 'home' ? 'the real win' : 'the real fall', await look(page), []);
   } else {
     await page.waitForFunction(() => !!window.__ember?.hub() && document.getElementById('wake')?.hidden !== false, null, { timeout: 60000 });
     const boss = kind === 'rush';
@@ -159,7 +162,11 @@ async function run(b, kind) {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => { document.body.classList.remove('text-large'); window.__ember.scene().game.loop.wake(); });
-    if (kind === 'opening') {
+    if (kind === 'home') {
+      await page.locator('#lossflow .lf-go').tap();
+      await page.waitForTimeout(800);
+      check('its one button goes home to the Forge', await page.evaluate(() => document.getElementById('lossflow').hidden && document.getElementById('end').hidden && !document.getElementById('title').hidden && document.querySelector('.hub').classList.contains('home1')));
+    } else if (kind === 'opening') {
       await page.locator('#lossflow .lf-go').tap();
       await ready(page);
       check('its one button goes back to her door', await page.evaluate(() => window.__ember.scene().world.rematch === 1 && document.getElementById('end').hidden && document.getElementById('lossflow').hidden));

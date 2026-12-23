@@ -258,7 +258,7 @@ const playOut = async (page, said, shot, tag) => {
   const againText = await page.evaluate(() => document.querySelector('#againBtn').textContent.trim());
   if (againText !== 'Home to the Forge') fail(`the Home card's button reads "${againText}"`);
   // The Home card's button goes to the hub (no reload needed): Delve and the Forge only.
-  await page.click('#againBtn');
+  await page.click('#lossflow .lf-go');
   await page.waitForTimeout(1500);
   const hub = await page.evaluate((shownSrc) => {
     const shown = eval(shownSrc);
