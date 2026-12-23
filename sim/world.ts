@@ -35,7 +35,7 @@ import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
-import { DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
+import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
 
@@ -4468,8 +4468,8 @@ export class World {
     }
     // C2: the delve's named elite still hides in one of the main-path fights (namedAt is a route slot).
     if (pk.main) this.rollNamed(firstElite);
-    if (this.stones.some((c) => roomGap(m.rooms[pk.room], c.x, c.y) > 0)) this.noteFloor(pk.room, 'pillars');
-    if (this.lava.some((c) => c.room === pk.room)) this.noteFloor(pk.room, 'channel');
+    // Vents are noted when they flare (layoutClock).
+    for (const l of this.roomFloors(pk.room)) if (l !== 'vents') this.noteFloor(pk.room, l);
     const vents = m.vents.filter((v) => v.room === pk.room);
     if (vents.length && !this.flareVents.length) { this.flareT = LAYOUT.ventFirst; this.flareK = 0; }
     for (const v of vents) if (!this.flareVents.some((f) => f.x === v.x && f.y === v.y)) this.flareVents.push({ x: v.x, y: v.y });
@@ -5010,12 +5010,26 @@ export class World {
   }
 
   /**
-   * Site cards: whether `s` is still ahead in this run, as the route stands (a fork can still
-   * swap a fight; that small miss is accepted). The fight under way counts only before it starts.
+   * Site cards: whether `s` is still ahead in this run. On a map (batch 17 step 11h) only a fight the hero is sure to
+   * reach counts: a main-path pack still asleep, in a room that has the floor or with the foe in it. Of the Kiln fork's two
+   * doors only one is fought, so both must have it. The boss counts by her foes; her arena is always open. The old arena
+   * route reads its own rolls (a fork can still swap a fight), and the fight under way counts only before it starts.
    */
   situationAhead(s: Situation): boolean {
     // Solo dungeons only for now: group tables (the Hammerdeep's stones and vents since W2) are measured without them.
     if (SITE_CARDS.off || this.dungeonDef.style !== 'solo') return false;
+    const brings = (kinds: EnemyKind[]) => (s === 'spitter' || s === 'lane') && kinds.some((k) => SPITTERS.has(k) || (s === 'lane' && like(k) === 'ashbuck'));
+    const m = this.halls;
+    if (m && !m.done) {
+      // The Glarewell's pillars stand in every fight, the boss's too.
+      if (s === 'pillars' && this.dungeonId === 'glarewell') return true;
+      const has = (pk: HallsPack) => (s === 'vents' || s === 'lava' || s === 'pillars'
+        ? this.roomFloors(pk.room).includes(s === 'lava' ? 'channel' : s) : brings(pk.foes.map((f) => f.kind)));
+      const ahead = m.packs.filter((pk) => pk.main && pk.state === 'asleep' && !pk.skipped);
+      const doors = ahead.filter((pk) => pk.fork);
+      return ahead.some((pk) => !pk.fork && has(pk)) || (doors.length > 0 && doors.every(has))
+        || brings(ENCOUNTERS[this.dungeonDef.boss].spawns.map((x) => x.kind));
+    }
     const from = this.phase === 'fight' ? this.encounter + 1 : this.encounter;
     for (let k = from; k < this.route.length; k++) {
       const id = this.route[k];
@@ -5024,10 +5038,18 @@ export class World {
       if (s === 'vents' && this.layoutAt(k, id) === 'vents') return true;
       if (s === 'lava' && this.layoutAt(k, id) === 'channel') return true;
       if (s === 'pillars' && (this.layoutAt(k, id) === 'pillars' || this.dungeonId === 'glarewell')) return true;
-      if (s === 'spitter' && def.spawns.some((x) => SPITTERS.has(x.kind))) return true;
-      if (s === 'lane' && def.spawns.some((x) => SPITTERS.has(x.kind) || like(x.kind) === 'ashbuck')) return true;
+      if (brings(def.spawns.map((x) => x.kind))) return true;
     }
     return false;
+  }
+
+  /** The floors a map room really has (a piece that would stand off its floor was left out, hallsLayouts). */
+  private roomFloors(room: number): Exclude<LayoutId, 'open'>[] {
+    const m = this.halls!, out: Exclude<LayoutId, 'open'>[] = [];
+    if (this.stones.some((c) => roomGap(m.rooms[room], c.x, c.y) > 0)) out.push('pillars');
+    if (this.lava.some((c) => c.room === room)) out.push('channel');
+    if (m.vents.some((v) => v.room === room)) out.push('vents');
+    return out;
   }
 
   /** Read the Lane: the hero stands in an Ember Lob circle or an Ashbuck charge lane that hasn't landed. */
@@ -14660,7 +14682,8 @@ export class World {
   rollDraft(): DraftOption[] {
     const out: DraftOption[] = [];
     const sp = sparkPool(this.cls, this.player.blueprints);
-    const ok = (id: TalentId) => this.canDraft(id);
+    // No pool holds a site card since the 8 Sparks (CP2); one that joins later comes up only while its situation is ahead.
+    const ok = (id: TalentId) => this.canDraft(id) && (!TALENTS[id].where || this.situationAhead(TALENTS[id].where!));
     const changed = sp.change.some((id) => this.rank(id) > 0);
     const change = changed ? [] : sp.change.filter(ok);
     // Top ten step 2 (FUSIONS): with both parts held, a Fusion takes the first card. Every Fusion has a play-changer as
