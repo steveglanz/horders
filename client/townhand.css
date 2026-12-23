@@ -204,6 +204,7 @@ body.text-large #title .hub .prep-chip { font-size: 22px; }
 @media (max-width: 359px) {
   /* Every one of her lines fits two rows at 320 (tools/keeperfit.cjs). */
   #title .hub #townSay:not([hidden]) { font-size: 18px; }
+  body.tabs #title .hub.townmode[data-tab="town"] #townSay:not([hidden]) { padding-left: 7px; padding-right: 7px; }
   #title #townSay .kp-who { margin-right: 4px; font-size: 15px; letter-spacing: 0; }
   body.text-large #title #townSay:not([hidden]) { font-size: 18px; }
   #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { font-size: 20px; }
