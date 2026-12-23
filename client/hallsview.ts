@@ -829,7 +829,9 @@ export class HallsView {
         return;
       }
     }
-    if (!named && atGoal && at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
+    // Batch 16 step 5zzzy (small phone, 5zzzt panel: the brazier's gold ring lay under the tip and the foe's frame, and no
+    // arrow said so): carrying an ember, the arrow goes only once the brazier can really be seen.
+    if (!named && atGoal && (!carry || this.inSight(f, goal)) && at && at.x > inset && at.x < W - inset && at.y > inset + 50 && at.y < H - inset && !underBar(at.x, at.y, 0, 0)) { this.arrow.hidden = true; return; }
     const me = f.project(f.px, f.py) ?? { x: W / 2, y: H / 2 };
     // Screen direction from your hero to the way point (a point behind the camera still gives the right side).
     let dx: number, dy: number;
@@ -926,14 +928,14 @@ export class HallsView {
     return { x: s.x, y: s.y, name };
   }
 
-  /** Whether a spot on the floor can be seen: on screen, and not under the action bar the foe frame or a banner. */
+  /** Whether a spot on the floor can be seen: on screen, and not under the action bar, the foe frame, a banner or a chip. */
   private inSight(f: HallsFrame, s: { x: number; y: number }): boolean {
     const at = f.project(s.x, s.y);
     if (!at || at.x < 20 || at.x > f.rect.width - 20 || at.y < 60 || at.y > f.rect.height - 20) return false;
     const x = f.rect.left + at.x, y = f.rect.top + at.y;
-    for (const id of ['actionbar', 'target', 'banner']) {
-      const e = document.getElementById(id), q = e?.getBoundingClientRect();
-      if (!e || !q?.height || (id === 'banner' && !bannerUp(e))) continue;
+    for (const e of [...['actionbar', 'target', 'banner'].map((id) => document.getElementById(id)), ...document.querySelectorAll('#buffs > .buff')]) {
+      const q = e?.getBoundingClientRect();
+      if (!e || !q?.height || (e.id === 'banner' && !bannerUp(e as HTMLElement))) continue;
       // What stands on the spot rises about 30 px above it: all of it has to be clear.
       if (x > q.left && x < q.right && y > q.top && y - 30 < q.bottom) return false;
     }

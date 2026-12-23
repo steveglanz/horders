@@ -156,7 +156,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}${up ? ` (${onYou} on you)` : ''}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div>${up ? `<div class="st">Your Forge levels carry over to it: iLvl ${it.ilvl} to ${onYou}</div>` : ''}<div class="st stats">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${setHtml}</div>`;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}${up ? ` (${onYou} on you)` : ''}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div>${up ? `<div class="st swap-forge">Your Forge levels carry over to it: iLvl ${it.ilvl} to ${onYou}</div>` : ''}<div class="st stats">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -178,6 +178,9 @@ export const AIM_WORDS = {
 };
 /** Batch 16 step 5zzk: the room a cast bar takes in the phone foe frame (#tCast: 18 px and its 5 px margin). */
 const CAST_BAR_ROOM = 23;
+/** Batch 16 step 5zzzy: how far (px) the foe frame may step down for a tall banner; one that needs more stands below it. How long a big word shows (ms, #ding's animation). */
+const HEAD_DOWN = 40;
+const DING_LIFE = 1400;
 function bossClock(w: World, e: { kind: EnemyKind; spawnedAt: number }, phase: string): string {
   const after = w.boilAfter(e.kind);
   if (after === undefined) return phase;
@@ -537,6 +540,10 @@ export class Hud {
     // The hearth's clock is no message while the fire burns (as an order it would hush the room's own banner); only the
     // fire going out is.
     const h = this.hearth;
+    // Batch 16 step 5zzzy (small phone, 5zzzt panel: at 320 Large the Banked Queen stood behind her own frame): an order
+    // about to land speaks alone over the foe frame, which draws in to the health bar (sayHead). The chips come back after.
+    this.headOrder = say === 'order' && !!this.orderHtml && !this.ember && !h && !!this.headSlot();
+    if (this.headOrder) { this.drawBuffs(this.orderHtml); return; }
     this.drawBuffs((mine ? this.orderHtml : '') + (this.ember ? emberChip(this.ember, (mine || !say) && !this.orderHtml)
       : h ? `<span class="buff hearth${h.heat > 0 ? '' : ' out'}"${tipAttr(CHIP_TIPS.hearth)}>${hearthLine(h, mine && !this.orderHtml)}</span>` : this.chipsHtml));
   }
@@ -864,6 +871,7 @@ export class Hud {
     this.stackTop();
     this.placeBanner();
     this.tickDing();
+    this.sayHead();
     this.placePop();
 
     if (this.showPerf) {
@@ -923,7 +931,7 @@ export class Hud {
     const dirty = () => { this.stackDirty = true; };
     // Restack right away: the observer runs after layout and before paint, so the reads are
     // cheap and the frames never overlap for a frame (waiting for the next tick lagged 100 ms).
-    this.stackWatch = new ResizeObserver(() => { dirty(); this.stackTop(); });
+    this.stackWatch = new ResizeObserver(() => { dirty(); this.stackTop(); this.sayHead(); });
     const fx = $('fxRow');
     for (const el of [fx.previousElementSibling, fx, $('target'), $('quests'), $('party')]) if (el) this.stackWatch.observe(el);
     addEventListener('resize', dirty);
@@ -946,7 +954,7 @@ export class Hud {
     let tTop = 0;
     let qTop = 0;
     if (this.narrow.matches) {
-      tTop = Math.round($('fxRow').getBoundingClientRect().bottom + 6);
+      tTop = Math.round($('fxRow').getBoundingClientRect().bottom + 6) + this.headDown;
       qTop = Math.max(118, target.hidden ? tTop : Math.round(tTop + target.offsetHeight + 6));
       key = `${tTop}:${qTop}:${quests.offsetHeight}:${target.hidden}:${party.hidden}:${this.inFight}`;
     }
@@ -976,6 +984,11 @@ export class Hud {
    * the fight; landscape phones, whose action bar fills the right side, keep it under the top row like a warning.
    */
   private placeBanner(): void {
+    this.putBanner();
+    this.sayHead();
+  }
+
+  private putBanner(): void {
     const b = $('banner');
     if (!b.classList.contains('show')) return; // keep its place while it fades out
     if (this.placeHead(b)) return;
@@ -1035,22 +1048,52 @@ export class Hud {
 
   /**
    * Batch 16 step 5zzzp: the space the top HUD already takes in a fight on a portrait phone, from the chip row down to the
-   * foe frame's cast bar. `soft`: down to its health bar (chips and the foe's name); `hard`: down to where its cast bar
-   * stands, which always stays in sight. Undefined when there is no fight, or no foe frame and `bare` isn't set.
+   * foe frame's health bar (`soft`: the chips and the foe's name). Undefined when there is no fight, or no foe frame and
+   * `bare` isn't set.
    */
-  private headSlot(bare = false): { top: number; left: number; width: number; soft: number; hard: number } | undefined {
+  private headSlot(bare = false): { top: number; left: number; width: number; soft: number } | undefined {
     if (!this.narrow.matches || window.innerWidth > window.innerHeight || this.world?.phase !== 'fight') return undefined;
     const target = $('target'), top = Math.round($('pauseBtn').getBoundingClientRect().bottom + 4);
-    if (target.hidden) return bare ? { top, left: 8, width: window.innerWidth - 16, soft: 30, hard: 30 } : undefined;
-    const q = target.getBoundingClientRect(), hp = $('tFill').parentElement!.getBoundingClientRect(), cast = $('tCast');
-    const end = cast.hidden ? q.bottom : cast.getBoundingClientRect().top - 2;
-    return { top, left: q.left, width: q.width, soft: Math.floor(hp.top - 1 - top), hard: Math.floor(end - top) };
+    if (target.hidden) return bare ? { top, left: 8, width: window.innerWidth - 16, soft: 30 } : undefined;
+    const q = target.getBoundingClientRect(), hp = $('tFill').parentElement!.getBoundingClientRect();
+    return { top, left: q.left, width: q.width, soft: Math.floor(hp.top - 1 - top) - this.headDown };
+  }
+
+  /** How far (px) the foe frame steps down for what speaks over it (sayHead). */
+  private headDown = 0;
+  /** An order chip speaks over the foe frame (oneMessage): it takes the room of the foe's name. */
+  private headOrder = false;
+
+  /**
+   * Batch 16 step 5zzzy (casual and small phone, 5zzzt panel: banners over Cousin Fork's name and at times her health bar):
+   * while a banner, a big word or an order speaks from the top HUD, the foe's name moves onto its health bar, and a frame
+   * the words would reach into steps down, so whose bar it is and how full it is always stay in sight.
+   */
+  private sayHead(): void {
+    const box = $('target'), slot = this.headSlot();
+    let down = 0, said = false;
+    if (slot) {
+      const b = $('banner'), d = $('ding');
+      const banner = b.classList.contains('show') && !b.classList.contains('hush') && b.classList.contains('head');
+      const ding = d.classList.contains('show') && d.classList.contains('head') && performance.now() - this.dingAt < DING_LIFE;
+      const el = banner ? b : ding ? d : undefined;
+      said = !!el || this.headOrder;
+      if (el === d) d.style.minHeight = `${slot.soft}px`; // chips came or went under it
+      if (el) down = Math.max(0, el.offsetHeight - slot.soft);
+    }
+    box.classList.toggle('said', said);
+    box.classList.toggle('order', this.headOrder);
+    box.classList.toggle('slim', this.headOrder || down > 0 || (said && !$('tCast').hidden));
+    if (down === this.headDown) return;
+    this.headDown = down;
+    this.stackDirty = true;
+    this.stackTop();
   }
 
   /**
    * Batch 16 step 5zzzp (small phone, 5zzzm panel: "The Long Night!" covered the boss and the hero): while a foe's frame is
-   * up, a banner speaks from the frame's own place, over the chips and the foe's name, never over the fight below it. False
-   * when it doesn't fit there (the first delve's long coach lines), and it takes its old place.
+   * up, a banner speaks from the frame's own place, over the chips and the foe's name, never over the fight below it. The frame
+   * steps down up to HEAD_DOWN for it (sayHead). False when it doesn't fit there (the first delve's long coach lines), and it takes its old place.
    */
   private placeHead(b: HTMLElement): boolean {
     const slot = this.headSlot(), was = b.classList.contains('head');
@@ -1063,7 +1106,7 @@ export class Hud {
         Object.assign(b.style, { top: `${slot.top}px`, bottom: 'auto', left: `${slot.left}px`, right: 'auto', width: `${slot.width}px`, maxWidth: 'none', minHeight: `${slot.soft}px` });
         if (this.fittedLeft !== b.style.left && !this.fitting && !b.classList.contains('brief')) this.fitBanner();
       }
-      if (b.offsetHeight <= Math.max(slot.soft, slot.hard)) { this.placeDing(); return true; }
+      if (b.offsetHeight <= slot.soft + HEAD_DOWN) { this.placeDing(); return true; }
     }
     if (was || slot) {
       b.classList.remove('head');
@@ -1144,7 +1187,9 @@ export class Hud {
     $('hud').classList.add('tgt');
     box.style.setProperty('--tcolor', RANK_COLOR[e.def.rank]);
     const shadow = e.kind === 'worldShadow';
-    $('tName').textContent = shadow && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : e.named >= 0 ? w.namedName(i) : e.def.name;
+    const name = shadow && w.worldBoss ? `Shadow of ${worldBossLabel(w.worldBoss)}` : e.named >= 0 ? w.namedName(i) : e.def.name;
+    $('tName').textContent = name;
+    $('tPct').dataset.who = name; // shown while something speaks over the name (sayHead)
     // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
     // Batch 3 step 4: the Dowager Bellows and the Glass Heir name theirs too ("Flowing · lean into the tide").
     const kmVer = bossVersion(e.kind, w.bossVariant, w.kmStage);
@@ -1494,6 +1539,7 @@ export class Hud {
     void d.offsetWidth;
     d.classList.add('show');
     this.placeDing();
+    this.sayHead();
   }
 
   /**

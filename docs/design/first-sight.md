@@ -861,3 +861,22 @@ The big hits are Bellow Slam (Cousin Fork), Anvilfall (the Iron Uncle), Stamp (C
 | On a friend, and you can take the boss | "take her back" | "Shield Toss takes her back", or Charge when that is the one ready |
 | Loss screen, felled by one | "Red ground lands where it shows. Walk out, or roll through it." | "You can't dodge Bellow Slam. Save Anvil Skin for it, and stay near your healer while it cools down." A red mark of the same cast keeps the red ground line |
 | Loss screen, one of them took the most | "Watch Cousin Fork, Bellow Slam most of all: it took 60% of your health." | "Watch Cousin Fork, Bellow Slam most of all: save Anvil Skin for it." |
+
+## Batch 16 step 5zzzy (23 Dec 2026): the top boxes don't hide the boss or the goal
+
+Checks: `npm run build && node tools/topclear5zzzy.cjs <out>` (`KINDS=order,says,ember`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 2 min; main fails at every size and view, branch ALL PASS) and `tools/partybanner17s11b.cjs`. Drawing only: no words and nothing in the sim changed. The calls, marked (call), are open to Steve's veto.
+
+| Finding (5zzzt panel) | Cause, replayed on main | Change |
+|---|---|---|
+| Banners cover Cousin Fork's name, and at times her health bar (430) | 5zzzp let a banner stand over the foe's name, and over the bar when it was tall ("Felled by Bellow Slam", a boil-over) | (call) While a banner, a big word or an order speaks, the foe's name moves onto its health bar ("The Banked Queen 89%"). A tall banner makes the frame step down (up to 7 px at 430, 25 px at 320 Large in the check, 40 px at most) instead of covering the bar or the cast bar |
+| The Banked Queen stands behind her own frame (320 Large, 3D) | An order, your own chips ("+3 more") and a full frame stacked to 203 of 568 px | (call) A boss's order speaks alone: your chips wait until it is gone, and the frame draws in to the health bar. The stack ends at 144 px |
+| The ember room's gold ring lies under the tip and the foe's frame, and nothing points to it (320 Large) | The arrow went away once the brazier was on screen, whatever covered it | Carrying an ember, the arrow stays until the brazier can really be seen. A chip counts as cover too, for the other job rooms' arrows as well |
+
+How much of the Queen the top HUD covers at 320 Large in 3D while an order is up, with her straight above you (at 430 she is clear, before and after):
+
+| Distance | 140 | 170 | 200 |
+|---|---|---|---|
+| Main | 90% | 100% | 100% |
+| Now | 28% | 42% | 55% |
+
+**Left.** A 320 phone has too little room between its bars for your hero and a whole boss straight above. With no order up nothing changes there: over a 25 s bot fight in 2D a boss is over a third covered in about 31% of frames, on main and now. A hit's name ("Snuffer Hunt!") still prints across a boss who stands close above you: at 320 it is about half the screen wide, with the buttons right under your hero.

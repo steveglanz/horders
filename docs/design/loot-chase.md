@@ -770,9 +770,55 @@ After section 32 the chest judged a Treasure's roll for its hero, while Equip be
 
 Checks: tests/equip-best-crit-5zzzu.test.ts. In the built page at 390x844 with the hour-15 save: "Equip best 4 upgrades", one tap, crit 220% to 158%, button gone.
 
-## 34. Twenty hours again (batch 17 step 12, 23 Dec 2026)
+## 34. Step 5zzzw (23 Dec 2026): Equip best weighs a weapon's effect by what it does
 
-`MINUTES=1200 DELVES=1200 WARP=60 node tools/firsthour.cjs`, average bot (Emberwright), seeds 7, 8 and 10, on main 072a5d9 (#1620 in; #1621 to #1624 landed while it ran and are not). None of section 29's runs could stand in: about 20 changes to the sim have merged since. **Bar not met**: no number was changed here; the rows are 12a-12c.
+The 5zzzt veteran's Equip best took off The Stoker's Last Tongs (iLvl 54, rank 3: every 5th orb x3.75) for The Burning Glass (iLvl 52, rank 1: orbs pass one small foe).
+
+**Measured first** (`tools/weaponworth.ts`, average bot, same seeds). The two weapons on the veteran's save:
+
+| Key | Seeds | Wins, Tongs / Glass | Glass's damage a second |
+|---|---|---|---|
+| Kiln +19 | 20 | 19 / 19 | -16% |
+| Kiln +30 | 20 | 18 / 12 | -22% |
+| Coldmarrow +25 | 20 | 19 / 16 | -13% |
+| Wrackline +25 | 20 | 16 / 8 | -33% |
+| All | 80 | **72 / 55** | |
+
+So the button did make the hero weaker. **Cause:** item score counts every rank 1 effect as the same 25 and every rank 3 as 37.5. Each effect on the same weapon, against that weapon with no effect:
+
+| Effect | Rank 1 | Rank 3 | Runs |
+|---|---|---|---|
+| Banked Flame (Emberwright) | about +15% damage | about +25% damage | 20 seeds each: Kiln +18, +30 and +44, Coldmarrow +25, Wrackline +25, and Foundry t6 (rank 1 only); four saves |
+| Warding Sweep (Bulwark, the Sled Board) | 15 wins to 32 of 32 | 32 of 32 | Kiln and Coldmarrow t15, 16 seeds each |
+| Piercing Cinders, Cast-Cutter, Worrying Edge, Rallying Sweep, Tender Light, Rebuking Light, Clinging Slag, Tempered Lob | 0-5% damage, wins within 3 of no effect's | the same | 32-60 runs each |
+
+One Banked Flame row went the other way: rank 1 won 5 of 20 against 7 with no effect at Kiln +18 on the hour-10 save (rank 3 won 13). Tender Light helps allies, and solo runs can't show that.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **Banked Flame and Warding Sweep score what they do for this hero** (`weaponEdge` in `heroScore`, sim/hero.ts): Banked Flame as the Power that adds the same damage (94 more Power did about as much as rank 3), Warding Sweep as Vitality (60% of max health at a 1.5% shield; half to all of max health did about as much). They count on any weapon that carries them, not only a Treasure. The other eight keep the old number, and no weapon scores less than before.
+2. **It ranks weapons, not only holds one back** as section 24's ring rule does, so Equip best also puts the Tongs back on. The end screen, the chest, a Key's aimed piece, the Bags' order, Salvage all and a run's own pick-ups follow.
+3. **The words name the effect.** "Higher iLvl, but you lose an effect" and "Stronger effect than your worn weapon, but iLvl 60 to 54" where the stats alone would say the opposite.
+4. **One level on the card.** A spare piece's card says "iLvl 46 (52 on you)", as the end screen does, above the gear score change worked out at 52. The line about Forge levels moved up from under the compare.
+
+**On the other Key saves.** Hour 15, the Tongs against a made-up rank 3 Glass at the same item level and 26% move speed: 30 against 29 wins of 40, and 23-29% more damage. `pastcaps` (AVG=1 MIX=1, 40 runs, seeds 1, 101, 201 and 301, main and this branch):
+
+| Save | Keys won, main | Now |
+|---|---|---|
+| Hour 10 | 40 of 80 | 49 of 80 |
+| Hour 15 | 53 of 80 | 53 of 80 |
+| The veteran's | 70 of 80 | 70 of 80 |
+| All | 163 of 240 | 172 of 240 |
+
+In the hour-15 and veteran rows every run came out identical, so no weapon pick changed there. Read it as "no worse". The 20-hour run was not repeated, and no other class's Keys were tried.
+
+**Not covered:** the Treasure and Mythic effects of the other slots still count as a flat 25 to 37.5, and were not measured. "Stronger stats, lower iLvl" on the folded loot line can mean an effect.
+
+Checks: tests/equip-best-effect-5zzzw.test.ts; `npx vite build && node tools/equipbest5zzzw.cjs <out> <hero-key-3fx.json>` (430, and 320 with Large text; main fails).
+
+## 35. Twenty hours again (batch 17 step 12, 23 Dec 2026)
+
+`MINUTES=1200 DELVES=1200 WARP=60 node tools/firsthour.cjs`, average bot (Emberwright), seeds 7, 8 and 10, on main 072a5d9 (#1620 in; #1621 to #1626 landed while it ran and are not). None of section 29's runs could stand in: about 20 changes to the sim have merged since. **Bar not met**: no number was changed here; the rows are 12a-12c.
 
 | | Bar | Seed 7 | Seed 8 | Seed 10 | Section 29 (7 / 8 / 10) |
 |---|---|---|---|---|---|
@@ -812,7 +858,7 @@ Checks: tests/equip-best-crit-5zzzu.test.ts. In the built page at 390x844 with t
 
 The whole drop, 63% to 50%, is more than chance. No single step in the table is: #1602 is the biggest, not proven. The saves come from today's runs and lean to the tier they were stuck on. These are level 7-11 heroes at tiers 11-14, a place where stepping down a tier is a fair answer, so whether hour 2 should be this steep is a design call (12b).
 
-**Not measured:** casual hands, other classes, Cousin Fork as she is since #1621.
+**Not measured:** casual hands, other classes, Cousin Fork as she is since #1621, and Equip best as it is since #1625 (section 34: Key wins 163 to 172 of 240), which should push Key wins up a little.
 
 **The driver needed a fix first.** Since #1615 a worn piece's sheet prints the bare gear score, and `tools/firsthour.cjs` looked for "Gear score 16.8", so no Forge raise counted as an upgrade. That would have shown as stretches that aren't there. It reads both now.
 
