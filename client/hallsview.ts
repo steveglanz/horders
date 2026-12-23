@@ -11,6 +11,7 @@ import Phaser from 'phaser';
 import type { World } from '../sim/world';
 import { atFork } from './forkline';
 import { HALLS, doorRoom, HallsMap, HallsRoom, corridorAt, arrowGoal, arrowWay, ArrowMemo, roomAt } from '../sim/halls';
+import type { Box } from './besidehero';
 import type { EnemyKind } from '../sim/content/enemies';
 import { GRATE_WARN, Grate, grateState, hallsGrates, liftedOf, lockOf } from './hallsgrates';
 import { corridorEnds, inLoop, inRoom, roomLoops } from './hallsshape';
@@ -46,6 +47,8 @@ export interface HallsFrame {
   compact: boolean;
   /** Where world point (x, y) shows on screen (CSS px from the game canvas's top left), or null off the view. */
   project: (x: number, y: number) => { x: number; y: number } | null;
+  /** Batch 16 step 5zzzzk: the box of foe `i`'s bar and name over its head (CSS px, as project), the foe standing at `at`, or undefined while no name shows. */
+  nameBox?: (i: number, at: { x: number; y: number }) => Box | undefined;
   /** The game canvas's CSS box. */
   rect: DOMRect;
   /** The 2D view's width in world units at today's zoom (GameScene viewFor), for the room fit. */
@@ -887,23 +890,26 @@ export class HallsView {
     const el = this.guardMark;
     this.guardAt = null;
     if (!g || g.state === 'cleared' || g.skipped) { el.hidden = true; return; }
-    let lead: { x: number; y: number } | null = null;
+    let lead: { x: number; y: number } | null = null, slot = -1;
     if (g.state === 'asleep') {
       // The foe nearest the pack's middle: where the eye goes, and it stays put while the pack sleeps.
       let bd = Infinity;
       for (const q of g.foes) { const d = Math.hypot(q.x - g.x, q.y - g.y); if (d < bd) { bd = d; lead = q; } }
     } else {
       let best = -1;
-      for (const e of this.world.enemies) {
+      for (const [i, e] of this.world.enemies.entries()) {
         if (!e.alive || e.pack !== k) continue;
         const score = (e.def.rank === 'normal' ? 0 : 1e6) + e.maxHp;
-        if (score > best) { best = score; lead = e; }
+        if (score > best) { best = score; lead = e; slot = i; }
       }
     }
     const at = lead ? f.project(lead.x, lead.y) : null;
     const W = f.rect.width, H = f.rect.height;
     // Above the foe's head (foes stand ~40-70 px tall on a phone), clear of the top panels; kept off the screen's edges.
-    const y = at ? at.y - 64 : -1;
+    let y = at ? at.y - 64 : -1;
+    // Batch 16 step 5zzzzk (casual, Ashvents: "Wickmother, Firebox" unread behind it): above the foe's own name and bar, not on them (with a gap: it trails a moving camera by a frame).
+    const nm = at ? f.nameBox?.(slot, at) : undefined;
+    if (at && nm && at.x + 18 > nm.l && at.x - 18 < nm.r && y + 14 > nm.t && y - 30 < nm.b) y = nm.t - 18;
     // Never over the top row, the target frame or the buff chips (a foe up there is under them): hide it instead.
     let top = 0;
     for (const sel of ['#hud > .row', '#target', '#buffs']) {

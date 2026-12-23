@@ -43,7 +43,7 @@ import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, bl
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
+import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightSoon, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, keyFxFindLine, pastCapsLine } from '../sim/progressline';
 import { asWorn, refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
@@ -803,7 +803,7 @@ export class Hud {
     } else if (w.hallsOn) next = ''; // In a fight the target frame says it all; the room's grates say why you can't leave.
     else if (w.phase === 'choose') next = `Choose a path · ${Math.ceil(w.phaseT)}`;
     // Step 5zx: count the fights the map holds (fightTally), not the route's slots (a two-fight map said "Fight 5 of 5").
-    else if (w.phase === 'intro') next = `${fightWord(w.fightNow(), w.fightTally().of)} · ${Math.ceil(w.phaseT)}`; // a countdown, as "Choose a path · 6"
+    else if (w.phase === 'intro') next = fightSoon(w.fightNow(), w.fightTally().of, w.phaseT);
     else if (w.inShadow) next = `World boss shadow: ${Math.ceil(w.shadowLeft)}s left`;
     else if (w.boilSteps > 0) next = 'Finish the boss!';
     else next = fightWord(w.fightNow(), w.fightTally().of);
@@ -1179,12 +1179,14 @@ export class Hud {
 
   /**
    * Batch 16 step 5zzzp (three of three testers didn't know what "Shared Pain +15%" over a foe meant): when a death heals
-   * the foe in the frame, the frame says so beside the bar that jumped. The Omen's own name is on its chip, with its words.
+   * the foe in the frame, the frame says so beside the bar that jumped. 
+   * Batch 16 step 5zzzzk (three testers saw a foe heal and not why; four of six call the Omen icons pictures with no words): the Omen
+   * is named as it acts.
    */
   foeHealed(w: World, i: number, share: number): void {
     this.healedFoe = i;
     this.healedUntil = w.time + 2;
-    this.healedWord = `Healed ${Math.max(1, Math.round(share * 100))}%`;
+    this.healedWord = `${OMENS.sharedPain.name}: healed ${Math.max(1, Math.round(share * 100))}%`;
   }
   private healedFoe = -1;
   private healedUntil = -1;
@@ -2847,7 +2849,7 @@ export class Hud {
     const order = [w.acting, ...others];
     const said = shareLine(sh, w.acting, myRole(w) === 'tank');
     // Step 5zzzzf: a healer's healing and a tank's soaking stand here too (Show less no longer passes the short screen's line).
-    const job = /, (\d+% (?:healing|soaked))$/.exec(said)?.[1];
+    const job = /, (\d+% healing|took \d+% of hits)$/.exec(said)?.[1];
     const bar = tot > 0 ? `<div class="ep-bar" role="img" aria-label="${esc(said)}">${order.map((j) =>
       `<i${j === w.acting ? ' class="me"' : ''} style="--gc:${CLASS_ICON[w.heroes[j].cls].color};flex-grow:${Math.max(0.001, sh.dmg[j] / tot)}"></i>`).join('')}</div>` : '';
     box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `You ${pc(w.acting)}%${job ? `, ${job}` : ''} · ` : ''}Party</span>` + others.map((j) => {

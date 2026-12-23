@@ -29,7 +29,7 @@ import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/d
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, keyOmenWords, omenMakeup, omensFor, tierOmenWords, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt, tierRules } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
-import { SEEN_KIND_NAME, seenIn, type SeenKind } from '../sim/seen';
+import { SEEN_KIND_NAME, SEEN_KIND_NOTE, seenIn, type SeenKind } from '../sim/seen';
 import { NOTICE_BOARD_FIRST_LINE, boardOpen } from '../sim/noticeboard';
 import { JOURNAL_FIRST_LINE, JOURNAL_PAGES, JOURNAL_PAGE_NAME, journalOpen, journalPlaces, journalTreasures, placeLock, placeLockWhy, placesToTell, treasuresLeft, type JournalPage, type JournalTreasure } from '../sim/journal';
 import { keeperBackfill, keeperLine } from '../sim/keeper';
@@ -543,7 +543,7 @@ export class Hub {
   }
 
   /** Plates, badges, the place pill, the hero chip and the back arrow; then the scene. */
-  private renderTown(h: HeroProfile, n: { up: number; fresh: number; pts: number }): void {
+  private renderTown(h: HeroProfile, n: { fresh: number; pts: number }): void {
     const hub = $('title').querySelector<HTMLElement>('.hub')!;
     hub.classList.add('townmode');
     hub.classList.toggle('townwide', this.wide());
@@ -594,7 +594,9 @@ export class Hub {
     // Batch 16 step 5y (5t panel, casual: "Equip upgrade ... vanished when I went to Main menu"): the "+N" was the
     // itemScore gain (+46 beside the end screen's "gear +0.5"), and a fresh browser's "New" outranked it, so the Forge
     // said "New". Now a plain "Equip", which outranks "New" like Upgrade/Refire, and opens the bags as before.
-    const wear = n.up > 0 ? 'Equip' : '';
+    // Batch 16 step 5zzzzk (casual: opened the Forge, put nothing on, and the plate went back to "Upgrade gear"): it stays while
+    // a better piece is unworn, opened or not. "Upgrade" there would spend embers on the piece about to be replaced.
+    const wear = gearUpgrades(h, h.inventory).length ? 'Equip' : '';
     // Batch 8 step 4: past the caps the raise the embers pay for is a Refire; the plate says so ("Refire ready") until
     // the embers no longer cover one (forgeReady, the same check as the win screen's progress line).
     const refire = !!buy && !!forgeReady(h)?.refire;
@@ -781,7 +783,7 @@ export class Hub {
     $('bagBadge').title = up > 0 ? `An upgrade to wear: gear score +${up}` : fresh ? `${fresh} new in your bags` : '';
     $('groupBadge').hidden = !(this.boss?.unclaimed.length);
     this.syncTabbar();
-    this.renderTown(h, { up, fresh, pts });
+    this.renderTown(h, { fresh, pts });
   }
 
   /**
@@ -1771,7 +1773,7 @@ export class Hub {
   private seenLine(dungeon: DungeonId): string {
     const sn = seenIn(this.hero(), dungeon);
     const kinds = (Object.keys(SEEN_KIND_NAME) as SeenKind[]).filter((k) => sn.entries.some((e) => e.kind === k));
-    const rows = kinds.map((k) => `<div class="seen-k">${SEEN_KIND_NAME[k]}</div><div class="seen-row">`
+    const rows = kinds.map((k) => `<div class="seen-k">${SEEN_KIND_NAME[k]}</div>${SEEN_KIND_NOTE[k] ? `<div class="hint seen-n">${SEEN_KIND_NOTE[k]}</div>` : ''}<div class="seen-row">`
       + sn.entries.filter((e) => e.kind === k).map((e) => {
         // Y6: a met entry carries its own glyph (the trait's badge, the event's mark, the Heat's glyph, a crown for a boss version).
         const ic = e.seen ? seenIcon(e.kind, e.id) : null;

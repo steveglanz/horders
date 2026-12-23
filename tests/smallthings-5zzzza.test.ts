@@ -42,7 +42,7 @@ describe('small things from the 5zzzt panel', () => {
 
   it('the Heat tip says what builds it, for every class', () => {
     for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as const) {
-      expect(WORD_LINES.heat(new World({ seed: 1, tier: 1, cls }))).toMatch(/Your hits build it, up to 100\./);
+      expect(WORD_LINES.heat(new World({ seed: 1, tier: 1, cls }))).toMatch(/It fills on its own, faster with every hit, up to 100\./);
     }
   });
 });

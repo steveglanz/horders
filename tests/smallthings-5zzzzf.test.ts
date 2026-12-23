@@ -49,8 +49,8 @@ describe("a tank's share", () => {
 
   it('is on the end screen for a tank only', () => {
     const s = { dmg: [20, 80], heal: [0, 0], soak: [60, 40] };
-    expect(shareLine(s, 0, true)).toContain('60% soaked');
-    expect(shareLine(s, 0)).not.toContain('soaked');
+    expect(shareLine(s, 0, true)).toContain('took 60% of hits');
+    expect(shareLine(s, 0)).not.toContain('took');
   });
 });
 

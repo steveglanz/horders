@@ -98,7 +98,7 @@ async function delve(b, kinds, size, view) {
         await page.waitForTimeout(600);
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         const t = await page.evaluate(() => document.getElementById('tip')?.textContent ?? '');
-        ok(/Your hits build it/.test(t), `(${tag}) heat: ${t}`);
+        ok(/It fills on its own/.test(t), `(${tag}) heat: ${t}`);
       } else {
         // The run's own foes away; the Queen and two Snuffers stand by your hero, put back after every step of the sim.
         await page.evaluate(() => {

@@ -1482,7 +1482,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   }
   // Batch 6 fix 7b: a group/raid room (PLACE_PIT) keeps only the outer ring, in its own metal; its landmark lies in the
   // ring four times (north, south, east, west), so the place shows in a phone's fight view (one instanced draw).
-  let lmTick: ((t: number, hx?: number, hz?: number) => void) | null = null;
+  let lmTick: ((t: number, hx?: number, hz?: number, near?: readonly { x: number; z: number }[]) => void) | null = null;
   if (pp) {
     if (pp.ring) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
     const LM_R = 4.1, LM_SIZE = 3.0;
@@ -1555,7 +1555,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   // that every room has, ticked by frame(): faint shafts of light swaying down from above, low mist drifting over the
   // floor, and per room chains swaying on the walls (forges) or drips falling and ringing on the floor (wet rooms).
   // Each is given your hero's spot in room units too: the Flue's chimney folds away while you are behind it.
-  const life: ((t: number, hx?: number, hz?: number) => void)[] = [];
+  const life: ((t: number, hx?: number, hz?: number, near?: readonly { x: number; z: number }[]) => void)[] = [];
   if (lmTick) life.push(lmTick);
   // What sound can follow (Hd2dView.sounds): a drip landing, a chain at the end of its sway. Room units.
   const heard: { kind: 'drip' | 'chain'; x: number; z: number }[] = [];
@@ -4226,7 +4226,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     for (const d of drift) { d.offset.x = (t * 0.012) % 1; d.offset.y = (t * 0.007) % 1; }
     // Batch 16 step 5zzm: with the hero's spot. Without it the Flue's stack never hid here (it did on the map), and stood over
     // the hero at the Furnace Regent.
-    { const k = ROOM_R / (w.arenaR * S); for (const f of life) f(t, cx * k, cz * k); }
+    { const k = ROOM_R / (w.arenaR * S); const near = w.enemies.filter((q) => q.alive && q.def.rank === 'boss').map((q) => ({ x: q.x * S * k, z: q.y * S * k })); for (const f of life) f(t, cx * k, cz * k, near); }
     // Room units to world: the room is centred on the arena and scaled so ROOM_R is World.arenaR.
     for (const h of heard.splice(0)) if (sfx.length < 32) sfx.push({ kind: h.kind, x: (h.x * w.arenaR) / ROOM_R, y: (h.z * w.arenaR) / ROOM_R });
     glows.forEach((g, i) => g.color.copy(g.userData.base as THREE.Color).multiplyScalar(0.86 + 0.08 * Math.sin(t * 5 + i * 2.3) + 0.06 * Math.sin(t * 13 + i)));
@@ -4296,11 +4296,15 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         seeAt(0, camera, seeFeet.set(cx, FLOOR, cz), seeHead.set(cx, FLOOR + ht * tiltCos, cz - ht * tiltSin), Math.min(SELF_LIFT, dist * 0.5));
       } else seeAt(0, camera);
       // Batch 17 step 11k: and over the boss (its body only: what stands in front of the boss, not what it stands before).
-      const bi = w.enemies.findIndex((q) => q.alive && q.def.rank === 'boss'), bh = foeHeads[bi];
-      if (bh && bh.at === frameNo) {
+      // Batch 16 step 5zzzzk: and over her other half (Cousin Fork's two flames), or in a room the foe your frame shows.
+      const bi = w.enemies.findIndex((q) => q.alive && q.def.rank === 'boss');
+      const two = bi >= 0 ? w.enemies.findIndex((q, k) => k > bi && q.alive && q.def.rank === 'boss') : A.framedFoe?.() ?? -1;
+      ([[1, bi], [2, two]] as const).forEach(([n, k]) => {
+        const bh = foeHeads[k];
+        if (!bh || bh.at !== frameNo) { seeAt(n, camera); return; }
         const up = (bh.h - FLOOR) / tiltCos;
-        seeAt(1, camera, seeFeet.set(bh.x, FLOOR, bh.z + up * tiltSin), seeHead.set(bh.x, bh.h, bh.z));
-      } else seeAt(1, camera); }
+        seeAt(n, camera, seeFeet.set(bh.x, FLOOR, bh.z + up * tiltSin), seeHead.set(bh.x, bh.h, bh.z));
+      }); }
     if (occ.visible) {
       // Sized and placed on the camera each frame (the zoom and the phone's shape change the view).
       const d = camDist * OCC.depth, hv = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), wv = hv * camera.aspect * 1.08, oh = hv * OCC.h;

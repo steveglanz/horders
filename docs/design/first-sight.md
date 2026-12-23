@@ -926,7 +926,27 @@ Checks: `npm run build && node tools/smallphone5zzzzh.cjs <out>` (`KINDS=cast,ma
 | A line cut by the top edge (sp1-029) | The Sealed Jar's sign, as you walk away below the jar | It comes down to just under the top boxes, or is left off when that is over 110 px from its place |
 | "Stand in the green!" across the Kiln Mother's bellows at 320 (5zzzzi) | A big line at a third of the screen's height | (call) On a small phone (up to 700 px tall) it speaks from the top, in a green box over her name. Bigger phones keep it mid-screen |
 
-**Left, on purpose.** With no call up, "Snuffer Hunt!" can still print across a boss who stands close above you at 320: the name says what hit you, and there is no other room. The Omens list opened by your own tap still covers part of the open Map: you asked for it, and the next tap shuts it.
+**Left, on purpose.** With no call up, "Snuffer Hunt!" could still print across a boss who stands close above you at 320 (since step 5zzzzk it moves off the boss where there is room). The Omens list opened by your own tap still covers part of the open Map: you asked for it, and the next tap shuts it.
+
+## Batch 16 step 5zzzzk (23 Dec 2026): small things from the 5zzzzg panel, played in 3D
+
+Checks: `npm run build && node tools/smallthings5zzzzk.cjs <out>` (`KINDS=light,guard,stack,name,bag,forge,journal`, `SIZES=320,430`, `DIST=` split it up; 430x932, and 320x568 with Large text; about a minute; main fails every kind at both sizes, except `stack`, which it fails at 430 only) and `tests/smallthings-5zzzzk.test.ts`. Words and drawing only: no number in a fight changed. The words, and the calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzzg panel) | Cause | Change |
+|---|---|---|
+| "Your hits build it", then Heat fills on an empty walk | The tip left half of it out | "Heat is fuel for your skills: more is better. It fills on its own, faster with every hit, up to 100." |
+| "Boss fight · 1" can't be read as a countdown | A bare number after a dot | "Boss fight in 3" |
+| "48% soaked" half understood | A word of the genre | "took 48% of hits", on the share line and in More's heading |
+| The Journal prints the same moves under "Boss versions" and "Late boss moves" | Both lists are right: from tier 8 a boss borrows a move from its other versions. Nothing said so | One line under each heading: "Each delve, the boss fights in one of these ways." and "From tier 8, late in a fight, it can also use a move from one of its other ways." |
+| A foe heals and nobody knows why (Omens are pictures until tapped) | The heal named no cause | "Shared Pain: healed 15%" as it happens. The chip itself: see below |
+| Coldmarrow's corridors: the light ring lies over the dark beside the floor, a hard edge through the hero | The 3D floor drawing of the coal's light was a whole disc | It is cut to the floor (sim/halls.ts `floorNear`) |
+| "Party plates cover a foe's name" | Misread by us: names already keep off the plates in 3D. The shot (cas2-012) shows the door guard's gold arrow over the name | The arrow stands above the guard's name |
+| Vent stacks stand before the boss | See-through windows opened for you and one boss only | (call) A third window: Cousin Fork's other flame, or with no boss the foe whose name is in the frame. The Ashvents' jets die down beside a boss |
+| "Better gear to wear" gave way to "Upgrade gear" with nothing put on | Opening Bags counted as having dealt with it | It stays until the better piece is worn |
+| The back arrow scrolls away in Bags at 320 | It sat in the scrolling page | It stays at the top |
+| With no call up, a hit's name crosses a boss right above you (left from 5zzzzh) | It kept off the boss only while the top spoke | It keeps off the boss always where there is room, beside you or under them. With no room it still prints |
+
+**Left, on purpose.** The Omens on the chip stay pictures. Up to eight names don't fit at 320 with Large text, the pause menu and the hub already list them, and a tap reads them out; Steve asked to keep the screen tight. An Omen is named when it acts instead. When the guard stands close under the top boxes there is no room above its name, so the arrow points up from under its feet, as before.
 
 ## Batch 16 step 5zzzzc (23 Dec 2026): choose your Kiln door in time
 

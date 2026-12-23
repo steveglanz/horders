@@ -81,8 +81,9 @@ export const WORD_LINES: Record<string, (w: World) => string> = {
   heat: (w) => {
     const r = w.classDef.resource;
     // Batch 16 step 5zzzza (small phone: "it says it fuels skills but not what builds it"): what builds it, not what the number is.
+    // Batch 16 step 5zzzzk (small phone: "Your hits build it", then it filled on an empty walk and read as a bug): it also fills by itself.
     // Batch 16 step 5q (new player, kid: "is more good or bad?"; the kid read Heat as a meter that hurts when full).
-    return `${r} is fuel for your skills: more is better. Your hits build it, up to ${MAX_HEAT}.`
+    return `${r} is fuel for your skills: more is better. It fills on its own, faster with every hit, up to ${MAX_HEAT}.`
       + (w.cls === 'emberwright' ? ` From ${OVERHEAT.from}, your fire hits twice as hard; full, it burns you.` : '');
   },
   // Batch 16 step 5zp (5zl panel, small phone: tapped "Needs 30 Heat" for 10 s with no word on what builds it): the first

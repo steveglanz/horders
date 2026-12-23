@@ -128,7 +128,8 @@ export interface EndBriefInput {
  * in World.partyShare's lists. '' solo or when nobody dealt damage. "Your share: 57% of the damage" / "Your share: 28%
  * damage, 100% healing" (one line at 320 px: longer words ran past it).
  * Batch 16 step 5zzzzf (5zzzzb casual, a Bulwark: "nothing about damage soaked, which felt like my job"): a `tank`'s second
- * number is its share of the damage aimed at the party: "Your share: 20% damage, 61% soaked".
+ * number is its share of the damage aimed at the party: "Your share: 20% damage, took 61% of hits" (step 5zzzzk: it said
+ * "61% soaked", which both casuals only half understood).
  */
 export function shareLine(share: { dmg: number[]; heal: number[]; soak?: number[] }, me: number, tank = false): string {
   if (share.dmg.length < 2) return '';
@@ -136,7 +137,7 @@ export function shareLine(share: { dmg: number[]; heal: number[]; soak?: number[
   const d = pc(share.dmg), h = (share.heal[me] ?? 0) > 0 ? pc(share.heal) : -1;
   if (d < 0) return '';
   const s = tank && share.soak ? pc(share.soak) : -1;
-  if (s >= 0) return `Your share: ${d}% damage, ${s}% soaked`;
+  if (s >= 0) return `Your share: ${d}% damage, took ${s}% of hits`;
   return h >= 0 ? `Your share: ${d}% damage, ${h}% healing` : `Your share: ${d}% of the damage`;
 }
 
@@ -277,6 +278,11 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
  */
 export function fightWord(now: number, of: number): string {
   return now >= of ? 'Boss fight' : `Fight ${now} of ${of}`;
+}
+
+/** The same while it counts down to the fight. Batch 16 step 5zzzzk (casual: "the · 1 means nothing to me"): "Boss fight in 3". */
+export function fightSoon(now: number, of: number, left: number): string {
+  return `${fightWord(now, of)} in ${Math.max(1, Math.ceil(left))}`;
 }
 
 /** Batch 16 step 5zzd: the draft's one-time line for a skill new on the bar: its name and its text's first sentence. */
