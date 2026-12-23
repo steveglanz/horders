@@ -960,7 +960,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     tiles.geometry.dispose(); tiles.dispose();
     // Batch 6 fix 7m: the Crucible's and the Smeltery's boss rooms have floors of their own (look.bossFloor).
     const bf = look!.bossFloor;
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : id === 'smeltery' ? 0.3 : 0.02 }), pixelTex(bf ? bf.canvas() : pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift)), bf ? bf.texels * TEXEL : FLOOR_REPEAT));
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : id === 'smeltery' ? 0.3 : 0.02 }), pixelTex(bf ? bf.canvas() : pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift, look!.pattern)), bf ? bf.texels * TEXEL : FLOOR_REPEAT));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
     if (id === 'foundry') {
       // Batch 6 fix 7h: standing water over the flags (the dry floor read as the Coldmarrow or the Glarewell), its
