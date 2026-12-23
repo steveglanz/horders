@@ -34,7 +34,7 @@ import { SEALED_JAR, JarResult, jarResult } from './content/sealedjar';
 import { RUSH_RUN, type RushLeg } from './content/bossrush';
 import { TIER_RULE_TUNING, TierRuleId, tierRules } from './content/tierrules';
 import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
-import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
+import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY, MAX_TIER } from './content/scaling';
 import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, BOT_WALK_STEP, WAY_NONE, WayMemo, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
 import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, LUNGE_BLOW, TANK_HITS, bigHitLine, burstLine } from './mastery';
@@ -1642,6 +1642,8 @@ export class World {
   readonly seed: number;
   readonly bounty: number | undefined;
   readonly firstClear: boolean;
+  /** FIRST_TOP: a lone climbing hero's first win at the last tier is still ahead here (softer hits, a boss their size). */
+  readonly firstTop: boolean;
   /** Fill with bots: how many party heroes are bots (0 for a real party). */
   readonly fillBots: number;
   /** Fill with bots: its own dice for thinning the loot, so the fight itself plays out the same. */
@@ -2237,6 +2239,8 @@ export class World {
     this.firstClear = !!opts.firstClear && opts.bounty === undefined;
     this.fillBots = opts.fillBots ?? 0;
     this.partySize = clampParty(opts.partySize ?? 1 + Math.min(MAX_PARTY - 1, opts.party?.length ?? 0));
+    this.firstTop = this.firstClear && this.tier === MAX_TIER && !this.keyLevel && !opts.rush && !opts.stress && this.partySize === 1
+      && opts.heroLevel !== undefined && opts.heroLevel <= FIRST_TOP.level && FIRST_TOP.boss[this.dungeonId] !== undefined;
     this.firstDelve = !!opts.firstDelve && this.dungeonId === 'kiln' && this.tier === 1 && opts.bounty === undefined && !this.keyLevel && this.partySize === 1;
     this.rematch = this.firstDelve ? Math.max(0, Math.floor(opts.rematch ?? 0)) : 0;
     // A Rush is the hero alone, or the hero and Fill with bots stand-ins on a group leg (the Iron Uncle).
@@ -3516,7 +3520,8 @@ export class World {
   /** HARDER.early: this place's share at this tier (solo, past the opening and the ease-in; not Boss Rush or a stress run). */
   get harderEarly(): { foes: number; hit: number; cls?: Partial<Record<ClassId, number>> } | undefined {
     if (this.firstDelve || this.easeIn || this.stress || this.rush || this.heroes.length > 1 || this.dungeonDef.style === 'group' || this.dungeonDef.raid) return undefined;
-    return HARDER.early[this.dungeonId]?.[this.tier];
+    // Batch 17 step 12f: a first visit to the last tier is the climb's last step, so it keeps the hits of the tier below.
+    return HARDER.early[this.dungeonId]?.[this.firstTop ? this.tier - 1 : this.tier];
   }
 
   get bossFightMult(): number {
@@ -3563,8 +3568,10 @@ export class World {
     // Batch 15 step 7: a solo hero's class share at this one tier (SOLO_TIER_SHARE), on top of the row; not on a Key run.
     const t = solo && !this.keyLevel ? SOLO_TIER_SHARE[this.dungeonId]?.[this.cls]?.[this.tier] : undefined;
     if (!e) return t === undefined ? undefined : { hp: t, hit: soloTierHit(t) };
+    // Batch 17 step 12f: a climbing hero's first visit to tier 15 (FIRST_TOP), health only.
+    const first = this.firstTop && solo ? FIRST_TOP.boss[this.dungeonId]?.[this.cls] ?? 1 : 1;
     const tf = t ?? 1;
-    return { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party * lead) * tf, hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : leadHit) * soloTierHit(tf) };
+    return { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party * lead) * tf * first, hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : leadHit) * soloTierHit(tf) };
   }
 
   /**
@@ -15902,6 +15909,23 @@ export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, 
   glarewell: { emberwright: { 3: 0.74, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2.3, 9: 2.15, 10: 1.43, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.76 } },
   coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.8, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.83 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
   wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.75, 14: 0.5, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 14: 0.8 }, slagbinder: { 6: 1.17, 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
+};
+/**
+ * Batch 17 step 12f (23 Dec 2026): a first visit to tier 15. SOLO_TIER_SHARE's tier 15 is sized for the hero who plays it for
+ * good (hero-t13, level 13-19); a hero climbing up to it is level 10-12, and her fight ran 90-131 s for them. Until they have
+ * won tier 15 in a place (World.firstClear), a lone hero up to `level` meets a boss with this share of her health there, and
+ * the softer hits of tier 14 (HARDER.early). Stronger heroes, wins after the first, Keys and parties are unchanged.
+ * Fitted on tools/heroes/matrix climb-t15 (FIRST=1 SWEEP=1 npx tsx tools/matrix.ts). Table: docs/design/loot-chase.md section 41.
+ */
+export const FIRST_TOP: { level: number; boss: Partial<Record<DungeonId, Partial<Record<ClassId, number>>>> } = {
+  level: 12,
+  boss: {
+    kiln: { emberwright: 0.73, duskblade: 0.69, bulwark: 0.85, lumen: 0.69, slagbinder: 0.72 },
+    foundry: { duskblade: 0.69 },
+    glarewell: { emberwright: 0.78, duskblade: 0.7, bulwark: 0.87, slagbinder: 0.81 },
+    coldmarrow: { emberwright: 0.82, duskblade: 0.69, slagbinder: 0.95 },
+    wrackline: { emberwright: 0.6, duskblade: 0.71, bulwark: 0.76, slagbinder: 0.95 },
+  },
 };
 /** A longer solo fight's hits (share over 1) soften by the square root; a shorter one keeps its hits. */
 export const soloTierHit = (share: number): number => (share > 1 ? 1 / Math.sqrt(share) : 1);

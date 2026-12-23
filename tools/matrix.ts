@@ -17,6 +17,7 @@
  *                                                a place x tier x class table of boss medians and wins (no gate, no baseline);
  *                                                PLACES=hammerdeep,ashvents,... adds group places, each class leading its own
  *                                                Fill party (batch 13 step 3); PLACES=all sweeps all 12
+ *   FIRST=1 (with SWEEP=1)                       batch 17 step 12f: a first visit to tier 15 in the five solo places, by climb-t15
  *   REPORT=dir                                   merges the OUT files in dir (the nightly jobs) into one report; sweep files
  *                                                (batch 13 step 4) get the sweep table and exit 1 on a boss outside SWEEP_BAND
  *
@@ -110,6 +111,7 @@ export const sweepHero = (tier: number): string | undefined => {
  * play climb-t11 to climb-t14. The Emberwright's are real saves (tools/firsthour.cjs SAVE_DIR=... SEED=8: go-15, go-19,
  * go-20, go-29, unworn items dropped), the other classes' tools/progression.ts SNAP=11,12,13,14.
  * Batch 17 step 12d: so do the other four solo places' tiers 11-14. Tier 15 plays hero-t13 everywhere: a hero stays there for good.
+ * Batch 17 step 12f: the first visit to tier 15 plays climb-t15 (FIRST=1). The Emberwright's is seed 8's go-33, level 11.
  */
 export const CLIMB_TIERS: Partial<Record<DungeonId, number[]>> = Object.fromEntries(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'].map((p) => [p, [11, 12, 13, 14]]));
 const soloHero = (place: DungeonId, tier: number): string | undefined => (CLIMB_TIERS[place]?.includes(tier) ? `climb-t${tier}` : sweepHero(tier));
@@ -136,6 +138,11 @@ export function sweepCells(tiers?: number[], only?: DungeonId[]): { place: Dunge
     for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : soloHero(p.place, t), ...(p.lead ? { bots: true } : {}) });
   }
   return out;
+}
+
+/** Batch 17 step 12f: a first visit to the last tier (FIRST_TOP in sim/world.ts), played by climb-t15, a hero who just opened it. */
+export function firstTopCells(only?: DungeonId[]): { place: DungeonId; tier: number; hero?: string; bots?: boolean }[] {
+  return sweepCells([MAX_TIER]).filter((c) => !only || only.includes(c.place)).map((c) => ({ ...c, hero: `climb-t${MAX_TIER}` }));
 }
 
 /**
@@ -233,7 +240,7 @@ const heroFile = (cls: ClassId, file?: string): HeroProfile | null => {
 
 /** One run: wins, and seconds per fight by kind. */
 /** `spy` sees every draft before the pick (tools/sparkshare.ts counts what was offered and taken); `world` is the run's end state. */
-export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: number, hero?: string, bots = false, spy?: (w: World, hero: number, pick: number) => void): { win: boolean; time: number; fights: Record<Kind, number[]>; world: World } {
+export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: number, hero?: string, bots = false, spy?: (w: World, hero: number, pick: number) => void, firstClear = false): { win: boolean; time: number; fights: Record<Kind, number[]>; world: World } {
   const gearOf = (c: ClassId) => {
     const h = heroFile(c, hero);
     return h ? { gear: equippedItems(h), passives: h.passives } : {};
@@ -249,7 +256,7 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
     cls: c, name: `${c} (bot)`, gear: standInGear(equippedItems(main), BOT_FILL.gearScale), passives: botTree(c, main.level - 1), unlockLevel: main.level,
   })) : undefined;
   const opts: WorldOptions = {
-    seed, dungeon: place, tier, cls, halls: true, omens: toolOmens(tier, seed, { OMENS: process.env.OMENS ?? 'rotate' }), rules: toolRules(tier),
+    seed, dungeon: place, tier, cls, halls: true, ...(firstClear ? { firstClear } : {}), omens: toolOmens(tier, seed, { OMENS: process.env.OMENS ?? 'rotate' }), rules: toolRules(tier),
     ...(main ? { gear: equippedItems(main), passives: main.passives, heroLevel: main.level, nextItemId: main.nextItemId } : {}),
     ...(fill ? { party: fill, partySize: 1 + fill.length, fillBots: fill.length, unlockLevel: main!.level }
       : group ? { party: rest.map((c, k) => ({ cls: c, name: `${c}${k + 1}`, ...gearOf(c) })) } : {}),
@@ -294,12 +301,12 @@ export function playRun(place: DungeonId, tier: number, cls: ClassId, seed: numb
   return { win, time: w.time, fights, world: w };
 }
 
-export function playCell(place: DungeonId, tier: number, cls: ClassId, seeds: number[], hero?: string, bots = false): Cell {
+export function playCell(place: DungeonId, tier: number, cls: ClassId, seeds: number[], hero?: string, bots = false, firstClear = false): Cell {
   const all: Record<Kind, number[]> = { trash: [], named: [], boss: [] };
   const delves: number[] = [];
   let wins = 0;
   for (const seed of seeds) {
-    const r = playRun(place, tier, cls, seed, hero, bots);
+    const r = playRun(place, tier, cls, seed, hero, bots, undefined, firstClear);
     if (r.win) { wins++; delves.push(r.time); }
     for (const k of Object.keys(all) as Kind[]) all[k].push(...r.fights[k]);
   }
@@ -445,8 +452,9 @@ function main(): void {
     const cells: Cell[] = [];
     const t0 = Date.now();
     const only = env.PLACES === 'all' ? PLACES.map((p) => p.place) : env.PLACES ? (env.PLACES.split(',') as DungeonId[]) : undefined;
-    for (const p of sweepCells(env.TIERS ? range(env.TIERS) : undefined, only)) for (const cls of classes) {
-      const c = playCell(p.place, p.tier, cls, seeds, p.hero, !!p.bots);
+    const first = env.FIRST === '1';
+    for (const p of first ? firstTopCells(only) : sweepCells(env.TIERS ? range(env.TIERS) : undefined, only)) for (const cls of classes) {
+      const c = playCell(p.place, p.tier, cls, seeds, p.hero, !!p.bots, first);
       cells.push(c);
       console.error(`${p.place} t${p.tier} ${cls} (${p.hero ?? 'no gear'}): ${c.wins}/${c.seeds} boss ${c.median.boss} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
     }

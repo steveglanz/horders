@@ -1114,3 +1114,44 @@ Wins over those cells: 248 of 320 now, 261 before (Emberwright 135 → 121 of 16
 **Found on the way:** `tools/firsthour.cjs` had stopped counting Forge upgrades since #1615 changed the item sheet's words, so it reported dry stretches that were not there (fixed on main by section 35's run).
 
 **Not covered:** Keys below tier 15 at +6 and up are hard for heroes in tier-10 gear (0 to 4 wins of 8, before and after). The 20-hour runs play only the Emberwright.
+
+## 41. A first visit to tier 15 (batch 17 step 12f, 23 Dec 2026)
+
+**The call (design, Steve may veto).** The last tier's boss eases for a hero who has not won there yet. The first visit is the last step of the climb, so it keeps the climb's aim (section 36: win about 60-85%, a boss fight of 60-90 s). Two or three tries would be fine if they were short, but the fights that went wrong were long ones: on played saves the boss ran 100-200 s in many of them.
+
+**The rule** (`FIRST_TOP`, sim/world.ts). At tier 15 in a solo place, while that place still pays its first win (`firstClear`), a lone hero up to level 12:
+- meets a boss with a share of her health, by place and class (0.6 to 0.95; eight of the 25 stay at 1);
+- takes tier 14's softer hits (`HARDER.early`).
+
+It ends with the first win there, or at level 13. The level is there because a place can wait: a level 19 hero visiting an old place for the first time at tier 15 needs no help. In the seed 7 run (section 40) all five places were won between level 10 and 13. Keys, parties, the Quick Delve, Boss Rush and every later delve at tier 15 are unchanged: the sweep's 25 tier 15 cells read the same as main, number for number (seeds 1-2).
+
+**The hero.** `climb-t15` (tools/heroes/matrix), a hero who has just opened tier 15: the Emberwright is seed 8's save go-33 (level 11, gear score 19), the others are section 36's second characters (level 10-12, gear score 21-23). `FIRST=1 SWEEP=1 npx tsx tools/matrix.ts` plays the visit.
+
+Average bot, median boss fight in wins, seconds, main → now. Main is seeds 1-12, now is seeds 1-18 (1-24 for the two cells marked *, trimmed last):
+
+| Place | Emberwright | Cutwick | Bulwark | Lumen | Slagbinder |
+|---|---|---|---|---|---|
+| Kiln | 81 → 67 | 92 → 70 | 82 → 89 | 92 → 71 | 90 → 69 |
+| Foundry | 75 → 55* | 122 → 85 | 79 → 85 | 65 → 63 | 74 → 74 |
+| Glarewell | 94 → 65 | 120 → 74 | 90 → 78 | 72 → 72 | 98 → 63 |
+| Coldmarrow | 79 → 83* | 121 → 73 | 79 → 75 | 80 → 81 | 82 → 78 |
+| Wrackline | 131 → 76 | 117 → 74 | 107 → 67 | 79 → 76 | 82 → 85 |
+
+Inside 60-90 s: 13 of 25 → 24 of 25 (two of main's read 90.1 s). Wins 228 of 300 (76%) → 395 of 462 (85%). The one outside, the Foundry Emberwright, has no share and no softer hits: its boss is main's, and the change is the seeds (on played saves the fight runs 65-76 s).
+
+**Played saves**, as the hub starts them (Heat, Grit, first clear), on seeds the numbers were not fitted on. Four Emberwright saves of level 11-12 and the four second characters, 2 dungeons in each place not yet won:
+
+| | Main | Now |
+|---|---|---|
+| Wins | 45 of 78, 58% | 59 of 78, 76% |
+| Won boss fights over 90 s | 27 of 45 | 19 of 59 |
+
+A level 13 save plays exactly as before (6 of 6).
+
+**Not fixed, not measured.**
+- The Emberwright at Coldmarrow still wins only 4 of 8 on those saves (main 3), three losses to the Banked Queen.
+- Most of what is left is lost in the rooms.
+- A hero who wins a place at level 10-12 and goes straight back to the same place at plain tier 15 meets the full boss again. By then Keys are open and each other place still has its own first win.
+- A casual player, and a fresh two-hour run.
+
+Checks: the gate passes for the five solo places, baseline unchanged. Files: project files horders/design/batch17-step12f/.
