@@ -45,7 +45,8 @@ import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightSoon, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
-import { gearIfEquipped, keyChase, keyChaseLine, keyFxFindLine, pastCapsLine } from '../sim/progressline';
+import { gearIfEquipped, keyChase, keyChaseLine, steerLine, pastCapsLine } from '../sim/progressline';
+import { cardDone, steered, type KeyFxSteer } from '../sim/keyfx';
 import { asWorn, refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -258,6 +259,12 @@ export type BannerShort = { short?: string; shortTitle?: string; unlisted?: bool
 export type BannerNext = { title: string; sub: string; next?: BannerNext } & BannerShort;
 
 /** Banner text into the pause menu's HTML. */
+/** The More screen's line on the effect a won Key went to: how far it is, and what it does (now, or once it's there). */
+function steerNote(st: KeyFxSteer): string {
+  const c = steered(st);
+  return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${keyFxLine(c).replace(/^[^:]*: /, '')}`;
+}
+
 function esc(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] ?? c));
 }
@@ -2689,8 +2696,8 @@ export class Hud {
         // Batch 16 step 5zzv (min-maxer, 5zzr panel: "+136 embers" alone under "kept the 20 embers you carried").
         if (rewards.keyEmbers) notes.push(`<b>The Key paid +${rewards.keyEmbers} embers</b>`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
-        // Batch 16 step 5zzp: the effect this win brought, in full.
-        if (rewards.keyFx) notes.push(`<b>${keyFxFindLine(rewards.keyFx)}</b> · ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}`);
+        // Batch 16 step 5zzzzl: the effect this win went to, in full.
+        if (rewards.keySteer) notes.push(`<span class="steer-note">${steerNote(rewards.keySteer)}</span>`);
         if (rewards.keyCapUp) notes.push(`<b>New best Key: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
         bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon), own: rewards.keyOwn };
       }
@@ -2790,7 +2797,7 @@ export class Hud {
     // "Felled by Cousin Fork" says nothing new under "So close. Cousin Fork still stands.", so it gives way then.
     bi.blow = card.blow && !$('endSub').textContent?.includes(card.blow.replace(/^Felled by (the )?/, '')) ? card.blow : undefined;
     // Batch 8 fix 9b: main.ts sets rewards.progress (noteProgress remembers it); a caller that didn't gets the pure line.
-    if (rewards?.keyFx) bi.effect = keyFxFindLine(rewards.keyFx);
+    if (rewards?.keySteer) bi.effect = this.steerWas = steerLine(rewards.keySteer);
     bi.progress = rewards && 'progress' in rewards ? rewards.progress : rewards && hero ? pastCapsLine(hero, s.victory, rewards) : undefined;
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
     // Batch 16 step 5zzd (5zza panel: "Your closest try here yet" on a 0:09 loss in room 1 with no damage dealt): only a
@@ -2925,6 +2932,15 @@ export class Hud {
       b.addEventListener('click', () => openInspect(look(j)));
     });
   }
+
+  /** Batch 16 step 5zzzzl: the player sent the won Key to another effect: the end screen's two lines about it follow. */
+  steered(st: KeyFxSteer): void {
+    for (const d of $('endBrief').children) if (d.textContent === this.steerWas) d.textContent = steerLine(st);
+    this.steerWas = steerLine(st);
+    const n = document.querySelector('#end .steer-note');
+    if (n) n.innerHTML = steerNote(st);
+  }
+  private steerWas = '';
 
   /**
    * Top ten step 6, the Deeper Door (docs/design/top-ten.md idea 7): on a won run's end screen, with its loot in view,

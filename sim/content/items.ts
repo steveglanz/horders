@@ -853,11 +853,11 @@ export const RING_FX_IDS: RingFxId[] = ['secondFiring', 'thickGlaze', 'firstScor
  * in words. secondFiring: share of max health healed per kill; thickGlaze: damage taken cut below RING.lowAt health;
  * firstScore: damage added on a foe at or above RING.freshAt health; hotRim: added to the crit multiplier (2 = +100%).
  */
-export const RING_FX: Record<RingFxId, { name: string; by: [number, number, number]; text: (v: number) => string }> = {
-  secondFiring: { name: 'Second Firing', by: [0.01, 0.015, 0.02], text: (v) => `Each kill heals you ${pc(v)} of your health.` },
-  thickGlaze: { name: 'Thick Glaze', by: [0.1, 0.13, 0.16], text: (v) => `Below ${pc(RING.lowAt)} health you take ${pc(v)} less damage.` },
-  firstScore: { name: 'First Score', by: [0.1, 0.13, 0.16], text: (v) => `You hit foes above ${pc(RING.freshAt)} health ${pc(v)} harder.` },
-  hotRim: { name: 'Hot Rim', by: [0.3, 0.4, 0.5], text: (v) => `Your crits hit ${pc(v / 2)} harder.` },
+export const RING_FX: Record<RingFxId, { name: string; by: [number, number, number]; text: (v: number) => string; short: string }> = {
+  secondFiring: { name: 'Second Firing', by: [0.01, 0.015, 0.02], text: (v) => `Each kill heals you ${pc(v)} of your health.`, short: 'Heal on each kill' },
+  thickGlaze: { name: 'Thick Glaze', by: [0.1, 0.13, 0.16], text: (v) => `Below ${pc(RING.lowAt)} health you take ${pc(v)} less damage.`, short: 'Take less when low' },
+  firstScore: { name: 'First Score', by: [0.1, 0.13, 0.16], text: (v) => `You hit foes above ${pc(RING.freshAt)} health ${pc(v)} harder.`, short: 'Hit fresh foes harder' },
+  hotRim: { name: 'Hot Rim', by: [0.3, 0.4, 0.5], text: (v) => `Your crits hit ${pc(v / 2)} harder.`, short: 'Crits hit harder' },
 };
 
 function pc(v: number): string {
@@ -882,6 +882,12 @@ export function keyFxValue(fx: KeyFx): number {
 /** "First Score, rank 1 of 3: You hit foes above 80% health 10% harder." */
 export function keyFxLine(fx: KeyFx): string {
   return `${RING_FX[fx.id].name}, rank ${fx.rank} of ${KEY_FX_RANKS}: ${RING_FX[fx.id].text(keyFxValue(fx))}`;
+}
+
+/** Batch 16 step 5zzzzl: what a rank changes, in short: "Heal on each kill" and "1% to 1.5%" (`from` 0 = "1%"). */
+export function fxShort(id: RingFxId, from: number, to: number): { what: string; num: string } {
+  const n = (v: number) => pc(id === 'hotRim' ? v / 2 : v);
+  return { what: RING_FX[id].short, num: from > 0 ? `${n(from)} to ${n(to)}` : n(to) };
 }
 
 /** The tooltip line of a ring's effect: "Second Firing: Each kill heals you 1.5% of your health." */
