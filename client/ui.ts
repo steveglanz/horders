@@ -15,7 +15,7 @@ import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classe
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
 import { hideWinFlow } from './winflow';
-import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
+import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
@@ -36,7 +36,7 @@ import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
-import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
+import { gearIfEquipped, keyChase, keyChaseLine, keyFxFindLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -123,6 +123,8 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   const fx = it.weaponFx ? `<div class="st" style="color:${c}">${WEAPON_FX[it.weaponFx].name}: ${WEAPON_FX[it.weaponFx].text}</div>` : '';
   // Batch L step L3: a ring's named effect, with its number for the ring's rarity.
   const ringFx = it.ringFx ? `<div class="st" style="color:${c}">${ringFxLine(it)}</div>` : '';
+  // Batch 16 step 5zzp: an effect a won Key put on the piece.
+  const keyFx = it.keyFx ? `<div class="st key-fx"><b>${keyFxLine(it.keyFx).replace(': ', ':</b> ')}</div>` : '';
   // Batch L step L4: an amulet's skill buff.
   const ab = amuletBuff(it);
   const amulet = ab ? `<div class="st amulet" style="color:${c}">${amuletLine(ab, amuletSkills?.[ab.slot])}</div>` : '';
@@ -142,7 +144,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div><div class="st">${stats}</div>${fx}${ringFx}${amulet}${myth}${setHtml}</div>`;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div><div class="st">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -2261,6 +2263,8 @@ export class Hud {
         // Batch 16 step 5zzv (min-maxer, 5zzr panel: "+136 embers" alone under "kept the 20 embers you carried").
         if (rewards.keyEmbers) notes.push(`<b>The Key paid +${rewards.keyEmbers} embers</b>`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
+        // Batch 16 step 5zzp: the effect this win brought, in full.
+        if (rewards.keyFx) notes.push(`<b>${keyFxFindLine(rewards.keyFx)}</b> · ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}`);
         if (rewards.keyCapUp) notes.push(`<b>New best Key: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
         bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon), own: rewards.keyOwn };
       }
@@ -2352,6 +2356,7 @@ export class Hud {
     // "Felled by Cousin Fork" says nothing new under "So close. Cousin Fork still stands.", so it gives way then.
     bi.blow = card.blow && !$('endSub').textContent?.includes(card.blow.replace(/^Felled by (the )?/, '')) ? card.blow : undefined;
     // Batch 8 fix 9b: main.ts sets rewards.progress (noteProgress remembers it); a caller that didn't gets the pure line.
+    if (rewards?.keyFx) bi.effect = keyFxFindLine(rewards.keyFx);
     bi.progress = rewards && 'progress' in rewards ? rewards.progress : rewards && hero ? pastCapsLine(hero, s.victory, rewards) : undefined;
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
     // Batch 16 step 5zzd (5zza panel: "Your closest try here yet" on a 0:09 loss in room 1 with no damage dealt): only a

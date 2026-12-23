@@ -37,9 +37,13 @@ export const KEYS = {
    * 66%; 0.185 74% / 70%, top Key +89 / +50, 0 fails; 0.20 63% / 48% (12 / 3 dry stretches: lower Keys pay fewer embers
    * for the Forge); 0.26 about 40% by hour 16. One seed swings ~10 points: judge on both. docs/design/loot-chase.md
    * section 20.
+   * Batch 16 step 5zzp (23 Dec 2026): 0.215/0.1075, for the effects won Keys add (fxShare below) and move speed's item
+   * score (#1558). Same runs, Key wins hours 14-20: 0.185 78% / 78%; 0.205 76% (one seed); 0.215 73% / 71% / 74% (seeds
+   * 7, 8, 10), top Key +76 / +88 / +99, 5 / 1 / 0 dry stretches; 0.23 58% / 71% (7 / 2 dry); 0.255 67% / 61% (3 / 18 dry).
+   * docs/design/loot-chase.md section 29.
    */
-  hpPerLevel: 0.185,
-  dmgPerLevel: 0.0925,
+  hpPerLevel: 0.215,
+  dmgPerLevel: 0.1075,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
    * two (climbing back), inside par one, slower holds.
@@ -116,6 +120,11 @@ export const KEYS = {
    * (takeCopy). -1 = off (main before L7b). Design call, open to Steve's veto: see docs/design/loot-chase.md section 16.
    */
   lootOver: 1,
+  /**
+   * Batch 16 step 5zzp (Steve's pick, 22 Dec 2026): past the caps, the share of won Keys that also add or raise an effect
+   * on a worn piece (sim/keyfx.ts). On a lower picked Key it falls with keyPieceShare, as the piece above does.
+   */
+  fxShare: 0.2,
 };
 
 /** Extra item levels on a key run's loot. */

@@ -14435,7 +14435,8 @@ export class World {
     const equipped = delta > 0 && !breaksSet;
     if (equipped) {
       this.gear = this.gear.filter((g) => g.slot !== item.slot);
-      this.gear.push(item);
+      // The slot's Key effect stays with the slot (sim/keyfx.ts); the drop itself comes home without it.
+      this.gear.push(cur?.keyFx ? { ...item, keyFx: cur.keyFx } : item);
       this.runEquipped.push(item.id);
       const before = this.loadout.maxHpBonus;
       this.loadout = loadoutFrom(this.passives, this.gear);
