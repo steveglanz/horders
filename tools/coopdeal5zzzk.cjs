@@ -11,6 +11,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) bad++; 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 430, height: 932 } });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   await ctx.addInitScript((h) => { if (!localStorage.getItem('horders.hero.v1')) localStorage.setItem('horders.hero.v1', h); }, fs.readFileSync(path.join(__dirname, 'heroes/hero-t8.json'), 'utf8'));
   const errs = [], url = `http://127.0.0.1:${srv.address().port}/?localparty=1&seed=5&hd2d=0`;
   const A = await ctx.newPage(), B = await ctx.newPage();

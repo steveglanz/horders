@@ -95,7 +95,8 @@ const NAMES = ['Hound', 'Hoarfrost Weaver', 'Sluice Crawler'];
       await startRun();
       const r = await page.evaluate(async () => {
         const sc = window.__ember.scene(); const w = sc.world; sc.scene.pause(); w.victory = true; w.state = 'ended';
-        window.__ember.cloud.strike = async () => ({ ok: true, dealt: 4000, hp: 308000, max_hp: 500000, name: 'glut' });
+        window.__ember.cloud.bossStatus = async () => ({ id: 1, name: 'glut', title: '', hp: 308000, max_hp: 500000, omen: null, fighters: 0, my_damage: 84000, unclaimed: [] });
+        window.__ember.cloud.strike = async () => ({ ok: true, id: 1, dealt: 4000, hp: 308000, max_hp: 500000, name: 'glut' });
         await window.__ember.strikeBoss(4000, 60, 0, 0);
         document.getElementById('end').hidden = false; document.getElementById('end').classList.add('more');
         const s = document.querySelector('#endBoss .top span');

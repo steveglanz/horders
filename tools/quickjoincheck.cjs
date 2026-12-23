@@ -12,6 +12,8 @@ const dir = process.argv[2] || 'tools/shots';
   const url = `http://127.0.0.1:${srv.address().port}/?localparty=1&seed=5`;
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 900, height: 900 } });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   const errs = [];
   const page = async (n) => { const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(n + ': ' + e.message)); await p.goto(url); return p; };
   const [A, B, C] = [await page('A'), await page('B'), await page('C')];

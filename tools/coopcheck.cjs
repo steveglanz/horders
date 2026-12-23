@@ -36,6 +36,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
 
   // 1. The Group tab as a phone sees it: the Long Hall from the town, alone, in a solo place and in a group place.
   const pctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await pctx.route('https://*.supabase.co/**', (r) => r.abort());
   const P = await open(pctx, 'phone');
   await P.waitForTimeout(800);
   await P.evaluate(() => window.__ember.hub().go('town'));
@@ -70,6 +72,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
 
   // 2. Two players: link by code, delve together.
   const ctx = await b.newContext({ viewport: { width: 900, height: 700 } });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   const A = await open(ctx, 'host', ''); const B = await open(ctx, 'guest');
   await A.waitForTimeout(800);
   // Make the guest a Bulwark so the two heroes differ.

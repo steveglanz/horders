@@ -8,6 +8,8 @@ const zoom = Number(process.env.ZOOM) || 1;
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await page.route('https://*.supabase.co/**', (r) => r.abort());
   // A hero past the opening, else the first-ever delve's "Tap to wake" screen covers the Delve button.
   const hero = require('fs').readFileSync(path.resolve(__dirname, 'heroes/hero-t8.json'), 'utf8');
   await page.addInitScript((h) => localStorage.setItem('horders.hero.v1', h), hero);
