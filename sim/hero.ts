@@ -2014,12 +2014,16 @@ export interface StatMove { stat: Stat; by: number }
 /**
  * Batch 16 step 5zzzo (5zzzm veteran: "better roll: stats +11%" on a weapon that lowered health, attack speed and pickup
  * range): what a better roll changed, in the item card's words. All of it ("+12.5% move speed, -13 health, -48.9% pickup
- * range"), or with `short` (the chest, one line on a phone) the biggest rise and the biggest fall.
+ * range"), or with `short` (the chest, a line or two on a phone) the biggest rise and every fall.
+ *
+ * Batch 16 step 5zzzze (veteran: the chest said "+11.0% move speed, -6.1% attack speed" and left -48.9% pickup range to
+ * "More"): what a roll takes is never left out, only what else it gives.
  */
 export function rollWords(n: Pick<TreasureNote, 'roll' | 'moves'>, short = false): string {
   const word = (m: StatMove): string => (m.by > 0 ? STATS[m.stat].format(m.by) : STATS[m.stat].format(-m.by).replace('+', '-'));
   const said = (n.moves ?? []).filter((m) => !/^[+-]0(\.0)?%? /.test(word(m)));
-  const shown = short ? [said.find((m) => m.by > 0), said.find((m) => m.by < 0)].filter((m): m is StatMove => !!m) : said;
+  const best = said.find((m) => m.by > 0);
+  const shown = short ? said.filter((m) => m.by < 0 || m === best) : said;
   return shown.length ? shown.map(word).join(', ') : `stats +${n.roll ?? 0}%`;
 }
 
