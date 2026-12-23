@@ -1068,10 +1068,10 @@
   /* Batch 16 step 5zzzs: a gear score line on a worn piece's sheet, and the quiet tag of a piece with only its iLvl higher. */
   .gs-row { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 2px 0; font-size: 14px; }
   .tagE.tagLow { color: var(--muted); background: none; border-color: transparent; padding-left: 0; }
-  #rewards .eqUp { display: block; min-height: 44px; margin: 8px 0 0 auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(255,200,97,0.12); color: #ffe2a6; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+  #rewards .eqUp { display: block; min-height: 44px; margin: 8px 0 0 auto; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--gold); background: rgba(255,200,97,0.12); color: #ffe2a6; font: 600 13px var(--sans); cursor: pointer; }
   #rewards .eqUp:active { background: rgba(255,200,97,0.24); }
   /* Batch 12 step 6: past the caps the loot folds to one line (client/ui.ts showEnd); a tap opens the rows. */
-  #rewards .lootFold { display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; border-radius: 8px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.22); color: inherit; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  #rewards .lootFold { display: block; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; border-radius: 8px; border: 1px solid var(--card-line); background: rgba(0,0,0,0.22); color: inherit; font: 600 14px var(--sans); cursor: pointer; }
   #rewards .lootFold[aria-expanded="true"] > span { display: inline-block; transform: rotate(90deg); }
   #rewards .lootFold .lootChase { display: block; margin-top: 2px; font-weight: 500; font-size: 13px; opacity: 0.85; }
   #rewards .lootRows { margin-top: 6px; }
@@ -1965,13 +1965,13 @@
   .wq.deed.done .wq-top, .wq.deed.done .wq-txt { opacity: 1; }
   .wq.deed .got { color: var(--gold); font-weight: 700; font-size: 12px; letter-spacing: 0.04em; }
   .dtitle { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; color: var(--muted); background: rgba(255,200,97,0.07); border: 1px solid rgba(255,200,97,0.22); }
-  .dtitle b { font-family: Georgia, serif; font-style: italic; font-weight: 600; color: #e8d9a8; }
+  .dtitle b { font-family: var(--serif); font-style: italic; font-weight: 600; color: #e8d9a8; }
   .wq.deed:not(.done) .dtitle b { color: var(--muted); }
   .deeds .wq-bar i { background: linear-gradient(90deg, #b8862e, var(--gold)); }
   .deednote { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); text-align: left; }
   .deednote .tick { display: none; }
   .deednote b { color: var(--gold); }
-  .deednote i { font-family: Georgia, serif; color: #e8d9a8; }
+  .deednote i { font-family: var(--serif); color: #e8d9a8; }
   .booknote { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-weight: 600; }
   .sheet .pots { margin-top: 4px; }
   .sheet .omens { margin-top: 10px; }
