@@ -37,10 +37,12 @@ import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
 import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, BOT_WALK_STEP, WAY_NONE, WayMemo, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
-import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, TANK_HITS, bigHitLine, burstLine } from './mastery';
+import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, LUNGE_BLOW, TANK_HITS, bigHitLine, burstLine } from './mastery';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
 export { KILNTRASH };
+/** Every foe's name, to tell a foe's mark from a hazard's or an Omen's (hurtPlayer). */
+const FOE_NAMES = new Set<string>(Object.values(ENEMIES).map((e) => e.name));
 export const TICK = 1 / 30;
 export const MINI_BOSS_AT = 240; // seconds
 export const BOSS_AT = 480; // seconds
@@ -753,6 +755,8 @@ export interface Enemy {
   /** Spare per-enemy timers and counters for scripted abilities. */
   aux: number;
   aux2: number;
+  /** Glass Warden: health each hero (by index) has lost to the Mirror Ward now up (FOUNDRY.mirrorCap). Host only. */
+  mirrorTook?: number[];
   /** Warded Omen: remaining shield, and whether it has been granted yet. */
   ward: number;
   warded: boolean;
@@ -973,6 +977,8 @@ export interface Player {
   healsGiven?: number;
   /** Batch 16 step 5zy: effective healing this hero gave other heroes this run (healAllies), for the end screen's share. */
   healDone?: number;
+  /** Batch 16 step 5zzzzf: party runs: the damage aimed at this hero over the run, before armour, shields and blocks (partyShare). */
+  faced?: number;
   /**
    * 1.0 CP2 mastery card (sim/mastery.ts): red blows aimed at this hero (it stood in the tell when it appeared, or when it
    * landed) and the ones it walked or rolled out of; casts it could have Kicked (a kick class with F open) that went off.
@@ -2483,12 +2489,13 @@ export class World {
   /** Co-op snapshot: hero `i`'s changing state. */
   /**
    * Batch 16 step 5zy (Steve's pick, 22 Dec 2026): each hero's damage this run and effective healing given to other
-   * heroes, by hero index, for the end screen's "Your share" line and party bars (docs/design/party-share.md).
+   * heroes (and the damage aimed at each, what a tank soaks), by hero index, for the end screen's "Your share" line and party bars (docs/design/party-share.md).
    */
-  partyShare(): { dmg: number[]; heal: number[] } {
+  partyShare(): { dmg: number[]; heal: number[]; soak: number[] } {
     const dmg = this.heroes.map((_, k) => (k === this.acting ? this.damageDealt : this.heroes[k].damageDealt));
     const heal = this.heroes.map((_, k) => this.heroPlayer(k).healDone ?? 0);
-    return { dmg, heal };
+    const soak = this.heroes.map((_, k) => this.heroPlayer(k).faced ?? 0);
+    return { dmg, heal, soak };
   }
 
   heroData(i: number): HeroSlotData {
@@ -3490,7 +3497,19 @@ export class World {
     if (this.stress || this.rush || this.dungeonDef.raid) return 1;
     if (this.dungeonDef.style === 'group') return this.encounterDef.id === this.dungeonDef.boss ? 1 : HARDER.group[this.dungeonId] ?? 1;
     if (this.heroes.length > 1) return 1;
-    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (this.harderEarly?.cls?.[this.cls] ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1);
+    return (1 + ((HARDER.hit[this.cls] ?? 1) - 1) * (this.easeIn ? HARDER.easeIn : 1) * (HARDER.place[this.dungeonId] ?? 1)) * (this.harderEarly?.hit ?? 1) * (this.harderEarly?.cls?.[this.cls] ?? 1) * (HARDER.byClass[this.dungeonId]?.[this.cls] ?? 1) * this.guardHit;
+  }
+
+  /** TWO_FIGHT_TUNE.guardHp: the health share of the door guard's room at this tier (undefined off the table; solo two-fight maps only). */
+  private get guardShare(): number | undefined {
+    if (this.heroes.length > 1 || this.stress || !this.halls || !twoFightMap(this.halls)) return undefined;
+    return TWO_FIGHT_TUNE[this.dungeonId]?.guardHp?.[this.tier];
+  }
+
+  /** TWO_FIGHT_TUNE.guardHit: this class's share of the hits while the door guard's room is awake, on the tiers guardHp lists. */
+  private get guardHit(): number {
+    const hit = TWO_FIGHT_TUNE[this.dungeonId]?.guardHit?.[this.cls];
+    return hit && this.guardShare !== undefined && this.halls!.packs.some((p) => p.guard && p.state === 'awake') ? hit : 1;
   }
 
   /** HARDER.early: this place's share at this tier (solo, past the opening and the ease-in; not Boss Rush or a stress run). */
@@ -4506,6 +4525,8 @@ export class World {
     this.hallsWaking = k;
     let lead = -1;
     let firstElite = -1;
+    // Batch 16 step 5zzzzd: the door guard's room carries its own health share on the tiers TWO_FIGHT_TUNE.guardHp lists (solo).
+    const guardHp = pk.guard ? this.guardShare ?? 1 : 1;
     pk.foes.forEach((f, j) => {
       const i = this.spawn(f.kind, f.x, f.y);
       if (i < 0) return;
@@ -4518,6 +4539,7 @@ export class World {
       }
       // KILNTRASH.named (design, 25 Nov): on a map with trash, the other packs' foes at this share of health.
       else if (KILNTRASH.named !== 1 && this.halls!.packs.some((q) => q.trash)) e.maxHp = e.hp = e.maxHp * KILNTRASH.named;
+      if (guardHp !== 1) e.maxHp = e.hp = e.maxHp * guardHp;
       if (firstElite < 0 && e.def.rank === 'elite') firstElite = i;
       // As startEncounter: acolytes circle the pack's first foe, and some foes start their ability clocks offset.
       if (like(f.kind) === 'acolyte') {
@@ -5730,6 +5752,7 @@ export class World {
     // Phase 16 U2: an Ashwall comes in with its shield already toward the hero (aux is its facing).
     e.aux = kind === 'ashwall' ? datan2(this.player.y - y, this.player.x - x) : 0;
     e.aux2 = 0;
+    e.mirrorTook = undefined;
     // FOE_AI: the first lunge waits a while after it wakes, staggered per foe so a pack doesn't lunge as one.
     e.lungeT = FOE_AI.lungeFirst + foeHash(idx, 3) * FOE_AI.lungeSpread;
     e.lungeW = 0;
@@ -6033,6 +6056,7 @@ export class World {
     // Swallowed: nothing outside can reach this hero (coalClock digests them).
     if ((this.player.swallowT ?? 0) > 0) return;
     const p = this.player;
+    if (this.heroes.length > 1 && amount > 0) p.faced = (p.faced ?? 0) + amount;
     // Parry (Bulwark, shield raised on E): a red tell timed just after the raise is turned aside; any other blow lands lighter.
     if (!unblockable && amount > 0 && this.shieldRaised) {
       const from = src >= 0 ? src : this.tellFrom;
@@ -6067,6 +6091,7 @@ export class World {
       if (k >= 0 && k !== this.acting && k < this.heroes.length && this.heroPlayer(k).hp > 0) {
         const moved = amount * SLAG_KIT.interposeShare;
         amount -= moved;
+        p.faced = Math.max(0, (p.faced ?? 0) - moved / (this.bossFightMult * this.harderHit)); // the Slagbinder's now
         const back = this.acting;
         this.use(k);
         // (Boil-over and the raid share are already in `moved`: the inner call would add them again.)
@@ -6224,7 +6249,8 @@ export class World {
     if (p.hp <= 0) this.fightDown = true;
     // Batch 16 step 5k: a big hit names its attack by the hero as it lands (client/GameScene.ts playerHurt). Step 5p:
     // so does damage that adds up (burstName).
-    const line = bigHitLine(hurtCause, hurtBlow, this.swinging);
+    // Step 5zzzzf: a mark drawn with no cast behind it (telegraphs pass their blow, '' for none) says it was a red mark.
+    const line = bigHitLine(hurtCause, hurtBlow, this.swinging, blow === '' && FOE_NAMES.has(hurtCause));
     // Step 5v: the blow that downs the hero names itself as it lands, whatever its size (the end screen and the down
     // banner already name it; the 20 Dec panel's veteran fell to an unnamed 3% Ground Pound).
     const single = amount >= p.maxHp * BIG_HIT_SHARE || p.hp <= 0 ? line : '';
@@ -8559,7 +8585,7 @@ export class World {
       if (e.named >= 0 && AFFIXES[e.affix] === 'Smoldering') {
         const age = this.time - e.spawnedAt;
         if (Math.floor(age / NAMED.smolderEvery) > Math.floor((age - dt) / NAMED.smolderEvery) && age > dt) {
-          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg, 'hit', -1, e.def.name);
+          this.addTelegraph('circle', e.x, e.y, NAMED.smolderR, 0, 0, NAMED.smolderDelay, NAMED.smolderDmg, 'hit', -1, e.def.name, 'Smoldering fire');
         }
       }
       let speed = e.castId ? 0 : this.foeWalk(e) * this.foePace(e) * (e.named >= 0 && AFFIXES[e.affix] === 'Swift' ? NAMED.swift : 1);
@@ -8879,7 +8905,7 @@ export class World {
     e.lungeT = FOE_AI.lungeEvery * (this.hasRule('restlessPacks') ? TIER_RULE_TUNING.lungeEvery : 1) * (0.75 + 0.5 * foeHash(i, 4 + Math.floor(this.time)));
     e.lungeW = FOE_AI.lungeWind;
     e.lungeA = datan2(p.y - e.y, p.x - e.x);
-    this.addTelegraph('cone', e.x, e.y, this.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i);
+    this.addTelegraph('cone', e.x, e.y, this.lungeLen + e.def.radius, e.lungeA, FOE_AI.lungeArc, FOE_AI.lungeWind, e.def.damage * FOE_AI.lungeHit, 'hit', i, undefined, LUNGE_BLOW);
     return { x: 0, y: 0 };
   }
 
@@ -8924,7 +8950,7 @@ export class World {
     e.lungeA = datan2(ay - e.y, ax - e.x);
     e.rushLen = len;
     const dmg = open ? FIRST_DELVE.boss.swipeDamage : e.def.damage * R.hit;
-    this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i);
+    this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i, undefined, BOSS_RUSH.names[e.kind]);
     this.events.push({ type: 'bossRush', index: i, name: BOSS_RUSH.names[e.kind] ?? 'Rush' });
     return { x: 0, y: 0 };
   }
@@ -9409,6 +9435,7 @@ export class World {
       this.events.push({ type: 'charge', index: i });
     } else if (id === 'mirror') {
       e.aux2 = FOUNDRY.mirrorTime;
+      e.mirrorTook = undefined;
     } else if (id === 'rekindle') {
       // Bring the fallen twin back beside this one at half of its own health (design, 25 Nov: a trash twin's 30% or a
       // named fight's 80% carries over; a fresh spawn's maxHp would ignore them).
@@ -10693,7 +10720,19 @@ export class World {
       // damage coming back, so it keeps only harderHit ^ FOUNDRY.mirrorHarder (see FOUNDRY.mirrorHarder).
       const plantBoost = Math.max(1, (this.plantShot ? this.plantMul : 1) * this.orbPlant);
       const harder = this.harderHit;
-      this.hurtPlayer((dmg / plantBoost) * FOUNDRY.mirrorReflect * dpow(harder, FOUNDRY.mirrorHarder - 1), -1, false, 'its Mirror Ward');
+      // One Ward sends a hero back at most FOUNDRY.mirrorCap of its health in all (batch 17 step 12a). hurtPlayer
+      // multiplies by bossFightMult and harderHit, so what is left is divided by them.
+      const p = this.player;
+      const took = (e.mirrorTook ??= []);
+      const before = took[this.acting] ?? 0;
+      const left = p.maxHp * FOUNDRY.mirrorCap - before;
+      if (left > 0) {
+        const hp = p.hp;
+        const back = (dmg / plantBoost) * FOUNDRY.mirrorReflect * dpow(harder, FOUNDRY.mirrorHarder - 1);
+        this.hurtPlayer(Math.min(back, left / (this.bossFightMult * harder)), -1, false, 'its Mirror Ward');
+        // Set, not added: a Bulwark's block can answer inside that call, and this covers what came back for it too.
+        took[this.acting] = before + Math.max(0, hp - p.hp);
+      }
     }
     // BOSS_FURY: a Cracked boss takes double for BOSS_FURY.crack s, but the extra never adds more than crackCap of her bar
     // in one hit (a Cutwick's Execution crit already takes 13-38% of the Kiln Mother's bar; doubled it took 75%).
@@ -11027,7 +11066,7 @@ export class World {
     if (e.named >= 0) {
       // A named elite (a rare spawn): its own loot from the rare table, and a Vengeful one bursts where it fell.
       this.dropLoot(e.x, e.y, 'rare');
-      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg, 'hit', -1, e.def.name);
+      if (AFFIXES[e.affix] === 'Vengeful') this.addTelegraph('circle', e.x, e.y, NAMED.burstR, 0, 0, NAMED.burstDelay, NAMED.burstDmg, 'hit', -1, e.def.name, 'Vengeful burst');
       // Phase 14 X2 Brood: its pack comes out of it.
       if (AFFIXES[e.affix] === 'Brood') {
         const kind = BROOD_KIND[this.dungeonId] ?? 'cinderhound';
@@ -11116,7 +11155,7 @@ export class World {
 
   private addTelegraph(
     shape: 'circle' | 'cone', x: number, y: number, r: number, angle: number, arc: number, dur: number, dmg: number,
-    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1, cause?: string,
+    kind: 'hit' | 'soak' | 'bloom' = 'hit', owner = -1, cause?: string, blow?: string,
   ): Telegraph | undefined {
     const t = this.telegraphs.find((q) => !q.alive);
     if (!t) return undefined;
@@ -11127,7 +11166,7 @@ export class World {
     // (Dowager Bellows' Gust, the Glass Heir's beam, Aunt Ebb's Tide Lane all landed on it, tools/_p late-ring probe).
     // Half-room moves (arc of half a turn or more, Aunt Ebb's Flood) are placed anyway: they and the ring wait for each other.
     if (kind === 'hit' && arc < Math.PI && this.tgRingCovered(shape, x, y, r, angle, arc)) return undefined;
-    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, blow: kind === 'hit' ? this.blowFor(owner, cause) : '', echo: false, art: '', turn: -1 });
+    Object.assign(t, { alive: true, shape, x, y, r, angle, arc, t: 0, dur, dmg, kind, owner, wasIn: false, cause, blow: kind === 'hit' ? blow || this.blowFor(owner, cause) : kind === 'bloom' ? 'Bloom' : '', echo: false, art: '', turn: -1 });
     t.wasIn = kind === 'hit' && this.insideTelegraph(t);
     if (this.heroes.length > 1) {
       let m = 0;
@@ -13076,7 +13115,7 @@ export class World {
           this.flowTickT += OVERFLOW.tick;
           const back = this.acting;
           this.eachHero(() => {
-            if (dist2(this.player.x, this.player.y, e.x, e.y) > sq(OVERFLOW.safeR)) this.hurtPlayer(this.player.maxHp * OVERFLOW.burn, i, true);
+            if (dist2(this.player.x, this.player.y, e.x, e.y) > sq(OVERFLOW.safeR)) this.hurtPlayer(this.player.maxHp * OVERFLOW.burn, i, true, undefined, 'Rising slag');
           });
           this.use(back);
         }
@@ -13115,7 +13154,7 @@ export class World {
         const brim = move === 'brim';
         this.eachHero(() => {
           const share = brim ? (this.onIsland(this.player.x, this.player.y) ? 0 : BRIM.heat) : move === 'flow' ? OVERFLOW.heat : SLAG.heat;
-          if (share > 0) this.hurtPlayer(this.player.maxHp * share, i, true);
+          if (share > 0) this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Rising slag');
         });
         this.use(at);
       }
@@ -13218,7 +13257,7 @@ export class World {
         this.officeT += REGENT.officeEvery;
         this.officePulses++;
         const share = REGENT.officeDamage * (1 + REGENT.officeGrow * (this.officePulses - 1));
-        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true));
+        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Abdication'));
         this.events.push({ type: 'officePulse', n: this.officePulses });
       }
     }
@@ -13323,7 +13362,7 @@ export class World {
         // It bursts: on a fallen holder, or when time runs out.
         this.regentDecree.splice(n, 1);
         const share = REGENT.decreeBurst;
-        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, boss, true));
+        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, boss, true, undefined, 'Decree'));
         this.events.push({ type: 'decreeBurst', hero: d.hero });
         continue;
       }
@@ -13336,7 +13375,7 @@ export class World {
         const near = k !== d.hero && dist2(q.x, q.y, h.x, h.y) <= REGENT.scorchRadius * REGENT.scorchRadius;
         if (k !== d.hero && !near) continue;
         this.use(k);
-        this.hurtPlayer(this.player.maxHp * (k === d.hero ? REGENT.decreeTick : REGENT.scorchTick) * burn * dt, boss, true);
+        this.hurtPlayer(this.player.maxHp * (k === d.hero ? REGENT.decreeTick : REGENT.scorchTick) * burn * dt, boss, true, undefined, 'Decree');
       }
       if (d.held < REGENT.settle) continue;
       // Pass it on: touch an ally who can take it.
@@ -13391,7 +13430,7 @@ export class World {
         this.meltPulses++;
         const share = COLO.meltDamage * (1 + COLO.meltGrow * (this.meltPulses - 1));
         const at = this.acting;
-        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true));
+        this.eachHero(() => this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Meltdown'));
         this.use(at);
         this.events.push({ type: 'meltPulse', n: this.meltPulses });
       }
@@ -13411,7 +13450,7 @@ export class World {
           if (d > e.def.radius + MILL.range + PLAYER_RADIUS) continue;
           if (Math.abs(angleDiff(datan2(q.y - e.y, q.x - e.x), this.colFacing)) > MILL.arc) continue;
           this.use(k);
-          this.hurtPlayer(q.maxHp * MILL.damage, i, true);
+          this.hurtPlayer(q.maxHp * MILL.damage, i, true, undefined, 'Millstone');
         }
         this.use(at);
       }
@@ -13656,7 +13695,7 @@ export class World {
           }
           if (bite && d <= mouth + PLAYER_RADIUS) {
             this.use(k);
-            this.hurtPlayer(q.maxHp * INHALE.damage, i, true);
+            this.hurtPlayer(q.maxHp * INHALE.damage, i, true, undefined, 'Inhale');
             this.events.push({ type: 'slam', x: q.x, y: q.y, r: 40 });
           }
         }
@@ -13803,7 +13842,7 @@ export class World {
           for (let k = 0; k < this.heroes.length; k++) {
             this.use(k);
             const p = this.player;
-            if (p.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= sq(ONDRELV2.r + PLAYER_RADIUS * 0.5)) this.hurtPlayer(p.maxHp * ONDRELV2.burn, i, true);
+            if (p.hp > 0 && dist2(p.x, p.y, a.x, a.y) <= sq(ONDRELV2.r + PLAYER_RADIUS * 0.5)) this.hurtPlayer(p.maxHp * ONDRELV2.burn, i, true, undefined, 'Burning slag');
           }
         }
       } else if ((a.glow -= dt) <= 0) a.glow = -1;
@@ -13970,7 +14009,7 @@ export class World {
         // It lands ringing: every hero loses a share of health, like a lighter Choir.
         const at = this.acting;
         const ring = HOMEWARD.ring + ONDREL.choirGrow * (this.choirN - 1);
-        if (ring > 0) this.eachHero(() => this.hurtPlayer(this.player.maxHp * ring, i, true));
+        if (ring > 0) this.eachHero(() => this.hurtPlayer(this.player.maxHp * ring, i, true, undefined, 'Homeward Hammer'));
         this.use(at);
         const d = Math.max(1, dhypot(e.x - this.homeX, e.y - this.homeY));
         const ang = datan2(e.y - this.homeY, e.x - this.homeX);
@@ -13998,7 +14037,7 @@ export class World {
         }
         const share = (IRONLOAD.share + IRONLOAD.grow * this.choirN) / Math.max(1, near.length);
         this.choirN++;
-        for (const k of near) { this.use(k); this.hurtPlayer(this.player.maxHp * share, i, true); }
+        for (const k of near) { this.use(k); this.hurtPlayer(this.player.maxHp * share, i, true, undefined, 'Ironload'); }
         this.use(at);
         this.events.push({ type: 'slam', x: m.x, y: m.y, r: IRONLOAD.radius });
         this.loadHero = -1;
@@ -14381,7 +14420,7 @@ export class World {
     const owner = this.enemies[t.owner];
     if (!owner?.alive) return;
     const before = this.telegraphs.find((q) => !q.alive);
-    this.addTelegraph('circle', t.x, t.y, t.r, 0, 0, OMEN_TUNING.twiceDelay, t.dmg * OMEN_TUNING.twiceDamage, 'hit', t.owner, owner.def.name);
+    this.addTelegraph('circle', t.x, t.y, t.r, 0, 0, OMEN_TUNING.twiceDelay, t.dmg * OMEN_TUNING.twiceDamage, 'hit', t.owner, owner.def.name, t.blow);
     if (before?.alive) before.echo = true;
   }
 
@@ -14509,8 +14548,8 @@ export class World {
           const boss = this.bossIndex;
           if (took.length >= TITHE.need) {
             const share = TITHE.cost / took.length;
-            for (const k of took) { this.use(k); this.hurtPlayer(this.player.maxHp * share, boss, true); }
-          } else this.eachHero(() => this.hurtPlayer(this.player.maxHp * TITHE.miss, boss, true));
+            for (const k of took) { this.use(k); this.hurtPlayer(this.player.maxHp * share, boss, true, undefined, 'Tithe'); }
+          } else this.eachHero(() => this.hurtPlayer(this.player.maxHp * TITHE.miss, boss, true, undefined, 'Tithe'));
           this.use(0);
           this.events.push({ type: 'tithe', ok: took.length >= TITHE.need, n: took.length });
           continue;
@@ -16291,6 +16330,13 @@ export const FOUNDRY = {
    * health median 33%, band 30-70%). At 0 (none of it): t2 77%, t3 70% (too easy). At 0.5: t2 65%, t3 51%, 15/16 wins.
    */
   mirrorHarder: 0.5,
+  /**
+   * The most of a hero's max health one Mirror Ward sends back in all, however hard it is hit. Batch 17 step 12a (23 Dec
+   * 2026, design call): your own damage grows with gear and your health barely does, so at Foundry Keys +58 to +68 an
+   * hour-20 Emberwright's hits came back at about 2% each and one Ward added up to 15-21% (one in ten: 67-74%).
+   * docs/design/loot-chase.md section 36.
+   */
+  mirrorCap: 0.2,
   /** Share of max health healed per Temper stack boiled off in a vent. */
   ventHealPerStack: 0.04,
   rekindleCast: 6,

@@ -252,12 +252,35 @@ class LossFlow {
 
   private wear(): void {
     document.querySelector<HTMLButtonElement>('#rewards .eqUp')?.click();
+    this.worn();
+  }
+
+  private worn(): void {
     const b = this.q<HTMLButtonElement>('.lf-wear');
     b.disabled = true;
     b.textContent = (this.input?.better ?? 1) > 1 ? 'Wearing them now' : 'Wearing it now';
   }
 
+  /** More about this delve lifted this layer: Show less puts it back (reopen). */
+  private lifted = false;
+
+  /** Batch 16 step 5zzzzf: Show less comes back here when More was tapped here, as on the win screen (winflow.ts reopen). */
+  reopen(): boolean {
+    const end = document.getElementById('end');
+    if (!this.lifted || !end || end.hidden || !this.input) return false;
+    this.lifted = false;
+    this.cover(end);
+    this.names();
+    if (!this.q('.lf-wear').hidden && !document.querySelector('#rewards .eqUp:not(:disabled)')) this.worn();
+    this.root.hidden = false;
+    this.fit();
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+    this.q('.lf-more').focus({ preventScroll: true });
+    return true;
+  }
+
   show(input: EndCard): void {
+    this.lifted = false;
     this.input = input;
     setShakeOff(!!input.still);
     const v = input.view, won = !!input.won;
@@ -304,7 +327,21 @@ class LossFlow {
     this.q('.lf-back').hidden = input.back === false;
     this.q('.lf-more').hidden = input.more === false;
 
-    const end = document.getElementById('end')!;
+    this.cover(document.getElementById('end')!);
+    this.names();
+    this.root.classList.toggle('still', reduced());
+    this.root.hidden = false;
+    this.root.scrollTop = 0;
+    this.t0 = performance.now();
+    this.fit();
+    cancelAnimationFrame(this.raf);
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+    this.root.tabIndex = -1;
+    this.root.focus({ preventScroll: true });
+  }
+
+  /** Lays this layer over the end screen, and keeps up with it. */
+  private cover(end: HTMLElement): void {
     this.watch?.disconnect();
     this.feet?.disconnect();
     end.classList.add('flowing');
@@ -316,16 +353,6 @@ class LossFlow {
     // and a co-op host can change them later: this screen's say the same at all times.
     this.feet = new MutationObserver(() => { this.names(); this.fit(); });
     this.feet.observe(end.querySelector('.end-foot')!, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'disabled'] });
-    this.names();
-    this.root.classList.toggle('still', reduced());
-    this.root.hidden = false;
-    this.root.scrollTop = 0;
-    this.t0 = performance.now();
-    this.fit();
-    cancelAnimationFrame(this.raf);
-    this.raf = requestAnimationFrame((n) => this.frame(n));
-    this.root.tabIndex = -1;
-    this.root.focus({ preventScroll: true });
   }
 
   private names(): void {
@@ -344,6 +371,7 @@ class LossFlow {
 
   /** Lifts this layer off the end screen; `expand` opens that at its whole length (More about this delve). */
   close(expand = false): void {
+    this.lifted = expand && !this.root.hidden;
     if (this.root.hidden) return;
     this.root.hidden = true;
     cancelAnimationFrame(this.raf);
@@ -508,6 +536,11 @@ export function showLossFlow(input: LossFlowInput): void {
 export function showEndCard(card: EndCard): void {
   flow ??= new LossFlow();
   flow.show(card);
+}
+
+/** Show less on the end screen: back to the loss screen More was tapped on (false: it wasn't opened from there). */
+export function reopenLossFlow(): boolean {
+  return flow?.reopen() ?? false;
 }
 
 /** Takes it away (a new result, or the end screen left by any way). */

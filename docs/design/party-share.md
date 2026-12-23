@@ -73,3 +73,7 @@ healing. We need to keep the ui tight." So option 3 became: your hits stand out,
 Check: `tools/partyshare5zy.cjs` (Lumen + Fill bots at Ashvents t9, 390x844 and 320x568): your numbers gold, no bot
 numbers, the aimed heal +60 at 30 px, the share line on the short end screen uncut, the bar in More. ALL PASS. Shots:
 project files horders/design/party-share-5zy/shots/. Unit tests: tests/party-share-5zy.test.ts.
+
+**23 Dec 2026 (step 5zzzzf).** "Show less" now goes back to the win screen it was tapped from, so a phone no longer passes
+the short end screen that carried the line. More's own heading says it instead: "You 28%, 100% healing · Party". A tank's
+says what it soaked: "You 20%, 61% soaked · Party" (`Player.faced`, the damage aimed at each hero before armour, shields and blocks).

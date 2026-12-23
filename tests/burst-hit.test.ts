@@ -10,7 +10,7 @@ function hero(): { w: World; take: (share: number, cause: string, blow?: string)
   const p = w.player;
   p.maxHp = 1000; p.hp = 1000;
   const inner = w as unknown as Inner;
-  const take = (share: number, cause: string, blow = '') => {
+  const take = (share: number, cause: string, blow?: string) => {
     w.events.length = 0;
     p.hp = p.maxHp; p.shieldT = 0;
     inner.hurtPlayer(p.maxHp * share, -1, true, cause, blow);

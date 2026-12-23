@@ -347,17 +347,21 @@ export const TWO_FIGHTS: DungeonId[] = ['foundry', 'glarewell', 'coldmarrow', 'w
  * killed a Duskblade most: the visitors joined its escort (11 foes; visitB moves them to B), an escort Lampeye's Searing
  * Look hit for ~200 from behind Lens and Shades while a melee hero can't reach it (escortSkip), and with no room between B
  * and the guard a melee hero walked in at ~50% health (heal 0.6).
+ * `guardHp` (by tier, solo) is the health share of everything in the door guard's room, and `guardHit` one class's share of
+ * the hits there on the tiers `guardHp` lists. Batch 16 step 5zzzzd (23 Dec 2026): at these places' first tiers the last room before
+ * the boss was the softest of the run (12-14 s, about half the casual's rooms cost it under 15% of its health; the
+ * Emberwright, who shoots the pack down on its way in, lost 3-6%). Table: docs/design/fight-danger.md "Step 5zzzzd".
  */
-export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean; escortLast?: number }>> = {
-  glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true },
+export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort?: number; visitB?: boolean; escortSkip?: EnemyKind[]; heal?: number; guardRare?: boolean; namedB?: boolean; escortFull?: boolean; escortLast?: number; guardHp?: Partial<Record<number, number>>; guardHit?: Partial<Record<'emberwright' | 'duskblade' | 'bulwark' | 'lumen' | 'slagbinder', number>> }>> = {
+  glarewell: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['lampeye'], guardRare: true, guardHp: { 3: 1.25, 4: 1.5 }, guardHit: { emberwright: 2.5, slagbinder: 1.4 } },
   // F3 the Coldmarrow (21 Dec 2026, probe as F2, t4/10/13): with 1 Spark a hero met the Banked Queen at level 4 and 13 of 180
   // runs died in a room (main 17); a Dimhorn (the place's twist) in the escort killed 4 Lumen/Slagbinder runs at the guard.
   // Glarewell's set minus visitB (its visitors stay in the escort): wins 177/180 (main 160), gate bosses all 73-81 s.
-  coldmarrow: { sparks: 2, heal: 0.6, escortSkip: ['dimhorn'], guardRare: true },
+  coldmarrow: { sparks: 2, heal: 0.6, escortSkip: ['dimhorn'], guardRare: true, guardHp: { 4: 1.5, 5: 1.5 }, guardHit: { emberwright: 2.5 } },
   // F4 the Wrackline (21 Dec 2026, probe as F3, t5/10/13, seeds 1-8): the Coldmarrow's set with no Conchblower (its twist)
   // in the escort. With the visitors (Kettles/Spouts) in the escort, 3 runs died at the guard; visitB put them in B:
   // wins 112/120 (main 109), room deaths 6 (main 11), time to boss 25-90 s shorter.
-  wrackline: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['conchblower'], guardRare: true },
+  wrackline: { sparks: 2, heal: 0.6, visitB: true, escortSkip: ['conchblower'], guardRare: true, guardHp: { 5: 1 }, guardHit: { emberwright: 2.5 } },
   // F5 the Hammerdeep (group, 21 Dec 2026; probe as F2 with each lead's party as tools/matrix.ts plays it, t4/6/10, seeds
   // 1-6): it has no trash packs, so B is a full pack. With B a plain opener the party met the Iron Uncle 1-2 drafts short
   // (no Brute chests) and won 28/90 at 1 Spark, 46/90 at 2; `namedB` keeps the tier 4+ named gate on the path (B, as its full map),

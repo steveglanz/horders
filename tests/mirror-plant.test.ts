@@ -44,3 +44,36 @@ describe('Mirror Ward and PLANT', () => {
     expect(got).toBeCloseTo(100 * FOUNDRY.mirrorReflect * h ** FOUNDRY.mirrorHarder, 5);
   });
 });
+
+// Batch 17 step 12a (23 Dec 2026): late heroes' damage outgrows their health, so one Ward took up to 70% of it in many
+// small hits. In all, one Ward now sends back at most FOUNDRY.mirrorCap of a hero's health; the next Ward starts afresh.
+describe('Mirror Ward cap', () => {
+  const up = (): { w: any; i: number } => {
+    const w = new World({ seed: 2, cls: 'emberwright', route: ['glass', 'glass', 'glass', 'glass', 'maelra'], omens: [] }) as any;
+    let i = -1;
+    while (i < 0 && w.time < 30) { w.step({ x: 0, y: 0 }); i = w.enemies.findIndex((e: any) => e.alive && e.kind === 'glassWarden'); }
+    const e = w.enemies[i];
+    e.hp = e.maxHp = 1e9;
+    e.castId = 'mirror';
+    w.finishCast(i);
+    expect(e.aux2).toBe(FOUNDRY.mirrorTime);
+    w.player.hp = w.player.maxHp;
+    return { w, i };
+  };
+  it('many hits on one Ward cost at most the cap, and the next Ward counts afresh', () => {
+    const { w, i } = up();
+    const p = w.player;
+    for (let k = 0; k < 200; k++) w.damageEnemy(i, p.maxHp, false, true);
+    expect(p.hp).toBeCloseTo(p.maxHp * (1 - FOUNDRY.mirrorCap), 3);
+    w.enemies[i].castId = 'mirror';
+    w.finishCast(i);
+    for (let k = 0; k < 200; k++) w.damageEnemy(i, p.maxHp, false, true);
+    expect(p.hp).toBeCloseTo(p.maxHp * (1 - 2 * FOUNDRY.mirrorCap), 3);
+  });
+  it('a hero already lower than the cap can still be felled by it', () => {
+    const { w, i } = up();
+    w.player.hp = w.player.maxHp * FOUNDRY.mirrorCap * 0.5;
+    for (let k = 0; k < 20; k++) w.damageEnemy(i, w.player.maxHp, false, true);
+    expect(w.player.hp).toBeLessThanOrEqual(0);
+  });
+});
