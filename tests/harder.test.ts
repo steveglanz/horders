@@ -107,8 +107,8 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     HARDER.early.foundry = table;
     expect(on.foe / off.foe).toBeCloseTo(e.foes);
     // A tier not in the table, the ease-in and a party take none of it.
-    expect(table[4]).toBeUndefined();
-    expect(hp('foundry', 4).w.harderHit).toBe(HARDER.hit.bulwark);
+    expect(table[5]).toBeUndefined();
+    expect(hp('foundry', 5).w.harderHit).toBe(HARDER.hit.bulwark);
     expect(inFight({ seed: 1, dungeon: 'coldmarrow', tier: 4, cls: 'bulwark', party: [{ cls: 'lumen', name: 'b' }] }).w.harderEarly).toBeUndefined();
   });
 });
