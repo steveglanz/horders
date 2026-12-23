@@ -1,9 +1,10 @@
 // Batch 16 step 5zzzo (docs/design/loot-chase.md section 32): a "better roll" is better for the hero who holds it, and
 // its line names what rose and what fell.
 import { describe, expect, it } from 'vitest';
-import { addMoves, betterRoll, critRoom, newHero, rankUpTreasures, rollWords, treasureLine, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { addMoves, betterRoll, critRoom, makeItem, newHero, rankUpTreasures, rollWords, treasureLine, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { chestPick } from '../client/winflow';
 import { World } from '../sim/world';
+import { Rng } from '../sim/rng';
 import { TREASURES, type Item } from '../sim/content/items';
 
 const tongs = (id: string, ilvl: number, stats: Item['stats']): Item =>
@@ -22,7 +23,8 @@ const more = (crit: number, vit: number): Item['stats'] => [{ stat: 'power', val
 describe('5zzzo a better roll is better for its hero', () => {
   it('counts crit only up to 100%', () => {
     const held = tongs('i1', 55, was());
-    const copy = tongs('i9', 55, more(20, 120));
+    // Attack speed up as well: a roll must raise more stats than it lowers (step 5zzzzr).
+    const copy = tongs('i9', 55, more(20, 120).map((s) => (s.stat === 'haste' ? { ...s, value: 25 } : s)));
     // Crit still counts for a hero at 25%...
     expect(betterRoll(copy, held, hero(20, held))).toBeDefined();
     // ...and for one who always crits the same copy only costs health.
@@ -52,8 +54,49 @@ describe('5zzzo a better roll is better for its hero', () => {
   it('says what rose and what fell', () => {
     const n = { treasure: 'stokersLastTongs' as const, rank: 3, roll: 11, moves: [{ stat: 'swiftness' as const, by: 12.5 }, { stat: 'power' as const, by: 1 }, { stat: 'haste' as const, by: -6.3 }, { stat: 'vitality' as const, by: -13 }, { stat: 'reach' as const, by: -48.9 }] };
     expect(treasureLine(n)).toBe("Your Stoker's Last Tongs took a better roll: +12.5% move speed, +1.0% damage, -6.3% attack speed, -13 health, -48.9% pickup range.");
-    expect(rollWords(n, true)).toBe('+12.5% move speed, -6.3% attack speed, -13 health, -48.9% pickup range');
+    expect(rollWords(n, true)).toBe('+12.5% move speed, +1.0% damage, -6.3% attack speed, -13 health, -48.9% pickup range');
+    // Short: every fall, and one more rise than falls.
+    const up = [{ stat: 'swiftness' as const, by: 12.5 }, { stat: 'vitality' as const, by: 45 }, { stat: 'power' as const, by: 7.8 }];
+    expect(rollWords({ moves: [...up, { stat: 'haste', by: -6.3 }] }, true)).toBe('+12.5% move speed, +45 health, -6.3% attack speed');
+    expect(rollWords({ moves: up }, true)).toBe('+12.5% move speed');
     expect(addMoves(n.moves, [{ stat: 'haste', by: 6.3 }, { stat: 'vitality', by: 20 }]).map((m) => `${m.stat} ${m.by}`)).toEqual(['swiftness 12.5', 'vitality 7', 'power 1', 'reach -48.9']);
+  });
+
+  // Batch 16 step 5zzzzr: three panels' veterans read "better roll" on this weapon as a downgrade. The rolls they got:
+  it('never takes a roll that lowers as many stats as it raises, or more', () => {
+    const tongs54 = () => tongs('i1', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 136.8 }, { stat: 'crit', value: 13 }, { stat: 'reach', value: 48.9 }, { stat: 'haste', value: 24.3 }]);
+    const copyOf = (vit: number, crit: number, haste: number, swift: number, ilvl = 54): Item =>
+      tongs('i9', ilvl, [{ stat: 'power', value: ilvl === 54 ? 56.6 : 57.6 }, { stat: 'vitality', value: vit }, { stat: 'crit', value: crit }, { stat: 'haste', value: haste }, { stat: 'swiftness', value: swift }]);
+    // 5zzzzm: "+12.4% move speed, -9.0% attack speed, -13 health, -48.9% pickup range"; 5zzzzb: "+11.0% move speed, +1 health,
+    // -6.1% attack speed, -48.9% pickup range".
+    for (const copy of [copyOf(123.8, 19.2, 15.3, 12.4), copyOf(138, 21, 18.2, 11)]) {
+      const held = tongs54();
+      const h = hero(115, held);
+      const had = structuredClone(held.stats);
+      h.inventory.push(copy);
+      const [note] = rankUpTreasures(h, [copy]);
+      expect(note.roll).toBeUndefined();
+      expect(held.stats).toEqual(had);
+    }
+    // A higher copy brings its level, but not such a roll: the held one is raised, and nothing falls.
+    const held = tongs54();
+    const h = hero(115, held);
+    const higher = copyOf(125, 19.2, 15.3, 14, 55);
+    h.inventory.push(higher);
+    const [note] = rankUpTreasures(h, [higher]);
+    expect(note.ilvl).toEqual([54, 55]);
+    expect(held.stats.find((s) => s.stat === 'reach')!.value).toBeGreaterThanOrEqual(48.9);
+    expect(note.moves!.every((m) => m.by > 0)).toBe(true);
+    // Every roll that is taken, over many copies, raises more stats than it lowers.
+    let taken = 0;
+    for (let s = 1; s <= 400; s++) {
+      const r = betterRoll(makeItem(new Rng(s * 7919), 'i9', 'weapon', 'mythic', 54, 'emberwright', 'kiln', TREASURES.stokersLastTongs), tongs54(), hero(115, tongs54()));
+      if (!r) continue;
+      taken++;
+      const words = rollWords(r, true).split(', ');
+      expect(words.filter((x) => x[0] === '+').length).toBeGreaterThan(words.filter((x) => x[0] === '-').length);
+    }
+    expect(taken).toBeGreaterThan(0);
   });
 
   // Batch 16 step 5zzzze (5zzzzb veteran): the chest said "+11.0% move speed, -6.1% attack speed" and left -48.9% pickup
@@ -61,20 +104,19 @@ describe('5zzzo a better roll is better for its hero', () => {
   it('the chest names every stat a roll lowers, whichever line tells it', () => {
     const held = tongs('i1', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 137 }, { stat: 'crit', value: 13 }, { stat: 'reach', value: 48.9 }, { stat: 'haste', value: 24.3 }]);
     const h = hero(115, held);
-    const copy = tongs('i9', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 138 }, { stat: 'crit', value: 21 }, { stat: 'haste', value: 18.2 }, { stat: 'swiftness', value: 11 }]);
+    const copy = tongs('i9', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 182 }, { stat: 'crit', value: 21 }, { stat: 'haste', value: 24.3 }, { stat: 'swiftness', value: 11 }]);
     h.inventory.push(copy);
     const [note] = rankUpTreasures(h, [copy]);
     const run = (treasures: TreasureNote[]) => chestPick({ items: [], treasures, embersGained: 0, heroXp: 0, levelsGained: 0 } as unknown as RunRewards, h);
     const lead = run([note]);
-    expect(lead.up).toBe('Better roll: +11.0% move speed, -6.1% attack speed, -48.9% pickup range');
-    expect(lead.longRoll).toBe(true);
+    expect(lead.up).toBe('Better roll: +11.0% move speed, +45 health, -48.9% pickup range');
     // Under a worn piece whose item level rose.
     const amulet: Item = { id: 'i3', slot: 'trinket', rarity: 'epic', ilvl: 54, name: "The Heir's Prism", stats: [{ stat: 'power', value: 55 }], treasure: 'heirsPrism', ...TREASURES.heirsPrism.rule, rank: 3 };
     h.inventory.push(amulet);
     h.equipped.trinket = 'i3';
     const both = run([note, { treasure: 'heirsPrism', rank: 3, ilvl: [53, 54] }]);
     expect(both.up).toBe('Your amulet goes up: iLvl 53 to 54');
-    expect(both.also).toBe('Also up: your weapon, better roll (+11.0% move speed, -6.1% attack speed, -48.9% pickup range)');
+    expect(both.also).toBe('Also up: your weapon, better roll (+11.0% move speed, +45 health, -48.9% pickup range)');
   });
 
   // Batch 16 step 5zzzzj (veteran: "took a better copy: iLvl 53 to 54" while crit fell from 127.9% to 111.0%).
@@ -87,7 +129,7 @@ describe('5zzzo a better roll is better for its hero', () => {
     expect(note.moves).toEqual([{ stat: 'swiftness', by: 20 }, { stat: 'power', by: 1 }, { stat: 'haste', by: -10 }]);
     expect(treasureLine(note, h)).toMatch(/^Your Stoker's Last Tongs took a better copy: iLvl 54 to 55 \(\+20\.0% move speed, \+1\.0% damage, -10\.0% attack speed\), \+\d+ embers\.$/);
     const p = chestPick({ items: [], treasures: [note], embersGained: 0, heroXp: 0, levelsGained: 0 } as unknown as RunRewards, h);
-    expect(p.up).toBe('Your weapon goes up: iLvl 54 to 55 (+20.0% move speed, -10.0% attack speed)');
+    expect(p.up).toBe('Your weapon goes up: iLvl 54 to 55 (+20.0% move speed, +1.0% damage, -10.0% attack speed)');
     expect(p.longRoll).toBe(true);
     // The held roll kept and raised: nothing fell, so the item level says it all.
     const same = tongs('i10', 56, [{ stat: 'power', value: 58.6 }]);

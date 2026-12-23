@@ -4,11 +4,13 @@
 //              after a sample of the falling ones.
 //   MODE=copy  a higher copy of a worn Treasure (rankUpTreasures): counts which lower a stat that works, then the same
 //              before and after, and a third way: the held roll raised to the copy's level.
-//   MODE=run|copy [AT=place:tier[:Key],...] [FIND=20] [TAKE=6] [N=16] [WHO=casual|avg] [OUT=x.json] npx vite-node tools/swapworth.ts <hero.json> ...
+//   MODE=roll  step 5zzzzr: a better roll of a worn Treasure at its own item level (betterRoll), the held roll and the new
+//              one. SHAPE=down takes only the rolls that lower more stats than they raise, SHAPE=up only the others.
+//   MODE=run|copy|roll [AT=place:tier[:Key],...] [FIND=20] [TAKE=6] [N=16] [WHO=casual|avg] [OUT=x.json] npx vite-node tools/swapworth.ts <hero.json> ...
 import { readFileSync, writeFileSync } from 'fs';
 import { World } from '../sim/world';
 import { botChoose, reactBot } from '../sim/bot';
-import { critRoom, equippedItems, loadoutFrom, rankUpTreasures, makeItem, toTreasures, type HeroProfile } from '../sim/hero';
+import { betterRoll, critRoom, equippedItems, loadoutFrom, rankUpTreasures, makeItem, toTreasures, type HeroProfile } from '../sim/hero';
 import { raisedStats } from '../sim/forge';
 import { TREASURES, type Item, type Stat } from '../sim/content/items';
 import { keyOmens } from '../sim/content/keys';
@@ -16,7 +18,9 @@ import type { DungeonId } from '../sim/content/dungeon';
 import { Rng } from '../sim/rng';
 import { toolRules } from './omenopt';
 
-const copyMode = process.env.MODE === 'copy';
+const rollMode = process.env.MODE === 'roll';
+const copyMode = process.env.MODE === 'copy' || rollMode;
+const shape = process.env.SHAPE;
 const at = (process.env.AT ?? (copyMode ? 'kiln:15:30' : 'kiln:3')).split(',').map((a) => a.split(':'));
 const find = Number(process.env.FIND ?? 20), take = Number(process.env.TAKE ?? 6), n = Number(process.env.N ?? 16);
 const who = process.env.WHO ?? 'casual';
@@ -56,6 +60,19 @@ for (const file of process.argv.slice(2)) {
     for (const held of equippedItems(h)) {
       if (!held.treasure) continue;
       for (let s = 1; s <= find; s++) {
+        if (rollMode) {
+          const copy = makeItem(new Rng(s * 7919), 'i99999', held.slot, held.rarity, held.ilvl, cls, TREASURES[held.treasure].place, TREASURES[held.treasure]);
+          copy.slot = held.slot;
+          const roll = held.strong && !copy.strong ? undefined : betterRoll(copy, held, h);
+          if (!roll) continue;
+          count.swaps++;
+          const down = roll.moves.filter((m) => m.by < 0).length > roll.moves.filter((m) => m.by > 0).length;
+          if (down) count.falls++;
+          if (shape && down !== (shape === 'down')) continue;
+          const rest = equippedItems(h).filter((i) => i.id !== held.id);
+          for (const [place, t, k] of at) found.push({ cls, place, tier: +t, key: +(k ?? 0), file, name: held.name, note: roll.moves.map((m) => `${m.stat} ${m.by}`).join(' '), ways: [[...rest, held], [...rest, { ...held, stats: roll.stats }]] });
+          continue;
+        }
         const c: HeroProfile = structuredClone(h);
         const mine = c.inventory.find((i) => i.id === held.id)!;
         mine.rank = 3;
@@ -102,7 +119,7 @@ shares.sort((a, b) => a - b);
 console.log(JSON.stringify(count), shares.length ? `share of max health lost: median ${(100 * shares[shares.length >> 1]).toFixed(1)}%, worst ${(100 * shares[shares.length - 1]).toFixed(1)}%` : '', JSON.stringify(fellBy));
 
 proto.pickUp = () => {};
-const names = copyMode ? ['before', 'after', 'held roll raised'] : ['before', 'after'];
+const names = copyMode && !rollMode ? ['before', 'after', 'held roll raised'] : ['before', 'after'];
 const sum: Record<string, Record<string, { n: number; wins: number; lost: number; time: number }>> = {};
 const rows = swaps.map((x, k) => {
   const h: HeroProfile = JSON.parse(readFileSync(x.file, 'utf8'));
