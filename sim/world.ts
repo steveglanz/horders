@@ -3464,11 +3464,14 @@ export class World {
     const solo = this.heroes.length === 1;
     // Batch 12 step 3a: a party's share for each listed class it holds (`party`).
     const party = solo || !e?.party ? 1 : this.heroes.reduce((m, h) => m * (e.party![h.cls] ?? 1), 1);
+    // Batch 17 step 11m: the one real hero of a Fill with bots run brings a share by class (`lead`, `leadHit`), as a solo hero does.
+    const led = this.fillBots > 0 && this.heroes.length - this.fillBots === 1 ? this.heroes[0].cls : undefined;
+    const lead = (led && e?.lead?.[led]) ?? 1, leadHit = (led && e?.leadHit?.[led]) ?? 1;
     // Batch 15 step 7: a solo hero's class share at this one tier (SOLO_TIER_SHARE), on top of the row; not on a Key run.
     const t = solo && !this.keyLevel ? SOLO_TIER_SHARE[this.dungeonId]?.[this.cls]?.[this.tier] : undefined;
     if (!e) return t === undefined ? undefined : { hp: t, hit: soloTierHit(t) };
     const tf = t ?? 1;
-    return { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party) * tf, hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : 1) * soloTierHit(tf) };
+    return { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party * lead) * tf, hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : leadHit) * soloTierHit(tf) };
   }
 
   /**
@@ -15541,7 +15544,7 @@ export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
  * he took 153 s (seeds 1-6), against 85 s with one; per hero the Emberwright dealt ~1300-2000 boss damage a second, the
  * Slagbinder ~400-500, the rest ~200-400. So his health is sized for a party without one and an Emberwright brings the rest.
  */
-export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> }>>> = {
+export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>>; lead?: Partial<Record<ClassId, number>>; leadHit?: Partial<Record<ClassId, number>> }>>> = {
   foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.57, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.1 } } },
   // Batch 17 step 1b (22 Dec 2026): t4 hit 0.67 -> 0.45. Between t3's 0.35 and t5's 0.5 it was a spike: 35 of the casual's
   // 38 losses in 80 runs came at the Glass Heir. Table: docs/design/fight-danger.md "Batch 17 step 1b".
@@ -15625,10 +15628,15 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // between measured rows. Logs: /mnt/project-files/horders/classes/raid-all-tiers/.
   // Batch 13 step 3b (18 Dec 2026) measured those (Fill with bots per lead, seeds 1-6): Emberwright parties 63-73 s,
   // 15-24 of 24 wins; Slagbinder parties 69-93 s. No change; table in docs/design/balance.md.
-  crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6 }, 16: { hp: 2.5, hit: 0.45 } },
-  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65 }, 16: { hp: 3, hit: 0.6 } },
-  smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4 }, 16: { hp: 2, hit: 0.27 } },
-  flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37 }, 16: { hp: 2.5, hit: 0.28 } },
+  // Batch 17 step 11m (23 Dec 2026): `lead` and `leadHit`, the share of the one real hero in a Fill with bots run, by class.
+  // Players first meet the raids at tier 15 (the doors open by level), and there an Emberwright's bosses died in 33-38 s,
+  // a Bulwark's in 47-52 s past the Crucible, while a Slagbinder's ran 73-89 s: one health for all can't fit. Casual
+  // player, heroes of the door's own level, seeds 1-16: every lead 61-89 s now. Only tier 15, and only one real hero;
+  // parties of real players keep the row. Table: docs/design/fight-danger.md "Batch 17 step 11m".
+  crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6, lead: { emberwright: 2.1 }, leadHit: { emberwright: 0.65, bulwark: 0.75 } }, 16: { hp: 2.5, hit: 0.45 } },
+  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.25, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
+  smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4, lead: { emberwright: 2, bulwark: 1.35, duskblade: 1.3 }, leadHit: { emberwright: 0.58, bulwark: 0.55, duskblade: 0.75, slagbinder: 0.8 } }, 16: { hp: 2, hit: 0.27 } },
+  flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37, lead: { emberwright: 2, bulwark: 1.4, duskblade: 1.2 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } }, 16: { hp: 2.5, hit: 0.28 } },
 };
 
 /**
@@ -15691,7 +15699,7 @@ export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, 
 export const soloTierHit = (share: number): number => (share > 1 ? 1 / Math.sqrt(share) : 1);
 
 /** TIER_BOSS's row for this place and tier, as an ENTRY_BOSS row (undefined off the curve). */
-export function tierBoss(place: DungeonId, tier: number): { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>> } | undefined {
+export function tierBoss(place: DungeonId, tier: number): { hp: number; hit: number; cls?: Partial<Record<ClassId, number>>; clsHit?: Partial<Record<ClassId, number>>; party?: Partial<Record<ClassId, number>>; lead?: Partial<Record<ClassId, number>>; leadHit?: Partial<Record<ClassId, number>> } | undefined {
   const t = TIER_BOSS[place];
   if (!t) return undefined;
   const at = Object.keys(t.hp).map(Number).filter((k) => k <= tier).sort((a, b) => b - a)[0];

@@ -2,6 +2,7 @@
 // taunt, low), in the default 3D look and the 2D look (?hd2d=0), desk + phone.
 // Usage: npm run build && node tools/pingshots.cjs <outDir>
 const { chromium, devices } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const out = process.argv[2] || 'tools/shots';
 fs.mkdirSync(out, { recursive: true });
@@ -30,14 +31,15 @@ const srv = http.createServer((q, r) => {
     });
     await page.goto(url);
     await page.waitForTimeout(800);
-    const C = (sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
-    await C('[data-d="hammerdeep"]');
-    await page.waitForTimeout(300);
-    const fill = await page.evaluate(() => { const e = document.querySelector('[data-fill]'); return e ? e.getAttribute('aria-pressed') ?? e.className : null; });
-    if (fill !== null && !/true|on/.test(fill)) await C('[data-fill]');
-    await page.waitForTimeout(300);
     await page.evaluate(() => document.getElementById('startBtn').click());
-    await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 3, null, { timeout: 60000 });
+    await runStarted(page, { ticks: 3 });
+    // Straight into the Hammerdeep with three Fill bots (the place chooser is not what this checks).
+    await page.evaluate(() => {
+      const s = window.__ember.scene();
+      s.scene.restart({ opts: { seed: 3, cls: 'emberwright', dungeon: 'hammerdeep', tier: 6, party: ['emberwright', 'bulwark', 'lumen', 'duskblade'], fillBots: 3, invulnerable: true }, hud: s.hud, onEnd: () => {} });
+    });
+    await page.waitForFunction(() => window.__ember.scene()?.world?.dungeonId === 'hammerdeep', null, { timeout: 60000 });
+    await runStarted(page, { ticks: 3 });
     // Pull the bots in around the hero, then give each one a ping the way the sim would.
     const info = await page.evaluate(() => {
       const w = window.__ember.scene().world;

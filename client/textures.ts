@@ -8,7 +8,8 @@
  */
 import { REGLAZE, glazeCanvas } from './reglaze';
 import Phaser from 'phaser';
-import { BOT_GLYPH } from './icons';
+import { BOT_ICON } from './icons';
+import { paintPix } from './pixicons';
 import { drawPing, PING_ICON, type PingKind } from './botpings';
 import { FLAT, flatMake, flatSheet } from './flatart';
 
@@ -4695,18 +4696,10 @@ function buildTextures(scene: Phaser.Scene): void {
     ctx.restore();
   });
 
-  // Fill with bots: the bot mark (icons.ts BOT_GLYPH) in white, tinted by the scene to the ally's class colour.
+  // Fill with bots: the bot mark (icons.ts BOT_ICON) in white, tinted by the scene to the ally's class colour.
   make(scene, 'botMark', 48, (ctx, s) => {
-    ctx.scale(s / 24, s / 24);
-    const p = new Path2D(BOT_GLYPH);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(0,0,0,0.9)';
-    ctx.lineWidth = 5;
-    ctx.stroke(p);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2.4;
-    ctx.stroke(p);
+    ctx.translate(s / 2, s / 2);
+    paintPix(ctx, BOT_ICON, s / 16, '#ffffff');
   });
 
   // Bot pings (client/botpings.ts): one badge per kind, drawn at 2x and shown at half scale over a bot's name.
