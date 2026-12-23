@@ -37,7 +37,7 @@ import { HEATS, HEAT_TUNING, HeatId, heatFits } from './content/heat';
 import { clampParty, partyHealth, gritMult, GRIT, MAX_PARTY } from './content/scaling';
 import { type HallsPack, DOOR_ASSIST, doorAssist, HALLS, HALLS_CHEST, HALLS_GEN, KILNTRASH, KILN_RUN, EASE_IN_FOES, HallsMap, twoFightMap, TWO_FIGHT_TUNE, addVisitors, buildHalls, clampGrates, clampHalls, clearJobSpots, clearWalk, corridorAt, corridorEnds, grateCut, hallsFor, hallsStart, hallsThemes, hallsWay, BOT_WALK_STEP, WAY_NONE, WayMemo, layoutFrame, roomAt, roomClamp, roomGap } from './halls';
 import { ThreatTable, damageThreat, dropHero, healThreat, newThreat, scaleThreat, taunt, updateTarget, THREAT } from './threat';
-import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, bigHitLine, burstLine } from './mastery';
+import { BIG_HIT_SHARE, BURST_SHARE, BURST_WINDOW, DRAIN_LINES, DRAIN_REARM, DRAIN_WINDOW, HAZARD_NAME, TANK_HITS, bigHitLine, burstLine } from './mastery';
 
 /** Re-exported so tools' TUNE=KILNTRASH.hp=0.3 can reach it. */
 export { KILNTRASH };
@@ -948,6 +948,8 @@ export interface Player {
   lastBlow?: string;
   /** Batch 16 step 5zzs: the last blow was a foe's plain swing (runSwing), so the loss tip is about swings, not red ground. */
   lastSwing?: boolean;
+  /** Batch 16 step 5zzzv: the last blow was a boss's blow on its target that nothing dodges (sim/mastery.ts TANK_HITS), not a red mark of the same cast. */
+  lastTankHit?: boolean;
   /** Hammerdeep: Slag Grip stacks (an ally's heal clears them) and Sundered time left. */
   slag?: number;
   /** P1 weekly quests: casts this hero interrupted this run. */
@@ -3585,7 +3587,7 @@ export class World {
   private fightSetup(def: EncounterDef): void {
     this.phase = 'fight';
     this.fightStartedAt = this.time;
-    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.hurtMoves = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; q.lastSwing = undefined; }
+    for (let k = 0; k < this.heroes.length; k++) { const q = this.heroPlayer(k); q.hurtBy = {}; q.hurtMoves = {}; q.lastHurtBy = undefined; q.lastBlow = undefined; q.lastSwing = undefined; q.lastTankHit = undefined; }
     if (this.dungeonId === 'coldmarrow') {
       // Every fight starts with a full Hearthcoal and no Chill.
       for (let k = 0; k < this.heroes.length; k++) {
@@ -6192,6 +6194,7 @@ export class World {
     const hurtCause = cause ?? (src >= 0 ? this.enemies[src]?.def.name : undefined) ?? 'the dungeon';
     const hurtBlow = blow ?? (cause === undefined ? this.blowFor(src) : '');
     this.noteHurt(p, Math.min(amount, Math.max(0, p.hp)), hurtCause, hurtBlow);
+    if (amount > 0) p.lastTankHit = src >= 0 && unblockable && TANK_HITS.includes(hurtBlow);
     const hpBefore = p.hp / p.maxHp;
     p.hp -= amount;
     p.hurtFlash = 0.15;
