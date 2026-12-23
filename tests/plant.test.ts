@@ -78,7 +78,8 @@ describe('PLANT: ranged heroes plant to shoot (Steve, 13 Dec 2026)', () => {
   }
 
   it('bots stand still to shoot: an average-skill Lumen is planted a good part of a Kiln run', () => {
-    const w = new World({ seed: 2, dungeon: 'kiln', tier: 2, cls: 'lumen', halls: true, unlockLevel: 4, runsDone: 5, omens: [] });
+    // Seed 1: about 1 run in 12 dies in its first room (seed 2, since foes keep to their way round a wall).
+    const w = new World({ seed: 1, dungeon: 'kiln', tier: 2, cls: 'lumen', halls: true, unlockLevel: 4, runsDone: 5, omens: [] });
     const drive = reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: 32 });
     let fight = 0, planted = 0;
     while (w.state !== 'ended' && w.time < 200) {

@@ -8,7 +8,7 @@ import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
 import type { RelicId } from './content/relics';
-import { BOT_WALK_STEP, HALLS, HallsPack, PackRole, clearWalk, hallsWay, inside, roomGap, roomInward, wallPush } from './halls';
+import { BOT_WALK_STEP, HALLS, HallsPack, PackRole, WAY_NONE, WayMemo, clearWalk, grateCut, hallsWay, inside, roomGap, roomInward, wallPush } from './halls';
 import { like } from './content/enemies';
 
 export const BOT_PRIORITY: TalentId[] = [
@@ -812,7 +812,7 @@ export function emberStep(w: World): { dx: number; dy: number } | null {
     }
   }
   if (!goal) return null;
-  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true) : goal;
+  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true, botWay(w)) : goal;
   const dx = wp.x - p.x, dy = wp.y - p.y, d = dhypot(dx, dy) || 1;
   const s = w.hallsOn ? hallsSteer(w, dx / d, dy / d) : { x: dx / d, y: dy / d };
   return { dx: s.x, dy: s.y };
@@ -833,7 +833,7 @@ export function hearthStep(w: World): { dx: number; dy: number } | null {
   for (const e of w.enemies) if (e.alive && sq(e.x - p.x) + sq(e.y - p.y) < sq(BOT_HEARTH.closeR)) close++;
   const go = (job.atBowl > 0 && d > BOT_HEARTH.home) || job.heat <= 0 ? d > BOT_HEARTH.home * 0.6 : d > BOT_HEARTH.guard && close <= 1;
   if (!go) return null;
-  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, job.bx, job.by, BOT_WALK_STEP, true) : { x: job.bx, y: job.by };
+  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, job.bx, job.by, BOT_WALK_STEP, true, botWay(w)) : { x: job.bx, y: job.by };
   const dx = wp.x - p.x, dy = wp.y - p.y, dd = dhypot(dx, dy) || 1;
   const s = w.hallsOn ? hallsSteer(w, dx / dd, dy / dd) : { x: dx / dd, y: dy / dd };
   return { dx: s.x, dy: s.y };
@@ -867,7 +867,7 @@ export function sealStep(w: World): { dx: number; dy: number } | null {
   // Fewer, bigger fights (21 Dec 2026): a Wall Crack in the room keeps spilling Ashlings, so close it first unless a Ward
   // is late (running seal to seal past it, a fresh level-1 Emberwright died in 4 of 6 seal rooms with a crack).
   if (s.castT / (s.castDur || 1) < BOT_SEAL.late && w.enemies.some((e) => e.alive && like(e.kind) === 'rift' && e.pack === job.pack)) return null;
-  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, s.x, s.y, BOT_WALK_STEP, true) : { x: s.x, y: s.y };
+  const wp = w.halls ? hallsWay(w.halls, p.x, p.y, s.x, s.y, BOT_WALK_STEP, true, botWay(w)) : { x: s.x, y: s.y };
   const dx = wp.x - p.x, dy = wp.y - p.y, dd = dhypot(dx, dy) || 1;
   const st = w.hallsOn ? hallsSteer(w, dx / dd, dy / dd) : { x: dx / dd, y: dy / dd };
   return { dx: st.x, dy: st.y };
@@ -1849,10 +1849,18 @@ function botMove(w: World, skill = 1): Input {
   let nd = Infinity;
   let nx = 0;
   let ny = 0;
+  let near: Enemy | null = null;
   for (const e of w.enemies) {
     if (!e.alive) continue;
     const d = dhypot(e.x - p.x, e.y - p.y);
-    if (d < nd) { nd = d; nx = e.x - p.x; ny = e.y - p.y; }
+    if (d < nd) { nd = d; nx = e.x - p.x; ny = e.y - p.y; near = e; }
+  }
+  // Every foe is behind a sealed room's island or grates, where its orbs stop: walk round to the nearest.
+  if (near && w.hallsOn && !melee && !w.enemies.some((e) => e.alive && shotClear(w, e))) {
+    const wp = hallsWay(w.halls!, p.x, p.y, near.x, near.y, BOT_WALK_STEP, true, botWay(w));
+    const wl = dhypot(wp.x - p.x, wp.y - p.y) || 1;
+    fx += ((wp.x - p.x) / wl) * 0.03;
+    fy += ((wp.y - p.y) / wl) * 0.03;
   }
   if (nd > 380 && nd < Infinity) {
     fx += (nx / nd) * 0.01;
@@ -1920,13 +1928,37 @@ export const BOT_PLANT = { pull: 0.1, pullBoss: 0.6, close: 40, closeBig: 40, cl
 const planting = new WeakMap<World, { plantAt: number; kiteAt: number }[]>();
 
 /**
- * Forgets the bot's plant timing for this World (`planting` lives outside it). A resumed run replays only the logged
+ * Forgets the bot's plant timing and heading for this World (`planting`, `ways` and `sides` live outside it). A resumed run replays only the logged
  * thumb, so the World matches tick for tick but a bot steering it starts with no plant held: tests that play a bot on
  * from both the live and the replayed World call this on both first (tests/runlog.test.ts, batch 3 step 1). A real
  * player's thumb has no such memory, and ally bots rebuild theirs while the replay asks them again.
  */
 export function forgetPlant(w: World): void {
   planting.delete(w);
+  ways.delete(w);
+  sides.delete(w);
+}
+
+/** Per world, per hero: where the bot was last heading round the walls (hallsWay's memo). */
+const ways = new WeakMap<World, WayMemo[]>();
+function botWay(w: World): WayMemo {
+  let all = ways.get(w);
+  if (!all) { all = []; ways.set(w, all); }
+  return (all[w.acting] ??= { to: WAY_NONE });
+}
+
+/**
+ * Whether the hero's basic attack gets to foe `e`. An Emberwright's orbs stop at a sealed room's grates and islands
+ * (World.updateOrbs); every other attack lands from where the hero stands. 23 Dec 2026: planted across a ring room's
+ * island from its last two foes, the bot shot the island for 230-290 s.
+ */
+function shotClear(w: World, e: Enemy): boolean {
+  if (w.cls !== 'emberwright' || !w.hallsOn) return true;
+  const p = w.player, n = Math.ceil(dhypot(e.x - p.x, e.y - p.y) / BOT_WALK_STEP);
+  for (let k = 0; k < n; k++) {
+    if (grateCut(w.halls!, p.x + ((e.x - p.x) * k) / n, p.y + ((e.y - p.y) * k) / n, p.x + ((e.x - p.x) * (k + 1)) / n, p.y + ((e.y - p.y) * (k + 1)) / n)) return false;
+  }
+  return true;
 }
 
 function plantReach(w: World): number {
@@ -1961,7 +1993,7 @@ function plantHere(w: World, fx: number, fy: number, kx = 0, ky = 0): boolean {
   for (const e of w.enemies) {
     if (!e.alive) continue;
     const d = dhypot(e.x - p.x, e.y - p.y) - e.def.radius;
-    if (d < reach) inReach = true;
+    if (d < reach && !inReach) inReach = shotClear(w, e);
     const big = e.def.rank !== 'normal';
     const line = holding || turn ? (footwork ? BOT_PLANT.hardRoom : BOT_PLANT.hard) : planted ? (big ? BOT_PLANT.closeBig : BOT_PLANT.close) : (big ? BOT_PLANT.clearBig : BOT_PLANT.clear);
     gap = Math.min(gap, d - line);
@@ -2251,46 +2283,31 @@ function hallsForkEnv(): 'hard' | 'easy' | undefined {
   return v === 'hard' || v === 'easy' ? v : undefined;
 }
 
+/** How long a bot keeps to the side it began to pass a stone or pillar on, before it tries the other. */
+const SIDE_HOLD = 3;
+/** Per world, per hero: the stone or pillar the bot is walking round, the side (1 right, -1 left) and until when. */
+const sides = new WeakMap<World, { x: number; y: number; side: number; until: number }[]>();
+
 /**
- * Between fights on a Halls map: pick up a bag in reach, else walk the corridors to the next pack on the route
- * (stepping in wakes it, and the usual fight logic takes over), and with every pack on it cleared, to the boss door.
- * Keeps clear of the rings of sleeping packs it isn't after. Every hero in a party heads for the same pack.
+ * The side the bot passes stone `c` on: the one it began with, for SIDE_HOLD s, then the other. 23 Dec 2026: picked
+ * fresh each tick, the side flipped for good with a bag just behind a pillar beside a ring room's island (Glarewell t15,
+ * seed 373 of a 20-hour run: 14.8 hours on the spot; no fight on, so STALL never came).
  */
-function hallsWalk(w: World): Input {
-  const m = w.halls!;
-  const p = w.player;
-  // FILL_LEASH (batch 16 step 5zb): a Fill bot doesn't walk on ahead of the player and wake the next room alone. Past
-  // `walk` units it waits; past `walk` x `back` it walks back to the player along the corridors.
-  const leash = FILL_LEASH.walk > 0 ? w.fillLeashTo() : null;
-  if (leash && leash.d > FILL_LEASH.walk) {
-    if (leash.d <= FILL_LEASH.walk * FILL_LEASH.back) return { x: 0, y: 0 };
-    const wp = hallsWay(m, p.x, p.y, p.x + leash.dx, p.y + leash.dy, BOT_WALK_STEP, true);
-    const dx = wp.x - p.x, dy = wp.y - p.y, l = dhypot(dx, dy) || 1;
-    return { x: dx / l, y: dy / l };
+function keptSide(w: World, c: { x: number; y: number }, fresh: number): number {
+  let all = sides.get(w);
+  if (!all) { all = []; sides.set(w, all); }
+  const was = all[w.acting];
+  if (was && was.x === c.x && was.y === c.y) {
+    if (w.time < was.until) return was.side;
+    if (w.time < was.until + SIDE_HOLD) fresh = -was.side;
   }
-  let bag: { x: number; y: number } | null = null, bd = Infinity;
-  for (const d of w.drops) {
-    if (!d.alive) continue;
-    const dd = dhypot(d.x - p.x, d.y - p.y);
-    if (dd < 520 && dd < bd && clearWalk(m, p.x, p.y, d.x, d.y)) { bd = dd; bag = d; }
-  }
-  const target = hallsTarget(w);
-  // Top ten step 5: a bot always breaks the Sealed Jar (stands on its middle) before it walks on to the boss door.
-  const jar = w.jar?.state === 'sealed' ? w.jar : null;
-  const goal = bag ?? jar ?? (target ? { x: target.x, y: target.y } : m.door);
-  const wp = hallsWay(m, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true);
-  let fx = wp.x - p.x, fy = wp.y - p.y;
-  const fl = dhypot(fx, fy) || 1;
-  fx /= fl; fy /= fl;
-  const gl = dhypot(goal.x - p.x, goal.y - p.y) || 1;
-  const gx = (goal.x - p.x) / gl, gy = (goal.y - p.y) / gl;
-  // Give other sleeping packs' rings a wide berth (the push grows inside the last 80 units outside the ring).
-  for (const pk of m.packs) {
-    if (pk.state !== 'asleep' || pk === target) continue;
-    const dx = p.x - pk.x, dy = p.y - pk.y, d = dhypot(dx, dy) || 1;
-    const edge = HALLS.reach + 80;
-    if (d < edge) { const k = 1.5 * (1 - (d - HALLS.reach) / 80); fx += (dx / d) * Math.max(0, k); fy += (dy / d) * Math.max(0, k); }
-  }
+  all[w.acting] = { x: c.x, y: c.y, side: fresh, until: w.time + SIDE_HOLD };
+  return fresh;
+}
+
+/** A walk step (fx, fy), turned to pass the standing stones and pillars ahead. (gx, gy) is the way to the goal, `wp` the next way point. */
+function roundStones(w: World, fx: number, fy: number, gx: number, gy: number, wp: { x: number; y: number }): { x: number; y: number } {
+  const m = w.halls!, p = w.player;
   // QA, 25 Nov: a standing pillar (the Glarewell's stay up in a cleared room) dead ahead is walked round, not pressed
   // into: the push out of a pillar is straight back along the walk, so heading at its middle the hero never got past.
   // M5 QA, 27 Nov: standing stones block the same way (Coldmarrow t1 seed 2 and t4 seed 1 stood on one forever).
@@ -2307,6 +2324,7 @@ function hallsWalk(w: World): Input {
     const k = 1.2 * (1 - Math.abs(across) / clear) + 0.4;
     const side = gx * dy - gy * dx;
     let sx = side > 0 ? fy : -fy, sy = side > 0 ? -fx : fx;
+    let turn = side > 0 ? 1 : -1;
     // Step to the side that has floor past the obstacle: a stone near a wall or an inner corner leaves one side shut,
     // and stepping that way pinned the hero in the corner.
     const past = c.r + 40;
@@ -2318,11 +2336,58 @@ function hallsWalk(w: World): Input {
       const x = c.x + k * sx * past, y = c.y + k * sy * past;
       return inside(m, x, y, 16) && clearWalk(m, x, y, wp.x, wp.y, 0, BOT_WALK_STEP);
     };
-    if (!inside(m, c.x + sx * past, c.y + sy * past, 16) && inside(m, c.x - sx * past, c.y - sy * past, 16)) { sx = -sx; sy = -sy; }
-    else if (!open(1) && open(-1)) { sx = -sx; sy = -sy; }
+    if (!inside(m, c.x + sx * past, c.y + sy * past, 16) && inside(m, c.x - sx * past, c.y - sy * past, 16)) turn = -turn;
+    else if (!open(1) && open(-1)) turn = -turn;
+    turn = keptSide(w, c, turn);
+    sx = turn * fy; sy = -turn * fx;
     fx += sx * k;
     fy += sy * k;
   }
+  return { x: fx, y: fy };
+}
+
+/**
+ * Between fights on a Halls map: pick up a bag in reach, else walk the corridors to the next pack on the route
+ * (stepping in wakes it, and the usual fight logic takes over), and with every pack on it cleared, to the boss door.
+ * Keeps clear of the rings of sleeping packs it isn't after. Every hero in a party heads for the same pack.
+ */
+function hallsWalk(w: World): Input {
+  const m = w.halls!;
+  const p = w.player;
+  // FILL_LEASH (batch 16 step 5zb): a Fill bot doesn't walk on ahead of the player and wake the next room alone. Past
+  // `walk` units it waits; past `walk` x `back` it walks back to the player along the corridors.
+  const leash = FILL_LEASH.walk > 0 ? w.fillLeashTo() : null;
+  if (leash && leash.d > FILL_LEASH.walk) {
+    if (leash.d <= FILL_LEASH.walk * FILL_LEASH.back) return { x: 0, y: 0 };
+    const wp = hallsWay(m, p.x, p.y, p.x + leash.dx, p.y + leash.dy, BOT_WALK_STEP, true, botWay(w));
+    const dx = wp.x - p.x, dy = wp.y - p.y, l = dhypot(dx, dy) || 1;
+    const s = roundStones(w, dx / l, dy / l, leash.dx / leash.d, leash.dy / leash.d, wp), sl = dhypot(s.x, s.y) || 1;
+    return { x: s.x / sl, y: s.y / sl };
+  }
+  let bag: { x: number; y: number } | null = null, bd = Infinity;
+  for (const d of w.drops) {
+    if (!d.alive) continue;
+    const dd = dhypot(d.x - p.x, d.y - p.y);
+    if (dd < 520 && dd < bd && clearWalk(m, p.x, p.y, d.x, d.y)) { bd = dd; bag = d; }
+  }
+  const target = hallsTarget(w);
+  // Top ten step 5: a bot always breaks the Sealed Jar (stands on its middle) before it walks on to the boss door.
+  const jar = w.jar?.state === 'sealed' ? w.jar : null;
+  const goal = bag ?? jar ?? (target ? { x: target.x, y: target.y } : m.door);
+  const wp = hallsWay(m, p.x, p.y, goal.x, goal.y, BOT_WALK_STEP, true, botWay(w));
+  let fx = wp.x - p.x, fy = wp.y - p.y;
+  const fl = dhypot(fx, fy) || 1;
+  fx /= fl; fy /= fl;
+  const gl = dhypot(goal.x - p.x, goal.y - p.y) || 1;
+  const gx = (goal.x - p.x) / gl, gy = (goal.y - p.y) / gl;
+  // Give other sleeping packs' rings a wide berth (the push grows inside the last 80 units outside the ring).
+  for (const pk of m.packs) {
+    if (pk.state !== 'asleep' || pk === target) continue;
+    const dx = p.x - pk.x, dy = p.y - pk.y, d = dhypot(dx, dy) || 1;
+    const edge = HALLS.reach + 80;
+    if (d < edge) { const k = 1.5 * (1 - (d - HALLS.reach) / 80); fx += (dx / d) * Math.max(0, k); fy += (dy / d) * Math.max(0, k); }
+  }
+  ({ x: fx, y: fy } = roundStones(w, fx, fy, gx, gy, wp));
   const wall = wallPush(m, p.x, p.y, 40);
   fx += wall.x * wall.k * 0.5;
   fy += wall.y * wall.k * 0.5;

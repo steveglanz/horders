@@ -1030,9 +1030,9 @@ describe('QA, 25 Nov: a bot near a nav point that sees its bag walks straight at
     const m = w.halls!;
     const bag = { x: 83.9, y: -2644.5 };
     const a = { x: -29.8, y: -2901.72 }, b = { x: -32.31, y: -2907.39 };
-    // Without the bot rule the two spots, 6 apart, disagree: A walks to the nav point (back through B), B walks to the bag.
+    // Without the bot rule both walk to the nav point (until 23 Dec 2026 they disagreed: A walked back through B, B to the bag).
     expect(hallsWay(m, a.x, a.y, bag.x, bag.y, BOT_WALK_STEP)).not.toEqual(bag);
-    expect(hallsWay(m, b.x, b.y, bag.x, bag.y, BOT_WALK_STEP)).toEqual(bag);
+    expect(hallsWay(m, b.x, b.y, bag.x, bag.y, BOT_WALK_STEP)).not.toEqual(bag);
     expect(hallsWay(m, a.x, a.y, bag.x, bag.y, BOT_WALK_STEP, true)).toEqual(bag);
     expect(hallsWay(m, b.x, b.y, bag.x, bag.y, BOT_WALK_STEP, true)).toEqual(bag);
   });
