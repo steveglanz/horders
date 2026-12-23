@@ -567,6 +567,24 @@ Checks: `npx vite build && node tools/herowords17s11e.cjs <out>` (`KINDS=call,eb
 
 Shorter fight names on the smallest phones, so the lines fit: "Warden, Hounds", "Warden and Kettle", "Warden, Ballast", "Screen, Clinkers", "The Bollards".
 
+## Batch 17 step 11n (23 Dec 2026): words at the raid bosses
+
+Checks: `npx vite build && node tools/raidwords17s11n.cjs <out>` (`KINDS=brief,wheel,quench,lid`, `CLS=`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS), `node tools/tauntfit.cjs` (now fits the one-role lines too) and `tests/raidwords-11n.test.ts`. Words only: no number or rule changed. **Every word here is open to Steve's veto.**
+
+| Where | Was | Now | Why |
+|---|---|---|---|
+| Uncle Glut's opening line, all three versions | "Stand on each hot coal as it lands.", "He breathes in: walk away.", "Quench his Gorge or he eats you." | "Quench his Gorge, or he heals." with your own skill's name ("Shield Toss his Gorge, ..."). Lumen: "Heal your tank: he bites hard." Slagbinder: "Hit him, and step off red marks." | Coals and breath are his last phase, whose banner tells them. Gorge heals him; it is Swallow that eats you. A Lumen or Slagbinder can't stop a boss in a party |
+| Grandmother Slag's, all versions | "Pit fills: stand on islands.", "Pit overflows: get close."; tank "Hold her, and dodge the red lanes."; damage "Hit her, and dodge the red lanes." | Healer "Heal the tank's burn first."; tank "Hold her and her Slaglings."; damage "Slaglings first, then her." | Pit and lanes start in phase 2; Slaglings come from the start |
+| The Colossus's, all versions | "His plate moves: find his back.", "He turns: walk round behind him." | "Hit his back, not his plate."; tank "Keep his plated front on you." | Both moves start in phase 2, whose banner tells them |
+| The Furnace Regent's, all versions (same fault, not in the row) | "Summons: get close.", "Tithe: share the gold ring." | "Walk the Decree to an ally." | The same |
+| The Wheel's call | "He is turning on someone. Get out of his front" | Tank: "He turns on a friend, then back to you" (or ", not on you" when he isn't on you). Others: "He may turn on you: step out of the red" | He never picks a tank |
+| The Wheel phase's banner | "He turns on whoever hurts him most." + tank "Take him back with Shield Toss", others "Get out of his front" | Tank: "He turns on whoever hurts him most, never on you. Hold him: he turns back". Others: "If he turns on you, step out of the red. He picks whoever hurts him most" | He was never taken: he turns back to his target by himself. A small phone shows the first sentence |
+| A friend stops a cast (every party fight) | "Quenched!" | "Cutwick Quenched!" Yours is still "Quenched!" | The name is in the big word, as that is all that shows beside a banner |
+| Loose Lid's card | "... but boils over 30 s sooner." | "... but starts hitting harder 30 s sooner." | The boss's plate says "Hits harder in 25 s" |
+| Sand Glass's card, and the tier 5 rule Early Boil (same clock) | "The boss boils over 30 s later, but hits you 15% harder until it does.", "Bosses boil over 15 seconds sooner." | "The boss starts hitting harder 30 s later, but its hits on you are 15% stronger until then.", "Bosses start hitting harder 15 seconds sooner." | The same |
+
+Left alone: "No cast to stop" coming up just after a friend stopped the cast (thread "Fix the new panel's small finds").
+
 ## Batch 17 step 7 (22 Dec 2026): the last four small leftovers in a run on a phone
 
 Checks: `npm run build && node tools/leftovers17s7.cjs <out>` (`KINDS=doors,arrow,foe,loot`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; main fails each kind, branch ALL PASS) and `tests/underbar.test.ts`. Drawing only. The design calls marked (call) are open to Steve's veto.

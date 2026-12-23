@@ -205,9 +205,11 @@ let pixNow: Record<string, Record<string, { m: HTMLCanvasElement }>> | null = nu
 /**
  * The win screen (client/winflow.ts, hand-crafted UI step 1, 20 Dec 2026): a foe's standing frame from the 3D look's own
  * pixel sets, by its 2D texture key (GameScene.bossTex), or a hero's by class (`hero:emberwright`). Null when the
- * view never drew that set (the 2D look, or a key with no pixel set): the screen then draws without it.
+ * view never drew that set (the 2D look, or a key with no pixel set): the screen then draws without it. `down:<class>`
+ * is the hero's fallen frame, for the loss screen (client/lossflow.ts); null for a set with none.
  */
 export function standingFrame(key: string): HTMLCanvasElement | null {
+  if (key.startsWith('down:')) return (artFrames(true) as Record<string, Record<string, { m: HTMLCanvasElement } | undefined>>)[ART[key.slice(5)] ?? 'ew']?.down?.m ?? null;
   if (key.startsWith('hero:')) {
     const f = (artFrames(true) as Record<string, Record<string, { m: HTMLCanvasElement } | undefined>>)[ART[key.slice(5)] ?? 'ew'];
     return (f?.idle0 ?? f?.idle ?? f?.[0])?.m ?? null;
