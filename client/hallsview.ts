@@ -840,8 +840,8 @@ export class HallsView {
     let ex = W / 2 + Math.cos(a) * r, ey = H / 2 + 15 + Math.sin(a) * r;
     // Beside the bar when there's room on its left (keeps the tag off your party in the middle), else just above it.
     if (bar && underBar(ex, ey, 26, 26)) { if (bar.l - 28 > 30) ex = bar.l - 28; else ey = bar.t - 28; }
-    // Below the buff chips and the Map button (in a job room's fight, the foe frame and banner too), so the arrow never hides a Relic's name (they end ~92 px down on phones).
-    for (const id of carry || named ? ['buffs', 'hallsMapBtn', 'target', 'banner'] : ['buffs', 'hallsMapBtn']) {
+    // Below the Omens icons, the buff chips and the Map button (in a job room's fight, the foe frame and banner too), so the arrow never hides a Relic's name (they end ~92 px down on phones).
+    for (const id of carry || named ? ['omenChips', 'buffs', 'hallsMapBtn', 'target', 'banner'] : ['omenChips', 'buffs', 'hallsMapBtn']) {
       const e = document.getElementById(id);
       const q = e && !e.hidden && (id !== 'banner' || bannerUp(e)) ? e.getBoundingClientRect() : null;
       // A phone's banner can stand low, over the action bar: only one up top pushes the arrow down.

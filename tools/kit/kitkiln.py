@@ -97,10 +97,11 @@ def foe_full(walk, atk, impact, idle=None, hit=None, n_walk=8):
     return a
 
 
-def glazed(name, anims, fn, k=1):
-    """Glaze each frame at the pack's own size (k must be a whole number: no uneven pixels), then encode with build()."""
+def glazed(name, anims, fn, k=1, left=False):
+    """Glaze each frame at the pack's own size (k must be a whole number: no uneven pixels), then encode with build().
+    `left`: the pack draws this one facing left, so its frames are turned round (kitsprites.py mirrored)."""
     fr = {key: fn(scale(solid(f.convert('RGBA')), k)) for key, f in anims.items()}
-    return build(name, fr, [])
+    return build(name, mirrored(fr) if left else fr, [])
 
 
 HERO_RAMPS = {
@@ -161,8 +162,8 @@ sets.append(('SB_KIT', hero('sb', hero_full(_mi, _mr, _ma, 7, [_ma[0]], down=lyi
 # Kiln foes: the clay glaze and full frame sets, at the pack's own pixel size.
 cg = lambda seed, n=2: (lambda f, c=crack_template(seed, n): clay_glaze(f, c))
 _sw = lambda row: strip(SW, 64, row, 64)
-# Hound: Skull Wolf. Row 0 is its prowl (it has no other walk), row 1 the lunge, row 2 a hit flinch.
-sets.append(('HOUND_KIT', glazed('cinderhound', foe_full(_sw(0), _sw(1), 2, idle=_sw(0), hit=_sw(2)[2:4]), cg(11, 1))))
+# Hound: Skull Wolf. Row 0 is its prowl (it has no other walk), row 1 the lunge, row 2 a hit flinch. Drawn facing left.
+sets.append(('HOUND_KIT', glazed('cinderhound', foe_full(_sw(0), _sw(1), 2, idle=_sw(0), hit=_sw(2)[2:4]), cg(11, 1), left=True)))
 # The Urn Warden, Crock, Censer and Sherds left this file for tools/kit/kitshapes.py (clay-shaped sprites, 11-12 Dec 2026).
 # Spout: Fire Worm (it lobs fire); the spit leaves on frame 10 of 16.
 sets.append(('SPOUT_KIT', glazed('emberSpitter', foe_full(strip(FW + 'Walk.png', 90), strip(FW + 'Attack.png', 90), 10, idle=strip(FW + 'Idle.png', 90), hit=strip(FW + 'Get Hit.png', 90)), cg(14))))
