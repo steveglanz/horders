@@ -4,14 +4,14 @@
 // Fails if any view draws more than 96 calls at 320x568 with 4 heroes, or the page throws.
 //
 // Usage: npm run build && node tools/bossdoor18s1.cjs <outDir>
-//   PLACES=kiln,flue  VIEWS=shut,close,open,gate,warn,side (also opening, right after close, and lift: halfway)  DIST=dist  DSF=2 (pictures for people)  DRAWS=0 (pictures only) or only
+//   PLACES=kiln,flue  VIEWS=shut,close,gate,warn,side,open (open last: the door takes a second to shut again; also opening, right after close, and lift: halfway)  DIST=dist  DSF=2 (pictures for people)  DRAWS=0 (pictures only) or only
 //   JOBS=3 (places at a time)
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 const out = process.argv[2] || '/tmp/bossdoor18s1';
 const dist = process.env.DIST || 'dist';
 const PLACES = (process.env.PLACES || 'kiln,foundry,glarewell,coldmarrow,wrackline,hammerdeep,ashvents,pressworks,crucible,hoard,smeltery,flue').split(',');
-const VIEWS = (process.env.VIEWS || 'shut,close,open,gate,warn,side').split(',');
+const VIEWS = (process.env.VIEWS || 'shut,close,gate,warn,side,open').split(',');
 const DRAWS = process.env.DRAWS || '1';
 const BAR = 96;
 fs.mkdirSync(out, { recursive: true });
