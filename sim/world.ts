@@ -738,6 +738,8 @@ export interface Enemy {
   /** Spare per-enemy timers and counters for scripted abilities. */
   aux: number;
   aux2: number;
+  /** Glass Warden: health each hero (by index) has lost to the Mirror Ward now up (FOUNDRY.mirrorCap). Host only. */
+  mirrorTook?: number[];
   /** Warded Omen: remaining shield, and whether it has been granted yet. */
   ward: number;
   warded: boolean;
@@ -5715,6 +5717,7 @@ export class World {
     // Phase 16 U2: an Ashwall comes in with its shield already toward the hero (aux is its facing).
     e.aux = kind === 'ashwall' ? datan2(this.player.y - y, this.player.x - x) : 0;
     e.aux2 = 0;
+    e.mirrorTook = undefined;
     // FOE_AI: the first lunge waits a while after it wakes, staggered per foe so a pack doesn't lunge as one.
     e.lungeT = FOE_AI.lungeFirst + foeHash(idx, 3) * FOE_AI.lungeSpread;
     e.lungeW = 0;
@@ -9394,6 +9397,7 @@ export class World {
       this.events.push({ type: 'charge', index: i });
     } else if (id === 'mirror') {
       e.aux2 = FOUNDRY.mirrorTime;
+      e.mirrorTook = undefined;
     } else if (id === 'rekindle') {
       // Bring the fallen twin back beside this one at half of its own health (design, 25 Nov: a trash twin's 30% or a
       // named fight's 80% carries over; a fresh spawn's maxHp would ignore them).
@@ -10678,7 +10682,19 @@ export class World {
       // damage coming back, so it keeps only harderHit ^ FOUNDRY.mirrorHarder (see FOUNDRY.mirrorHarder).
       const plantBoost = Math.max(1, (this.plantShot ? this.plantMul : 1) * this.orbPlant);
       const harder = this.harderHit;
-      this.hurtPlayer((dmg / plantBoost) * FOUNDRY.mirrorReflect * dpow(harder, FOUNDRY.mirrorHarder - 1), -1, false, 'its Mirror Ward');
+      // One Ward sends a hero back at most FOUNDRY.mirrorCap of its health in all (batch 17 step 12a). hurtPlayer
+      // multiplies by bossFightMult and harderHit, so what is left is divided by them.
+      const p = this.player;
+      const took = (e.mirrorTook ??= []);
+      const before = took[this.acting] ?? 0;
+      const left = p.maxHp * FOUNDRY.mirrorCap - before;
+      if (left > 0) {
+        const hp = p.hp;
+        const back = (dmg / plantBoost) * FOUNDRY.mirrorReflect * dpow(harder, FOUNDRY.mirrorHarder - 1);
+        this.hurtPlayer(Math.min(back, left / (this.bossFightMult * harder)), -1, false, 'its Mirror Ward');
+        // Set, not added: a Bulwark's block can answer inside that call, and this covers what came back for it too.
+        took[this.acting] = before + Math.max(0, hp - p.hp);
+      }
     }
     // BOSS_FURY: a Cracked boss takes double for BOSS_FURY.crack s, but the extra never adds more than crackCap of her bar
     // in one hit (a Cutwick's Execution crit already takes 13-38% of the Kiln Mother's bar; doubled it took 75%).
@@ -16268,6 +16284,13 @@ export const FOUNDRY = {
    * health median 33%, band 30-70%). At 0 (none of it): t2 77%, t3 70% (too easy). At 0.5: t2 65%, t3 51%, 15/16 wins.
    */
   mirrorHarder: 0.5,
+  /**
+   * The most of a hero's max health one Mirror Ward sends back in all, however hard it is hit. Batch 17 step 12a (23 Dec
+   * 2026, design call): your own damage grows with gear and your health barely does, so at Foundry Keys +58 to +68 an
+   * hour-20 Emberwright's hits came back at about 2% each and one Ward added up to 15-21% (one in ten: 67-74%).
+   * docs/design/loot-chase.md section 36.
+   */
+  mirrorCap: 0.2,
   /** Share of max health healed per Temper stack boiled off in a vent. */
   ventHealPerStack: 0.04,
   rekindleCast: 6,
