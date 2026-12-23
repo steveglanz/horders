@@ -10748,7 +10748,7 @@ export class World {
     }
     if (backstab && !silent) this.events.push({ type: 'backstab', x: e.x, y: e.y, hero: this.acting });
     this.hitSrc = src;
-    // Still standing: the splash above can kill another foe whose death (or whose own splash) already felled this one.
+    // Still standing: a Glass Warden's Mirror Ward (above) hits back mid-blow, and a Bulwark's own block can strike it dead there.
     // Killed twice, it paid twice and left aliveEnemies one short, so the boss's fight read as cleared as she walked in.
     if (e.hp <= 0 && e.alive) {
       // Backstab: a killing blow from behind readies Rending Dash (not an option swapped onto Q).

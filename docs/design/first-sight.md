@@ -709,6 +709,38 @@ Checks: `npx tsx tools/cardstops.ts` (screens and stops a run, by place and clas
 
 The gate's baseline is refreshed: every run draws different cards now, so six seeds move a lot in both directions (193 -> 189 wins).
 
+## Batch 16 step 5zzzr (23 Dec 2026): the last room pays one card screen
+
+Checks: `npx tsx tools/cardstops.ts`, `npm run build && node tools/lastroom5zzzr.cjs <out>` (320x568 with Large text and 430x932), `node tools/coopdeal5zzzk.cjs <out>` and `tests/last-room-5zzzr.test.ts`. The calls are open to Steve's veto.
+
+All three testers of 5zzzm named one spot: after the last room, a Spark screen and then "Pick a power for this delve" straight behind it. "One stop too many", "drags".
+
+**The call: the door guard pays the power alone.** Nothing is lost; its level and Spark come earlier.
+
+- Where a run opened on one Spark (Kiln, Foundry, raids) it opens on two, from one screen: every delve now starts "Catch two Sparks".
+- Elsewhere the first room's clear pays two. With a chest in a group dungeon's first room that is three, from one screen: "Catch three Sparks", "Now two more", "Now one more".
+- A chest in the door guard's room raises a Spark you hold, with a line and no card, as a second chest already does.
+- The opening, its rematch, Quick Delve and Boss Rush are as they were.
+
+| Bots, main path | Card screens a run | Longest row |
+|---|---|---|
+| Solo places | 4.5 -> 3.7 | 2 -> 1 |
+| Group places and raids | 4.0 -> 3.0 | 2 -> 1 |
+
+(The Sealed Jar, which you choose to break, is the fourth screen in a solo run. It can follow the power within seconds.)
+
+**Not taken**
+
+- Both choices on one screen: five cards, too much to read at 320 px.
+- The Spark at the boss's door: the walk there is 1-8 s (1-3 s in the Hammerdeep), so it would still feel like two in a row.
+- The power after the first room: it leaves up to four Sparks for the last one.
+
+**Power** (average bots, the gate's 40 cells, seeds 1-16, main -> this change before the boss trim): 574 -> 594 of 640 wins, most of it at Kiln 1 (66 -> 77 of 80) and Smeltery (17 -> 24 of 32), because the Spark is there for the rooms too. The boss is met at the same level. Not measured with casual hands.
+
+The Foundry's and Coldmarrow's bosses ran 12% and 9% longer (seeds 1-32, five classes): two deals show a hero fewer cards than three did. Their health is x0.9 and x0.92 (`PLACE_HP`), at every tier, which gives 75 -> 71 s and 77 -> 75 s against main. That also makes those two a little shorter in Quick Delve and Boss Rush. The gate's baseline is refreshed (208 -> 222 wins on its six seeds); ten cells moved past its limits on six seeds. On 16 seeds only the Wrackline still does (its Bulwark boss was already over 90 s: 107 -> 114; Duskblade 87 -> 91).
+
+**A bug found on the way.** A Bulwark could kill a Glass Warden twice with one blow: its Mirror Ward hits back in the middle of the blow, the Bulwark's block strikes it dead, and then the blow itself lands (Foundry 4, seed 7 of the bot runs). It paid twice and left the count of living foes one short, so the boss's fight was called cleared the moment she walked in, with a card screen. Now a foe dies once.
+
 ## Batch 17 step 11l (23 Dec 2026): swallowed by Uncle Glut
 
 Check: `npm run build && node tools/swallowed17s11l.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 30 s a size; main fails, branch ALL PASS). Drawing and words only: the sim is untouched. Words (client/inside.ts), and the design calls marked (call), are open to Steve's veto.

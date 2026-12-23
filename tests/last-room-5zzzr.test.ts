@@ -83,18 +83,20 @@ describe('the last room pays one card screen', () => {
   });
 });
 
-it('a foe felled by the splash of its own killing blow dies once', () => {
-  // Splitting Cinders: a crit on A also hits B, and B's death (a burst, a named foe's pack) can fell A before A's own check.
-  const w = new World({ seed: 5, dungeon: 'glarewell', tier: 7, halls: true, runsDone: 5, invulnerable: true });
-  const a = inner(w).spawn('cinderhound', 0, 0), b = inner(w).spawn('cinderhound', 30, 0);
+it("a Glass Warden struck dead by the Bulwark's block in the middle of a blow dies once", () => {
+  // Her Mirror Ward hits back during the blow, the block turns that on her, and then the blow itself lands. Killed twice,
+  // she left aliveEnemies one short, so the boss's fight read as cleared as she walked in.
+  const w = new World({ seed: 5, dungeon: 'foundry', tier: 4, cls: 'bulwark', halls: true, runsDone: 5 });
+  w.step({ x: 0, y: 0 });
+  while (w.state === 'draft') w.choose(0);
+  w.talents.thornwall = 1; // turns back a share of every hit
+  w.player.maxHp = w.player.hp = 1e9;
+  const i = inner(w).spawn('glassWarden', w.player.x + 60, w.player.y);
+  const e = w.enemies[i];
+  e.hp = 1; e.aux2 = 5; // ward up
   const alive = w.aliveEnemies, kills = w.kills;
-  const kill = inner(w).killEnemy.bind(w);
-  (w as unknown as { hasMythic(id: string): boolean }).hasMythic = (id) => id === 'splittingCinders';
-  (w as unknown as { treasureNum(id: string): number }).treasureNum = () => 1;
-  inner(w).killEnemy = (i) => { kill(i); if (i === b && w.enemies[a].alive) kill(a); };
-  (w as unknown as { rebuildHash(): void }).rebuildHash();
-  inner(w).damageEnemy(a, 1e6, true);
-  expect([w.enemies[a].alive, w.enemies[b].alive]).toEqual([false, false]);
-  expect(w.aliveEnemies).toBe(alive - 2);
-  expect(w.kills).toBe(kills + 2);
+  inner(w).damageEnemy(i, 1000, false);
+  expect(e.alive).toBe(false);
+  expect(w.kills).toBe(kills + 1);
+  expect(w.aliveEnemies).toBe(alive - 1);
 });
