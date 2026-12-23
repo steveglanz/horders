@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "49cdb54 + uncommitted changes",
+  "commit": "d321bf2",
   "date": "2026-12-23",
-  "command": "UPDATE=1 PLACES=ashvents,pressworks,crucible npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=hoard,smeltery,flue npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -626,15 +626,15 @@
    "wins": 6,
    "median": {
     "trash": 6,
-    "named": 23,
-    "boss": 72
+    "named": 21,
+    "boss": 69
    },
    "n": {
     "trash": 3,
     "named": 9,
     "boss": 6
    },
-   "delve": 124
+   "delve": 116
   },
   {
    "place": "hoard",
@@ -644,51 +644,51 @@
    "wins": 6,
    "median": {
     "trash": 9,
-    "named": 35,
-    "boss": 78
+    "named": 34,
+    "boss": 69
    },
    "n": {
     "trash": 3,
     "named": 9,
     "boss": 6
    },
-   "delve": 139
+   "delve": 130
   },
   {
    "place": "smeltery",
    "tier": 15,
    "cls": "emberwright",
    "seeds": 6,
-   "wins": 5,
+   "wins": 4,
    "median": {
     "trash": 8,
     "named": 21,
-    "boss": 74
+    "boss": 66
    },
    "n": {
     "trash": 3,
     "named": 9,
-    "boss": 5
+    "boss": 4
    },
-   "delve": 122
+   "delve": 106
   },
   {
    "place": "smeltery",
    "tier": 12,
    "cls": "lumen",
    "seeds": 6,
-   "wins": 5,
+   "wins": 2,
    "median": {
     "trash": 15,
-    "named": 38,
-    "boss": 75
+    "named": 35,
+    "boss": 68
    },
    "n": {
     "trash": 3,
     "named": 9,
-    "boss": 5
+    "boss": 2
    },
-   "delve": 142
+   "delve": 137
   },
   {
    "place": "flue",
@@ -697,16 +697,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 7,
+    "trash": 8,
     "named": 22,
-    "boss": 72
+    "boss": 69
    },
    "n": {
     "trash": 3,
     "named": 9,
     "boss": 6
    },
-   "delve": 121
+   "delve": 107
   },
   {
    "place": "flue",
@@ -716,15 +716,15 @@
    "wins": 5,
    "median": {
     "trash": 11,
-    "named": 42,
-    "boss": 86
+    "named": 40,
+    "boss": 70
    },
    "n": {
     "trash": 3,
     "named": 9,
     "boss": 5
    },
-   "delve": 159
+   "delve": 146
   }
  ]
 }
