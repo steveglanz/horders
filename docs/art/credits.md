@@ -40,10 +40,10 @@ which shipping them inside the game does not do.
 | Atari Boy | Skull Wolf | https://atari-boy.itch.io/skull-wolf-pixel-art | CC0 1.0 (page licence field; commercial use and edits allowed) | Hound |
 | chierit | Boss: Demon Slime (free version) | https://chierit.itch.io/boss-demon-slime | CC BY 4.0 (page licence field and text: commercial use and edits allowed, credit "chierit" in the game's credits, no resale) | The Kiln Mother |
 | chierit | Boss: Frost Guardian (free version) | https://chierit.itch.io/boss-frost-guardian | CC BY 4.0 (same terms) | The Banked Queen |
-| chierit | FREE Cthulu | https://chierit.itch.io/free-cthulu | CC BY 4.0 (same terms) | Aunt Ebb |
-| chierit | Boss: Minotaur (free version) | https://chierit.itch.io/boss-minotaur | CC BY 4.0 (same terms) | The Iron Uncle; the app icon (tools/kit/appicon.py) |
-| LuizMelo | Evil Wizard 2 | https://luizmelo.itch.io/evil-wizard-2 | CC0, License.txt in zip | The Glass Heir |
-| Clembod | Bringer of Death (free) | https://clembod.itch.io/bringer-of-death-free | License.txt in zip: personal and commercial use, may modify, credit not required, no redistribution or resale | Dowager Bellows |
+| chierit | FREE Cthulu | https://chierit.itch.io/free-cthulu | CC BY 4.0 (same terms) | Nothing now: drew Aunt Ebb until batch 17 row 11a (23 Dec 2026) |
+| chierit | Boss: Minotaur (free version) | https://chierit.itch.io/boss-minotaur | CC BY 4.0 (same terms) | The app icon (tools/kit/appicon.py); drew the Iron Uncle until batch 17 row 11a (23 Dec 2026) |
+| LuizMelo | Evil Wizard 2 | https://luizmelo.itch.io/evil-wizard-2 | CC0, License.txt in zip | Nothing now: drew the Glass Heir until batch 17 row 11a (23 Dec 2026) |
+| Clembod | Bringer of Death (free) | https://clembod.itch.io/bringer-of-death-free | License.txt in zip: personal and commercial use, may modify, credit not required, no redistribution or resale | Nothing now: drew Dowager Bellows until batch 17 row 11a (23 Dec 2026) |
 | Admurin | Bosses - Gollux | https://admurin.itch.io/bosses-gollux | Page text: "You can use this asset in any game project, personal or commercial"; no resale or redistribution as a game asset; credit not required (appreciated); no AI training | The Colossus (furnace hatch painted on his back) |
 | Admurin | Bosses - Frogger | https://admurin.itch.io/bosses-frogger | Same terms as Gollux (page text) | Uncle Glut |
 | Gadgames studio (far20106) | Skeleton King | https://far20106.itch.io/skeleton-king | Page text: "You may use these assets for commercial or non-commercial projects"; no resale or distributing them as your own work; credit not required | The Furnace Regent |
@@ -96,6 +96,8 @@ Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <pac
   sprite fits (CraftPix and LuizMelo free packs searched 01 Dec 2026).
 - Cousin Fork (Ashvents) no longer wears CraftPix's Medusa (a snake-woman broke the material rule, polish.md P2): the 3D
   view shows her charred-clay drawn frames in client/hd2d/fork48.ts again (batch 15 step 6, docs/art/fork-clay).
+- The Glass Heir, Dowager Bellows, Aunt Ebb and the Iron Uncle came out of their free sprites the same way (batch 17
+  row 11a, docs/art/stock-bosses). Their kits stay in kitbosses.ts unused by the game; the app icon still reads `UNCLE_KIT`.
 - The Kettle (Foundry) no longer shares the Rimehound's (Coldmarrow) CraftPix werewolf: it is drawn in code as a clay
   kettle (batch 14 fix 6a). The Fire Vizard is both the Hoarfrost Weaver (Coldmarrow) and
   the Solder Pot (Hammerdeep), recoloured frost and clay/steel; no other free hound/wolf at this size with a lunge was found.
