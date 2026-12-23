@@ -1,6 +1,6 @@
 # Named elites (C2, 21 Nov 2026)
 
-**What it is.** About half of all delves hide one named elite in a fight before the boss. It is one of that fight's own elites, promoted: it gets a name, an affix, double health and its own loot. A banner and a chime announce it, and its plate and target frame show the name in the Rare colour. It gives a run a "something special is here" moment without adding a new fight.
+**What it is.** Every delve from tier 4 (the Named Hunt rule, [tier-rules.md](tier-rules.md)) and about a quarter of delves below it hide one named elite in a fight before the boss. (It was about half below tier 4 until 21 Dec 2026, when maps went from four fights to two; the pick is still made from four.) It is one of that fight's own elites, promoted: it gets a name, an affix, double health and its own loot. A banner and a chime announce it, and its plate and target frame show the name in the Rare colour. It gives a run a "something special is here" moment without adding a new fight.
 
 All the numbers are in `NAMED` in `sim/content/named.ts`.
 
