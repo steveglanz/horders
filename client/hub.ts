@@ -1392,7 +1392,7 @@ export class Hub {
     const from = keyOmenWords(tier, level, mk);
     const best = h.keyBest?.[this.dungeon];
     const sc = keyScale(level);
-    // Batch 12 fix 9b: par per place, shown as a clock ("3:45"), as the end screen's line shows it.
+    // Batch 12 fix 9b: par per place, shown as a clock ("4:45"), as the end screen's line shows it.
     const parT = keyPar(this.dungeon);
     const par = clock(parT);
     const fast = clock(parT * KEYS.fast);

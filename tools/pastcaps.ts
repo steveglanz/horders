@@ -14,8 +14,9 @@
 // Batch L step L7b: LIFT=n tries another KEYS.lootOver (-1 = off, main before L7b).
 // Batch 8 fix 9b: SUMMARY also counts lines by kind; HOLD=1 never spends at the Forge (a player who saves embers).
 // SKILL=0.6 makes the bot roll late more often (botInput's skill). BEFORE=1 plays the same runs with key loot and the Key Forge lead switched off (main before 6a). PER=1 tries another KEYS.ilvlPerLevel.
+// Batch 16 step 5zzzz: BOSS=0 plays main's small Key bosses, BOSS_HIT tries another share of their hits, DUMP=<file> writes the hero at the end.
 //   HERO=tools/heroes/matrix/emberwright/hero-t13.json RUNS=20 DUNGEON=kiln npx vite-node tools/pastcaps.ts
-import { readFileSync } from 'fs';
+import { readFileSync, writeFileSync } from 'fs';
 import { World } from '../sim/world';
 import { botChoose, botInput, reactBot } from '../sim/bot';
 import { applyRun, equipBest, equippedItems, grownPlace, HeroProfile, keyLevelOf, salvage } from '../sim/hero';
@@ -36,6 +37,8 @@ if (process.env.FLOOR) KEYS.floorGap = Number(process.env.FLOOR); // 5d: Key flo
 if (process.env.OTHER) KEYS.otherForgePerLevel = Number(process.env.OTHER);
 if (process.env.PLAIN) KEYS.plainShare = Number(process.env.PLAIN); // batch 9 fix 2b: 0 = plain wins pay nothing extra (main before 2b)
 if (process.env.LIFT !== undefined) KEYS.lootOver = Number(process.env.LIFT); // batch L step L7b: -1 = main before L7b
+if (process.env.BOSS) KEYS.bossFull = Number(process.env.BOSS); // batch 16 step 5zzzz: 0 = Key bosses off the tier curve (main before)
+if (process.env.BOSS_HIT) KEYS.bossHit = Number(process.env.BOSS_HIT);
 const h: HeroProfile = JSON.parse(readFileSync(process.env.HERO!, 'utf8'));
 const runs = Number(process.env.RUNS ?? 20);
 const home = (process.env.DUNGEON ?? 'kiln') as DungeonId;
@@ -121,3 +124,4 @@ for (let r = 1; r <= runs; r++) {
 }
 console.log(`SUMMARY ${cls}: wins ${wins}/${runs}, wins with a progress line ${lined}/${wins}, runs with no visible upgrade ${dryRuns}, longest dry stretch ${longest}, best key won +${Math.max(0, ...Object.values(h.keyBest ?? {}).map((n) => n ?? 0))}, gear ${score()}, Forge cap ${maxForgeLevel(h)}, embers held ${h.embers}, fire embers ${fireEmbers}`);
 console.log(`LINES ${Object.entries(kinds).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+if (process.env.DUMP) writeFileSync(process.env.DUMP, JSON.stringify({ ...h, cls })); // the hero as the last run left it

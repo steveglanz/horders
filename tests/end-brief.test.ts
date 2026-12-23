@@ -63,8 +63,8 @@ describe('Key time against par', () => {
   });
   // Batch 12 fix 9b: par per place.
   it("shows the place's par", () => {
-    expect(endBrief({ victory: true, key: { from: 10, to: 11, time: 198, par: keyPar('kiln') } })).toEqual(['3:18 · par 3:45 · Key +1 to +11']);
-    expect(keyParLine(250, 10, 10, true, keyPar('wrackline')).short).toBe('4:10 · par 4:00 · Key stays +10');
+    expect(endBrief({ victory: true, key: { from: 10, to: 11, time: 198, par: keyPar('kiln') } })).toEqual(['3:18 · par 4:45 · Key +1 to +11']);
+    expect(keyParLine(310, 10, 10, true, keyPar('wrackline')).short).toBe('5:10 · par 5:00 · Key stays +10');
   });
 });
 

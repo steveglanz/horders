@@ -1075,3 +1075,42 @@ Both of the 5zzzzg panel's veterans put Keep at 6 because a won Key is applied f
 **If option 1 is picked:** leaving without picking should take the marked card, so the screen never traps anyone. In the mock at 320x568 its cards push the last row 13 px off the screen, so the chest art has to shrink there. A lower picked Key should fill a step less often, as its prizes do now (`keyPieceShare`).
 
 Files: project files horders/design/batch16-step5zzzzl/ (`key-prize-options.png`, `mock-320.png`, `mock.cjs`, `climb.ts`).
+
+## 40. Step 5zzzz (23 Dec 2026): a Key's boss lasts longer than its rooms
+
+The 5zzzt veteran took 77 s over Crock's room at Kiln Key +19 and 36 s over the Kiln Mother. The aim is 15-45 s for a room and 60-90 s for a boss.
+
+**Measured first** (`tools/keyfights.ts`, average player, 8 seeds a cell; four Emberwright saves, their own Keys +19 to +77, and Keys +10 to +25). The rooms are fine: 7 to 26 s in the median. The tester's 77 s was that tester's orders. The bosses were the fault, and worse than the panel saw. Outside the Kiln they died in 3 to 26 s; the Kiln Mother in 19 to 32 s, held up only by her kiln stage. At a hero's own Key 2 of 160 runs were lost to a boss.
+
+**Why.** On 18 Dec (#1374) Keys were taken off the tier's boss health curve, because with it the ladder stalled at +2 to +3. That left a Key boss smaller than the plain tier-15 boss of the same place, while Key gear kept growing.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **A Key boss past the tier cap has the plain tier-15 boss's health share again**, and grows from there. It comes in over the first 20 Key levels (`KEYS.bossFull`), so a first Key is no wall. Keys below tier 15 are unchanged: heroes there wear tier gear and those bosses already ran 21 to 66 s.
+2. **Her hits are softer** (`KEYS.bossHit` 0.65, on top of the curve's own), so a longer fight costs about the same runs.
+3. **A share by class** (`KEYS.bossBy`) for the Emberwright, the Lumen and the Slagbinder.
+4. **Par is 60 s longer everywhere**, the time the fight takes. Without it wins ran over par and Keys stood still.
+5. **Foes grow 22% health and 11% damage a Key level** (were 21.5% and 10.75%), set together with the Mirror Ward cap (section 37), which made Keys easier.
+
+**Boss seconds at a hero's own Key, before and after** (median of won runs; average player, seeds 1-8):
+
+| Hero | Keys | Kiln | Foundry | Glarewell | Coldmarrow | Wrackline | Wins of 40 |
+|---|---|---|---|---|---|---|---|
+| Emberwright, 178 delves | +19 to +23 | 22 → 70 | 12 → 50 | 10 → 68 | 10 → 68 | 15 → 66 | 37 → 38 |
+| Emberwright, hour 10 | +25 to +29 | 26 → 51 | 11 → 81 | 11 → 78 | 10 → 78 | 21 → 98 | 34 → 29 |
+| Emberwright, hour 15 | +46 to +49 | 23 → 76 | 13 → 88 | 9 → 71 | 11 → 77 | 17 → 83 | 30 → 24 |
+| Emberwright, hour 20 | +73 to +77 | 30 → 64 | 12 → 49 | 13 → 58 | 10 → 60 | 17 → 75 | 34 → 30 |
+| Bulwark | +21 to +24 | 44 → 71 | 37 → 65 | 39 → 62 | 24 → 62 | 38 → 73 | 39 → 39 |
+| Cutwick | +29 to +33 | 35 → 68 | 26 → 73 | 30 → 87 | 35 → 64 | 38 → 71 | 25 → 22 |
+| Lumen | +33 to +37 | 36 → 71 | 17 → 70 | 14 → 75 | 11 → 78 | 20 → 91 | 28 → 29 |
+| Slagbinder | +15 to +19 | 40 → 68 | 53 → 67 | 59 → 63 | 52 → 76 | 49 → 66 | 34 → 37 |
+
+Wins over those cells: 248 of 320 now, 261 before (Emberwright 135 → 121 of 160, the other classes 126 → 127). The Emberwright now loses 20 of 160 to a boss, 2 before. The medians sit between 49 and 98 s, 34 of 40 inside 60-90 s; rooms last 17 to 44 s. The four other classes' heroes are made by `tools/pastcaps.ts` (60 delves past the caps from a level 19 hero), not taken from played runs.
+
+**A slower player** (`WHO=casual`, two saves at Keys +10 and +20, 160 runs): 121 wins before, 124 after. A Key well under your own is still quick: on the hour-15 save the boss at +10 lasts 7 to 22 s.
+
+**Twenty hours** (`tools/firsthour.cjs`, average bot, Emberwright, seeds 7 / 8 / 1007, at the shipped numbers with the Mirror Ward cap in): Key wins in hours 14-20 are 43 of 62, 50 of 65 and 46 of 72, 70% together (band 55-75%; seed 8 alone is 77%). Main read 77% together with the cap in (section 37). Foundry Keys in those hours: 14 of 21. Top Key +62 / +55 / +56, one dry stretch on seeds 7 and 8, none on 1007. Tried on the way: the full share by Key +10 at the old par, stopped at hour 8 with Keys 6 to 14 levels behind; and 20.5% a level before the cap, 69% / 77% / 75% on seeds 7, 8, 10. Bosses at tiers 11-14 (section 38) and the Kiln Mother's open bellows (#1637) landed later and are not in these runs.
+
+**Found on the way:** `tools/firsthour.cjs` had stopped counting Forge upgrades since #1615 changed the item sheet's words, so it reported dry stretches that were not there (fixed on main by section 35's run).
+
+**Not covered:** Keys below tier 15 at +6 and up are hard for heroes in tier-10 gear (0 to 4 wins of 8, before and after). The 20-hour runs play only the Emberwright.
