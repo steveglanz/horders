@@ -2,7 +2,7 @@ import type { Player, World } from '../sim/world';
 import { blowLine } from '../sim/mastery';
 
 /** A fill bot's name without "(bot)" (as client/icons.ts botName; kept here so tests can load this without the DOM). */
-const shown = (name: string): string => name.replace(/ \(bot\)$/, '');
+export const shown = (name: string): string => name.replace(/ \(bot\)$/, '');
 
 /**
  * Batch 6 step 5: the Pressworks' Downstroke line in the HUD, by whose turn the plate is (Telegraph.turn). Bots never

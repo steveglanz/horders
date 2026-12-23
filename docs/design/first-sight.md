@@ -532,3 +532,14 @@ Checks: `npm run build && node tools/leftovers17s7.cjs <out>` (`KINDS=doors,arro
 | The way-on arrow over the Omens icons (casual, 5zzr) | The arrow kept below the buff chips and the Map button, not the Omens icons beside them | It keeps below those too |
 | A foe behind the buttons that is neither in the foe frame nor casting (5zzt) | The camera watches only the frame's foe, a Dimhorn's call and a gold circle; edge marks count a foe behind the buttons as on screen | (call) The camera also keeps the nearest other tough foe clear, after all of those; your hero's own room comes first, so on a 320 phone in 2D one 250 or more away can still go behind. Any foe behind the buttons gets the red edge mark at the buttons' edge, pointing in at it (one a side, gold rim for a tough one; client/underbar.ts) |
 | A loot line cut behind a Spark pick at 320 (small phone) | No longer cut: since 5zzd it hides while the pick is up. But its 4.5 s ran on, so a drop that came with the pick was gone unread | The time the pick is up doesn't count: the line shows once you have picked |
+
+## Batch 17 step 11c (23 Dec 2026): whose turn it is, on Cousin Stamp's plate
+
+Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; the plate at 48 spots a size and view; main fails all 48 in each, branch ALL PASS) and `tests/plateword.test.ts`. Drawing only. Words, and the design calls marked (call), are open to Steve's veto.
+
+| Finding (Pressworks testers, step 11) | Cause | Change |
+|---|---|---|
+| 3 of 11 Downstrokes had no word of whose turn at first look | The banner and the chip that say it give way to "Cracked!" and stage banners (one message at a time) | The plate says it itself for its whole count, so nothing can push it aside. The other messages keep their order |
+| "Stand here 3.0" reads the same on your turn and a friend's | One label for every gold circle | "Your turn! 3.0", larger and gold; "Cutwick's turn 3.0", smaller and pale, also while you are Pressed; "Stay out 3.0" when you are Pressed and nobody could be called. Other gold circles still say "Stand here" |
+| Twice the plate lay under the boss's bar or the party list | The arrow for it came only while nobody stood on it, and in 2D it didn't count the party list or the buttons | While the plate's middle is off screen or behind the boss's bar, party list or buttons, an arrow points at it with the words beside it: gold for you, pale for a friend. The words step clear of those and of the banner. (call) An ally's edge arrow that would print on them is left off |
+| "One hero who is not Pressed stands under the plate", and no plate in view | Not reproduced: in 114 simulated Downstrokes (6 seeds) every call had its plate and a name | The banner is left out if there is no plate |
