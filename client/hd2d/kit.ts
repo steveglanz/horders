@@ -66,6 +66,13 @@ export function kitAll<T extends Record<string, unknown>>(set: T, s: KitSet, k0 
   return set;
 }
 
+/** Adds a kit's frames to `set` (over any of the same key) and leaves the rest alone: the heroes' own moves (heromoves.ts). */
+export function kitAdd<T extends Record<string, unknown>>(set: T, s: KitSet, k0 = 1): T {
+  const out = set as Record<string, unknown>;
+  for (const k of Object.keys(s.frames)) out[k] = lazy(() => frameOf(s, s.frames[k], k0));
+  return set;
+}
+
 /** Hero art is lit by the hero lamp and rim, so it is dimmed more than foe art (tuned in the 01 Dec mockup). */
 export const KIT_HERO_K = 0.6;
 export const KIT_FOE_K = 0.85;

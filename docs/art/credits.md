@@ -67,6 +67,8 @@ The three files are the latin subsets Google Fonts serves, kept in `client/fonts
 
 ## Rebuilding the sprites
 
+The heroes' own moves (dodge roll, one move per button): `python3 tools/kit/heromoves.py client/hd2d/kitkiln.ts client/hd2d/heromoves.ts sheet.png` re-poses the frames already in kitkiln.ts, so it needs no packs. Run it again after kitkiln.py (docs/art/hero-moves).
+
 Better clay shapes (art direction step 5): `python3 -I tools/kit/kitshapes.py <packs> client/hd2d/kitshapes.ts sheet.png` (packs `monsters-creatures-fantasy-2` and `kalponic-golem`, the latter from `node tools/kit/itch.cjs https://kalponic-studio.itch.io/pixel-fantasy-golem-character <packs>/kalponic-golem`, unzipped into `x`) builds the Crock from the Mimic, the Urn Warden from Kalponic Studio's golem, the Censer from graphscriptdev's Halloween Pumpkin (`node tools/kit/itch.cjs https://graphscriptdev.itch.io/halloween-pumpkin-free <packs>/halloween-pumpkin-free`) and the Sherds from Camacebra Games' crab (`node tools/kit/itch.cjs https://camacebra.itch.io/crab-pixel-art <packs>/crab-pixel-art`), each unzipped into `x`.
 
 The Ashvents' own shapes (teams/visuals.md item 25): `python3 -I tools/kit/kitashvents.py <packs> client/hd2d/kitashvents.ts sheet.png` builds the Clinker from aimmaga's Lava Golem (`node tools/kit/itch.cjs https://aimmaga.itch.io/lava-golem <packs>/lava-golem`) and the Smoker from Segnah's free Bomb (`node tools/kit/itch.cjs https://segnah.itch.io/kamikaze-bomber-asset-pack <packs>/kamikaze-bomber`), each unzipped into `x`.

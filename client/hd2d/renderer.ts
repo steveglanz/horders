@@ -17,6 +17,7 @@
  */
 import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
+import { ALT_MOVE, MOVE_OF, MOVE_S } from './moves';
 import { seeAt, seeThrough } from './seethrough';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from '../heroedge';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1997,16 +1998,18 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   const heroGeos = new Map<HeroGrid, THREE.BufferGeometry>(heroGrids.map((g) => [g, standGeo(g.pad / g.H)]));
   const gridOf = (cls: string): HeroGrid => setGrid.get(ART[cls] ?? 'ew') ?? HERO;
   /** How many numbered frames each pose of a hero's set has (0 = none; walk falls back to 6 or 4). */
-  const heroPoseN = new Map<object, { walk: number; idle: number; wind: number; strike: number; hit: number; cast: number }>();
+  const heroPoseN = new Map<object, { walk: number; idle: number; wind: number; strike: number; hit: number; cast: number; roll: number; low: number }>();
   const heroPoses = (h: { mats: Record<string, unknown> }) => {
     let p = heroPoseN.get(h.mats);
     if (!p) {
       const M = h.mats, cnt = (pre: string) => { let k = 0; while (M[pre + k]) k++; return k; };
-      p = { walk: cnt('walk') || 4, idle: cnt('idle'), wind: cnt('wind'), strike: cnt('strike'), hit: cnt('hit'), cast: cnt('cast') };
+      p = { walk: cnt('walk') || 4, idle: cnt('idle'), wind: cnt('wind'), strike: cnt('strike'), hit: cnt('hit'), cast: cnt('cast'), roll: cnt('roll'), low: cnt('low') };
       heroPoseN.set(h.mats, p);
     }
     return p;
   };
+  /** How many numbered frames `pre` has in a hero's set. */
+  const moveFrames = (M: Record<string, unknown>, pre: string) => { let k = 0; while (M[pre + k]) k++; return k; };
   /** A hero's hit frames play over this long after a hit lands. */
   const HERO_HIT = 0.24;
   // Every hero's green ring, its faint disc and its blob shadow are three instanced meshes for the whole party, not three
@@ -2062,7 +2065,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
   const hfM = new THREE.Matrix4();
   type HeroS = { cls: string; mesh: THREE.Mesh; mats: Record<string, THREE.MeshStandardMaterial>; 
     /** Attack pose: when the last attack began (run time), and what the hero's attack timers read last frame. */
-    atkAt: number; castAt: number; lastVolley: number; lastSwings: number; lastCds: number[];
+    atkAt: number; castAt: number; /** The ability's own move now playing ('' = none) and when it began. */ move: string; moveAt: number; /** Which way that move faces, held to its end (0 = the way the hero travels). */ moveDir: number; lastVolley: number; lastSwings: number; lastCds: number[];
     /** Walk cycle: world units walked (picks the stride frame) and where the hero stood last frame. Which way the last swing swept. */
     walked: number; wx: number; wy: number; sweepDir: number;
     /** The art set's grid (texel size, canvas, feet pad), and whether its walk frames carry their own bob (48 px sets). */
@@ -2084,7 +2087,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     // Its shadow and green outline are drawn by the party's hero batch (heroBatch), so the sprite casts none itself.
     const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = false;
     mesh.scale.set(grid.W * grid.px, grid.H * grid.px, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
-    const h: HeroS = { cls, mesh, mats, frame: '', atkAt: -9, castAt: -9, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
+    const h: HeroS = { cls, mesh, mats, frame: '', atkAt: -9, castAt: -9, move: '', moveAt: -9, moveDir: 0, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
     if (i === 0) h.twin = new THREE.Object3D();
     heroes[i] = h; return h;
   };
@@ -3506,6 +3509,12 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         h.atkAt = w.time; if (i === 0) attacks++;
         // An ability (a cooldown starting, not the basic attack) plays the set's cast frames when it has them (Lumen).
         if (cast && !shot && !swung) h.castAt = w.time;
+        // The button's own move, where the set has one.
+        const slot = cast ? cds.findIndex((c, k) => c > (h.lastCds[k] ?? 0) + 0.05) : -1;
+        if (slot >= 0) {
+          const alt = p.alts?.find((a) => ALT_MOVE[a]?.[0] === slot), mv = alt ? ALT_MOVE[alt][1] : MOVE_OF[slot] ?? '';
+          if (mv && h.mats[mv + '0']) { h.move = mv; h.moveAt = w.time; const c = Math.cos(p.facing ?? 0); h.moveDir = mv === 'e' ? 0 : Math.abs(c) > 0.2 ? Math.sign(c) : Math.sign(h.mesh.scale.x) || 1; }
+        }
         // The blow's smear (30 Nov): melee classes sweep a bright crescent through the arc they hit, alternating sides
         // swing to swing; the cannon blows a flash out of the muzzle.
         if (!dead && (swung || shot)) {
@@ -3553,9 +3562,12 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       // (the blow on), hit0.., cast0..; heroPoses() counts them. Sets without a pose's numbered frames keep its one frame.
       const M = h.mats, N = heroPoses(h), nWalk = N.walk;
       const strideN = Math.floor(h.walked / (A_.stride * 4 / nWalk)) % nWalk;
-      const rollT = p.rollT ?? 0;
+      const rollT = p.rollT ?? 0, rolling = !dead && rollT > 0 && !!M.roll0;
       // Casters' cast frames (the Lumen's light burst, the Emberwright's fire breath), over HERO_ANIM.cast.
       const castSince = w.time - h.castAt, castNow = !dead && !!M.cast0 && castSince >= 0 && castSince < A_.cast;
+      const moveSince = w.time - h.moveAt, moveT = MOVE_S[h.move] ?? 0;
+      const moveNow = !dead && !!h.move && moveSince >= 0 && moveSince < moveT;
+      const nMove = moveNow ? moveFrames(M, h.move) : 0;
       // The strike: strike0 (the blow) holds for HERO_ANIM.strike, the rest play out over the settle.
       const strikePose = N.strike
         ? `strike${since < A_.strike ? 0 : Math.min(N.strike - 1, 1 + Math.floor((since - A_.strike) / A_.settle * (N.strike - 1)))}`
@@ -3566,12 +3578,14 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       const hitSince = w.time - (h.hitAt ?? -9);
       // The idle loop keeps a one-second cycle whatever its length (4 frames at HERO_ANIM.idleFps).
       const pose = dead ? (M.down ? 'down' : 'idle')
-        : rollT > 0 && M.roll0 ? `roll${Math.min(3, Math.floor((1 - rollT / SIM.rollTime) * 4))}`
+        : rolling ? `roll${Math.min(N.roll - 1, Math.floor((1 - rollT / SIM.rollTime) * N.roll))}`
+        : moveNow ? `${h.move}${Math.min(nMove - 1, Math.floor(moveSince / moveT * nMove))}`
         : castNow ? `cast${Math.min(N.cast - 1, Math.floor(castSince / A_.cast * N.cast))}`
         : swing ? strikePose
         : winding ? (N.wind ? `wind${Math.min(N.wind - 1, Math.floor(windK * N.wind))}` : 'wind')
         : M.guard && (p.holdSlot ?? -1) === 1 ? 'guard'
         : p.hurtFlash > 0 || (N.hit > 1 && hitSince >= 0 && hitSince < HERO_HIT) ? (N.hit ? `hit${Math.min(N.hit - 1, Math.max(0, Math.floor(hitSince / HERO_HIT * N.hit)))}` : 'hit')
+        : moving && N.low ? `low${Math.floor(h.walked / (A_.stride * 4 / N.low)) % N.low}` // the Slagbinder's gun comes down on the move
         : moving ? `walk${strideN}`
         : N.idle ? `idle${Math.floor(t * A_.idleFps * N.idle / 4 + i) % N.idle}` : 'idle';
       const fr = M[pose] ? pose : 'idle';
@@ -3580,10 +3594,11 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       const bob = moving && !swing && !h.selfBob ? (strideN % 2 ? A_.bob : 0) : 0;
       const face = p.x - p.px < -0.05 ? -1 : p.x - p.px > 0.05 ? 1 : Math.sign(h.mesh.scale.x) || 1;
       // Strike: a fast ease-out to full reach in `strike` s, then a slow ease back over `settle` s. Wind-up: a pull back.
-      const k = swing && !castNow ? (since < A_.strike ? 1 - (1 - since / A_.strike) ** 2 : 1 - ((since - A_.strike) / A_.settle) ** 2 * (3 - 2 * ((since - A_.strike) / A_.settle))) : 0;
+      const k = swing && !castNow && !moveNow && !rolling ? (since < A_.strike ? 1 - (1 - since / A_.strike) ** 2 : 1 - ((since - A_.strike) / A_.settle) ** 2 * (3 - 2 * ((since - A_.strike) / A_.settle))) : 0;
       const wk = winding ? 1 - p.volleyT / period : 0;
       const fx = Math.cos(p.facing ?? 0), fz = Math.sin(p.facing ?? 0);
-      const faceNow = (swing || winding) && Math.abs(fx) > 0.2 ? Math.sign(fx) : face;
+      // (a dodge roll tumbles the way it travels, whatever the last blow was aimed at)
+      const faceNow = moveNow && !rolling ? h.moveDir || face : !rolling && (swing || winding) && Math.abs(fx) > 0.2 ? Math.sign(fx) : face;
       // The punch and the idle breath kept small, so a hero never reads as stretched (Steve, 25 Nov).
       const G = h.grid, breath = M.idle0 ? 0 : 0.015 * Math.sin(t * 2.4 + i);
       h.mesh.scale.set(faceNow * G.W * G.px * (1 + 0.04 * k), G.H * G.px * (1 + (moving ? 0 : breath) - 0.03 * k) * (dead && !M.down ? 0.35 : 1), 1);
@@ -4462,6 +4477,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       if (p.z > 1) return null;
       return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H };
     },
+    heroPose(i) { return heroes[i]?.frame ?? ''; },
     foeHead(i) {
       const f = foeHeads[i];
       if (!f || f.at !== frameNo || !W || !H) return null;
