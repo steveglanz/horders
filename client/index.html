@@ -57,9 +57,11 @@
   #vignette.crack { animation: crackFlash 0.45s ease-out; }
   @keyframes crackFlash { from { background-color: rgba(255, 226, 176, 0.5); } to { background-color: rgba(255, 226, 176, 0); } }
   /* The Coldmarrow: frost creeping in from the screen edge as Chill builds (opacity set each frame). */
-  #frost { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(150,200,245,0.28) 74%, rgba(215,238,255,0.72) 100%); box-shadow: inset 0 0 70px 10px rgba(200,232,255,0.45); }
+  #frost { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, rgba(150,200,245,0.2) 74%, rgba(215,238,255,0.52) 100%); box-shadow: inset 0 0 70px 10px rgba(200,232,255,0.45); }
   #frost::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(225,245,255,0.8) 100%); }
-  #frost.frozen::after { animation: lowPulse 0.7s ease-in-out infinite alternate; }
+  /* Its own pulse, not the low-health one (to 0.8): Frozen, the screen went so white that her open water was lost in it (batch 16 step 5zzzzn). */
+  #frost.frozen::after { animation: frostPulse 0.7s ease-in-out infinite alternate; }
+  @keyframes frostPulse { from { opacity: 0.2; } to { opacity: 0.5; } }
   #frost.flash::after { animation: hurtFlash 0.9s ease-out; }
   /* Batch 9 step 7: Shake and flashes Off (client/settings.ts flashScale) shows no screen-wide flash: no red hurt flash, Crack flash or frost flash. */
   body.calm-fx #vignette.hurt::after, body.calm-fx #vignette.crack, body.calm-fx #frost.flash::after { animation: none; }
