@@ -149,18 +149,24 @@ export function blowLine(cause: string, blow?: string): string {
  */
 export const BIG_HIT_SHARE = 0.15;
 
+/** The blow name of a foe's lunge (World.runLunge): every kind has the same one, so the words name the foe too. */
+export const LUNGE_BLOW = 'Lunge';
+
 /**
  * The words for a big hit, short enough to float over a hero on a 320 px phone: the attack's own name when it had one
  * ("Ground Pound!"), else the foe or hazard as the fight names it ("Slag Brute!", "Kiln Heat!"). '' when nothing is known.
  * Words open to Steve's veto.
  */
-export function bigHitLine(cause: string | undefined, blow?: string, swing = false): string {
+export function bigHitLine(cause: string | undefined, blow?: string, swing = false, mark = false): string {
   // Batch 17 step 11e (new player: 39 and 69 health to a Mirror Ward, never knew it was their own hits): say so.
   if (cause === 'its Mirror Ward' && !blow) return 'Your hits came back!';
   const name = (blow || (cause ? short(cause) : '')).replace(/^its /, '');
   if (!name || name === 'the dungeon') return '';
   // Batch 16 step 5zzk (5zze panel, 4 testers: "Crock!" says who hit, not what with): a foe's plain swing says so.
-  return `${name[0].toUpperCase()}${name.slice(1)}${swing && !blow ? "'s swing" : ''}!`;
+  // Batch 16 step 5zzzzf (5zzzzb veteran and casual: "Crock!", "Cousin Fork!" say who, not what): so does its lunge, and a
+  // red mark it drew with no cast (`mark`).
+  if (blow === LUNGE_BLOW && cause) return `${short(cause)}'s lunge!`;
+  return `${name[0].toUpperCase()}${name.slice(1)}${blow ? '' : swing ? "'s swing" : mark ? "'s red mark" : ''}!`;
 }
 
 /**

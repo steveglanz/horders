@@ -75,11 +75,12 @@ async function one(b, view, size) {
     };
     if (KINDS.includes('order') || KINDS.includes('says')) {
       await run(2);
+      // Her calm clock is held at 0, as a hit she lands would do: this hero can't be hit, so her own Restless lines ("Snuff!") at times spoke over the measuring.
       // The run's own foes away; the Queen stands `window.__dy` over your hero, in a fight put back after every step of the sim.
       await page.evaluate(() => {
         const s = window.__ember.scene(), w = s.world, X = w.player.x, Y = w.player.y, i = w.spawn('nhevra', X, Y - 110), e = w.enemies[i];
         window.__i = i; window.__dy = -110; e.maxHp = 1e6; e.spawnedAt -= 9;
-        const pin = () => { w.phase = 'fight'; w.bossIndex = i; w.player.x = w.player.px = X; w.player.y = w.player.py = Y; w.player.coal = 0.4; w.enemies.forEach((q, k) => { if (k !== i) q.alive = false; }); e.alive = true; e.x = e.px = X + 10; e.y = e.py = Y + window.__dy; e.stunT = 0; e.gcd = 9; e.hp = 8.9e5; e.castId = window.__cast ? 'longNight' : ''; e.castT = 1; e.castDur = 2; w.strikes.forEach((q) => { q.alive = false; }); w.zones.forEach((q) => { q.alive = false; });
+        const pin = () => { w.phase = 'fight'; w.bossIndex = i; w.player.x = w.player.px = X; w.player.y = w.player.py = Y; w.player.coal = 0.4; w.enemies.forEach((q, k) => { if (k !== i) q.alive = false; }); e.alive = true; e.x = e.px = X + 10; e.y = e.py = Y + window.__dy; e.stunT = 0; e.gcd = 9; e.restCalm = 0; e.restN = 0; e.hp = 8.9e5; e.castId = window.__cast ? 'longNight' : ''; e.castT = 1; e.castDur = 2; w.strikes.forEach((q) => { q.alive = false; }); w.zones.forEach((q) => { q.alive = false; });
           w.telegraphs.forEach((q) => { q.alive = false; }); w.player.heat = 0; w.player.ward = window.__chip ? 40 : 0; w.player.shieldT = w.player.hasteT = window.__chip ? 9 : 0;
           w.tgMarkT = window.__order ? 1 : 0; w.tgName = 'Cinder Mark'; w.tgPlanted = true; };
         const step = w.step.bind(w); w.step = (...a) => { const r = step(...a); pin(); return r; };

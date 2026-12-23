@@ -28,7 +28,7 @@ import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, CLASS_ICON, isBotAlly, me
 import { pix } from './pixicons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
-import { hasHealer, myGuard, quenchedWord } from './herowords';
+import { hasHealer, myGuard, myRole, quenchedWord } from './herowords';
 import { inside, insideChip, SWALLOW_BANNER } from './inside';
 import { BANNER_WAIT, DING_READ, DING_WAIT, speaker, type Voice, emberLine, hearthLine } from './onemsg';
 import { display } from './settings';
@@ -143,6 +143,8 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   const have = set && it.treasure ? Math.max(setPieces(it), worn?.[set.id] ?? 0) : set && worn ? worn[set.id] ?? 0 : 0;
   const setHtml = set
     ? `<div class="st set setb" style="--gc:${SET_COLOR}"><div class="sh"><span class="gtile">${pix(SET_ICON[set.id], 16)}</span><b>${set.name} set</b><span class="verb">${set.verb}</span>${worn && !it.treasure ? `<span class="pips" title="${have} of 3 worn">${[0, 1, 2].map((k) => `<i${k < have ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}</div>`
+      // Batch 16 step 5zzzzf (veteran: one piece worn and the set's tip came, "a bug"): a Treasure is more than one piece.
+      + (it.treasure ? `<div class="st tr-how">This Treasure alone counts as ${setPieces(it)} pieces</div>` : '')
       + set.bonus.map((_, k) => `<div class="sb${(worn || it.treasure) && have >= k + 2 ? ' on' : ''}"><em>${k + 2}</em>${setBonusText(set.id, k as 0 | 1, rank)}</div>`).join('')
       + '</div>'
     : '';
@@ -892,6 +894,7 @@ export class Hud {
       this.bannerTop = '';
       this.placeBanner();
     }
+    if (this.bannerTimer && this.castOver()) this.bannerTimer = now - 1;
     if (this.bannerTimer && now > this.bannerTimer) {
       $('banner').classList.remove('show');
       this.bannerTimer = 0;
@@ -1139,7 +1142,14 @@ export class Hud {
   /** The foe the target frame shows (enemy index, -1 for none): on phones its name isn't repeated over its head. */
   targetShown = -1;
 
+  /**
+   * Batch 16 step 5zzzza (small phone, 5zzzt panel: "a health bar still read 63% under her words" after the Banked Queen
+   * fell): the run's boss has fallen (GameScene.bossDeath), so the frame doesn't pass to a helper she left behind.
+   */
+  bossFell = false;
+
   private targetIndex(w: World): number {
+    if (this.bossFell) return -1;
     if (w.bossIndex >= 0) {
       const b = w.enemies[w.bossIndex];
       if (b.alive && b.def.rank === 'boss') return w.bossIndex;
@@ -1864,12 +1874,23 @@ export class Hud {
    * warning must never cover the fight while it runs, so it is one slim line just under the top HUD (title and sub
    * side by side, the sub shrunk to fit) instead of the two-line card. Other screens get the usual banner.
    */
-  warn(title: string, sub: string, next?: BannerNext): void {
+  // Batch 16 step 5zzzzf (5zzzzb small phone: "Quench it" stayed up after the Snuff had ended, and Quench answered "No cast
+  // to stop"): `cast` is the cast the line asks you to stop; the line goes the moment that cast does (castOver).
+  warn(title: string, sub: string, next?: BannerNext, cast?: { index: number; id: string }): void {
     if (heroDown(this.world)) return; // no orders to a downed hero (batch 16 step 5zzzx)
     this.warnNext = this.compact;
     this.warnSaid = this.compact && !!sub && this.onCastBar(title);
     this.warnFrom = true;
     this.banner(title, sub, false, next);
+    this.bannerCast = cast;
+  }
+
+  /** The foe's cast the banner on screen asks you to stop, if it does. */
+  private bannerCast: { index: number; id: string } | undefined;
+  /** That cast is over (stopped, landed or its caster fell), so there is nothing left to stop. */
+  private castOver(): boolean {
+    const c = this.bannerCast, e = c && this.world?.enemies[c.index];
+    return !!c && !(e?.alive && e.castId === c.id);
   }
 
   /**
@@ -1878,11 +1899,11 @@ export class Hud {
    * over" (or one of her lines) when the two landed within a second of each other, so the player never read it.
    * (Not a timed call like "Cracked! Hit her now": 3 s later it would be wrong.)
    */
-  warnFirst(title: string, sub: string, keep: (title: string) => boolean): void {
+  warnFirst(title: string, sub: string, keep: (title: string) => boolean, cast?: { index: number; id: string }): void {
     const b = $('banner');
     const shown = b.classList.contains('show') && !b.classList.contains('warn') && !this.lastWarn && keep($('bannerTitle').textContent ?? '');
     const cur: BannerNext | undefined = shown ? { ...(this.bannerCur ?? { title: $('bannerTitle').textContent ?? '', sub: $('bannerSub').textContent ?? '' }), next: this.bannerNext } : this.bannerNext;
-    this.warn(title, sub, cur && cur.title !== title ? cur : undefined);
+    this.warn(title, sub, cur && cur.title !== title ? cur : undefined, cast);
   }
 
   /**
@@ -2061,6 +2082,7 @@ export class Hud {
     this.bannerMustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
+    this.bannerCast = undefined;
     $('banner').classList.toggle('said', this.warnSaid);
     this.warnNext = false;
     this.warnSaid = false;
@@ -2452,6 +2474,7 @@ export class Hud {
     this.bannerNext = undefined;
     this.bannerNextAt = 0;
     this.bannerCur = undefined;
+    this.bannerCast = undefined;
   }
 
   showEnd(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
@@ -2511,6 +2534,8 @@ export class Hud {
       // Batch 6 fix step 6b: a party run (bots or friends) builds Grit too (applyRun), so its loss says so as well.
       const ladder = !!bestKey(s) || (s.realHeroes !== undefined && !s.keyLevel && s.bounty === undefined);
       const grit = !s.victory && ladder ? gritFor(hero, s.dungeon ?? 'kiln', s.tier ?? 1) : 0;
+      // Batch 16 step 5zzzzf (veteran: Deep Pocket's "none" beside "The Key paid +76 embers"): it says which pay it took.
+      if (!s.victory && s.relic === 'deepPocket') notes.push('Deep Pocket: your fights paid no embers');
       bi.grit = grit;
       if (grit) notes.push(`<b>Grit ×${grit}: +${Math.round(grit * GRIT.perStack * 100)}% damage and health on your next try here</b>`);
       // 1.0 CP4 Blueprints (docs/design/blueprints.md): the word itself arrives with the second one (unlock-curve.md).
@@ -2683,7 +2708,7 @@ export class Hud {
     // Batch 15 step 13c: a tall phone shows END_BRIEF_TALL lines; the ones past END_BRIEF_LINES carry .tall, and
     // index.html shows them only from 700 px high, so a 320x568 screen stays at two.
     // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a party run says your share of its damage and healing.
-    bi.share = shareLine(w.partyShare(), w.acting) || undefined;
+    bi.share = shareLine(w.partyShare(), w.acting, myRole(w) === 'tank') || undefined;
     const lines = endBrief(bi, END_BRIEF_TALL);
     $('endBrief').innerHTML = lines.map((l, k) => {
       const tall = k >= END_BRIEF_LINES ? ' class="tall"' : '';
@@ -2793,9 +2818,12 @@ export class Hud {
     const tot = sh.dmg.reduce((a, x) => a + x, 0);
     const pc = (j: number) => (tot > 0 ? Math.round((sh.dmg[j] / tot) * 100) : 0);
     const order = [w.acting, ...others];
-    const bar = tot > 0 ? `<div class="ep-bar" role="img" aria-label="${esc(shareLine(sh, w.acting))}">${order.map((j) =>
+    const said = shareLine(sh, w.acting, myRole(w) === 'tank');
+    // Step 5zzzzf: a healer's healing and a tank's soaking stand here too (Show less no longer passes the short screen's line).
+    const job = /, (\d+% (?:healing|soaked))$/.exec(said)?.[1];
+    const bar = tot > 0 ? `<div class="ep-bar" role="img" aria-label="${esc(said)}">${order.map((j) =>
       `<i${j === w.acting ? ' class="me"' : ''} style="--gc:${CLASS_ICON[w.heroes[j].cls].color};flex-grow:${Math.max(0.001, sh.dmg[j] / tot)}"></i>`).join('')}</div>` : '';
-    box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `You ${pc(w.acting)}% · ` : ''}Party</span>` + others.map((j) => {
+    box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `You ${pc(w.acting)}%${job ? `, ${job}` : ''} · ` : ''}Party</span>` + others.map((j) => {
       const ic = CLASS_ICON[w.heroes[j].cls];
       const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${pix(BOT_BADGE, 8)}</span>` : '';
       return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${pix(ic.px, 16)}${bot}</span><b></b>${tot > 0 ? `<s>${pc(j)}%</s>` : ''}</button>`;
