@@ -359,6 +359,13 @@
   /* Batch 17 step 11p: right of the party frames on a small phone (ui.ts placeDing). */
   #ding.beside { right: 8px; font-size: 20px; line-height: 1.1; text-wrap: balance; }
   body.text-large #ding.beside { font-size: 22px; }
+  /* Batch 16 step 5zzzp: in a fight on a portrait phone the banner and the big word speak from the top HUD, over the chips
+     and the foe's name (ui.ts headSlot), so nothing prints over the fight. */
+  #banner.head.head, #ding.head { box-sizing: border-box; margin: 0; border-radius: 8px; background: rgb(20,12,10); border: 1px solid var(--line); }
+  #ding.head { right: auto; display: flex; align-items: center; justify-content: center; opacity: 0; padding: 1px 8px; font-size: 18px; line-height: 1.1; text-wrap: balance; text-shadow: none; }
+  body.text-large #ding.head { font-size: 20px; }
+  #ding.head.show { animation-name: dingHead; }
+  @keyframes dingHead { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes ding { 0% { opacity: 0; transform: scale(0.6); } 15% { opacity: 1; transform: scale(1.12); } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
 
   #banner { position: fixed; left: 0; right: 0; top: 30%; text-align: center; z-index: 12; pointer-events: none; opacity: 0; transform: translateY(10px); transition: opacity 0.35s, transform 0.35s; }
@@ -380,6 +387,10 @@
   /* Batch 17 step 11b: beside the party frames on a small phone there is about 140 px, so the edges give theirs to the words. */
   #banner.line.beside { padding: 3px 6px 4px; }
   #banner.line.line2.stack.beside #bannerSub { -webkit-line-clamp: 5; }
+  #banner.line.head, #banner.warn.head { max-width: none; padding: 1px 8px 2px; }
+  #banner.line.line2.stack.head { gap: 0; justify-content: center; }
+  #banner.line.head:not(.stack), #banner.warn.head { align-items: center; justify-content: center; }
+  #banner.line.head #bannerTitle, #banner.warn.head #bannerTitle { font-size: 16px; line-height: 1.15; }
   #banner.line.beside #bannerTitle { font-size: 15px; line-height: 1.15; text-align: center; }
 
   .overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(10,5,4,0.72); padding: 16px; overflow-y: auto; }
@@ -1616,7 +1627,7 @@
   #ipop.beside span { max-width: 100%; font-size: 12px; }
   body.hallsMapOpen #ipop { visibility: hidden; }
   /* Batch 16 step 5zzzs (320 px: "Took Conflagration" over the open Map): nor does a banner speak over it. */
-  body.hallsMapOpen #banner { visibility: hidden; }
+  body.hallsMapOpen :is(#banner, #ding.head) { visibility: hidden; }
   @keyframes ipopIn { 0% { transform: scale(1.8); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } 100% { transform: scale(1); } }
   .ch-drag { position: relative; width: 84px; height: 84px; border-radius: 50%; border: 2px dashed rgba(255,200,140,0.5); }
   .ch-drag::after { content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255,200,97,0.75); box-shadow: 0 0 14px rgba(255,200,97,0.7); animation: chDrag 1.6s ease-in-out infinite; }

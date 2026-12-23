@@ -66,7 +66,7 @@ import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
 import { barMarks, isUnderBar, type UnderBar } from './underbar';
 import { BESIDE, besideHero, sideOf, stepAside, type Box, clearSpot, clearY, offButtons, overlaps } from './besidehero';
-import { longNightLine, nearestTo, takesName } from './heroline';
+import { longNightLine, NEAR_HERO, oneWord, takesName } from './heroline';
 
 /** Relic names, to tell a Relic's max-health cost from a worn piece's (step 5zu). */
 const RELIC_NAMES = new Set(Object.values(RELICS).map((r) => r.name));
@@ -223,8 +223,8 @@ interface FloatText {
   vx: number;
   /** Batch 16 step 5m: a heal number's amount and where it rose from, so heals on one spot add up into one number. */
   heal?: { amount: number; x: number; y: number; own: boolean };
-  /** Batch 16 step 5zzzh: an Omen's heal by name (omenHeal). */
-  omen?: boolean;
+  /** Batch 16 step 5zzzp: a call-out near your hero, the one word there now (nearWords). */
+  near?: boolean;
   /** Batch 16 step 5zt: a hit name over your hero (kept off the door guard's chevron). */
   name?: boolean;
   /** Batch 16 step 5zy: the number's alpha at most this (another hero's hit in a party, PARTY_NUM.otherAlpha). */
@@ -2113,7 +2113,6 @@ export class GameScene extends Phaser.Scene {
   private kilnMarksOn = false;
 
   private handleEvents(events: SimEvent[]): void {
-    const pain = nearestTo(events.filter((q) => q.type === 'heal' && !!q.omen) as Extract<SimEvent, { type: 'heal' }>[], this.world.player.x, this.world.player.y);
     const w = this.world;
     // Batch 8 fix 9a: a blow on the Kiln Mother in the kiln does nothing; say so, and what does (client/kilnhint.ts).
     const shut = this.kilnHint.step(w, events);
@@ -2770,10 +2769,15 @@ export class GameScene extends Phaser.Scene {
           // Batch 16 step 5zy (Steve's pick, 22 Dec 2026): a friend's heal under HEAL_SMALL of their health draws no number
           // (the +1 / +2 Sunmote ticks), and the aimed heal draws big from its aimHeal event.
           if (ev.small || ev.aim) break;
-          // Batch 16 step 5zzza (casual, 5zzw panel: a named foe's bar went from 55% to 70% "with no reason"): the Shared
-          // Pain Omen's heal says its name and stays up longer than a number. Step 5zzzh: once a death, over the healed foe
-          // nearest you, not over each (the small phone read two on top of each other, the veteran would take them off).
-          if (ev.omen) { if (ev === pain) this.omenHeal(ev.x, ev.y, `${ev.omen} +${Math.max(1, Math.round((ev.share ?? 0) * 100))}%`); break; }
+          // Batch 16 steps 5zzza, 5zzzp: the Shared Pain Omen's heal. Three of three testers didn't know what "Shared Pain +15%"
+          // over a foe meant, so nothing floats: each healed foe flashes a green ring, and the frame says "Healed 15%" beside
+          // the bar that jumped.
+          if (ev.omen) {
+            this.ring(ev.x, ev.y, 70, 0x7dffb0, 0.6);
+            const k = this.hud.targetShown, q = w.enemies[k];
+            if (q?.alive && Math.hypot(q.x - ev.x, q.y - ev.y) < 1) this.hud.foeHealed(w, k, ev.share ?? 0);
+            break;
+          }
           this.healText(ev.x, ev.y, ev.amount);
           break;
         case 'phase':
@@ -4652,8 +4656,12 @@ export class GameScene extends Phaser.Scene {
       t.txt.setAlpha(Math.min(t.dim ?? 1, t.life * 2.5));
       if (t.life <= 0) t.txt.setVisible(false);
     }
+    this.nearWords();
     if (!this.bridge) {
       const solid = [...marks, ...(hudClear?.words ?? []), ...(hudClear?.frames ? [hudClear.frames] : []), ...(hudClear?.bar ? [hudClear.bar] : [])];
+      // (The Sealed Jar's odds too, step 5zzzs: its sign hangs up from its point.)
+      const j = this.jarText;
+      if (j?.visible) solid.push({ l: j.x - j.displayWidth / 2, r: j.x + j.displayWidth / 2, t: j.y - j.displayHeight, b: j.y });
       this.wordsOffHero(solid, { l: view.x, r: view.right, t: Math.max(hudB, hudClear?.b ?? -Infinity, view.y), b: view.bottom }, 2 / cam.zoom);
     }
     if (!this.bridge) this.numbersOffHero(2 / cam.zoom);
@@ -6467,7 +6475,7 @@ export class GameScene extends Phaser.Scene {
           .map((q) => ({ l: q!.left - cr.left, r: q!.right - cr.left, t: q!.top - cr.top, b: q!.bottom - cr.top }));
         // Nor behind the buttons, nor on your own figure: a hit's name goes over your head if there is room.
         if (this.hudCover.bar) hud.push({ l: this.hudCover.barL - cr.left, r: W, t: this.hudCover.bar - cr.top, b: H });
-        const word = name || !!lift?.heal || !!lift?.omen, own = me && dmg ? [me] : [], y0 = p.y, was = lift?.lift ?? 0;
+        const word = name || !!lift?.heal || !!lift?.near, own = me && dmg ? [me] : [], y0 = p.y, was = lift?.lift ?? 0;
         box.t += was; box.b += was;
         if (box.t < top) { box.b += top + 2 - box.t; box.t = top + 2; }
         const taken = [...nums, ...heads, ...hud, ...own];
@@ -9555,14 +9563,6 @@ export class GameScene extends Phaser.Scene {
     this.punch = Math.max(this.punch, 0.04);
   }
 
-  /** Batch 16 step 5zzza: an Omen's heal on a foe, by name, in the heal numbers' own look; one at a time. */
-  private omenHeal(x: number, y: number, s: string): void {
-    if (this.floats.some((f) => f.life > 0 && f.omen && f.age < 0.8)) return;
-    // (Step 5zzzh: the last death's goes as this one comes, so there is one on screen.)
-    for (const f of this.floats) if (f.life > 0 && f.omen) { f.life = 0; f.txt.setVisible(false); }
-    this.floatText(x, y - 40, s, '#7dffb0', 18, true, 2).omen = true;
-  }
-
   /**
    * A heal number. Batch 16 step 5f (small phone panel, 19 Dec, Colour-blind on: "I could not tell damage from heal by
    * colour, only by the plus sign"): it has its own shape too, slanted (italic) and rising straight up, where damage
@@ -9618,13 +9618,23 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Batch 16 step 5zzzp: one word near your hero at a time, 2D and 3D: a hit's name or a call-out, not numbers (oneWord). */
+  private nearWords(): void {
+    const p = this.world.player;
+    const words = this.floats.filter((f) => f.life > 0 && (f.name || f.near || (!f.num && !f.heal && !/^[+\d]/.test(f.txt.text) && Math.hypot(f.txt.x - p.x, f.txt.y - p.y) < NEAR_HERO)));
+    const stays = oneWord(words);
+    for (const f of words) {
+      if (f !== stays) { f.life = 0; f.txt.setVisible(false); } else if (!f.name) f.near = true;
+    }
+  }
+
   /**
    * Batch 16 step 5zzzh (small phone, 320 Large text: "Cinder Mark!" pushed down onto the hero by the banner): a hit's name
    * and a heal stand clear of your figure, of each other and of `solid` (the HUD's own, marks), over your head when there
    * is room there, else beside you (clearSpot). 2D; drawLabels3d does the same in 3D.
    */
   private wordsOffHero(solid: readonly Box[], view: Box, gap: number): void {
-    const words = this.floats.filter((f) => f.life > 0 && (f.name || f.heal || f.omen)).sort(wordFirst);
+    const words = this.floats.filter((f) => f.life > 0 && (f.name || f.heal || f.near)).sort(wordFirst);
     if (!words.length) return;
     const me = this.heroBox(), taken = [...solid];
     if (!me) return;
@@ -9692,7 +9702,7 @@ export class GameScene extends Phaser.Scene {
     if (!t) t = this.floats.reduce((a, b) => (a.life < b.life ? a : b));
     t.heal = undefined;
     t.name = undefined;
-    t.omen = undefined;
+    t.near = undefined;
     t.dim = undefined;
     t.num = undefined;
     t.lift = undefined;
