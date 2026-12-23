@@ -6551,6 +6551,13 @@ export class GameScene extends Phaser.Scene {
         box.t += was; box.b += was;
         if (box.t < top) { box.b += top + 2 - box.t; box.t = top + 2; }
         const taken = [...nums, ...heads, ...hud, ...own];
+        if (name && lift && this.hushName([lift])) {
+          const bb = this.bossBox3d(view, zb);
+          if (bb && me) {
+            if (!clearSpot(box, me, [...taken, bb], { l: 0, r: W, t: top, b: H }, 1)) { lift.life = 0; t.setVisible(false); continue; }
+            taken.push(bb);
+          }
+        }
         // (Beside you by its settled size: popping in, a long name is too wide to stand beside you.)
         const k = Math.max(1, t.scaleX), cx = p.x, cy = (box.t + box.b) / 2, sw = tw / 2 / k, sh = size / 2 / k;
         const over = word && me ? clearY(box, [...taken, me], top, Math.max(top, me.t), 1) : undefined;
@@ -7188,7 +7195,7 @@ export class GameScene extends Phaser.Scene {
         if (!el || el.hidden) continue;
         const r = el.getBoundingClientRect();
         // Only a panel spanning most of the width counts: a narrow one leaves the view beside it clear.
-        if (r.height > 0 && r.width > window.innerWidth * 0.5) px = Math.max(px, r.bottom);
+        if (r.height > 0 && r.width > window.innerWidth * 0.5) px = Math.max(px, r.bottom + (id === 'target' ? this.hud.headLift : 0));
       }
       this.hudCover.px = px;
       // The top row (level, health, clock): the 3D overlay keeps names and bars out of it (see drawLabels3d).
@@ -9718,7 +9725,13 @@ export class GameScene extends Phaser.Scene {
     if (!words.length) return;
     const me = this.heroBox(), taken = [...solid];
     if (!me) return;
+    const boss = this.hushName(words) ? this.bossBox2d() : undefined;
     for (const f of words) {
+      if (boss && f.name) {
+        const m = floatBox(f.txt), at = clearSpot(m, me, [...taken, boss], view, gap);
+        if (!at) { f.life = 0; f.txt.setVisible(false); continue; }
+        f.txt.setPosition(at.x, at.y); taken.push(floatBox(f.txt)); continue;
+      }
       // It pops in at its larger size only where that fits over your head; else it comes at the size it settles to.
       const full = floatBox(f.txt);
       const over = clearY(full, [...taken, me], view.t, Math.max(view.t, me.t), gap);
@@ -9733,6 +9746,28 @@ export class GameScene extends Phaser.Scene {
       else { f.life = 0; f.txt.setVisible(false); continue; }
       taken.push({ l: box.l, r: box.r, t: f.txt.y - hh, b: f.txt.y + hh });
     }
+  }
+
+  /**
+   * Batch 16 step 5zzzzh (small phone, 5zzzzg panel: "Snuffer Hunt!" across the Queen under a banner saying "Snuffer Tide!"):
+   * while the top HUD speaks on a portrait phone, a hit's name also keeps off the boss, and with no room for that it is
+   * left off: the call at the top is what to act on, and the hit's number still shows.
+   */
+  private hushName(words: readonly FloatText[]): boolean {
+    return this.hud.compact && window.innerHeight > window.innerWidth && this.world.bossIndex >= 0 && this.hud.topSpeaks && words.some((f) => f.name);
+  }
+
+  /** The run's boss as drawn in 2D (world units). */
+  private bossBox2d(): Box | undefined {
+    const e = this.world.enemies[this.world.bossIndex], r = e?.def.radius;
+    return e?.alive ? { l: e.x - r, r: e.x + r, t: e.y - r * 1.5, b: e.y + r } : undefined;
+  }
+
+  /** The run's boss as drawn in 3D (canvas px), or undefined while it isn't. */
+  private bossBox3d(view: Hd2dView, zb: number): Box | undefined {
+    const i = this.world.bossIndex, e = this.world.enemies[i], head = e?.alive ? view.foeHead?.(i) : undefined;
+    const p = head && view.project(e.x, e.y);
+    return head && p ? { l: p.x - e.def.radius * zb, r: p.x + e.def.radius * zb, t: head.y, b: p.y } : undefined;
   }
 
   /** Batch 16 step 5zzv (3 testers: the numbers hide my hero): a damage number that would land on your figure stands beside it. */

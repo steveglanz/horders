@@ -1051,19 +1051,24 @@ export class Hud {
 
   /**
    * Batch 16 step 5zzzp: the space the top HUD already takes in a fight on a portrait phone, from the chip row down to the
-   * foe frame's health bar (`soft`: the chips and the foe's name). Undefined when there is no fight, or no foe frame and
+   * foe frame's health bar (`soft`: the chips and the foe's name; `row`: the name's row alone, the least a box there may be
+   * so the frame's own top stays behind it). Undefined when there is no fight, or no foe frame and
    * `bare` isn't set.
    */
-  private headSlot(bare = false): { top: number; left: number; width: number; soft: number } | undefined {
+  private headSlot(bare = false): { top: number; left: number; width: number; soft: number; row: number } | undefined {
     if (!this.narrow.matches || window.innerWidth > window.innerHeight || this.world?.phase !== 'fight') return undefined;
     const target = $('target'), top = Math.round($('pauseBtn').getBoundingClientRect().bottom + 4);
-    if (target.hidden) return bare ? { top, left: 8, width: window.innerWidth - 16, soft: 30 } : undefined;
+    if (target.hidden) return bare ? { top, left: 8, width: window.innerWidth - 16, soft: 30, row: 30 } : undefined;
     const q = target.getBoundingClientRect(), hp = $('tFill').parentElement!.getBoundingClientRect();
-    return { top, left: q.left, width: q.width, soft: Math.floor(hp.top - 1 - top) - this.headDown };
+    return { top, left: q.left, width: q.width, soft: Math.floor(hp.top - 1 - top) - this.headDown, row: Math.ceil(hp.top - q.top) };
   }
 
-  /** How far (px) the foe frame steps down for what speaks over it (sayHead). */
+  /** How far (px) the foe frame steps down for what speaks over it (sayHead); below 0 it is drawn up. */
   private headDown = 0;
+  /** How far (px) the frame is drawn up now: the camera keeps to where it hangs at rest, so a call doesn't move the view. */
+  get headLift(): number { return Math.max(0, -this.headDown); }
+  /** Something speaks from the top HUD now: a banner, a big word or an order. */
+  get topSpeaks(): boolean { return this.headOrder || $('target').classList.contains('said') || ($('banner').classList.contains('show') && !$('banner').classList.contains('hush')); }
   /** An order chip speaks over the foe frame (oneMessage): it takes the room of the foe's name. */
   private headOrder = false;
 
@@ -1071,6 +1076,8 @@ export class Hud {
    * Batch 16 step 5zzzy (casual and small phone, 5zzzt panel: banners over Cousin Fork's name and at times her health bar):
    * while a banner, a big word or an order speaks from the top HUD, the foe's name moves onto its health bar, and a frame
    * the words would reach into steps down, so whose bar it is and how full it is always stay in sight.
+   * Batch 16 step 5zzzzh (both small phones, 5zzzzg panel: a one-line call in a box nearly 90 px tall): the box is as tall as
+   * its words. The chips behind it wait, and the frame is drawn up to it, so a short call shows more of the fight, not less.
    */
   private sayHead(): void {
     const box = $('target'), slot = this.headSlot();
@@ -1081,10 +1088,11 @@ export class Hud {
       const ding = d.classList.contains('show') && d.classList.contains('head') && performance.now() - this.dingAt < DING_LIFE;
       const el = banner ? b : ding ? d : undefined;
       said = !!el || this.headOrder;
-      if (el === d) d.style.minHeight = `${slot.soft}px`; // chips came or went under it
-      if (el) down = Math.max(0, el.offsetHeight - slot.soft);
+      if (el === d) d.style.minHeight = `${slot.row}px`;
+      if (el) down = el.offsetHeight - slot.soft;
     }
     box.classList.toggle('said', said);
+    $('fxRow').classList.toggle('wait', said && !this.headOrder);
     box.classList.toggle('order', this.headOrder);
     box.classList.toggle('slim', this.headOrder || down > 0 || (said && !$('tCast').hidden));
     if (down === this.headDown) return;
@@ -1103,10 +1111,10 @@ export class Hud {
     if (slot) {
       b.classList.add('head');
       b.classList.remove('beside');
-      const key = `head|${slot.top}|${slot.left}|${slot.width}|${slot.soft}`;
+      const key = `head|${slot.top}|${slot.left}|${slot.width}|${slot.row}`;
       if (key !== this.bannerTop) {
         this.bannerTop = key;
-        Object.assign(b.style, { top: `${slot.top}px`, bottom: 'auto', left: `${slot.left}px`, right: 'auto', width: `${slot.width}px`, maxWidth: 'none', minHeight: `${slot.soft}px` });
+        Object.assign(b.style, { top: `${slot.top}px`, bottom: 'auto', left: `${slot.left}px`, right: 'auto', width: `${slot.width}px`, maxWidth: 'none', minHeight: `${slot.row}px` });
         if (this.fittedLeft !== b.style.left && !this.fitting && !b.classList.contains('brief')) this.fitBanner();
       }
       if (b.offsetHeight <= slot.soft + HEAD_DOWN) { this.placeDing(); return true; }
@@ -1563,7 +1571,7 @@ export class Hud {
     d.classList.toggle('head', !!slot);
     d.style.left = d.style.width = d.style.minHeight = '';
     if (slot) {
-      Object.assign(d.style, { visibility: '', top: `${slot.top}px`, left: `${slot.left}px`, width: `${slot.width}px`, minHeight: `${slot.soft}px` });
+      Object.assign(d.style, { visibility: '', top: `${slot.top}px`, left: `${slot.left}px`, width: `${slot.width}px`, minHeight: `${slot.row}px` });
       return;
     }
     this.dingTop();

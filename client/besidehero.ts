@@ -107,6 +107,8 @@ export const SIGN_STRAY = 110;
  */
 export function signLift(m: Box, taken: readonly Box[], hero: Box | undefined, top: number, bottom: number, was: number): number | undefined {
   const at = (d: number, by = 0): Box => ({ l: m.l, r: m.r, t: m.t + d - by, b: m.b + d + by });
+  // (Step 5zzzzh: past the top HUD or the screen's edge is no spot either, sp1-029: "Embers x2 30%" cut in half by the top edge.)
+  taken = [...taken, { l: -Infinity, r: Infinity, t: -Infinity, b: top }, { l: -Infinity, r: Infinity, t: bottom, b: Infinity }];
   if (!taken.some((q) => overlaps(at(0, was ? 6 : 0), q))) return 0;
   const all = hero ? [...taken, hero] : taken;
   const mid = (m.t + m.b) / 2, h = m.b - m.t;
