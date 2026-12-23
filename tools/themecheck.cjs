@@ -9,6 +9,8 @@ const ids = process.argv.slice(3);
 (async () => {
   const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await page.route('https://*.supabase.co/**', (r) => r.abort());
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.goto('file://' + path.resolve('dist/index.html') + '?seed=3');
   await page.tap('.logo'); await page.waitForTimeout(300);

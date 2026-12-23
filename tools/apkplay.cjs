@@ -33,6 +33,7 @@ async function openPage() {
     const { chromium } = require('playwright');
     const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
     const ctx = await b.newContext({ viewport: { width: 412, height: 915 }, hasTouch: true });
+    await ctx.route('https://*.supabase.co/**', (r) => r.abort());
     const page = await ctx.newPage();
     // Served over http, not file://, so the 3D file and the music load as they do in the app.
     const mime = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.m4a': 'audio/mp4', '.webmanifest': 'application/manifest+json' };
@@ -415,6 +416,9 @@ async function backInDelve() {
   await backFromACall();
   await backInDelve();
   page = dev.page;
+  // Never the live world boss: a check's hero is not a player (tests/live-server.test.ts). The app's own WebView can't
+  // have its requests stubbed from the start like a desktop page, so the one call that strikes is taken out here.
+  await page.evaluate(() => { window.__ember.cloud.strike = async () => null; });
   let midShot = false;
   const deadline = Date.now() + 20 * 60 * 1000;
   let s = await st();
