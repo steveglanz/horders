@@ -1194,3 +1194,31 @@ A level 13 save plays exactly as before (6 of 6).
 - A casual player, and a fresh two-hour run.
 
 Checks: the gate passes for the five solo places, baseline unchanged. Files: project files horders/design/batch17-step12f/.
+
+## 42. A lost Key past hour 13 (batch 17 step 12c, 23 Dec 2026)
+
+**The call (design, Steve may veto): nothing changes, and one stretch now and then after hour 13 is allowed.** Counted on main f59facc, which has the longer Key bosses (section 40) and the effects a won Key lets you steer (section 39). Average bot, Emberwright, 20 hours each:
+
+| | Bar | Seed 7 | Seed 8 | Seed 1007 |
+|---|---|---|---|---|
+| Three delves with nothing visibly better, after hour 13 | 0 | **0** | **0** | 1 (hour 18.6) |
+| The same, before hour 13 | 0 | 0 | **3** (hours 4.7 to 5.3) | 1 (hour 12.3) |
+| Key wins, hours 14-20 | 55-75% | 47 of 68, 69% | 46 of 62, 74% | 51 of 73, 70% |
+| A first in every hour | hours 1-10 | none in hour 16 | **none in hour 9** | **none in hour 10** |
+| Top Key won | | +57 | +66 | +57 |
+
+Key wins are 144 of 203 together, 71%. The row's bar (none late on seeds 7 and 8, Key wins in the band) is met. Section 40's runs, one build earlier, had one late stretch on seed 7 and one on seed 8, so this is few, not never: 3 in six runs.
+
+**Why one is allowed.**
+- **A lost Key is not empty.** All 62 lost Keys after hour 13 said how near the next Forge raise is or that it is ready ("Amulet iLvl 90: 769 of 1100 embers"), and 42 of the 62 had something better by the time the next delve began. The stretch at hour 18.6 ended 19 embers short of a raise, and the next delve gave one.
+- **Paying more for a loss is the wrong fix.** A lost Key pays half a win's Key embers however soon you fall: falls at 0:17 and 0:27 in section 40's seed 7 run paid 213 embers each, a 40 s plain win 250 to 300. At a full share, running in to die would be the fastest pay in the game.
+
+**Watch:** on a short phone the Forge line is the kind that gives way when a loss has more to say (`KEEP_LINES`, client/lossflow.ts). Not looked at on a screen here.
+
+**Found: the Forge is shut between the first tier 15 win and level 20 (row 12g).** That is what seed 8's three stretches are, not lost Keys. Its hero won tier 15 at 1.5 hours and reached level 20 at 5.3. All six worn pieces sat at the Forge cap and Refire waits for level 20 (`refireOpen`), so embers piled up with nothing to buy: 1,663 held at the end, seed 1007's hero held up to 772, seed 7's 248. Of the delves in that window 28 of 79 showed nothing better on seed 8, 15 of 77 on 1007, 10 of 60 on 7. Section 37's seed 8 has its two hour-5 stretches at the same point.
+
+**Found: an hour without a first inside the first ten (row 12h)**, on two seeds of three. After hour 8 the firsts are almost only a new best Key or Boss Rush time, so an hour of holding a Key level has none.
+
+**Not measured:** other classes, a casual player, and #1657 (fewer words on the loss screen), which merged after the build; the Forge line is still chosen there.
+
+Files: project files horders/design/batch17-step12c/ (logs, reports, hour-20 heroes, four saves from the shut window; `ledger.py` lists every stretch with its embers).
