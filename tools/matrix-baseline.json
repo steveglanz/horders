@@ -550,19 +550,19 @@
    "place": "ashvents",
    "tier": 9,
    "cls": "lumen",
-   "seeds": 6,
-   "wins": 5,
+   "seeds": 24,
+   "wins": 20,
    "median": {
-    "trash": 21,
-    "named": 25,
-    "boss": 92
+    "trash": 19,
+    "named": 21,
+    "boss": 66
    },
    "n": {
-    "trash": 2,
-    "named": 10,
-    "boss": 5
+    "trash": 7,
+    "named": 41,
+    "boss": 20
    },
-   "delve": 146
+   "delve": 125
   },
   {
    "place": "pressworks",
@@ -676,19 +676,19 @@
    "place": "smeltery",
    "tier": 12,
    "cls": "lumen",
-   "seeds": 6,
-   "wins": 2,
+   "seeds": 24,
+   "wins": 13,
    "median": {
-    "trash": 15,
-    "named": 35,
-    "boss": 68
+    "trash": 14,
+    "named": 30,
+    "boss": 67
    },
    "n": {
-    "trash": 3,
-    "named": 9,
-    "boss": 2
+    "trash": 9,
+    "named": 39,
+    "boss": 13
    },
-   "delve": 137
+   "delve": 129
   },
   {
    "place": "flue",
