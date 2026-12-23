@@ -305,7 +305,7 @@ export class Hud {
    * its size, and the Spark the last card taken was, so the next draft says "Pick 2 of 2" and what was just taken.
    */
   /** Batch 16 step 5zzzk: the cards of the deal on screen; the ones no longer offered were taken from it and stay up, spent. */
-  private dealt: { id: string; card: HTMLElement }[] = [];
+  private dealt: { id: string; card: HTMLElement; taken?: boolean }[] = [];
   private draftRun: { level: number; of: number; took: string; left: number } | null = null;
   private bannerTimer = 0;
   private tickedAt = 0;
@@ -1490,6 +1490,9 @@ export class Hud {
     const same = !!took && w.choices.length > 0 && this.dealt.some((d) => d.id === took) && w.choices.every((c) => this.dealt.some((d) => d.id === c.id));
     const shownAt = performance.now();
     const spent = same ? this.dealt : [];
+    // Step 5zzzr: a deal can give three, so every card taken from it so far says so, not only the last one.
+    if (same) this.dealt.find((d) => d.id === took)!.taken = true;
+    const had = (id: string) => same && !!this.dealt.find((d) => d.id === id)?.taken;
     if (!same) this.dealt = [];
     cards.innerHTML = '';
     const touch = matchMedia('(pointer: coarse)').matches;
@@ -1545,9 +1548,9 @@ export class Hud {
       const mark = this.bpMark(c.id);
       btn.style.setProperty('--branch', color);
       // Batch 16 step 5e (kid, 19 Dec: "Rank 1 of 3" unread): a first rank says it can be taken again.
-      const rank = same && c.id === took ? `Taken · again for ${def.maxRank < 99 ? `rank ${c.nextRank}` : 'more'}` : def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank === 1 ? ' · take again for more' : !/Rank \d/.test(def.text) ? ' · adds more' : ''}` : '';
+      const rank = had(c.id) ? `Taken · again for ${def.maxRank < 99 ? `rank ${c.nextRank}` : 'more'}` : def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank === 1 ? ' · take again for more' : !/Rank \d/.test(def.text) ? ' · adds more' : ''}` : '';
       btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm"${tipAttr(mark === 'Blueprint' ? BLUEPRINT_WORD : CHIP_TIPS.newCard)}>${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
-      if (same && c.id === took) btn.classList.add('taken');
+      if (had(c.id)) btn.classList.add('taken');
       // A double tap on a card takes it once: the same card listens again after a moment.
       btn.addEventListener('click', () => { if (same && c.id === took && performance.now() - shownAt < 400) return; if (this.draftRun) this.draftRun.took = def.name; this.handlers?.onPick(i); });
       const tip = (def as { tip?: string }).tip ?? def.text;
@@ -1622,7 +1625,8 @@ export class Hud {
     }
     if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) this.markTip('sparkWord');
     else this.blueprintWord(w.choices.map((c) => c.id));
-    $('draftTitle').textContent = same ? 'Now one more' : (w.player.dealTakes ?? 1) > 1 ? 'Catch two Sparks' : 'Catch a Spark';
+    const takes = w.player.dealTakes ?? 1;
+    $('draftTitle').textContent = same ? (takes > 1 ? 'Now two more' : 'Now one more') : takes > 2 ? 'Catch three Sparks' : takes > 1 ? 'Catch two Sparks' : 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
     $('draft').hidden = false;
