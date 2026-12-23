@@ -33,7 +33,8 @@
  *      not drop under it, and one already under may not fall further (ratio down by more than 0.1);
  *   4. a boss fight inside its budget may not get more than 20% (and 5 s) slower than the baseline, so a slower boss
  *      fails even while it stays under 90 s (batch 4 step 1: most bosses at these tiers run 15-60 s).
- *   5. a bot-party cell (one `lead` per place and tier, batch 7 step 4; the raids also at tier 15, RAID_TOP) has no floor; its wins may not fall by more than WORSE_WINS.
+ *   5. a bot-party cell (one `lead` per place and tier, batch 7 step 4; the raids also at tier 15, RAID_TOP) has no floor; its wins may not fall by more than WORSE_WINS
+ *      (worseWins on the two rows that play `gateSeeds`, 24 seeds, not 6).
  *   6. the boss budget's floor (batch 12 step 2): a boss cell at or over 60 s may not go under it, and one already under
  *      (the baseline says so) may not get more than 10% shorter. A boss is a fight, not a speed bump; trash and named
  *      keep their ceilings only.
@@ -61,18 +62,18 @@ export const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen
  * lead with Fill with bots, as a solo player meets them), at a tier batch 6 step 1 measured and tuned (ENTRY_BOSS rows),
  * with that step's hero files (hero-t10 for the Ashvents and Pressworks, hero-t13 for the raids).
  */
-export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: ClassId }[] = [
+export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: ClassId; /** Plays seeds 1 to this in the per-PR gate, where 6 say little (batch 16 step 5zzzzq). */ gateSeeds?: number }[] = [
   { place: 'kiln', tier: 1 },
   { place: 'foundry', tier: 4, hero: 'hero-t4' },
   { place: 'hammerdeep', tier: 4, hero: 'hero-t4' },
   { place: 'glarewell', tier: 7, hero: 'hero-t7' },
   { place: 'coldmarrow', tier: 10, hero: 'hero-t10' },
   { place: 'wrackline', tier: 13, hero: 'climb-t13' },
-  { place: 'ashvents', tier: 9, hero: 'hero-t10', lead: 'lumen' },
+  { place: 'ashvents', tier: 9, hero: 'hero-t10', lead: 'lumen', gateSeeds: 24 },
   { place: 'pressworks', tier: 10, hero: 'hero-t10', lead: 'lumen' },
   { place: 'crucible', tier: 12, hero: 'hero-t13', lead: 'lumen' },
   { place: 'hoard', tier: 12, hero: 'hero-t13', lead: 'lumen' },
-  { place: 'smeltery', tier: 12, hero: 'hero-t13', lead: 'lumen' },
+  { place: 'smeltery', tier: 12, hero: 'hero-t13', lead: 'lumen', gateSeeds: 24 },
   { place: 'flue', tier: 12, hero: 'hero-t13', lead: 'lumen' },
 ];
 /**
@@ -209,6 +210,8 @@ export const WORSE_BOSS = 1.2;
 export const BOSS_SLACK_S = 5;
 /** Rule 5: a lone bot-party cell (no other class to hold a floor against) may lose at most this many more seeds. */
 export const WORSE_WINS = 2;
+/** Rule 5 on a row that plays more than 6 seeds: luck grows with the square root of the runs, so 24 seeds may lose 4. */
+export const worseWins = (seeds: number): number => Math.floor(WORSE_WINS * Math.sqrt(Math.max(1, seeds / 6)));
 
 export interface Cell {
   place: DungeonId;
@@ -358,7 +361,7 @@ export function gate(now: Cell[], base: Cell[]): string[] {
     }
     // Rule 5: a place and tier with one cell (a bot-party place) has no floor to hold; its wins may not fall by more than WORSE_WINS.
     if (now.filter((o) => rowOf(o) === rowOf(c)).length === 1 && base.filter((o) => rowOf(o) === rowOf(b)).length === 1) {
-      if (c.wins < b.wins - WORSE_WINS) fails.push(`${key(c)} wins: ${c.wins}/${c.seeds}, down more than ${WORSE_WINS} from the baseline's ${b.wins}/${b.seeds}`);
+      if (c.wins < b.wins - worseWins(b.seeds)) fails.push(`${key(c)} wins: ${c.wins}/${c.seeds}, down more than ${worseWins(b.seeds)} from the baseline's ${b.wins}/${b.seeds}`);
       continue;
     }
     const r = rNow.get(key(c))!, rb = rWas.get(key(c)) ?? 1;
@@ -473,7 +476,7 @@ function main(): void {
   const t0 = Date.now();
   for (const p of places) for (const cls of classes) {
     if (p.lead && p.lead !== cls) continue;
-    const c = playCell(p.place, p.tier, cls, seeds, p.hero, !!p.lead);
+    const c = playCell(p.place, p.tier, cls, !env.SEEDS && mode === 'fast' && p.gateSeeds ? range(`1-${p.gateSeeds}`) : seeds, p.hero, !!p.lead);
     cells.push(c);
     console.error(`${p.place} t${p.tier} ${cls}: ${c.wins}/${c.seeds} trash ${c.median.trash} named ${c.median.named} boss ${c.median.boss} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   }
