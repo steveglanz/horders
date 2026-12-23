@@ -5181,6 +5181,13 @@ export class World {
     return false;
   }
 
+  /** A red mark that lands within `within` s covers this spot (its real shape, so a cone pointing away doesn't count). */
+  landingAt(x: number, y: number, within: number): boolean {
+    const q = { x, y } as Player;
+    for (const t of this.telegraphs) if (t.alive && t.kind !== 'soak' && t.dur - t.t < within && this.insideFor(t, q)) return true;
+    return false;
+  }
+
   /** Back to Stone: the hero is within reach of a layout stone or a standing Glarewell pillar. */
   nearStone(p: Player = this.player): boolean {
     const r = SITE_CARDS.stoneRange + PLAYER_RADIUS;
