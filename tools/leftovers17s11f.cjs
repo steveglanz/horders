@@ -70,18 +70,19 @@ async function one(b, view, size) {
           t.owner = -4; await T.frames(6);
           return { chip: T.text('#buffs .buff.debuff'), kinds: t.kind };
         });
-        await page.evaluate(() => { const w = window.__ember.scene().world; w.killEnemy(w.bossIndex); });
+        // Inside a step, as a blow would: what is pushed between steps is wiped by the next one.
+        await page.evaluate(() => { const w = window.__ember.scene().world, step = w.step.bind(w); w.step = (...a) => { const r = step(...a); if (w.bossIndex >= 0 && !w.victory) w.killEnemy(w.bossIndex); return r; }; });
         const r = await page.evaluate(async () => {
-          const T = window.__t, w = window.__ember.scene().world, seen = { chip: '', tag: '', n: 0 };
+          const T = window.__t, w = window.__ember.scene().world, seen = { chip: '', tag: '', here: false, n: 0 };
           for (let i = 0; i < 400 && w.state !== 'ended'; i++) await T.frames(1);
           await T.frames(2); // the HUD's own tick for that step
           const t0 = performance.now();
-          while (performance.now() - t0 < 900) { await T.frames(1); seen.n++; seen.chip ||= T.text('#buffs .buff.debuff'); seen.tag ||= T.text('#quests .q.now'); }
+          while (performance.now() - t0 < 900) { await T.frames(1); seen.n++; seen.chip ||= T.text('#buffs .buff.debuff'); seen.tag ||= T.text('#quests .q.now'); seen.here ||= window.__ember.scene().soakText.visible; }
           return { ...seen, won: w.victory, state: w.state };
         });
         await shot('death');
         ok(/gold circle/.test(before.chip), `death: the gold circle chip was up before (${before.chip})`);
-        ok(r.won && r.n > 2 && !r.chip && !r.tag, `death: nothing tells you to fight on ${JSON.stringify(r)}`);
+        ok(r.won && r.n > 2 && !r.chip && !r.tag && !r.here, `death: nothing tells you to fight on ${JSON.stringify(r)}`);
       }
       if (kind === 'ebb') {
         await start({ dungeon: 'wrackline' });
