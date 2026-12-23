@@ -1,6 +1,6 @@
 /**
- * C2 rare spawns: about half of all delves hide one named elite in a fight before
- * the boss. It is one of that fight's own elites, tougher and with an affix, and it
+ * C2 rare spawns: some delves hide one named elite in a fight before the boss: every delve from tier 4 (the Named Hunt
+ * rule), about a quarter below it (a two-fight map holds two of the four fights the pick is made from). It is one of that fight's own elites, tougher and with an affix, and it
  * drops its own loot. See docs/design/named-elites.md.
  */
 export const NAMED = {
