@@ -944,6 +944,38 @@ every other tier are unchanged.
 **Still true:** the Lumen gains nothing. Most of its losses are in the rooms, not at the boss. The casual is a model, not a
 person. Not measured for it: Foundry t5 and up, Glarewell t5 and up.
 
+## Batch 17 step 11m (23 Dec 2026): raid bosses for the hero a player brings
+
+Raid doors open at levels 15-18, and a hero of that level holds tier 15, so that is where a player first meets them.
+`tools/roomfeel.ts` MODE=group with Fill bots, PLAYER=casual, client Omens, week 2972, tier 15, seeds 1-16, heroes of the
+door's own level (15 Crucible, 16 Strongroom, 17 Smeltery, 18 Flue; gear 30-34). Boss median s (wins of 16), before -> after:
+
+| Lead | Crucible | Strongroom | Smeltery | Flue |
+|---|---|---|---|---|
+| Emberwright | **34** (16) -> 73 (15) | **33** (16) -> 74 (16) | **38** (14) -> 68 (13) | **38** (15) -> 67 (16) |
+| Bulwark | 75 (13) -> 72 (13) | **51** (15) -> 65 (15) | **52** (16) -> 67 (16) | **47** (16) -> 65 (16) |
+| Cutwick | 67 (10), same | **58** (15) -> 66 (16) | **51** (14) -> 66 (15) | **55** (16) -> 63 (15) |
+| Lumen | 67 (12), same | **58** (14) -> 61 (15) | 62 (13), same | 61 (14), same |
+| Slagbinder | 84 (12), same | 89 (15), same | 84 (8) -> 83 (10) | 73 (13), same |
+
+Bold is under pillar 3's 60 s. More health for everyone can't fix it: the Slagbinder's fights already sit at 73-89 s.
+
+**Design call (Steve may veto):** `ENTRY_BOSS` rows take `lead` and `leadHit`, the class share of the one real hero in a Fill
+with bots run, as `cls` and `clsHit` do for a solo hero. An Emberwright's raid boss has 2 to 2.25 times the health and hits
+for 0.58 to 0.65 as much; the other classes' shares are 1.1 to 1.4. Only at tier 15. Two or more real heroes keep the row:
+that wasn't measured.
+
+**Two softer hits with no extra health.** The Bulwark at the Crucible (0.75): on seeds 1-32 it won 20, now 27. The
+Slagbinder at the Smeltery (0.8): 8 -> 10 of 16.
+
+**Other seeds (17-32), after:** Emberwright 80 / 81 / 76 / 77 s with 15 / 15 / 11 / 14 wins; Bulwark 67 / 73 / 68 / 69 s with
+14 / 16 / 14 / 13. So both classes win at least 69% in every cell on either half.
+
+**Gate:** `RAID_TOP` in tools/matrix.ts adds one Emberwright-led tier 15 cell per raid (average skill, seeds 1-6): bosses 76, 73,
+66 and 71 s, wins 5, 6, 3 and 6 of 6. A floor is now compared within one place and tier.
+
+**Not measured:** tier 13-14 with these heroes, parties of real players, and tier 15 by hand after the change.
+
 ## A tester who can fight (batch 17 step 9, 22 Dec 2026)
 
 The play driver ran one blind order at a time, so testers lost Keys the slow player model wins. `node tools/playdriver.cjs
