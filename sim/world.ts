@@ -213,7 +213,7 @@ const WRACK_CLIMB = { foes: 1, hit: 1, cls: { duskblade: 0.85, bulwark: 0.8, lum
 /**
  * Batch 17 step 12d (23 Dec 2026): the same rows for the other solo places' tiers 11-14 (the Foundry needs none). On main the
  * Emberwright fell to the Kiln Mother and the Glass Heir, and Lumen and the Slagbinder to Coldmarrow's Rimehound rooms.
- * docs/design/loot-chase.md section 37.
+ * docs/design/loot-chase.md section 38.
  */
 const KILN_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.6, bulwark: 0.85, lumen: 0.85, slagbinder: 0.9 } as Partial<Record<ClassId, number>> };
 const GLARE_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.85 } as Partial<Record<ClassId, number>> };
@@ -15883,7 +15883,7 @@ export const TIER_BOSS_HIT = 0.9;
  * 100-190 s and Spring Tide, a share of health every 21 s, felled the hero. Table: docs/design/loot-chase.md section 36.
  * Batch 17 step 12d (23 Dec 2026): tiers 11-14 of the other four places the same way, on the climb files. The Emberwright's
  * sit low in the 60-90 s, because on played saves her fights run 10-30 s longer than here. Tier 15 stays on hero-t13: a hero
- * passes 11-14 once but plays 15 for good. Table: docs/design/loot-chase.md section 37.
+ * passes 11-14 once but plays 15 for good. Table: docs/design/loot-chase.md section 38.
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
   kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 10: 1.15, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.6, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
