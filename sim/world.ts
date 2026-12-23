@@ -204,7 +204,7 @@ export const GRIT_CUT = { perStack: 0.07, fromTier: 4 };
  */
 /**
  * Batch 17 step 12b (23 Dec 2026): HARDER.early's row for Wrackline tiers 11-14, the climb of hour two. The four other classes
- * lost there in the rooms, not to Aunt Ebb (69 of 71 losses in 192 runs), so each takes a softer share of the hits. The
+ * lost there in the rooms, not to Aunt Ebb (68 of 71 losses in 192 runs), so each takes a softer share of the hits. The
  * Emberwright's rooms already held. docs/design/loot-chase.md section 36.
  */
 const WRACK_CLIMB = { foes: 1, hit: 1, cls: { duskblade: 0.85, bulwark: 0.8, lumen: 0.75, slagbinder: 0.8 } as Partial<Record<ClassId, number>> };

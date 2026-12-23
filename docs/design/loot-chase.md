@@ -872,7 +872,7 @@ Files: project files horders/design/batch17-step12/ (logs, reports, the hour-20 
 
 **The saves.** Section 35's 31 saves were not kept and the runs do not repeat exactly, so these are new ones: the same build (072a5d9), seeds 7, 8 and 10, 145 minutes. They gave 27 Wrackline saves at tiers 11-14. On main they win 120 of 216 (56%), against 124 of 248 (50%) in section 35.
 
-**The change.** Her health for a lone hero at Wrackline tiers 11-14 (`SOLO_TIER_SHARE`, and tier 13's class shares in `ENTRY_BOSS`). The four other classes lost in the rooms, not to her (69 of 71 losses), so they also take 15-25% softer hits there (`HARDER.early`). Parties, Keys (tier 15) and tiers 5-10 are unchanged.
+**The change.** Her health for a lone hero at Wrackline tiers 11-14 (`SOLO_TIER_SHARE`, and tier 13's class shares in `ENTRY_BOSS`). The four other classes lost in the rooms, not to her (68 of 71 losses), so they also take 15-25% softer hits there (`HARDER.early`). Parties, Keys (tier 15) and tiers 5-10 are unchanged.
 
 Emberwright, 27 played saves, 8 dungeons each, average bot (`tools/firsthour.cjs`'s player). FRESH = other dungeons:
 
