@@ -27,7 +27,7 @@ import { CHEST, CHESTS, CHEST_KINDS, ChestKind, chestOdds, chestPieces } from '.
 import { sealed } from './content/freepart';
 import { CRAFT, hasCraft } from './content/craft';
 import {
-  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, keyFxValue, AmuletBuff, amuletBuff, amuletFrom, AMULET, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
+  Item, MythicId, mythicPool, WeaponFxId, WEAPON_FX, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, keyFxValue, AmuletBuff, amuletBuff, amuletFrom, AMULET, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
 
 export type PassiveId = 'might' | 'fortitude' | 'insight' | 'alacrity';
@@ -1785,14 +1785,15 @@ export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
   const trial: HeroProfile = { ...wornPreview(hero, items), equipped: { ...hero.equipped } };
   // What you wear now stays in the running, so a slot can go back to it.
   const worn = new Set(Object.values(hero.equipped));
-  const pool = trial.inventory.filter((i) => ids.has(i.id) || worn.has(i.id)).map((it) => ({ it, base: itemScore(it) }));
+  const pool = trial.inventory.filter((i) => ids.has(i.id) || worn.has(i.id))
+    .map((it) => ({ it, base: itemScore(it) + weaponEdge(hero, it) }));
   const gains = new Map<Slot, number>();
   for (;;) {
     const now = new Map<Slot, { room: number; score: number }>();
     for (const slot of SLOTS) {
       const cur = trial.inventory.find((i) => i.id === trial.equipped[slot]);
       const room = critRoomIn(trial, slot);
-      now.set(slot, { room, score: cur ? itemScore(cur) - wastedScore(cur.stats, room) : 0 });
+      now.set(slot, { room, score: cur ? itemScore(cur) + weaponEdge(hero, cur) - wastedScore(cur.stats, room) : 0 });
     }
     let best: { it: Item; gain: number } | undefined;
     for (const { it, base } of pool) {
@@ -1872,8 +1873,14 @@ export function higherButWeaker(hero: HeroProfile, it: Item): string | undefined
   if (!cur || cur.id === it.id) return undefined;
   const as = asWorn(hero, it);
   if (as.ilvl <= cur.ilvl) return undefined;
-  if (heroScore(hero, as) <= heroScore(hero, cur)) return 'Higher iLvl, weaker stats';
-  return losesEffect(hero, as) ? 'Higher iLvl, but you lose an effect' : undefined;
+  if (heroScore(hero, as) <= heroScore(hero, cur) && !effectLed(hero, cur, as)) return 'Higher iLvl, weaker stats';
+  return effectLed(hero, cur, as) || losesEffect(hero, as) ? 'Higher iLvl, but you lose an effect' : undefined;
+}
+
+/** Whether `a` is ahead of `b` (heroScore) only by what its weapon effect does for this hero, not by its stats (batch 16 step 5zzzw). */
+export function effectLed(hero: HeroProfile, a: Item, b: Item): boolean {
+  const lead = heroScore(hero, a) - heroScore(hero, b);
+  return lead > 0 && lead - weaponEdge(hero, a) + weaponEdge(hero, b) <= 0;
 }
 
 /**
@@ -2155,8 +2162,36 @@ function wastedScore(stats: Item['stats'], room: number): number {
  * best, the end screen, the chest, the run's own pick-ups, and whether a worn Treasure went up.
  */
 export function heroScore(hero: Partial<Wearer>, it: Item): number {
-  return itemScore(it) - wastedScore(it.stats, critRoom(hero, it));
+  return itemScore(it) + weaponEdge(hero, it) - wastedScore(it.stats, critRoom(hero, it));
 }
+
+/**
+ * Batch 16 step 5zzzw (Equip best took off a rank 3 Stoker's Last Tongs for a rank 1 Burning Glass, which won 55 delves
+ * to its 72): what a weapon's effect is worth to this hero past what itemScore counts for it. Measured with
+ * tools/weaponworth.ts (docs/design/loot-chase.md section 34): Banked Flame scores as the Power, and Warding Sweep as
+ * the Vitality, that does as much. The other eight did too little to tell from no effect, so they keep itemScore's
+ * number. Never below 0. Read off the hero's other gear, so two weapons are always judged for the same hero.
+ */
+function weaponEdge(hero: Partial<Wearer>, it: Item): number {
+  if (it.weaponFx !== 'bankedFlame' && it.weaponFx !== 'wardingSweep') return 0;
+  const cls: ClassId = hero.cls ?? 'emberwright';
+  if (WEAPON_FX[it.weaponFx].cls !== cls) return 0;
+  const rest = Object.entries(hero.equipped ?? {}).filter(([slot]) => slot !== it.slot)
+    .map(([, id]) => hero.inventory?.find((i) => i.id === id)).filter((i): i is Item => !!i);
+  const lo = loadoutFrom(hero.passives ?? {}, rest);
+  const v = treasureValue(it.weaponFx, it.treasure ? it.rank : 1);
+  const worth = it.weaponFx === 'bankedFlame'
+    ? FX_WORTH.bankedShare * (v - 1) * lo.dmgMult * 100 * STAT_SCORE.power
+    : FX_WORTH.wardHp * v * (CLASSES[cls].baseHp + lo.maxHpBonus) * STAT_SCORE.vitality;
+  return Math.max(0, worth - (it.treasure ? treasureScore(it) : 0));
+}
+
+/**
+ * weaponEdge's measured rates (tools/weaponworth.ts). bankedShare: the damage Banked Flame adds, per 1.0 of its number
+ * past x1 (x2.5 about 14%, x3.75 about 26%). wardHp: the max health Warding Sweep is worth, per 1.0 of its number (a
+ * 1.5% shield about 60%).
+ */
+const FX_WORTH = { bankedShare: 0.094, wardHp: 40 };
 
 /** Item score of the stats alone, with crit past `room` left out. */
 function statScore(stats: Item['stats'], room: number): number {
@@ -2328,10 +2363,15 @@ export function itemScore(it: Item): number {
   const w = STAT_SCORE;
   // Batch L step L3: a ring's named effect scores like a Mythic's (a Mythic ring carries both). What it is
   // worth to one hero is effectScore (batch 16 step 5zzy).
-  const effect = (it.treasure ? EFFECT_SCORE * (1 + 0.25 * (Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) - 1)) : it.mythic ? EFFECT_SCORE : 0) + (it.ringFx ? EFFECT_SCORE : 0);
+  const effect = (it.treasure ? treasureScore(it) : it.mythic ? EFFECT_SCORE : 0) + (it.ringFx ? EFFECT_SCORE : 0);
   // Batch L step L4: an amulet's skill buff scores by its percent, so a better buff (a Temper reroll) reads as an upgrade.
   const buff = (amuletBuff(it)?.pct ?? 0) * AMULET.scorePerPct;
   return it.stats.reduce((a, s) => a + s.value * w[s.stat], 0) + effect + buff;
+}
+
+/** What itemScore counts for a Treasure's effect at its rank. */
+function treasureScore(it: Item): number {
+  return EFFECT_SCORE * (1 + 0.25 * (Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) - 1));
 }
 
 /** Crit chance every hero starts with (sim/world.ts critChance). */
