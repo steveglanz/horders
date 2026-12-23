@@ -177,3 +177,21 @@ Grid (20 seeds 1-20, average skill, heroes-r2 gear, boss fight s, median main ->
 Cutwick 36/40, Bulwark 28/27, Lumen 52/49, Slag 46/51; C13 hero-t13 43/45, 31/32, 31/34, 52/49, 40/42. Wins 20/20 in
 every cell on both. CHECK=1 coldmarrow gate pass. Open: her fights stay 25-60 s at these tiers (under the Doc's 60-90 s,
 as on main); the coals, frost patches and ring are drawn only as telegraphs (art is a visuals item).
+
+## Open water you can see (batch 16 step 5zzzzn, 23 Dec 2026)
+
+A small-phone tester lost 140 health to "Open water!" with no water in sight. Looked at in 3D at 320 and 430: half way
+through its 9 s the water did read. Two other things hid it.
+
+- **It faded while it still burned.** The picture went from full to nothing over the last 1.2 s; the hurt did not. The
+  tester's shot is from about there. Now it is drawn whole until the moment it stops burning.
+- **Her frost covered it.** Open water fills Chill, and at Frozen the screen pulsed nearly white. The pulse now stops at
+  0.5 (was 0.8), and the frost at the screen's rim is thinner. It still says Frozen.
+
+Also: the edges are thicker, with a dark rim outside and teeth of ice inside, so it is a shape and not only a colour; the
+warning strip has a clear edge. Same width, timing and damage; nothing in sim/ changed. Draw calls 40-43 in the check, as before.
+
+Check: `npm run build && node tools/openwater5zzzzn.cjs <out>` (about a minute; `DIST=` for another build). It reads the
+light of water, edge and floor off the screenshot. Main fails 22 of 32 cases (0.1 s before the end: 1 of 36 places at
+320); now all 32 pass. It leaves out the outer eighth of the screen, where the frost is meant to be thick and still hides
+some water. Pictures: docs/art/open-water/. **Not checked:** a tester's word; the next panel (5zzzzt) has this fight.
