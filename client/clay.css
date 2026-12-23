@@ -148,7 +148,6 @@
 
 /* ---- Tab bar: one ink rail, a square gold notch on the open tab. ---- */
 body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid var(--ink0); box-shadow: inset 0 1px 0 rgba(239, 229, 214, 0.08), 0 -3px 0 rgba(12, 9, 11, 0.45); }
-#tabbar svg { stroke-linecap: square; stroke-linejoin: miter; stroke-width: 2; }
 #tabbar button.on { color: var(--gold3); }
 #tabbar button.on::before { height: 3px; border-radius: 0; background: var(--gold3); box-shadow: 0 1px 0 var(--ink0); }
 #tabbar .badge { border-radius: 0; box-shadow: 0 0 0 1px var(--ink0); background: var(--gold3); }

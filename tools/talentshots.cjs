@@ -1,5 +1,5 @@
-// Screenshots the talent draft cards with their branch glyphs (BRANCH_GLYPH in client/icons.ts):
-// one draft per class, plus a sheet of every branch glyph in its colour. No network.
+// Screenshots the talent draft cards with their branch icons (BRANCH_ICON in client/icons.ts),
+// one draft per class. Every icon on one sheet: tools/pixsheet.cjs. No network.
 // Usage: npm run build && node tools/talentshots.cjs <outDir> [phone]
 const { chromium, devices } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -8,13 +8,6 @@ const phone = process.argv.includes('phone');
 fs.mkdirSync(out, { recursive: true });
 const html = fs.readFileSync(path.resolve('dist/index.html'));
 const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html' }); r.end(html); }).listen(0);
-// The glyphs and colours, read from the source so the sheet can't drift from the game.
-const icons = fs.readFileSync(path.resolve('client/icons.ts'), 'utf8');
-const ui = fs.readFileSync(path.resolve('client/ui.ts'), 'utf8');
-const block = (src, name) => src.slice(src.indexOf(name), src.indexOf('};', src.indexOf(name)));
-const pairs = (b) => [...b.matchAll(/^\s+(\w+): '([^']+)'/gm)].map((m) => [m[1], m[2]]);
-const glyphs = pairs(block(icons, 'BRANCH_GLYPH'));
-const colors = Object.fromEntries(pairs(block(ui, 'BRANCH_COLOR')));
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const tag = phone ? 'phone' : 'desk';
@@ -35,13 +28,6 @@ const colors = Object.fromEntries(pairs(block(ui, 'BRANCH_COLOR')));
     await page.waitForTimeout(600); // let the cards' entrance finish
     await page.screenshot({ path: path.join(out, `${tag}-talents-${cls}.png`) });
     await page.evaluate(() => { window.__ember.scene().autoPick = true; });
-  }
-  if (!phone) {
-    await page.close();
-    const sheet = await ctx.newPage();
-    await sheet.setContent(`<body style="margin:0;background:#140c0a;font:12px system-ui;color:#c9b8a8;display:grid;grid-template-columns:repeat(4,150px);gap:14px;padding:20px">${glyphs.map(([k, d]) => `<div style="display:flex;align-items:center;gap:10px"><span style="display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;color:${colors[k]};background:color-mix(in srgb, ${colors[k]} 14%, transparent)"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg></span>${k}</div>`).join('')}</body>`);
-    await sheet.setViewportSize({ width: 700, height: 300 });
-    await sheet.screenshot({ path: path.join(out, 'branch-glyphs.png'), fullPage: true });
   }
   console.log(tag, errs.length ? errs.join('\n') : 'no errors');
   await b.close(); srv.close();

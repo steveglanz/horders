@@ -52,7 +52,9 @@ import { setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
 import { FIRST_SIGHT, HELP } from '../sim/content/help';
-import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon } from './icons';
+import { BOOK_ICON, BOT_ICON, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, WEAPON_FX_ICON, heatTile, omenTile, seenIcon } from './icons';
+import { gridSvg, pix, PIX, type PixId } from './pixicons';
+import { ICONS as PIECES, IPAL } from './winflow';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** CP6: set once the Journal has been opened (its "New" mark and the Hearthkeeper's first line go away). */
@@ -127,7 +129,12 @@ const SLOT_LABEL: Record<Slot, string> = { weapon: 'Weapon', head: 'Head', chest
 /** A role's class glyph in a small tinted tile (the Bulwark is the tank, the Lumen the healer). */
 function roleTile(cls: 'bulwark' | 'lumen', size: number): string {
   const ic = CLASS_ICON[cls];
-  return `<span class="gtile" style="--gc:${ic.color}">${glyph(ic.d, size)}</span>`;
+  return `<span class="gtile" style="--gc:${ic.color}">${pix(ic.px, size)}</span>`;
+}
+
+/** A gear slot's picture in the bags: the same piece that rises out of the win screen's chest. */
+function pieceIcon(slot: Slot, size: number): string {
+  return gridSvg(PIECES[slot], size, IPAL, false);
 }
 
 /** The shared bottom sheet (docs/design/mobile-ux.md §3.6). Content is game data only. */
@@ -214,6 +221,10 @@ export class Hub {
     };
     this.tabs?.addEventListener('change', apply);
     document.body.classList.toggle('tabs', !!this.tabs?.matches);
+    document.querySelectorAll<HTMLElement>('.pic[data-pix]').forEach((el) => {
+      const id = el.dataset.pix!;
+      el.innerHTML = id in PIX ? pix(id as PixId, 24) : pieceIcon(id as Slot, 24);
+    });
     $('tabbar').querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => this.go(b.dataset.tab as HubTab)));
     const follow = () => { $('tabbar').hidden = $('title').hidden && $('bag').hidden; this.syncTabbar(); };
@@ -548,7 +559,7 @@ export class Hub {
     // Hero chip: class glyph, class name (dropped below 360 px by CSS), level.
     const cls = h.cls ?? 'emberwright';
     const ci = CLASS_ICON[cls];
-    $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 18)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
+    $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${pix(ci.px, 16)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
     // Batch 16 step 5zp (5zl panel, new player: "the chip looks tappable and gives no tap feedback"): until the hero page
     // opens the chip is drawn shut (dimmed, dashed edge); a tap still has the Hearthkeeper say when it opens.
     $('heroChip').classList.toggle('shut', !st.lit.trade);
@@ -801,7 +812,7 @@ export class Hub {
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${glyph(SET_ICON[it.set], 11)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span></button>`
+        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span></button>`
         : `<div class="slot empty"><div class="sl"><span>${SLOT_LABEL[slot]}</span></div><div class="nm">Empty</div></div>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
@@ -824,7 +835,7 @@ export class Hub {
     const worn = items.length;
     const sheet = heroSheet(h);
     $('heroCard').innerHTML = `
-      <div class="who"><span class="gtile${glow ? ' glowing' : ''}" style="--gc:${ci.color}${glow ? `;--glow:${glow.color}` : ''}"${glow ? ` title="Wearing ${glow.name}"` : ''}>${glyph(ci.d, 30)}</span>
+      <div class="who"><span class="gtile${glow ? ' glowing' : ''}" style="--gc:${ci.color}${glow ? `;--glow:${glow.color}` : ''}"${glow ? ` title="Wearing ${glow.name}"` : ''}>${pix(ci.px, 32)}</span>
         <div><b>${CLASSES[cls].name}</b>${h.wear?.title ? `<div class="worn-title">${h.wear.title}</div>` : ''}<div class="sub"><span class="lv">Lv ${h.level}</span><span>${CLASSES[cls].role}</span></div></div></div>
       <div class="meter" title="Hero experience"><div style="width:${xpPct}%"></div></div>
       <div class="kv"><span>${atCap ? 'Max level' : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</span><span class="xp">${atCap ? '' : `${(need - h.xp).toLocaleString()} to Lv ${h.level + 1}`}</span></div>
@@ -863,7 +874,7 @@ export class Hub {
       el.addEventListener('click', () => toggleTip(el));
     });
     // Delve tab's hero strip: class, level and XP in one row; tap for the Hero tab.
-    $('heroStrip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 22)}</span>`
+    $('heroStrip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${pix(ci.px, 24)}</span>`
       + `<span class="hs-main"><span class="hs-name"><b>${CLASSES[cls].name}</b><span class="lv">Lv ${h.level}</span></span>`
       + `<span class="meter" style="display:block"><span style="display:block;width:${xpPct}%"></span></span></span>`
       + (pts ? `<span class="hs-pts" title="${pts} talent ${pts === 1 ? 'point' : 'points'} to spend">${pts}<span class="hs-pw"> ${pts === 1 ? 'point' : 'points'}</span></span>` : '') + '<i class="chev" aria-hidden="true"></i>';
@@ -916,7 +927,7 @@ export class Hub {
       // Batch 10 step 2: a class behind the First Seal can't be picked (its screens, unlit in the Trade Hall, are step 3).
       const shut = sealed(h, { cls: id });
       return `<button class="cls ${id === cls ? 'active' : ''}" style="--gc:${ic.color}" aria-pressed="${id === cls}" data-cls="${id}"${shut ? ' disabled data-sealed' : ''} title="${c.role}. ${c.blurb}">`
-        + `<span class="gtile" style="width:40px;height:40px">${glyph(ic.d, 24)}</span><b>${c.name}</b><span class="cl">${shut ? 'Sealed' : ch ? `Lv ${ch.level}` : c.role}</span></button>`;
+        + `<span class="gtile" style="width:40px;height:40px">${pix(ic.px, 24)}</span><b>${c.name}</b><span class="cl">${shut ? 'Sealed' : ch ? `Lv ${ch.level}` : c.role}</span></button>`;
     }).join('')
       // Batch 10 step 3: the classes behind the First Seal stay unlit, and one line says where they went.
       + (CLASS_IDS.some((id) => sealed(h, { cls: id }))
@@ -1034,7 +1045,7 @@ export class Hub {
         + (why && this.lockTap
           ? `<div class="dg-info lockwhy" data-d="${this.lockTap}" role="status">${placePix(this.lockTap)}<b>${DUNGEONS[this.lockTap].name}</b><span>${why}</span></div>`
           : `<div class="dg-info" data-d="${this.dungeon}">${placePix(this.dungeon)}<b>${picked.name}</b><span>${picked.blurb}</span>`
-          + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`)
+          + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 16)}${roleTile('lumen', 16)}</span>` : ''}<span class="slbl">${label}</span></span></div>`)
         // Batch 10 step 3 (free-part.md 1): at the Seal, one row under the places opens what's behind it.
         + (atSeal(h) ? `<button class="seal-row-btn" data-seal-open data-sfx="open"><b>${SEAL_NAME}</b><span>See what's behind <span aria-hidden="true">›</span></span></button>` : '');
     const tiers: string[] = [];
@@ -1401,7 +1412,7 @@ export class Hub {
   /** CP6: the hero card's one Journal button (docs/design/journal.md), once the Journal is lit. "New" until first opened. */
   private journalButton(): string {
     const fresh = !readFlag(JOURNAL_READ_KEY);
-    return `<button class="bookbtn" data-journal data-sfx="open"><span class="crest" aria-hidden="true">${glyph(BOOK_ICON, 16)}</span><span>Journal</span>`
+    return `<button class="bookbtn" data-journal data-sfx="open"><span class="crest" aria-hidden="true">${pix(BOOK_ICON, 16)}</span><span>Journal</span>`
       + `${fresh ? '<b class="jr-new">New</b>' : ''}<i class="chev" aria-hidden="true"></i></button>`;
   }
 
@@ -1468,17 +1479,17 @@ export class Hub {
     const h = this.hero();
     const have = collectionOf(h);
     const book = journalTreasures(h, have);
-    const icon = (t: TreasureDef): string => 'mythic' in t.rule ? MYTHIC_ICON[t.rule.mythic] : 'weaponFx' in t.rule ? WEAPON_FX_ICON[t.rule.weaponFx] : SET_ICON[t.rule.set];
+    const icon = (t: TreasureDef): PixId => 'mythic' in t.rule ? MYTHIC_ICON[t.rule.mythic] : 'weaponFx' in t.rule ? WEAPON_FX_ICON[t.rule.weaponFx] : SET_ICON[t.rule.set];
     const ruleText = (t: TreasureDef): string => 'mythic' in t.rule ? MYTHICS[t.rule.mythic].text : 'weaponFx' in t.rule ? WEAPON_FX[t.rule.weaponFx].text
       : `2 pieces: ${SETS[t.rule.set].bonus[0]} 3 pieces: ${SETS[t.rule.set].bonus[1]}`;
     const row = ({ def: t, found, rank }: JournalTreasure): string => {
       const who = `${SLOT_LABEL[t.slot]} · ${t.cls ? CLASSES[t.cls].name : 'Any class'}`;
       const color = t.cls ? CLASS_ICON[t.cls].color : 'var(--gold)';
-      if (!found) return `<div class="tr-row" style="--gc:${color}"><span class="gtile">${glyph(icon(t), 17)}</span><span class="tr-txt"><b>Not found yet</b><span class="muted">${who}</span></span></div>`;
+      if (!found) return `<div class="tr-row" style="--gc:${color}"><span class="gtile">${pix(icon(t), 24)}</span><span class="tr-txt"><b>Not found yet</b><span class="muted">${who}</span></span></div>`;
       const pips = rank ? `<span class="tr-rank" role="img" aria-label="Rank ${rank} of ${TREASURE_MAX_RANK}">${[1, 2, 3].map((n) => `<i class="${n <= rank ? 'on' : ''}"></i>`).join('')}</span>` : '';
       const now = rank ? t.rankText[rank - 1] : 'Not in your bags';
       const line = ITEM_LINES[t.name];
-      return `<details class="tr-row on" style="--gc:${color}"><summary><span class="gtile">${glyph(icon(t), 17)}</span>`
+      return `<details class="tr-row on" style="--gc:${color}"><summary><span class="gtile">${pix(icon(t), 24)}</span>`
         + `<span class="tr-txt"><b>${t.name}</b><span class="muted">${who} · ${now}</span></span>${pips}<i class="chev" aria-hidden="true"></i></summary>`
         + `<div class="tr-more">${line ? `<p class="tr-line">${line}</p>` : ''}<p>${ruleText(t)}</p>`
         + `<ol class="tr-ladder">${t.rankText.map((x, i) => `<li class="${i + 1 === rank ? 'on' : ''}"><b>Rank ${i + 1}</b> ${x}</li>`).join('')}</ol></div></details>`;
@@ -1660,7 +1671,7 @@ export class Hub {
     const { missing } = partyLabel(this.dungeon, this.members());
     const chip = (role: 'tank' | 'healer', cls: 'bulwark' | 'lumen', name: string): string => {
       const ok = !missing.includes(role);
-      return `<span class="rolechip ${ok ? 'ok' : 'need'}" role="img" aria-label="${name}: ${ok ? 'ready' : 'missing'}" style="--gc:${CLASS_ICON[cls].color}">${roleTile(cls, 14)}${name}${townPix(ok ? 'tick' : 'dare', 1)}</span>`;
+      return `<span class="rolechip ${ok ? 'ok' : 'need'}" role="img" aria-label="${name}: ${ok ? 'ready' : 'missing'}" style="--gc:${CLASS_ICON[cls].color}">${roleTile(cls, 16)}${name}${townPix(ok ? 'tick' : 'dare', 1)}</span>`;
     };
     const need = missing.length ? `Needs: ${missing.map((r) => (r === 'tank' ? 'Tank' : 'Healer')).join(' and ')}. ` : '';
     // A full party has nobody left to invite.
@@ -1678,7 +1689,7 @@ export class Hub {
     const raid = DUNGEONS[this.dungeon].raid ? ' In the raid, a party with bots counts once toward the world boss, not triple.' : '';
     const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without the special powers of Mythic gear, weapons or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.${raid}`;
     const on = this.fillOn();
-    return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${glyph(BOT_GLYPH, 15)}Fill with bots${on ? townPix('tick') : ''}</button>`;
+    return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${pix(BOT_ICON, 16)}Fill with bots${on ? townPix('tick') : ''}</button>`;
   }
 
   private gritLine(): string {
@@ -1729,7 +1740,7 @@ export class Hub {
       + sn.entries.filter((e) => e.kind === k).map((e) => {
         // Y6: a met entry carries its own glyph (the trait's badge, the event's mark, the Heat's glyph, a crown for a boss version).
         const ic = e.seen ? seenIcon(e.kind, e.id) : null;
-        return `<span class="seen-e ${e.seen ? 'met' : ''}" title="${e.seen ? e.tip : 'Not met yet'}"${ic ? ` style="--gc:${ic.color}"` : ''}>${ic ? glyph(ic.d, 14) : e.seen ? '' : '<i aria-hidden="true">?</i>'}${e.name}</span>`;
+        return `<span class="seen-e ${e.seen ? 'met' : ''}" title="${e.seen ? e.tip : 'Not met yet'}"${ic ? ` style="--gc:${ic.color}"` : ''}>${ic ? pix(ic.px, 16) : e.seen ? '' : '<i aria-hidden="true">?</i>'}${e.name}</span>`;
       }).join('')
       + '</div>').join('');
     return `<div class="seen">${rows}</div>`
@@ -2252,8 +2263,8 @@ export class Hub {
     const rank = it.treasure ? Math.min(TREASURE_MAX_RANK, it.rank ?? 1) : 0;
     const pips = rank ? `<span class="itr" aria-hidden="true">${Array.from({ length: TREASURE_MAX_RANK }, (_, k) => `<i${k < rank ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
     return `<${tag} class="itile${isWorn ? ' worn' : ''}${rank ? ' tr' : ''}"${tap ? ` data-i="${it.id}"` : ` data-ti="${it.id}" role="img"`} style="--rc:${r.color}" aria-label="${it.name}, ${r.name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}${rank ? `, Treasure rank ${rank} of ${TREASURE_MAX_RANK}` : ''}${it.set ? `, ${SETS[it.set].name} set piece` : ''}${isWorn ? ', equipped' : ''}">`
-      + `<span class="ig">${glyph(SLOT_ICON[it.slot], 26)}</span><span class="il">${it.ilvl}</span>${pips}`
-      + (it.set ? `<span class="is" style="color:${SET_COLOR}">${glyph(SET_ICON[it.set], 11)}</span>` : '')
+      + `<span class="ig">${pieceIcon(it.slot, 32)}</span><span class="il">${it.ilvl}</span>${pips}`
+      + (it.set ? `<span class="is" style="color:${SET_COLOR}">${pix(SET_ICON[it.set], 16)}</span>` : '')
       + (isWorn ? '<span class="ie">E</span>' : '') + (tap && this.freshIds.has(it.id) ? '<i class="inew" aria-hidden="true"></i>' : '') + `</${tag}>`;
   }
 

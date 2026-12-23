@@ -9,7 +9,8 @@
 import { CLASSES } from '../sim/content/classes';
 import type { ClassId } from '../sim/content/emberwright';
 import { Item, RARITY, SLOTS, Slot, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
-import { BOT_GLYPH, CLASS_ICON, glyph } from './icons';
+import { BOT_BADGE, CLASS_ICON } from './icons';
+import { pix } from './pixicons';
 import { roleOf } from './net/lobby';
 
 /** One Spark as the sheet shows it (the Hud resolves names and branch colours). */
@@ -69,7 +70,7 @@ export function inspectHtml(h: InspectHero): string {
   for (const p of pieces) if (!bySlot.has(p.slot)) bySlot.set(p.slot, p);
   const worn = [...bySlot.values()];
   const treasures = worn.filter((p) => p.treasure).length;
-  const head = `<div class="ins-top" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 22)}${h.bot ? `<span class="pfbot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : ''}</span>`
+  const head = `<div class="ins-top" style="--gc:${ic.color}"><span class="gtile">${pix(ic.px, 24)}${h.bot ? `<span class="pfbot" aria-label="Bot">${pix(BOT_BADGE, 8)}</span>` : ''}</span>`
     + `<span class="ins-who"><b>${esc(CLASSES[cls].name)}</b><i>${h.sparks === undefined ? 'Level' : 'Run level'} ${level} · ${roleName}${h.bot ? ' · Bot' : ''}</i></span>`
     + `<span class="ins-gs"><b>${pieceText(pieceScore(worn))}</b><i>Gear score</i></span></div>`;
   const rows = SLOTS.map((s) => {
