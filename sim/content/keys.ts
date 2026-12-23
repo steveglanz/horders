@@ -43,10 +43,10 @@ export const KEYS = {
    * 7, 8, 10), top Key +76 / +88 / +99, 5 / 1 / 0 dry stretches; 0.23 58% / 71% (7 / 2 dry); 0.255 67% / 61% (3 / 18 dry).
    * docs/design/loot-chase.md section 29.
    * Batch 16 step 5zzzz (23 Dec 2026): 0.205/0.1025, because the boss is a real fight again (bossFull below) and carries
-   * part of what a level adds. Runs: docs/design/loot-chase.md section 35.
+   * part of what a level adds. Runs: docs/design/loot-chase.md section 38.
    */
-  hpPerLevel: 0.205,
-  dmgPerLevel: 0.1025,
+  hpPerLevel: 0.22,
+  dmgPerLevel: 0.11,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
    * two (climbing back), inside par one, slower holds.
@@ -137,7 +137,7 @@ export const KEYS = {
    * in over the first `bossFull` Key levels, so a hero's first Keys stay near what they were; below tier 15 nothing changed
    * (a hero there has tier gear, and the first Keys' bosses already run 21-66 s). `bossHit` softens her hits further, so the
    * longer fight does not cost the Key, and `bossBy` is a class's own share, fitted on Key saves (tools/keyfights.ts).
-   * Design call, open to Steve's veto. Table: docs/design/loot-chase.md section 35. bossFull 0 = off (main before).
+   * Design call, open to Steve's veto. Table: docs/design/loot-chase.md section 38. bossFull 0 = off (main before).
    */
   bossFull: 20,
   bossHit: 0.65,
