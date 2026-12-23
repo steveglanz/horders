@@ -1146,7 +1146,7 @@ export class Hud {
 
   /** The dungeon route, like an MMO dungeon's boss list. */
   private updateQuests(w: World): void {
-    const key = `${w.encounter}:${w.phase}${w.halls ? `:${w.halls.done}:${w.halls.packs.map((p) => p.state[1]).join('')}` : ''}`;
+    const key = `${w.encounter}:${w.phase}${w.victory ? ':won' : ''}${w.halls ? `:${w.halls.done}:${w.halls.packs.map((p) => p.state[1]).join('')}` : ''}`;
     if (key === this.questKey) return;
     this.questKey = key;
     if (w.stress) { $('quests').innerHTML = ''; return; }
@@ -1164,8 +1164,9 @@ export class Hud {
     }
     $('quests').innerHTML = `<h3>${w.dungeonDef.name}</h3>` + w.route.map((id, i) => {
       const def = ENCOUNTERS[id];
-      const done = i < w.encounter;
-      const now = i === w.encounter;
+      // Batch 17 step 11f: a fallen boss is no fight still to win (her name tag stood over her last words).
+      const done = i < w.encounter || w.victory;
+      const now = i === w.encounter && !w.victory;
       // L1: the first delve's coach line replaces the fight's tip here too.
       const tip = (w.firstDelve ? coachLine(id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined, PLANT.classes.includes(w.cls)) : undefined) ?? def.tip;
       return `<div class="q${done ? ' done' : ''}${now ? ' now' : ''}"><div class="qn">${def.name}</div>${now ? `<div class="qp">${tip}</div>` : ''}</div>`;
@@ -1254,7 +1255,8 @@ export class Hud {
       out.push(`<span class="buff warmth${n > 0 ? ' lit' : ''}${cut ? ' full' : ''}" style="--bc:#ffab52" data-tip="Warmth ${n} of ${SET_TUNING.hkMax}: +${Math.round(n * SET_TUNING.hkDamage * 100)}% damage${cut ? `, ${Math.round(SET_TUNING.hkCut * 100)}% less damage taken` : ''}">${glyph(SET_ICON.hearthkeeper, 13)}Warmth<span class="em">${embers}</span>${cut ? `<b>-${Math.round(SET_TUNING.hkCut * 100)}%</b>` : ''}</span>`);
     }
     // Down, there is nothing to dodge: the down banner says who is coming.
-    this.orderHtml = p.hp > 0 ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
+    // Nor once the boss has fallen (batch 17 step 11f: "stand in the gold circle!" stayed up over her last words).
+    this.orderHtml = p.hp > 0 && !w.victory ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
     this.ember = p.hp > 0 && w.carrying(w.acting);
     this.hearth = p.hp > 0 ? w.hearthJob : null;
     // Batch 16 step 5zzq (5zzl survivors fan: down, "the screen just said Reviving 53%"): once the down banner has gone
@@ -2184,6 +2186,12 @@ export class Hud {
   endFightBanner(titles: string[]): void {
     const cur = this.bannerCur;
     if (!cur || !$('banner').classList.contains('show') || !titles.includes(cur.title)) return;
+    this.clearBanner();
+  }
+
+  /** Batch 17 step 11f: a warning still up when the last fight on is won goes with it. So does what waits behind it: the won fight's own lines. */
+  endWarning(): void {
+    if (!this.lastWarn || !$('banner').classList.contains('show')) return;
     this.clearBanner();
   }
 
