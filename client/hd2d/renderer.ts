@@ -3889,9 +3889,9 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         foeHeads[i].h = ey + R * 1.1;
       } else if (f.eye) { f.eye.g.visible = false; f.eye.beam.visible = false; }
       if (e.kind === 'kilnBellows') {
-        // A great bellows in 3D stands in for the sprite; its red ring and outline still say "hit this".
+        // A great bellows in 3D stands in for the sprite; the gold chevron over it says "hit this" (client/kilnhint.ts).
         if (!f.bellows) { f.bellows = makeKmBellows(); f.bellows.g.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = !saver; }); scene.add(f.bellows.g); }
-        const B = f.bellows, sc = e.def.radius * S * 4.4 * rise; // big enough to see past a hero standing at it (QA phone shots, 25 Nov)
+        const B = f.bellows, sc = e.def.radius * S * 3.9 * rise; // big enough to see past a hero standing at it (QA phone shots, 25 Nov)
         B.g.visible = true; B.g.position.set(x, FLOOR, z); B.g.scale.setScalar(sc);
         B.g.rotation.y = Math.atan2(-x, -z); // its nozzle at the arena centre, where she waits in the kiln's light
         B.set(Math.max(0, e.hp / e.maxHp), t + i, e.flash);
