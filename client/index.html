@@ -362,6 +362,12 @@
   /* Batch 16 step 5zzzp: in a fight on a portrait phone the banner and the big word speak from the top HUD, over the chips
      and the foe's name (ui.ts headSlot), so nothing prints over the fight. */
   #banner.head.head, #ding.head { box-sizing: border-box; margin: 0; border-radius: 8px; background: rgb(20,12,10); border: 1px solid var(--line); }
+  /* Batch 16 step 5zzzy: while something speaks over a foe's name, the name is on its health bar (ui.ts sayHead). */
+  /* (It grows downward only: its top is what the words over it are measured against.) */
+  #hud #target.said .bar { height: 16px; }
+  #hud #target.said #tPct { display: flex; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box; font-size: 12px; white-space: nowrap; }
+  #hud #target.said #tPct::before { content: attr(data-who); min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--tcolor, #ffd0c0); }
+  #hud #target.said.order .tname, #hud #target.said.slim:not(.kilnLock) #tNext { display: none; }
   #ding.head { right: auto; display: flex; align-items: center; justify-content: center; opacity: 0; padding: 1px 8px; font-size: 18px; line-height: 1.1; text-wrap: balance; text-shadow: none; }
   body.text-large #ding.head { font-size: 20px; }
   #ding.head.show { animation-name: dingHead; }
