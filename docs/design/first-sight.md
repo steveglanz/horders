@@ -887,7 +887,7 @@ Checks: `npm run build && node tools/smallthings5zzzza.cjs <out>` (`KINDS=doors,
 
 | Finding (5zzzt panel) | Cause | Change |
 |---|---|---|
-| "Two doors: pick one" doesn't say which door is which, nor does the map (veteran) | Every Kiln run starts inside the hard door's corridor (step 5zw's shorter first walk, then the fork became the first room), with both door signs behind you | The line says where you are: "Two doors: this is Hard" / "Extra rare loot · Easy is back and left: Hold the hearth + a Spark". The open Map names the two rooms Hard and Easy. Moving the start is row 5zzzzc |
+| "Two doors: pick one" doesn't say which door is which, nor does the map (veteran) | Every Kiln run starts inside the hard door's corridor (step 5zw's shorter first walk, then the fork became the first room), with both door signs behind you | The line says where you are: "Two doors: this is Hard" / "Extra rare loot · Easy is back and left: Hold the hearth + a Spark". The open Map names the two rooms Hard and Easy. Step 5zzzzc (below) then moved the start |
 | A boss's opening line fades over her name (casual) | The banner stands on the name's row and faded in and out over 0.35 s | A banner on that row comes and goes at once |
 | A 63% bar under the fallen Queen's words, and "Max health" across the Snuffers' names (small phone) | The frame passed to the nearest helper she left behind | Once the run's boss has fallen no helper takes the frame, and none wears a name or bar |
 | "New Treasure: The Burning Glass. From the chest: 1 more. Also: 1 copy of a Treasure you already have" reads like a log (veteran) | Three sentences | One list: "Also in the chest: The Burning Glass (new Treasure), 1 more and 1 Treasure copy" |
@@ -927,3 +927,26 @@ Checks: `npm run build && node tools/smallphone5zzzzh.cjs <out>` (`KINDS=cast,ma
 | "Stand in the green!" across the Kiln Mother's bellows at 320 (5zzzzi) | A big line at a third of the screen's height | (call) On a small phone (up to 700 px tall) it speaks from the top, in a green box over her name. Bigger phones keep it mid-screen |
 
 **Left, on purpose.** With no call up, "Snuffer Hunt!" can still print across a boss who stands close above you at 320: the name says what hit you, and there is no other room. The Omens list opened by your own tap still covers part of the open Map: you asked for it, and the next tap shuts it.
+
+## Batch 16 step 5zzzzc (23 Dec 2026): choose your Kiln door in time
+
+Checks: `npm run build && KINDS=doors node tools/smallthings5zzzza.cjs <out>` (2D and 3D, 430x932 and 320x568 with Large text) and `tests/smallthings-5zzzza.test.ts` (30 seeds). The calls, marked (call), are open to Steve's veto.
+
+**The pick (call): the start moves.** A Kiln run began inside the hard door's corridor, so the choice was already made for you. It now begins in the entrance, midway between the two doors and 90 units short of them (`HALLS_START.forkBack`).
+
+| Seconds to the first foe (bot, 20 seeds, delves 2-3 and later ones alike) | Hard | Easy |
+|---|---|---|
+| Before | 2.5 | 8.0 (walk back first) |
+| Now | 5.4 | 5.4 |
+
+- The cost is about 3 s more before the first foe for a player who wants Hard. Step 5zw aimed for a foe within 3 s, but there the wait was an empty room; here it holds a choice. The two corridors can't be much shorter: the map checker wants them mostly north-south between rooms that far apart.
+- The first delve (its own map), Quick Delve and the other places start where they did.
+
+| Also changed | Was | Now |
+|---|---|---|
+| The gold way-on arrow in the entrance (call) | Pointed at Hard, under "Two doors: pick one" | Waits while both doors are in front of you; shows once you go through one, or wander off |
+| The line under "Two doors: pick one" | One sentence that broke mid-door on a phone | One door to a line: "Left is Easy: Hold the hearth + a Spark" / "Right is Hard: extra rare loot" |
+
+**Balance.** Only the walk changed, but every seeded Kiln run plays out differently. Tiers 1-15, five classes, seeds 1-6: 405 of 450 wins before and after; boss fights inside 60-90 s 64 and 63 of 75. Tier 1 on 40 seeds: 176 and 178 of 200. The gate's six seeds put the Cutwick's boss at 89 s (was 69), which trips its 20% rule; on 40 seeds it is 72 and 76 s, so the Kiln rows of the baseline were re-made.
+
+**Not checked.** A hand-played run by a tester: ask the next panel (5zzzzm) whether they chose a door and whether the start felt slow.

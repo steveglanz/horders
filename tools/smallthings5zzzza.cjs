@@ -83,10 +83,10 @@ async function delve(b, kinds, size, view) {
           const s = window.__ember.scene(), w = s.world, e = document.getElementById('ipop'), [t, u] = e ? [...e.children] : [];
           const at = (role) => { const p = w.halls.packs.find((q) => q.fork === role); return p.x; };
           const wide = t && Math.max(t.scrollWidth, u.offsetWidth);
-          return { up: !!e && !e.hidden, title: t?.textContent, sub: u?.textContent, side: at('easy') < at('hard') ? 'left' : 'right', fits: wide <= innerWidth && t.offsetHeight < 60 };
+          return { up: !!e && !e.hidden, title: t?.textContent, sub: u?.textContent, arrow: !document.getElementById('hallsArrow').hidden, lines: Math.round(u.offsetHeight / 18), side: at('easy') < at('hard') ? 'left' : 'right', fits: wide <= innerWidth && t.offsetHeight < 60 };
         });
         await shot('doors');
-        ok(r.up && r.title === 'Two doors: pick one' && r.sub.startsWith(r.side === 'left' ? 'Left is Easy: ' : 'Left is Hard: ') && r.fits, `(${tag}) doors: ${JSON.stringify(r)}`);
+        ok(r.up && r.title === 'Two doors: pick one' && r.sub.startsWith(r.side === 'left' ? 'Left is Easy: ' : 'Left is Hard: ') && !r.arrow && r.fits, `(${tag}) doors: ${JSON.stringify(r)}`);
         await page.locator('#hallsMapBtn').tap();
         await page.waitForTimeout(500);
         const marks = await page.evaluate(() => [...document.querySelectorAll('[data-marks]')].map((e) => e.dataset.marks).join());
