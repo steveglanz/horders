@@ -50,8 +50,8 @@ import { RAFT3D_DECK, floorPx, floorTex3d, type FloorArt } from './floorart';
 import { BRANCH_COLOR, Hud, type BannerNext, type BannerShort } from './ui';
 import { spreadLine } from './downline';
 import { PLATE_ARROW, platePlace, plateWord, type PlateHud } from './plateword';
-import { SHORT_TIP, SHORT_TITLE } from './shorttips';
-import { myRole, partyHitLine, ROLE_BRIEF, tankHitLine } from './herowords';
+import { SHORT_TITLE } from './shorttips';
+import { bossBrief, myRole, partyHitLine, tankHitLine, wheelLine, wheelPhaseLine } from './herowords';
 import { HEAT_FLOOR_NOTE, HEAT_FLOOR_SHORT } from './heatlook';
 import { BRANCH_DOES, BRANCH_NAMES, TALENTS, TalentId } from '../sim/content/emberwright';
 import { botChoose, botInput, reactBot } from '../sim/bot';
@@ -2581,7 +2581,7 @@ export class GameScene extends Phaser.Scene {
           else if (ev.name === 'Cinder Marks') this.hud.warn('Cinder Marks!', 'Spread out: keep your ring off everyone else');
           else if (ev.name === 'Last Ember') this.hud.warn('Last Ember!', 'She burns everything. Finish her now');
           // Raid 3: the Cinder Colossus.
-          else if (ev.name === 'Wheel') this.hud.warn('Wheel!', 'He is turning on someone. Get out of his front');
+          else if (ev.name === 'Wheel') this.hud.warn('Wheel!', wheelLine(w));
           else if (ev.name === 'Pour Out') this.hud.warn('Pour Out!', "It can't be stopped. Finish him now");
           // Raid 4: the Furnace Regent.
           else if (ev.name === 'Last Word') this.hud.warn('Last Word!', 'Kill him before he finishes');
@@ -2596,7 +2596,7 @@ export class GameScene extends Phaser.Scene {
           // Batch 14 fix 7g: no small "Interrupted!" float over the foe as well; the mid-screen pop says it once (two
           // stacked over the hero read as a glitch to the casual tester).
           // The readable payoff (CP3 panel): a big pop mid-screen naming what was stopped; in the opening, the stagger too.
-          this.hud.interruptPop(w, ev.name, w.firstDelve && events.some((x) => x.type === 'staggered'));
+          this.hud.interruptPop(w, ev.name, ev.hero, w.firstDelve && events.some((x) => x.type === 'staggered'));
           this.burst(ev.x, ev.y, 14);
           this.ring(ev.x, ev.y, 90, 0x8fd8ff, 0.4);
           // The skill moment of the game: a short freeze and a nudge of the camera.
@@ -2815,7 +2815,7 @@ export class GameScene extends Phaser.Scene {
           } else if (w.dungeonId === 'smeltery') {
             if (ev.phase === 2 && w.bossVariant === 'shift') this.hud.banner('Phase 2: Plate Shift', 'His plate slides round to face whoever hurts him most. Find his open back again');
             else if (ev.phase === 2 && w.bossVariant === 'mill') this.hud.banner('Phase 2: Millstone', 'He grinds round, pouring slag everywhere but his back. Walk round with him');
-            else if (ev.phase === 2) this.hud.banner('Phase 2: Wheel', `He turns on whoever hurts him most. ${myRole(w) === 'tank' ? `Take him back with ${w.abilities[3].name}` : 'Get out of his front'}`);
+            else if (ev.phase === 2) this.hud.banner('Phase 2: Wheel', wheelPhaseLine(w));
             else this.hud.banner('Phase 3: Meltdown', myRole(w) === 'healer' ? 'The heat keeps rising: keep everyone healed' : 'His plate cracks: hit him anywhere. The heat keeps rising');
           } else if (w.dungeonId === 'flue') {
             if (ev.phase === 2 && w.bossVariant === 'court') this.hud.banner('Phase 2: Edict', this.hud.compact ? 'Two Decrees at once. On a Summons, get inside his gold ring' : 'Two Decrees at once. When he calls a Summons, come inside the gold ring, but keep clear of a Decree');
@@ -3067,7 +3067,7 @@ export class GameScene extends Phaser.Scene {
           // Batch 4 step 3: a version boss's short title is just "Creeping version" (her frame names her), so the tip still fits.
           // Batch 6 step 3 (15 Dec 2026): a boss's arrival brief is one line on every phone (oneLine), not only a short one.
           // Batch 16 step 5zzj (kid: the big middle room banner is what they'd take off): so is every room's, and what follows it.
-          const brief: BannerShort = { short: (tip === def.tip ? ROLE_BRIEF[ev.id]?.[myRole(w)] : undefined) ?? SHORT_TIP[tip], shortTitle: kmVer ? bossTrickTitle(kmVer) : title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: true };
+          const brief: BannerShort = { short: bossBrief(w, ev.id, tip), shortTitle: kmVer ? bossTrickTitle(kmVer) : title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: true };
           const named = events.find((e) => e.type === 'namedSpawn');
           const namedNext = named?.type === 'namedSpawn' ? { title: named.name, sub: namedLine(named.affix) } : undefined;
           // The opening's rooms with an empty coach line ('') open on the name alone (their line comes at the moment).

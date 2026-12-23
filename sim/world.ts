@@ -1264,7 +1264,7 @@ export type SimEvent =
   | { type: 'plate'; x: number; y: number; hero: number }
   | { type: 'brittle'; x: number; y: number }
   | { type: 'slagGrip'; x: number; y: number; stacks: number }
-  | { type: 'interrupt'; x: number; y: number; name: string }
+  | { type: 'interrupt'; x: number; y: number; name: string; hero: number }
   /** The opening: a Quenched caster is staggered for `time` s (FIRST_DELVE.stagger). */
   | { type: 'staggered'; x: number; y: number; time: number }
   /** The opening's fight 1: an action-bar slot lit mid-fight (FIRST_DELVE.midFire: Combustion at half her health). */
@@ -6443,7 +6443,7 @@ export class World {
     const t = this.interruptTarget();
     if (t >= 0) {
       const e = this.enemies[t];
-      this.events.push({ type: 'interrupt', x: e.x, y: e.y, name: e.castName });
+      this.events.push({ type: 'interrupt', x: e.x, y: e.y, name: e.castName, hero: this.acting });
       p.interrupts = (p.interrupts ?? 0) + 1;
       this.cancelCast(t);
       e.stunT = 2;
@@ -6468,7 +6468,7 @@ export class World {
           const n = this.interruptTarget();
           if (n < 0) break;
           const o = this.enemies[n];
-          this.events.push({ type: 'interrupt', x: o.x, y: o.y, name: o.castName });
+          this.events.push({ type: 'interrupt', x: o.x, y: o.y, name: o.castName, hero: this.acting });
           p.interrupts = (p.interrupts ?? 0) + 1;
           this.cancelCast(n);
           o.stunT = 2;
