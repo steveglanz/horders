@@ -9,7 +9,7 @@
  */
 import { Rng } from './rng';
 import { equippedItems, keyLevelOf, type HeroProfile, type RunSummaryKey } from './hero';
-import { refireOpen } from './forge';
+import { pastCaps } from './forge';
 import { KEYS, keyPieceShare } from './content/keys';
 import { KEY_FX_RANKS, RING_FX_IDS, SLOTS, keyFxValue, ringFxValue, type Item, type KeyFx, type RingFxId, type Slot } from './content/items';
 
@@ -39,7 +39,7 @@ export function keyFxOpen(h: HeroProfile): KeyFxFind[] {
 
 /** Of 100 wins at Key `level` in `place`, how many offer effects to work on (0 below the caps, or with every effect full). */
 export function keyFxOdds(h: HeroProfile, place: Parameters<typeof keyLevelOf>[1], level: number): number {
-  if (!refireOpen(h) || !(KEYS.fxWins > 0) || !keyFxOpen(h).length) return 0;
+  if (!pastCaps(h) || !(KEYS.fxWins > 0) || !keyFxOpen(h).length) return 0;
   return Math.max(1, Math.round(100 * keyPieceShare(level, keyLevelOf(h, place))));
 }
 
@@ -92,7 +92,7 @@ function takeStep(h: HeroProfile, c: KeyFxCard): void {
  * steerKeyFx moves it. `own`: the hero's own Key before the run moved it.
  */
 export function offerKeyFx(h: HeroProfile, seed: number, s: RunSummaryKey, own: number): KeyFxSteer | undefined {
-  if (!s.victory || !s.keyLevel || !refireOpen(h) || !(KEYS.fxWins > 0)) return undefined;
+  if (!s.victory || !s.keyLevel || !pastCaps(h) || !(KEYS.fxWins > 0)) return undefined;
   const rng = new Rng(seed ^ 0x3c6ef372);
   if (rng.next() >= keyPieceShare(s.keyLevel, own)) return undefined;
   const open = keyFxOpen(h);
