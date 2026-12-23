@@ -13,10 +13,13 @@ import { MAX_TIER } from './content/scaling';
  */
 export interface MasteryInput {
   victory: boolean;
-  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'hurtMoves' | 'lastHurtBy' | 'lastBlow' | 'lastSwing'>;
+  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'hurtMoves' | 'lastHurtBy' | 'lastBlow' | 'lastSwing' | 'lastTankHit'>;
   /** The class's F is a Kick (an interrupt), and its name ("Quench", "Kick"). */
   kick: boolean;
   fName: string;
+  /** The skill on this hero's bar that softens a boss's big blow (client/herowords.ts myGuard), and whether a friend can heal them. */
+  guard?: string;
+  healer?: boolean;
   /** Gold circles that landed this run, and the ones somebody stood in. */
   soaks: number;
   soaksMade: number;
@@ -73,6 +76,21 @@ const FELLED_LESSON: Record<string, string> = {
 export function swingLesson(cause: string): string {
   const n = short(cause);
   return `${n[0].toUpperCase()}${n.slice(1)}'s swings: step back or roll as it winds up.`;
+}
+
+/**
+ * Batch 16 step 5zzzv (5zzzt casual: felled by Bellow Slam, told "Red ground lands where it shows. Walk out, or roll
+ * through it."): the big blow a group or raid boss lands on whoever holds it. It goes through dodges and shields, so the
+ * answers are the hero's own guard, kept for it, and enough health. tools/tankhits.ts measured it: Anvil Skin
+ * turns a quarter of max health into a tenth, and it is ready for about half of them.
+ * Words open to Steve's veto.
+ */
+export const TANK_HITS = ['Anvilfall', 'Stamp', 'Bellow Slam', 'Ladle Pour'];
+export function tankHitLesson(blow: string, guard?: string, healer = false): string {
+  const how = guard
+    ? `Save ${guard} for it${healer ? ', and stay near your healer while it cools down' : ', and press it when the warning shows'}.`
+    : healer ? 'Stay near your healer, to be healed up before it lands.' : 'Be healed up before it lands.';
+  return `You can't dodge ${blow}. ${how}`;
 }
 
 /** A loss's lesson when nothing hurt you on record: no tip in it, so the short end screen leaves it behind More (endbrief.ts frontTip). */
@@ -214,7 +232,7 @@ export function mastery(m: MasteryInput): Mastery {
   const missedDodges = tells - dodges;
   const missedKicks = casts - kicks;
   let lesson = '';
-  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) ?? (p.lastSwing ? swingLesson(p.lastHurtBy) : undefined) : undefined;
+  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) ?? (p.lastTankHit && p.lastBlow ? tankHitLesson(p.lastBlow, m.guard, m.healer) : undefined) ?? (p.lastSwing ? swingLesson(p.lastHurtBy) : undefined) : undefined;
   if (felled) lesson = felled;
   else if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
   else if (missedDodges >= LESSON_MIN && dodges / tells < LESSON_SHARE) lesson = 'Red ground lands where it shows. Walk out, or roll through it.';
@@ -223,7 +241,9 @@ export function mastery(m: MasteryInput): Mastery {
     const by = Object.entries(p.hurtBy ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const total = by.reduce((s, [, v]) => s + v, 0);
     const worst = by.length ? worstMove(p, by[0][0]) : '';
-    lesson = total > 0
+    // Batch 16 step 5zzzv: a big blow on whoever holds the boss that took the most has its own answer too.
+    if (total > 0 && m.guard && TANK_HITS.includes(worst)) lesson = `Watch ${short(by[0][0])}, ${worst} most of all: save ${m.guard} for it.`;
+    else lesson = total > 0
       ? `Watch ${short(by[0][0])}${worst ? `, ${worst} most of all` : ''}: it took ${Math.round((100 * by[0][1]) / total)}% of your health.`
       : LESSON_CARRY;
   } else {

@@ -28,7 +28,7 @@ import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, CLASS_ICON, isBotAlly, me
 import { pix } from './pixicons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
-import { quenchedWord } from './herowords';
+import { hasHealer, myGuard, quenchedWord } from './herowords';
 import { inside, insideChip, SWALLOW_BANNER } from './inside';
 import { BANNER_WAIT, DING_READ, DING_WAIT, speaker, type Voice, emberLine, hearthLine } from './onemsg';
 import { display } from './settings';
@@ -2660,6 +2660,7 @@ export class Hud {
     const bk = hero ? bestKey(s) : '';
     const card = mastery({
       victory: s.victory, player: w.player, kick: w.classDef.kick && slotOpen(3, w.player.unlockLevel), fName: w.classDef.abilities[3].name,
+      guard: myGuard(w), healer: hasHealer(w),
       soaks: w.soaks, soaksMade: w.soaksMade, time: s.time, place: w.dungeonDef.name.replace(/^The /, ''), tier: s.tier ?? 1,
       dares: w.dares.length,
       timed: !!bk, bestBefore: rewards?.newBest ? rewards.bestBefore : bk ? hero?.bestClear?.[bk] : undefined, newBest: rewards?.newBest,
