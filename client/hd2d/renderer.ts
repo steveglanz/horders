@@ -878,8 +878,13 @@ const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face:
  * back light a smaller warm pool at the room's own fire (vents, ladle, furnace, chimneys), the front light cool and dim.
  * The Flue's chimneys and the Smeltery's furnace wear the wall texture too. Their other props are unchanged.
  */
-/** Batch 9 fix 1d: the Flue boss room's one chimney, standing at the back like the Smeltery's legs (was a flue mouth under the fight). */
-const FLUE_CHIMNEY = { z: 3.8, size: 4.6 };
+/**
+ * Batch 9 fix 1d: the Flue boss room's one chimney, how far back of the middle and how big (was a flue mouth under the
+ * fight). Batch 17 step 11q: it stood in the ring (z 3.8, size 4.6) and its brick foot hid the red marks; now it stands off
+ * the floor, in the middle of the back wall (in place of the wall's own middle chimney), with the throne beside it. Its
+ * fallen soot and bricks (`soot`, flat) lie on the floor before it.
+ */
+const FLUE_CHIMNEY = { z: 8.3, size: 3.7, soot: { z: 6.8, size: 4.6 } };
 /**
  * Batch 6 fix 7n: the Smeltery boss room's floor piece (the sand mould and the molten river), how far back of the middle and
  * how big. Batch 17 step 11k: only what lies flat is in the ring. The Colossus's legs stood on it, in the fight (the boss
@@ -996,7 +1001,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   if (id === 'flue') {
     // FLUE_CLAY: the chimneys are the map's ash firebrick, their caps its sand coping.
     const chimBrick = placeMat(look!.wall, FLUE_CLAY.face), chimCap = placeMat(look!.cap, FLUE_CLAY.cap);
-    for (const [a, w] of [[Math.PI, 3.4], [Math.PI - 0.78, 2.2], [Math.PI + 0.78, 2.2]] as const) {
+    // The middle of the wall is the great chimney's (FLUE_CHIMNEY).
+    for (const [a, w] of [[Math.PI - 0.78, 2.2], [Math.PI + 0.78, 2.2]] as const) {
       const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.7, 0, Math.cos(a) * 9.7); g.lookAt(0, 0, 0);
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, 13, 1.9), chimBrick);
       body.position.y = 6.2; body.castShadow = body.receiveShadow = true; g.add(body);
@@ -1005,8 +1011,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       const inner = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.36, 0.9), chimInner); inner.position.set(0, 0.8, 0.97); g.add(inner);
       room.add(g);
     }
-    // The throne stands outside the floor, against the back wall, so it never hides a fight.
-    const throne = new THREE.Group(); throne.position.set(0, FLOOR, -9.1);
+    // The throne stands outside the floor, against the back wall, so it never hides a fight, right of
+    // the great chimney and turned to the middle (batch 17 step 11q; it stood behind the chimney).
+    const throne = new THREE.Group(); throne.position.set(3.4, FLOOR, -8.5); throne.rotation.y = -0.38;
     // One mesh per material (26 Nov): six meshes with shadows were 12 draws, and the Flue arena's north rim with
     // four heroes reached 106 of 96.
     const brassParts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(3.3, 0.3, 0.8).translate(0, 4.25, 0)], flameParts: THREE.BufferGeometry[] = [];
@@ -1482,11 +1489,13 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // (fix 7k's flue mouth under the fight read as a pit or a steaming basin, rerun7).
     // Batch 6 fix 7n: the Smeltery's boss room shows one great foot at the back of the ring, not three small ones that
     // read as pot bases (the Crucible's).
-    const lmAt = id === 'flue' ? [{ x: 0, z: -FLUE_CHIMNEY.z, y: FLOOR + 0.006, yaw: 0, size: FLUE_CHIMNEY.size }]
+    const lmAt = id === 'flue' ? [{ x: 0, z: -FLUE_CHIMNEY.soot.z, y: FLOOR + 0.006, yaw: 0, size: FLUE_CHIMNEY.soot.size }]
       : id === 'smeltery' ? [{ x: 0, z: -SMELT_FOOT.z, y: FLOOR + 0.006, yaw: 0, size: SMELT_FOOT.size }]
       : id === 'crucible' ? [{ x: 0, z: -CRUCIBLE_POT.spill.z, y: FLOOR + 0.006, yaw: 0, size: CRUCIBLE_POT.spill.size }]
       // Batch 9 fix 1c: the Ashvents' near piece is gone (its flat grates read as Kiln fire pits); its stacks stand on the far three.
       : (id === 'ashvents' ? [1, 2, 3] : [0, 1, 2, 3]).map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
+    /** What stands up, where it is not on its floor piece (batch 17 steps 11k and 11q). */
+    const upAt = id === 'flue' ? [{ ...lmAt[0], z: -FLUE_CHIMNEY.z, size: FLUE_CHIMNEY.size }] : lmAt;
     const lm = landmarkMesh(id, lmAt);
     if (lm) {
       // No polygon offset here: at the boss room's camera it pulled the flat mouth over the feet rings 2.4 cm above it.
@@ -1494,7 +1503,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       room.add(lm.mesh);
       // Batch 6 fixes 7k/7l/7p: the map rooms' flame jets (Ashvents) and smoke column + stack (Flue) in the boss room too.
       const one = id === 'flue' || id === 'smeltery' || id === 'crucible';
-      const d = landmarkDressing(id, lmAt, lm.smoke, saver, FLOOR, (k) => one || id === 'ashvents' || (solid && k !== 0));
+      const d = landmarkDressing(id, upAt, lm.smoke, saver, FLOOR, (k) => one || id === 'ashvents' || (solid && k !== 0), 0);
       // Drawn before the sprites (renderOrder), so the additive jets light the floor but never wash a foe or hero
       // standing in them, and the Flue's smoke never greys one over.
       if (d) { d.group.traverse((o) => { o.renderOrder = -0.5; }); room.add(d.group); lmTick = d.tick; }
@@ -1506,7 +1515,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // Batch 9 step 1: the Smeltery's Colossus legs, with the molten river run back to the furnace and away east.
     const sm = id === 'crucible' ? solidMesh('crucibleBoss', [{ ...lmAt[0], z: -CRUCIBLE_POT.z, size: CRUCIBLE_POT.size }], !saver)
       : id === 'smeltery' ? solidMesh('smelteryBoss', lmAt, !saver)
-      : id === 'flue' || id === 'ashvents' ? solidMesh(id, lmAt, !saver)
+      : id === 'flue' || id === 'ashvents' ? solidMesh(id, upAt, !saver)
       : solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
@@ -1537,8 +1546,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   // KILN_CLAY (rule 5): in the Kiln the back light is the great kiln's mouth, a warm pool, and the front light (no fire
   // stands there) is cool and dim, like the map's follow light.
   const clayLight = id === 'kiln' ? KILN_CLAY : pc ?? null;
-  // Batch 17 step 11k: higher and further out in the Crucible, whose great pot stands at the wall (lit from 2.4 it glared white).
-  addLight(th.backLight, clayLight ? clayLight.backI : 34, clayLight ? clayLight.backD : 22, id === 'crucible' ? new THREE.Vector3(0, 4.2, -5.6) : new THREE.Vector3(0, 2.4, -8.2), 1.4);
+  // Batch 17 step 11k: higher and further out in the Crucible and the Flue, whose great pot and chimney stand at the wall (lit from 2.4 the pot glared white).
+  addLight(th.backLight, clayLight ? clayLight.backI : 34, clayLight ? clayLight.backD : 22, id === 'crucible' ? new THREE.Vector3(0, 4.2, -5.6) : id === 'flue' ? new THREE.Vector3(0, 4.4, -4.4) : new THREE.Vector3(0, 2.4, -8.2), 1.4);
   if (!saver) addLight(clayLight ? clayLight.front : th.frontLight, clayLight ? clayLight.frontI : 14, 14, new THREE.Vector3(0, 2.2, 7.6), 2.0);
   // Life (Steve, 23 Nov: "it's kind of dead. I don't want to make it busy, but I want to have something"): quiet motion
   // that every room has, ticked by frame(): faint shafts of light swaying down from above, low mist drifting over the
