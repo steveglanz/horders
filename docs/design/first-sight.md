@@ -673,3 +673,19 @@ Check: `npm run build && node tools/smallfinds17s11p.cjs <out>` (`KINDS=chips,di
 | The chest card says iLvl 33, the list under it iLvl 32, for one piece | The card names the level the piece has on you, with the slot's Forge levels carried over; the list names the piece as it lies in the Bags | (call) The list says both: "iLvl 32 (33 on you)", only on pieces worth wearing. Holding the row says why: "Your Forge levels carry over to it: iLvl 32 to 33", the words the Bags use |
 | A buff chip cut to "Wa... 55" beside the Omens | Six Omens leave a chip about 48 px beside the Map button. The rule "whole words or not at all" (step 5zzq) measured the words after the "..." had shortened them, so it saw nothing cut | No "..." beside the Map button, and a little less padding under 360 px wide: "Ward 55" and "Anvil Skin" now show whole there. What still doesn't fit is left off until the button goes, "+1 more" too. The row is also laid out again when the Omens come or go |
 | "Echo: Plate Shift" printed across the party's names | The big word is centred at 40% of the screen, where a small phone has its party list | On a portrait phone, a big word that would run over the party list stands right of it, smaller, on up to two or three lines. Every such word does this ("Cleared!", "The tide turns"), alone or with a banner up. Elsewhere it stays as it was |
+
+## Batch 16 step 5zzzl (23 Dec 2026): small things from the 5zzzb panel
+
+Checks: `npm run build && node tools/smallthings5zzzl.cjs <out>` (`KINDS=quench,pink,chip,key,word`, `VIEWS=2d,3d`, `DIST=` split it up; main fails each kind, branch ALL PASS), `node tools/bestfind5zzn.cjs <out>` and `tests/smallthings-5zzzl.test.ts`. Words are open to Steve's veto, and so is the design call marked (call). No number or rule changed.
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| Quench pressed early said "No cast to stop" with Ground Pound on screen (veteran, tier 10 up) | Hard Casts: a cast can't be stopped in its first half second, and that press got the same words as no cast at all | "Too soon: wait for blue" (the cast bar turns blue when it can be stopped). A cast out of reach, or one nobody can stop, still says "No cast to stop" |
+| "step aside on a pink li..." (small phone, 320, Large text, colour-blind colours) | The banner was fitted with the word "red" and only then turned to "pink", which is wider | Banners are fitted with the words they will show |
+| "Phoe... Feather" (small phone, 320, Large text) | The check for cut words measured to the chip's border; the browser cuts at its inner edge | It measures to the inner edge, so the Omen chip gives up its word and the name shows whole |
+| The chest leads with a piece "found on a foe", and its own is "1 from the chest" in small print (casual) | On purpose since 5zzn: three testers had missed a better find | (call) The better find still leads, one voice against three, but the chest's own piece is named first under it: "From the chest: Coat and 1 more. From foes: 3 more" |
+| "On to Key +15" when your own is +19 (veteran) | The same words for new ground and for climbing after a lower pick | "Back up to Key +15", and "Back to your Key +19" when the climb gets there. "On to" is only for new ground |
+| A player whose best Key is +22 is told what a Key is (veteran) | The line shows once a save, whoever you are | Not to a hero who has won a Key |
+| "A group set: it does nothing solo" on a solo hero's helm (veteran) | The three group sets' first bonus really needs an ally | It says where it works: "Works in a party only: friends or bots." |
+
+Left: the Key sheet's Omens are icons with no names. That waits for the pixel icons (#1575).

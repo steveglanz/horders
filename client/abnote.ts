@@ -4,7 +4,8 @@
  * A tap that can't fire now floats a short word over its button (UI.abNote). Words open to Steve's veto
  * (docs/design/first-sight.md "Batch 16 step 5x").
  */
-import type { World } from '../sim/world';
+import { TIER_RULE_TUNING } from '../sim/content/tierrules';
+import { TICK, type World } from '../sim/world';
 
 /** How long a queued press waits for its button (GameScene.cast keeps it 350 ms): a wait shorter than this fires. */
 export const AB_NOTE_WAIT = 0.35;
@@ -14,6 +15,8 @@ export const AB_NOTES = {
   resource: (n: number, res: string) => `Needs ${n} ${res}`,
   /** Quench (or Kick, Shield Toss...) fired with no foe's cast in reach: a 1 s lockout (QUENCH_MISS_CD, World.quench). */
   noCast: 'No cast to stop',
+  /** Batch 16 step 5zzzl: the same, with a cast in reach still in its first half second (Hard Casts, tier 10 up). */
+  tooSoon: 'Too soon: wait for blue',
 };
 
 /**
@@ -38,4 +41,18 @@ export function deniedNote(w: World, slot: number): string {
 export function quenchMissed(w: World, events: readonly { type: string }[]): boolean {
   if (w.heroes.length > 1 && (w.cls === 'lumen' || w.cls === 'bulwark' || w.cls === 'slagbinder')) return false;
   return !events.some((e) => e.type === 'interrupt');
+}
+
+/**
+ * Batch 16 step 5zzzl (5zzzb veteran: "No cast to stop" with Ground Pound on screen): the word for a Quench that found
+ * nothing. Too soon when a foe in reach is still in the first half second of a cast that Quench can stop after it
+ * (Hard Casts). Asked right after the step, so the lock gets that one tick more.
+ */
+export function missNote(w: World): string {
+  const p = w.player;
+  const early = w.hasRule('hardCasts') && w.enemies.some((e) => e.alive && !!e.castId
+    && (e.castT ?? 0) < TIER_RULE_TUNING.hardCastLock + TICK
+    && w.canStop({ interruptible: e.interruptible, def: e.def, castT: Infinity })
+    && Math.hypot(e.x - p.x, e.y - p.y) <= w.classDef.interruptRange + e.def.radius);
+  return early ? AB_NOTES.tooSoon : AB_NOTES.noCast;
 }

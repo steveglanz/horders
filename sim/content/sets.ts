@@ -45,15 +45,15 @@ export const SETS: Record<SetId, SetDef> = {
   },
   deepguard: {
     id: 'deepguard', name: 'Deepguard', verb: 'Stay close', dungeon: 'hammerdeep',
-    bonus: ['While an ally stands within 140 of you, you take 3% less damage. (A group set: it does nothing solo.)', 'Allies within 140 of you take 2.5% less damage.'],
+    bonus: ['While an ally stands within 140 of you, you take 3% less damage. (Works in a party only: friends or bots.)', 'Allies within 140 of you take 2.5% less damage.'],
   },
   ventwalker: {
     id: 'ventwalker', name: 'Ventwalker', verb: 'Split up', dungeon: 'ashvents',
-    bonus: ['While an ally is alive in the fight and none stands within 140 of you, you deal 6% more damage. (A group set: it does nothing solo.)', 'Standing in a gold circle when it lands heals you 5% of your health.'],
+    bonus: ['While an ally is alive in the fight and none stands within 140 of you, you deal 6% more damage. (Works in a party only: friends or bots.)', 'Standing in a gold circle when it lands heals you 5% of your health.'],
   },
   kinbound: {
     id: 'kinbound', name: 'Kinbound', verb: 'Cover each other', dungeon: 'crucible',
-    bonus: ['When an ally heals you, you take 6% less damage for 4s. (A group set: it does nothing solo.)', 'When you heal an ally, or taunt the boss off one, you and that ally deal 6% more damage for 4s.'],
+    bonus: ['When an ally heals you, you take 6% less damage for 4s. (Works in a party only: friends or bots.)', 'When you heal an ally, or taunt the boss off one, you and that ally deal 6% more damage for 4s.'],
   },
   relay: {
     id: 'relay', name: 'Relayer', verb: 'Take turns', dungeon: 'pressworks',
