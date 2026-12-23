@@ -20,7 +20,7 @@ import './winflow.css';
 import type { World } from '../sim/world';
 import { asWorn } from '../sim/forge';
 import { keyFxFindLine } from '../sim/progressline';
-import { addMoves, gearUpgrades, effectLed, statUpgrades, rollWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { addMoves, copyWords, gearUpgrades, effectLed, statUpgrades, rollWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { ITEM_LINES, keyFxLine, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
@@ -296,7 +296,7 @@ export interface ChestPick {
   wearSlot?: Slot;
   /** Batch 16 step 5zzn: the best other find, by name: "Also on you: The Sweep's Ring (Epic ring)". */
   also?: string;
-  /** Batch 16 step 5zzn: "Max health 565 to 427", when the pieces the run put on lowered it (said in `also` when that piece did it). */
+  /** Batch 16 step 5zzn: "Max health 565 to 427" ("Bed Warmer, put on mid-run: max ..." when another piece did it), when the pieces the run put on lowered it (said in `also` when that piece did it). */
   hp?: string;
   /** Batch 16 step 5zzn: the piece shown was found on a foe, so none of the chest's pieces is "more". */
   found?: boolean;
@@ -307,7 +307,7 @@ export interface ChestPick {
   chestHeld?: string;
   /** Batch 16 step 5zzzn: a worn Treasure that went up leads; the Treasure new to your bags in the same chest, by name. */
   newTreasure?: string;
-  /** Batch 16 step 5zzzze: a better roll here lowers two stats or more, and names each, so its line is a long one. */
+  /** Batch 16 step 5zzzze: a better roll here lowers two stats or more (or a higher copy one, step 5zzzzj), and names each, so its line is a long one. */
   longRoll?: boolean;
   /** Batch 16 step 5zzzn: the piece shown is a Treasure you held that a copy changed, not one of the run's pieces. */
   copy?: true;
@@ -403,12 +403,12 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   /** The rank a Treasure had before this run's copies. */
   const rankWas = (n: TreasureNote) => (notes.find((x) => x.treasure === n.treasure)?.rank ?? n.rank) - 1;
   /** A worn piece that went up, when another piece leads: "your weapon, iLvl 54 to 55". */
-  const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}` : n.roll ? `better roll (${rollWords(n, true)})` : `rank ${rankWas(n)} to ${n.rank}`}`;
+  const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n, true)}` : n.roll ? `better roll (${rollWords(n, true)})` : `rank ${rankWas(n)} to ${n.rank}`}`;
   /** Fills in everything about the run's other pieces, for the one shown (`shown`: its id, or none for a raised copy). */
   const finish = (p: ChestPick, shown?: string, noted?: TreasureNote): ChestPick => {
     const beside = wornUp.filter((n) => n.treasure !== noted?.treasure);
     const alsoUp = beside.map(upShort);
-    const longRoll = [noted, ...beside].some((n) => !!n?.roll && !n.ilvl && (n.moves ?? []).filter((m) => m.by < 0).length > 1);
+    const longRoll = [noted, ...beside].some((n) => (!!n?.roll || !!n?.ilvl) && (n.moves ?? []).filter((m) => m.by < 0).length > (n.ilvl ? 0 : 1));
     const other = forYou.find((i) => i.id !== shown);
     // Others ready to wear are counted by the Wear button and in the Bags; others already on you only here.
     const others = other && isWorn(other) ? forYou.filter((i) => i.id !== shown).length - 1 : 0;
@@ -428,7 +428,8 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: [alsoUp.length ? `Also up: ${alsoUp.join('; ')}` : '', otherLine].filter(Boolean).join('. ') || undefined,
       newTreasure: noted ? bags.find((i) => i.treasure && (!rewards?.chest || inChest.has(i.id)))?.name : undefined,
-      hp: h && !withOther ? `M${lost}${by ? `: ${by}` : ''}` : undefined,
+      // Batch 16 step 5zzzzj: the piece comes first. "Max health 259 to 240: Bed Warmer" read as the ring shown above it.
+      hp: h && !withOther ? (by ? `${by}, put on mid-run: m${lost}` : `M${lost}`) : undefined,
     };
   };
   const fromItem = (it: Item): ChestPick => {
@@ -468,7 +469,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const wornId = hero?.equipped[slot];
     const spare = !!held && !!wornId && wornId !== held.id ? hero?.inventory.find((i) => i.id === wornId) : undefined;
     const up = n.ilvl && spare ? `Your spare ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]} (you wear ${spare.ilvl})`
-      : n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}`
+      : n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n, true)}`
       : n.roll ? `${spare ? 'Your spare one: better' : 'Better'} roll: ${rollWords(n, true)}`
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
         : held && isWorn(held) ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: rank ${rankWas(n)} to ${n.rank}`
@@ -782,6 +783,8 @@ class WinFlow {
     this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect || p.chestHeld) && !!p.wear);
     // With Large text a roll that names two losses or more needs the numbers' room on a short or landscape phone too.
     this.root.classList.toggle('long-roll', !!p.longRoll);
+    // Batch 16 step 5zzzzj: one piece's fall in health under another, with a third named too, is two lines more.
+    this.root.classList.toggle('hp-other', !!(p.hp && p.also));
     // Batch 16 step 5zzp: a Key's effect is the news; the run's numbers wait under More on any short or landscape phone.
     this.root.classList.toggle('found-fx', !!p.effect);
     this.root.classList.toggle('new-treasure', !!p.newTreasure);

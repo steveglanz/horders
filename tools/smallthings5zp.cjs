@@ -100,14 +100,14 @@ const TEXT = process.env.TEXT || 'large';
       ok(/^Needs \d+ Heat$/.test(r.note) && /Heat fills on its own/.test(r.coach), `(${tag}) ${JSON.stringify(r)}`);
     } else if (kind === 'toast') {
       await startRun();
-      const r = await page.evaluate((name) => {
+      const r = await page.evaluate(([name, loss]) => {
         const s = window.__ember.scene(); s.scene.pause();
         const it = { ...window.__ember.hero().inventory[0], name, rarity: 'common' };
-        s.hud.toast(it, false, 0);
+        if (loss) s.hud.toast(it, true, 124, loss); else s.hud.toast(it, false, 0);
         const t = document.querySelector('#toasts .toast'); const nm = t.querySelector('b'); const ts = t.querySelector('.ts');
         const box = t.getBoundingClientRect(), tr = ts.getBoundingClientRect();
-        const lh = parseFloat(getComputedStyle(nm).fontSize) * 1.15; return { whole: nm.scrollWidth <= nm.clientWidth + 1 && nm.scrollHeight <= nm.clientHeight + 1, lines: Math.round(nm.getBoundingClientRect().height / lh), tsShows: tr.width > 0 && tr.right <= box.right + 1, h: Math.round(box.height) };
-      }, process.env.TOAST_NAME || 'Furnace-Kept Greatshield');
+        const lh = parseFloat(getComputedStyle(nm).fontSize) * 1.15; return { whole: nm.scrollWidth <= nm.clientWidth + 1 && nm.scrollHeight <= nm.clientHeight + 1, lines: Math.round(nm.getBoundingClientRect().height / lh), tsShows: tr.width > 0 && tr.right <= box.right + 1 && (!ts.querySelector('.cost') || ts.querySelector('.cost').getBoundingClientRect().right <= box.right + 1), h: Math.round(box.height) };
+      }, [process.env.TOAST_NAME || 'Furnace-Kept Greatshield', Number(process.env.TOAST_LOSS || 0)]); // TOAST_LOSS=154: worn, and it cost that much max health (step 5zzzzj)
       await shot();
       ok(r.whole && r.tsShows && r.lines <= 3, `(${tag}) toast ${JSON.stringify(r)}`);
     } else if (kind === 'end') {

@@ -1344,7 +1344,8 @@ export type SimEvent =
   | { type: 'drop'; x: number; y: number; rarity: Rarity }
   /** Variety V6 part 2: hero `hero` opened the Kiln run's side-room chest at x, y. */
   | { type: 'hallsChest'; x: number; y: number; hero: number }
-  | { type: 'loot'; item: Item; equipped: boolean; delta: number; hero?: number }
+  /** `hpLoss`: max health the swap cost, when it lowered it (batch 16 step 5zzzzj). */
+  | { type: 'loot'; item: Item; equipped: boolean; delta: number; hero?: number; hpLoss?: number }
   | { type: 'encounterStart'; index: number; id: EncounterId; /** Variety V5: the pack's visitors, named on its banner. */ visit?: VisitorId }
   /** Phase 18 Halls: map pack `pack` woke (World.halls.packs), and the party went through the boss door. */
   | { type: 'hallsWake'; pack: number }
@@ -14682,6 +14683,7 @@ export class World {
     const delta = Math.round(heroScore(me, item) - (cur ? heroScore(me, cur) : 0));
     const breaksSet = !!cur?.set && cur.set !== item.set && (this.loadout.sets[cur.set] ?? 0) >= 2;
     const equipped = delta > 0 && !breaksSet;
+    let hpLoss = 0;
     if (equipped) {
       this.gear = this.gear.filter((g) => g.slot !== item.slot);
       // The slot's Key effect stays with the slot (sim/keyfx.ts); the drop itself comes home without it.
@@ -14690,10 +14692,12 @@ export class World {
       const before = this.loadout.maxHpBonus;
       this.loadout = loadoutFrom(this.passives, this.gear);
       const gain = this.loadout.maxHpBonus - before;
+      // The same whole numbers the "Max health 259 → 238" line shows.
+      hpLoss = Math.round(this.player.maxHp) - Math.round(this.player.maxHp + gain);
       this.player.maxHp += gain;
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.max(0, gain));
     }
-    this.events.push({ type: 'loot', item, equipped, delta, hero: this.acting });
+    this.events.push({ type: 'loot', item, equipped, delta, hero: this.acting, ...(hpLoss > 0 ? { hpLoss } : {}) });
   }
 
   /** Batch 16 step 5zzzf: pickup range stretches BAG_REACH (it used to move only the stress test's XP gems). */

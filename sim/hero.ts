@@ -2004,7 +2004,7 @@ export interface TreasureNote {
    * whole percent. A copy of a rank-3 one that gives a better roll pays no embers.
    */
   roll?: number;
-  /** Batch 16 step 5zzzo: what that better roll changed for this hero, stat by stat (rollMoves). */
+  /** Batch 16 step 5zzzo: what that better roll (or, step 5zzzzj, that higher copy) changed for this hero, stat by stat (rollMoves). */
   moves?: StatMove[];
 }
 
@@ -2025,6 +2025,16 @@ export function rollWords(n: Pick<TreasureNote, 'roll' | 'moves'>, short = false
   const best = said.find((m) => m.by > 0);
   const shown = short ? said.filter((m) => m.by < 0 || m === best) : said;
   return shown.length ? shown.map(word).join(', ') : `stats +${n.roll ?? 0}%`;
+}
+
+/**
+ * Batch 16 step 5zzzzj (veteran: "took a better copy: iLvl 53 to 54" while crit went from 127.9% to 111.0%): a higher copy
+ * can bring its own roll (takeCopy), so when a stat this hero uses fell, the iLvl line ends in " (what rose, what fell)".
+ * '' when nothing fell: then the item level says it all. `short` as in rollWords.
+ */
+export function copyWords(n: Pick<TreasureNote, 'moves'>, short = false): string {
+  const words = rollWords(n, short);
+  return /(^|, )-/.test(words) ? ` (${words})` : '';
 }
 
 /** Two better rolls of one Treasure in one run, as one change. */
@@ -2049,7 +2059,7 @@ export function treasureLine(n: TreasureNote, bag?: Bag): string {
   const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
   const sp = spare ? 'spare ' : '';
   if (n.roll) return `Your ${sp}${name} took a better roll: ${rollWords(n)}${n.embers !== undefined || n.rank >= TREASURE_MAX_RANK ? '' : `, rank ${n.rank}`}.`;
-  if (n.ilvl) return `Your ${sp}${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
+  if (n.ilvl) return `Your ${sp}${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n)}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
   if (n.embers !== undefined) return `Your ${name} is at its best. ${n.embers} embers instead.`;
   return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
 }
@@ -2287,9 +2297,10 @@ export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[
       note.roll = roll.gain;
       note.moves = roll.moves;
     } else if (betterCopy(copy, h)) {
-      const from = h.ilvl;
+      const from = h.ilvl, stats = h.stats;
+      const room = critRoom(hero, h);
       takeCopy(hero, h, copy);
-      if (h.ilvl > from) note.ilvl = [from, h.ilvl];
+      if (h.ilvl > from) { note.ilvl = [from, h.ilvl]; note.moves = rollMoves(stats, h.stats, room); }
     }
     if (worn) {
       const from = h.slot;

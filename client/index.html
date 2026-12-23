@@ -351,6 +351,7 @@
   .toast b { color: var(--rc); }
   .toast .sub { font-size: 11px; color: var(--muted); }
   .toast.up .sub { color: #7fd67a; }
+  .toast.up .cost { color: #ffd9c2; }
   .toast .ts { display: none; }
   @keyframes toastIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: none; } }
 
@@ -1336,7 +1337,9 @@
     .toast { display: flex; flex-wrap: wrap; align-items: baseline; white-space: nowrap; overflow: hidden; }
     .toast b { min-width: 0; white-space: normal; }
     .toast .tr, .toast .tl { display: none; }
-    .toast .ts { display: inline; flex: none; margin-left: auto; padding-left: 6px; font-weight: 700; }
+    .toast .ts { display: inline; flex: 0 1 auto; margin-left: auto; padding-left: 6px; font-weight: 700; white-space: normal; text-align: right; }
+    /* Batch 16 step 5zzzzj: what the swap cost stays whole; it drops under the arrow when a narrow toast can't hold both. */
+    .toast .cost { display: inline-block; white-space: nowrap; }
     #rewards .item .info > .st ~ .st { display: none; }
     #rewards .top span::after { content: " · hold for stats"; }
     .snd-panel .row input[type=checkbox] { width: 24px; height: 24px; }
