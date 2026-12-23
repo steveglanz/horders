@@ -1,0 +1,50 @@
+/* The class pick after the opening (client/classpick.ts), in the win screen's hand: pixel fonts (winflow.css), plates
+   with hard ink corners, no gradient, glow or round corner. */
+#classPick {
+  --ink0: #140f12; --ash0: #2c2427; --ash1: #4a4044; --ash4: #c9bcb2; --ash5: #efe5d6; --clay1: #4f2417; --gold3: #ddb255; --gold4: #f6e19a;
+  position: fixed; inset: 0; z-index: 44; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
+  padding: max(18px, env(safe-area-inset-top)) 15px max(14px, env(safe-area-inset-bottom)); background: #120c0e; color: var(--ash5);
+  font: 400 18px/1.05 'Jersey 10', monospace; font-synthesis: none; font-feature-settings: 'liga' 0, 'clig' 0; outline: none; touch-action: pan-y;
+}
+#classPick[hidden] { display: none; }
+#classPick > * { width: 100%; max-width: 440px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+#classPick h2 { margin-top: auto; margin-bottom: 14px; font: 400 34px/1 'Jersey 10', monospace; text-align: center; color: var(--gold4); text-shadow: 0 3px 0 var(--clay1); }
+#classPick .cp-list { display: grid; gap: 12px; padding: 3px; }
+#classPick button {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 106px; padding: 8px 12px 8px 6px; border: 0; border-radius: 0; margin: 0;
+  background: var(--ash0); color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0), inset 0 3px 0 var(--ash1), inset 0 -3px 0 #1d1619;
+}
+#classPick button:active { background: var(--ash1); }
+#classPick button:focus-visible { outline: 3px solid var(--gold3); outline-offset: 3px; }
+#classPick .cp-art { flex: none; width: 104px; display: flex; align-items: flex-end; justify-content: center; color: var(--gc); }
+#classPick .cp-art canvas { width: calc(var(--w) * var(--k, 2) * 1px); height: calc(var(--h) * var(--k, 2) * 1px); image-rendering: pixelated; }
+#classPick .cp-txt { flex: 1; display: grid; gap: 4px; min-width: 0; }
+#classPick b { font-weight: 400; font-size: 27px; line-height: 1; color: var(--gc); }
+#classPick i { font-style: normal; font-size: 18px; color: var(--ash4); }
+#classPick .cp-txt > span { font-size: 20px; }
+#classPick .cp-foot { margin-top: 14px; margin-bottom: auto; text-align: center; font-size: 18px; color: var(--ash4); }
+body.text-large #classPick .cp-txt > span { font-size: 23px; }
+body.text-large #classPick :is(i, .cp-foot) { font-size: 20px; }
+@media (max-height: 860px) {
+  #classPick { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  #classPick h2 { margin-bottom: 9px; }
+  #classPick .cp-list { gap: 9px; }
+  #classPick button { padding-top: 6px; padding-bottom: 5px; }
+  #classPick .cp-foot { margin-top: 9px; }
+}
+/* Small phones, or a browser's own bars on a normal one: the heroes at 1x, role beside the name, no level. */
+@media (max-width: 350px), (max-height: 790px) {
+  #classPick h2 { font-size: 27px; margin-bottom: 7px; }
+  #classPick .cp-list { gap: 9px; }
+  #classPick button { min-height: 84px; padding: 5px 8px 5px 4px; gap: 6px; }
+  #classPick .cp-art { width: 62px; --k: 1; }
+  #classPick .cp-txt { grid-template-columns: auto 1fr; align-items: baseline; column-gap: 8px; row-gap: 3px; }
+  #classPick .cp-txt > span { grid-column: 1 / 3; font-size: 19px; line-height: 0.95; }
+  #classPick b { font-size: 24px; }
+  #classPick i { font-size: 16px; text-align: right; }
+  #classPick .cp-lv { display: none; }
+  #classPick .cp-foot { margin-top: 8px; font-size: 16px; }
+  body.text-large #classPick .cp-txt > span { font-size: 20px; }
+  body.text-large #classPick :is(i, .cp-foot) { font-size: 17px; }
+}

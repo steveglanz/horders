@@ -1035,7 +1035,7 @@ export class Hub {
     // Batch 6 fix step 6c: the one solo place whose fire has built up (grownPlace), named on its door at the best tier.
     const grown = grownPlace(h);
     const fireNow = !!grown && this.tier >= keyTier(h.maxTier);
-    // A place with a showTier (the Hammerdeep) isn't drawn before it, unless it is the picked one (a party chose it).
+    // A place with a showTier (none now) isn't drawn before it, unless it is the picked one (a party chose it).
     // Batch 10 step 3: a place behind the First Seal isn't drawn (the Seal row under the places stands for them all).
     const shown = DUNGEON_IDS.filter((id) => id === this.dungeon || (h.maxTier >= (DUNGEONS[id].showTier ?? 0) && !sealed(h, { place: id })));
     const been = journalPlaces(h);

@@ -3086,7 +3086,8 @@ export class Hud {
   /**
    * CP3 opening, PR 4 (docs/design/opening.md beat 3:50, "Home"): a won opening ends on its own card, standing on the
    * end screen until the Wick diorama lands. It shows the embers carried home, her one item, the two answers learned
-   * (Rolled N, Quenched N), the Hearthkeeper's "Bring more." and one button, Home to the Forge (main.ts: it opens the Delve-and-Forge hub, homeHub). Everything else on the end
+   * (Rolled N, Quenched N), the Hearthkeeper's "Bring more." and one button, Back to Wick (main.ts:
+   * it opens the class pick, then the Delve-and-Forge hub, homeHub). Everything else on the end
    * screen (XP, stats, run chips, Sparks, the world boss, Main menu) is hidden by #end.home (rule 4, rule 5).
    */
   private homeCard(w: World, rewards?: RunRewards, hero?: HeroProfile): void {
@@ -3097,7 +3098,7 @@ export class Hud {
     if (loss) { this.openingLossCard(w); return; }
     if (!home) return;
     // The Forge card may have set the button before the rematch (main.ts coopButton leaves it alone only on that card).
-    $('againBtn').textContent = 'Home to the Forge';
+    $('againBtn').textContent = 'Back to Wick';
     const n = rewards?.embersGained ?? 0;
     // The blue button's name for this class (Quench for the Emberwright, the only class in the opening).
     const tiles = answerTiles(w);

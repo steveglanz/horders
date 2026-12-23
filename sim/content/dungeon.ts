@@ -345,9 +345,9 @@ export interface DungeonDef {
    */
   tunedTier?: number;
   /**
-   * Not drawn on the Delve sheet until the hero's top tier reaches this (docs/design/unlock-curve.md: "The Hammerdeep,
-   * shown from tier 7"). First hour (batch 3 step 8, 14 Dec 2026): since the Coldmarrow moved to tier 4 (#1186), tier 4
-   * showed the Coldmarrow, the Hammerdeep and Dares at once. Absent: shown from the start (locked or open).
+   * Not drawn on the Delve sheet until the hero's top tier reaches this. The Hammerdeep used it from 14 Dec 2026
+   * (tier 7), when tier 4 also opened the Coldmarrow and Dares; Dares moved to tier 15, and Steve picked bot parties at
+   * tier 4 on 23 Dec 2026 (docs/design/unlock-curve.md). Absent: shown from the start (locked or open).
    */
   showTier?: number;
   /**
@@ -416,7 +416,7 @@ export const DUNGEONS: Record<DungeonId, DungeonDef> = {
     blurb: 'A wrecked quay where the Ebb drags everything to the drain. Ride the rafts when the water pulls.', style: 'solo', minParty: 1,
   },
   hammerdeep: {
-    id: 'hammerdeep', name: 'The Hammerdeep', boss: 'ondrel', unlockTier: 4, showTier: 7,
+    id: 'hammerdeep', name: 'The Hammerdeep', boss: 'ondrel', unlockTier: 4,
     openers: ['jarAndirons', 'jarsAndiron', 'solderJars', 'scrapBin', 'binJar', 'solderAndirons'], named: ['anvilGuards', 'guardJar', 'guardAndirons'], hard: ['guardSolder', 'anvilGuards'],
     blurb: 'A group dungeon. A tank holds the Iron Uncle\'s Anvilfall, a healer keeps the party standing.', style: 'group', minParty: 2,
   },

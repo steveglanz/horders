@@ -1510,7 +1510,7 @@ export interface WorldOptions {
   firstClear?: boolean;
   /** L1: a brand-new hero's first delve (the Kiln, tier 1, solo): a fixed teaching route and softer foes. */
   firstDelve?: boolean;
-  /** Delves this save has played before this one, on every class (hero.ts savedRuns): 1 or 2 is the ease-in (World.easeIn). */
+  /** Where this class is in the ease-in (hero.ts easeRuns): 0 the opening, 1 or 2 the ease-in (World.easeIn), more is past it. */
   runsDone?: number;
   /** Day number of a daily bounty run: no forks, and the summary is marked so it doesn't count toward tiers or Grit. */
   bounty?: number;
@@ -1560,7 +1560,7 @@ export interface RunSummary {
   firstDelve?: boolean;
   /** 1.0 CP4 (blueprints.md step 3): the Kiln fork's hard door was taken and its named fight cleared. */
   forkHard?: boolean;
-  /** The ease-in after the opening (World.easeIn): this run was a save's 2nd or 3rd delve, with smaller packs. */
+  /** The ease-in after the opening (World.easeIn): this run was one of a class's first two after it, with smaller packs. */
   easeIn?: number;
   /** The opening: blows that would have felled the hero, held at 1 health instead (opening.md rule 1). */
   floorSaves?: number;
@@ -1656,7 +1656,7 @@ export class World {
   /** L1: this is the hero's first delve (FIRST_DELVE). */
   readonly firstDelve: boolean;
   /**
-   * The ease-in after the opening (design, 27 Nov 2026): 2 on a save's 2nd delve, 1 on its 3rd, else 0. Only a solo Kiln
+   * The ease-in after the opening (design, 27 Nov 2026): 2 on a class's first delve after the opening, 1 on its next, else 0 (hero.ts easeRuns). Only a solo Kiln
    * tier 1 run that isn't a bounty or key. Its trash packs are smaller (EASE_IN_FOES), and it has no Court's Mood and no
    * world boss's Omen, so the jump from the can't-lose opening to a full run comes in two steps.
    */
@@ -15739,9 +15739,14 @@ export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.
  */
 // Fewer, bigger fights (21 Dec 2026): with a Spark fewer at her, the ease-in Emberwright won 10 of 16 (main 14) and fell to
 // 28% health in her fight; 0.5 -> 0.6 and her hits 1.3 -> 1.1 (KILN_EASE_IN_HIT): 15/16 on both ease-in delves, low 49-54%.
-export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.8, bulwark: 0.6, duskblade: 0.8 };
-/** Steve's 20 Dec playtest: her hits on the ease-in, by class (melee already take HARDER and end at 54-80%). */
-export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1.1, lumen: 1.6 };
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.8, bulwark: 0.75, duskblade: 0.8 };
+/**
+ * Steve's 20 Dec playtest: her hits on the ease-in, by class.
+ * The class pick (23 Dec 2026): players now meet her as any class on delve 2, and a casual bot (reactBot 0.5 s, forgets
+ * 90%) won 6 of 24 as the Bulwark and 14 of 24 as the Cutwick, against 21-24 for the others. Softer hits on both, and the
+ * Bulwark's damage 0.6 -> 0.75: casual 20-23 of 24, average 24/24, her fight 61-74 s (the Bulwark's was 89).
+ */
+export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1.1, lumen: 1.6, bulwark: 0.6, duskblade: 0.55 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class

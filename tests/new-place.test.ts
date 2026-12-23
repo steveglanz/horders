@@ -11,12 +11,12 @@ describe('new places one tap from town', () => {
     // Level 8: the Ashvents door is shut, nothing new.
     expect(placesToTell({ ...h, level: 8 }, [])).toEqual([]);
   });
-  it('never tells the Kiln, a place already entered, or the Hammerdeep before tier 7', () => {
+  it('never tells the Kiln, a place already entered, and tells the Hammerdeep from tier 4', () => {
     expect(placesToTell({ maxTier: 1, level: 1 }, [])).toEqual([]);
     expect(placesToTell({ maxTier: 2, level: 2 }, [])).toEqual(['foundry']);
     expect(placesToTell({ maxTier: 2, level: 2, seen: ['foundry:wave:ring'] }, [])).toEqual([]);
-    expect(placesToTell({ maxTier: 6, level: 6, seen: seenAll.slice(0, 5) }, [])).toEqual([]);
-    expect(placesToTell({ maxTier: 7, level: 7, seen: seenAll.slice(0, 5) }, [])).toEqual(['hammerdeep']);
+    expect(placesToTell({ maxTier: 3, level: 6, seen: seenAll.slice(0, 5) }, [])).toEqual([]);
+    expect(placesToTell({ maxTier: 4, level: 6, seen: seenAll.slice(0, 5) }, [])).toEqual(['hammerdeep']);
   });
   it('lists every new place oldest first (the hub picks the last)', () => {
     expect(placesToTell({ maxTier: 12, level: 18, seen: seenAll }, [])).toEqual(['ashvents', 'pressworks', 'crucible', 'hoard', 'smeltery', 'flue']);

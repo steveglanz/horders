@@ -276,6 +276,17 @@ export function savedRuns(h: HeroProfile): number {
   return totals(h).runs;
 }
 
+/**
+ * The played class's place in the ease-in (WorldOptions.runsDone, World.easeIn): 0 on a save that has never delved, then
+ * its own delves plus one, so every class's first two Kiln tier 1 delves are eased (Steve 23 Dec 2026). The Emberwright's
+ * opening is its first delve, so its own count already fits. Counting the save's delves left a class first picked at delve
+ * 4 with none: casual bots won 0 of 16 (Bulwark) and 3 of 16 (Cutwick) there.
+ */
+export function easeRuns(h: HeroProfile): number {
+  if (savedRuns(h) === 0) return 0;
+  return (h.cls ?? 'emberwright') === 'emberwright' && h.runs > 0 ? h.runs : h.runs + 1;
+}
+
 /** Delves and levels across every class, for picking the newer of two saves. */
 function totals(h: HeroProfile): { runs: number; levels: number; xp: number } {
   const all = [takeCharacter(h), ...Object.values(h.roster ?? {})] as Character[];

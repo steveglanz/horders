@@ -90,6 +90,8 @@ async function runMode(browser, mode) {
     await page.waitForTimeout(1500);
     if (btn !== 'Take Combustion') break;
   }
+  // The class pick after the first win (client/classpick.ts).
+  await page.click('#classPick [data-pick="emberwright"]', { timeout: 5000 }).catch(() => fail(`${mode}: no class pick after the opening`));
   const hubShown = await page.evaluate(() => document.querySelector('#end').hidden && !document.querySelector('#title').hidden);
   if (!hubShown) fail(`${mode}: no hub after the opening`);
   await page.screenshot({ path: `${out}/${mode}-3-hub.png` });
