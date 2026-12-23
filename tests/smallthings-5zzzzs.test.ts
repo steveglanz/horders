@@ -48,6 +48,6 @@ describe('small things, step 5zzzzs', () => {
   });
 
   it('the world boss line says who it is', () => {
-    expect(worldStrikeLine('Uncle Glut', 308000)).toBe("<b>Uncle Glut</b> is this week's world boss. Every player's delves wear it down: 308,000 health left.");
+    expect(worldStrikeLine('Uncle Glut')).toBe("<b>Uncle Glut</b> is this week's world boss. Every player's delves wear it down.");
   });
 });

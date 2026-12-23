@@ -35,8 +35,9 @@ export function endNote(html: string): string {
 
 /**
  * Batch 16 step 5zzzzs (two of six, 5zzzzm panel: "Your delve struck Uncle Glut" after killing Cousin Fork. "Who is Uncle
- * Glut?"): who it is, and why a delve that never met him hit him.
+ * Glut?"): who it is, and why a delve that never met him hit him. The boss's
+ * health isn't said here: the card shows your own share of it (docs/design/world-boss.md).
  */
-export const worldStrikeLine = (name: string, hp: number, triple?: number) =>
-  `<b>${name}</b> is this week's world boss. Every player's delves wear it down: ${hp.toLocaleString()} health left.`
+export const worldStrikeLine = (name: string, triple?: number) =>
+  `<b>${name}</b> is this week's world boss. Every player's delves wear it down.`
   + (triple ? ` Of your hit, ${triple.toLocaleString()} came from your own boss, counted triple.` : '');

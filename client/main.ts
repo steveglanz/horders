@@ -21,7 +21,7 @@ import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { CHEST_A } from '../sim/content/chests';
 import { craftRank } from '../sim/content/craft';
-import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { BOSS_SHARE, bossShare, altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { worldStrikeLine } from '../sim/content/words5e';
@@ -437,22 +437,35 @@ async function submitKey(dungeon: string, level: number, seconds: number): Promi
   if (r?.ok) hub.keyBoardStale(dungeon);
 }
 
+/** The end screen's line on this hero's own share of the world boss just struck (sim/hero.ts BOSS_SHARE). */
+function bossShareLine(id?: number): string {
+  const b = hub.boss;
+  if (!b || b.id !== id) return '';
+  const at = bossShare(hero, b);
+  if (at === 'paid') return '';
+  return `<div class="meter danger" style="margin-top:6px"><div style="width:${Math.min(100, (100 * b.my_damage) / BOSS_SHARE)}%"></div></div>`
+    + `<div style="margin-top:6px">${at === 'ready' ? '<b style="color:var(--gold)">Your Epic is ready.</b> Claim it from the world boss in town.'
+      : `${b.my_damage.toLocaleString()} of ${BOSS_SHARE.toLocaleString()} for its Epic.`}</div>`;
+}
+
 /** Sends a finished delve's damage to the shared world boss. */
 async function strikeBoss(damage: number, seconds: number, shadowDamage: number, shadowSeconds: number, offBoss?: string): Promise<void> {
   const out = el('endBoss');
   out.innerHTML = '';
   if (damage + shadowDamage <= 0) return;
   const r = await cloud.strike(damage, seconds, shadowDamage, shadowSeconds);
+  // First, so the card below counts this strike in this hero's own total.
+  if (r) await hub.refreshBoss();
   const card = (right: string, body: string, cls = '') => `<div class="top"><b>World boss</b><span${cls ? ` class="${cls}"` : ''}>${right}</span></div>${body}`;
   if (!r) {
     out.innerHTML = cloud.online === false ? card('Offline', 'This delve only counted locally.') : '';
   } else if (r.ok) {
     out.innerHTML = r.defeated
-      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b> Claim your reward from the main menu.`)
+      ? card('Killing blow!', `<b style="color:var(--gold)">Your delve felled ${worldBossLabel(r.name ?? '')}!</b>${r.id !== undefined && hero.bossPaid?.includes(r.id) ? '' : ' Claim your reward from the world boss in town.'}`)
       // Batch 15 step 13e (small phone): a red "−4,000" read as something you lost. It is the boss's health your delve
       // took, so it says so, in gold.
-      : card(`You hit ${(r.dealt ?? 0).toLocaleString()}`, `<div class="meter danger"><div style="width:${Math.max(0, Math.min(100, (100 * r.hp) / r.max_hp))}%"></div></div>`
-        + `<div style="margin-top:6px">${worldStrikeLine(worldBossLabel(r.name ?? ''), r.hp, r.shadow)}</div>`
+      : card(`You hit ${(r.dealt ?? 0).toLocaleString()}`, `<div>${worldStrikeLine(worldBossLabel(r.name ?? ''), r.shadow)}</div>`
+        + bossShareLine(r.id)
         + (offBoss === 'bots' ? '<div class="muted" style="margin-top:4px">Bots came along, so the raid\'s hits counted once, not triple. A party of real heroes counts triple.</div>'
           : offBoss ? `<div class="muted" style="margin-top:4px">${offBoss} isn't the world boss this week, so the raid's hits counted once, not triple.</div>` : ''), 'hit');
   } else if (r.reason === 'too_soon') {
@@ -461,7 +474,6 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
     // Security batch S step 7 (migration 0017): one hero's credit is capped per UTC day.
     out.innerHTML = card('Rested', "You've struck the world boss as hard as one hero can today. Strikes count again tomorrow.");
   }
-  await hub.refreshBoss();
 }
 
 function startRun(bounty = false, key = false): void {

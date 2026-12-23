@@ -1023,7 +1023,7 @@ Checks: `npm run build && node tools/smallthings5zzzzs.cjs <out>` (`KINDS=keys,t
 | A wall in the Kiln's hard room stands before the hero | Walls were the one kind of scenery with no see-through window | They open round your hero, the boss and the framed foe like the rest, on every map; no extra draw |
 | Vent "smoke" over foes and names | It is the Ashvents' stacks: near-black stone, darkened again when you stand by them, so they read as black smoke | Lighter stone, darkened less. The window of 5zzzzk still opens over the foe in the frame |
 | Forge in town opens on one piece | A ruling of 30 Nov: the plate's "Upgrade" goes to that piece | (call) Only for the first buy. After it a phone opens the bags, where the gold button names the piece. On a wide screen the bags have no such button, so the piece still opens |
-| "Your delve struck Uncle Glut" after another boss | It never said who he is | "**Uncle Glut** is this week's world boss. Every player's delves wear it down: 308,000 health left." |
+| "Your delve struck Uncle Glut" after another boss | It never said who he is | "**Uncle Glut** is this week's world boss. Every player's delves wear it down." |
 | "More" is a wall of small text | Every reward was a bold gold sentence | Each reward's name in gold, what it does in plain words under it, a thin rule between two; the iLvl line is plain |
 
 **Left, on purpose.**
