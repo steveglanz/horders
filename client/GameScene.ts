@@ -1012,6 +1012,13 @@ export class GameScene extends Phaser.Scene {
     this.prop('paChest', c.open ? 1 : 0, c.x, c.y + 18, { up: true });
   }
 
+  /** 2D: a sign by the screen's edge slides in until it is whole (its origin is its middle). 3D clamps signs where it draws them (drawLabels3d). */
+  private intoView(t: Phaser.GameObjects.Text): void {
+    if (this.bridge) return;
+    const cam = this.cameras.main, v = cam.worldView, half = t.displayWidth / 2 + 6 / cam.zoom;
+    if (v.width > 2 * half) t.x = Math.min(Math.max(t.x, v.x + half), v.right - half);
+  }
+
   private sealedJarDraw(g: Phaser.GameObjects.Graphics, now: number): void {
     const j = this.world.jar;
     const show = !!j && j.state === 'sealed' && !this.world.halls?.done;
@@ -1029,11 +1036,7 @@ export class GameScene extends Phaser.Scene {
       this.jarText.setVisible(true).setText(jarSign(this.hud.compact)).setPosition(j.x, j.y - (this.bridge ? 110 : 60)).setScale(up);
       // Playtest 11 Dec (phone): a jar near the room's edge pushed its sign off the screen. In 2D the sign slides back
       // in (3D clamps it where it draws, drawLabels3d).
-      if (!this.bridge) {
-        const v = this.cameras.main.worldView;
-        const half = (this.jarText.width * up) / 2 + 6 / z;
-        if (v.width > 2 * half) this.jarText.x = Math.min(Math.max(j.x, v.x + half), v.right - half);
-      }
+      this.intoView(this.jarText);
     } else if (this.jarText.visible) this.jarText.setVisible(false);
     if (j?.state === 'broken' && !this.world.halls?.done) this.prop('paJar', 1, j.x, j.y + 20, { up: true });
   }
@@ -3718,6 +3721,8 @@ export class GameScene extends Phaser.Scene {
           if (w.bossUp && !reviveShown) {
             reviveShown = true;
             this.reviveText.setVisible(true).setPosition(x, y + 6 + R + 4).setText(`Reviving ${Math.max(0, w.reviveSeconds * (1 - t)).toFixed(1)}`);
+            // Batch 16 step 5zzzs ("ving 3.7" at the screen's left edge): whole on the screen, as the Sealed Jar's sign (3D: drawLabels3d).
+            this.intoView(this.reviveText);
           }
           const a1 = -Math.PI / 2 + t * Math.PI * 2;
           g.lineStyle(6, REVIVE, 0.95).beginPath().arc(x, y + 6, R, -Math.PI / 2, a1, false).strokePath();
@@ -4625,6 +4630,13 @@ export class GameScene extends Phaser.Scene {
         for (const q of t.name && hudClear.frames ? [...hudClear.words, hudClear.frames] : hudClear.words) if (t.txt.x - fhw < q.r && t.txt.x + fhw > q.l && t.txt.y - hh < q.b && t.txt.y + hh > q.t) {
           const below = q.b + gap + hh, above = q.t - gap - hh;
           t.txt.y = below + hh < view.bottom ? below : above - hh > hudClear.b ? above : t.txt.y;
+        }
+        // Batch 16 step 5zzzs ("Max health 1029 → 823" over the Sealed Jar's odds): the nearest clear spot over or under the sign.
+        if (this.jarText.visible && !t.num) {
+          const j = this.jarText, q = { l: j.x - j.displayWidth / 2, r: j.x + j.displayWidth / 2, t: j.y - j.displayHeight, b: j.y };
+          if (t.txt.x - fhw < q.r && t.txt.x + fhw > q.l && t.txt.y - hh < q.b && t.txt.y + hh > q.t) {
+            t.txt.y = clearY({ l: t.txt.x - fhw, r: t.txt.x + fhw, t: t.txt.y - hh, b: t.txt.y + hh }, [...hudClear.words, q], hudClear.b, view.bottom, gap) ?? t.txt.y;
+          }
         }
         // Batch 17 step 11f ("Red Iron!" half behind the buttons at 320): on a phone a name or call-out keeps off the buttons,
         // beside them if there is room there, else above. (Damage numbers have their own rule, numbersApart.)
@@ -6385,11 +6397,12 @@ export class GameScene extends Phaser.Scene {
       ...(this.plateCall ? [{ t: this.soakText, head: false }] : []),
       ...this.floats.filter((f) => f.life > 0 && f.name).map((f) => ({ t: f.txt, head: false, float: true, name: true, lift: f })),
       ...this.plates.map((t) => ({ t, head: true })),
+      // (The Sealed Jar's sign before the floating words: they keep off its odds, step 5zzzs.)
+      { t: this.jarText, head: false },
       ...this.floats.filter((f) => f.life > 0 && !f.name).sort(bigFirst).map((f) => ({ t: f.txt, head: false, float: true, name: f.name, lift: f })),
       ...this.gateTexts.map((t) => ({ t, head: false })),
       ...(this.plateCall ? [] : [{ t: this.soakText, head: false }]),
       { t: this.reviveText, head: false },
-      { t: this.jarText, head: false },
     ];
     const heads: { l: number; r: number; t: number; b: number; text: string }[] = [];
     // Batch 16 step 5zzt: names keep out from under the party frames, and hit names off the mid-screen pop, as in 2D.
@@ -6479,9 +6492,10 @@ export class GameScene extends Phaser.Scene {
       const lines = t.text.split('\n');
       const lh = size * 1.15;
       // A sign (the Sealed Jar's) stays whole on screen: slid in from the edge it would run off (playtest 11 Dec).
-      if (t === this.jarText || this.gateTexts.includes(t)) {
+      if (t === this.jarText || t === this.reviveText || this.gateTexts.includes(t)) {
         const half = Math.max(...lines.map((l) => g.measureText(l).width)) / 2 + 6;
         if (W > 2 * half) p = { x: Math.min(Math.max(p.x, half), W - half), y: p.y };
+        if (t === this.jarText) nums.push({ l: p.x - half + 6, r: p.x + half - 6, t: p.y - lines.length * lh, b: p.y });
         // Batch 16 step 5ze: the two fork signs slid to one edge stand side by side, not over each other.
         if (this.gateTexts.includes(t)) {
           const box: SignBox = { x: p.x, y: p.y, half: half - 6, h: lines.length * lh };
