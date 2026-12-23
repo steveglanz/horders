@@ -605,3 +605,17 @@ Checks: `npm run build && node tools/plateturn17s11c.cjs <out>` (`VIEWS=2d,3d`, 
 | "Stand here 3.0" reads the same on your turn and a friend's | One label for every gold circle | "Your turn! 3.0", larger and gold; "Cutwick's turn 3.0", smaller and pale, also while you are Pressed; "Stay out 3.0" when you are Pressed and nobody could be called. Other gold circles still say "Stand here" |
 | Twice the plate lay under the boss's bar or the party list | The arrow for it came only while nobody stood on it, and in 2D it didn't count the party list or the buttons | While the plate's middle is off screen or behind the boss's bar, party list or buttons, an arrow points at it with the words beside it: gold for you, pale for a friend. The words step clear of those and of the banner. (call) An ally's edge arrow that would print on them is left off |
 | "One hero who is not Pressed stands under the plate", and no plate in view | Not reproduced: in 114 simulated Downstrokes (6 seeds) every call had its plate and a name | The banner is left out if there is no plate |
+
+## Batch 16 step 5zzzh (23 Dec 2026): one set of words on your hero at a boss
+
+Checks: `npm run build && node tools/bosswords5zzzh.cjs <out>` (`KINDS=names,pain,coal`, `VIEWS=2d,3d`, `SIZES=`, `DIST=` split it up; 430x932, and 320x568 with Large text; about 30 s; main fails every kind, branch ALL PASS) and `tests/heroline-5zzzh.test.ts`. Drawing and words only: the sim is untouched. Words, and the design calls marked (call), are open to Steve's veto.
+
+| Finding (5zzzb panel) | Cause, replayed on main | Change |
+|---|---|---|
+| "Cinder Mark!", "Long Night!" and "Being Frozen!" on the hero at once (small phone; seen in 2D, the same in 3D) | Each new hit's name floated a line above the last, up to three at once | (call) One name at a time. The newest takes the place of the one up; a lighter hit waits 0.8 s after a worse one. The blow that fells you always speaks. This replaces 5zp's stacking |
+| Two heals over them, side by side | Heals joined only within half a second and 60 units of each other | (call) Your hero has one heal number: a heal soon after joins it, a later one replaces it |
+| All of it on the hero | At 320 a boss's two-line warning leaves about 30 px over your head, and the words were pushed down onto you | A hit's name and a heal stand over your head if there is room, else beside you, clear of the banner, buttons and each other |
+| "Shared Pain +15%" once per foe healed, on top of itself (small phone; the veteran would take it off) | Only foes standing together shared one | (call) Once a death, over the healed foe nearest you. Two deaths within 0.8 s say it once |
+| "The brighter your coal, the less it takes": the tester never found a coal | The line named neither the light round you nor what feeds it | Solo: "Your coal, the light round you, holds it off. Kill Snuffers to widen it", "... Walk over embers to widen it" when embers lie on the floor, or "... The wider, the less it takes" when there is nothing to do. Snuff, solo: "Quench it, or the light round you shrinks" |
+
+Not changed: "Being Frozen!" still doesn't say what to do about it.
