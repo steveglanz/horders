@@ -1,6 +1,7 @@
 import { weekOf } from '../sim/content/omens';
 import { applyFeelParams } from './feel';
 import './clay.css';
+import './townhand.css';
 import { easierKey, keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
 import { heatForRun } from '../sim/content/heat';
@@ -1595,7 +1596,7 @@ function coopButton(): void {
   const b = el('startBtn') as HTMLButtonElement;
   b.disabled = coop?.role === 'guest' || !!hub.partyBlocker();
   if (coop?.role === 'guest') b.textContent = 'Waiting for the host';
-  else if (coop?.role === 'host' && coop.roster.length > 1) b.textContent = b.textContent!.replace(/^Delve/, 'Delve together');
+  else if (coop?.role === 'host' && coop.roster.length > 1) { const go = b.querySelector('.go-do'); if (go) go.textContent = 'Delve together'; }
   // The end screen's "Delve again" did nothing for a guest: only the host starts delves.
   const again = el('againBtn') as HTMLButtonElement;
   again.disabled = coop?.role === 'guest';
