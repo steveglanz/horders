@@ -8877,6 +8877,8 @@ export class GameScene extends Phaser.Scene {
     this.ground.setTint((Math.round(fr) << 16) | (Math.round(fg) << 8) | Math.round(fb));
     // Thin Ice (phase 2): cracks run across the river. A warning is a pale fracture line that
     // widens; open water is a dark band with bright broken edges.
+    // Batch 16 step 5zzzzn: on the 3D floor, frosted over, it didn't read, and it had faded out while it still burned. So
+    // it stays whole until it stops burning, and its edges are thick and toothed: a shape, not only a colour.
     for (const c of w.cracks) {
       if (!c.alive) continue;
       const dx = Math.cos(c.angle), dy = Math.sin(c.angle);
@@ -8910,10 +8912,10 @@ export class GameScene extends Phaser.Scene {
         const f = c.t / COLD.crackWarn;
         const flick = 0.55 + 0.35 * Math.sin(now / 70);
         // Where the water will open: a faint cold strip at full width, so you know how far to step.
-        g.fillStyle(FROST, 0.05 + 0.08 * f).beginPath()
+        g.fillStyle(FROST, 0.1 + 0.12 * f).beginPath()
           .moveTo(x0 + nx * hw, y0 + ny * hw).lineTo(x1 + nx * hw, y1 + ny * hw)
           .lineTo(x1 - nx * hw, y1 - ny * hw).lineTo(x0 - nx * hw, y0 - ny * hw).closePath().fillPath();
-        g.lineStyle(1, FROST, 0.18 + 0.25 * f);
+        g.lineStyle(5, FROST, 0.4 + 0.4 * f);
         edge(hw, 1); edge(-hw, -1);
         // The fracture itself: a jagged bright line that thickens as the ice gives.
         g.lineStyle(2 + 2.5 * f, FROST, flick);
@@ -8929,20 +8931,21 @@ export class GameScene extends Phaser.Scene {
           g.beginPath().moveTo(bx, by).lineTo(mx, my).lineTo(bx + nx * sd + dx * 2, by + ny * sd + dy * 2).strokePath();
         }
       } else {
-        const left = COLD.crackWarn + COLD.crackOpen - c.t;
-        const a = Math.min(1, left / 1.2);
+        // A dark rim on the floor side sets the bright edge off from pale ground.
+        g.lineStyle(16, 0x020a12, 0.6);
+        edge(hw + 3, 1); edge(-hw - 3, -1);
         // Open water: a dark band between broken edges.
-        g.fillStyle(0x06121c, 0.84 * a).beginPath();
+        g.fillStyle(0x040c14, 0.95).beginPath();
         for (let i = 0; i <= n; i++) { const [px, py] = along(i, hw, 1); if (i) g.lineTo(px, py); else g.moveTo(px, py); }
         for (let i = n; i >= 0; i--) { const [px, py] = along(i, -hw, -1); g.lineTo(px, py); }
         g.closePath().fillPath();
         // Deeper water down the middle.
-        g.fillStyle(0x020a12, 0.5 * a).beginPath()
+        g.fillStyle(0x020a12, 0.5).beginPath()
           .moveTo(x0 + nx * hw * 0.45, y0 + ny * hw * 0.45).lineTo(x1 + nx * hw * 0.45, y1 + ny * hw * 0.45)
           .lineTo(x1 - nx * hw * 0.45, y1 - ny * hw * 0.45).lineTo(x0 - nx * hw * 0.45, y0 - ny * hw * 0.45).closePath().fillPath();
         // The current: short glints drifting along the strip.
         const drift = (now / 1000) * 38;
-        g.lineStyle(1.5, 0x9fd8ff, 0.45 * a);
+        g.lineStyle(1.5, 0x9fd8ff, 0.45);
         if (!this.lowFx) for (let k = 0; k < Math.ceil(len / 70); k++) {
           const s = ((k * 70 + drift + (k % 2) * 35) % len + len) % len;
           const o = ((k * 37) % 5 - 2) * hw * 0.22;
@@ -8950,13 +8953,19 @@ export class GameScene extends Phaser.Scene {
           g.lineBetween(gx, gy, gx + dx * 14, gy + dy * 14);
         }
         // Bright broken ice edges, with a cold shimmer.
-        const shim = 0.75 + 0.2 * Math.sin(now / 220);
-        g.lineStyle(3, FROST, shim * a);
+        const shim = 0.9 + 0.1 * Math.sin(now / 220);
+        g.lineStyle(7, FROST, shim);
         edge(hw, 1); edge(-hw, -1);
-        g.lineStyle(1, 0xffffff, 0.55 * a);
-        edge(hw - 2, 1); edge(-hw + 2, -1);
+        g.lineStyle(3, 0xffffff, shim);
+        edge(hw, 1); edge(-hw, -1);
+        // Teeth of ice hanging over the water from both edges.
+        g.fillStyle(FROST, shim);
+        for (let i = 1; i < n; i++) for (const side of [1, -1]) {
+          const [bx, by] = along(i, side * hw, side), long = 9 + 5 * Math.abs(Math.sin(i * 5.3 + seed + side));
+          g.fillTriangle(bx - dx * 6, by - dy * 6, bx + dx * 6, by + dy * 6, bx - nx * side * long, by - ny * side * long);
+        }
         // Small floes broken off the edges, bobbing in the water.
-        g.fillStyle(0xd8eeff, 0.55 * a);
+        g.fillStyle(0xd8eeff, 0.55);
         if (!this.lowFx) for (let i = 2; i < n - 1; i += 3) {
           const side = i % 2 ? 1 : -1;
           const bob = Math.sin(now / 400 + i) * 2;
