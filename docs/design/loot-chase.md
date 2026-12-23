@@ -666,3 +666,31 @@ Before this step 0.185 read 74% and 70% (section 20), so Keys are about as hard 
 **Found, not fixed: the autopilot can stand still for good.** 2 of the 13 runs lost a seed to one delve that never ended (Coldmarrow Key +5; Glarewell t15), and L7a had one too, before this step. Replayed from the Glarewell save (51 seeds): 3 runs stood 230 to 290 seconds in the Glarewell room "Lensbearer and the Dark", the hero still at the door, the last two foes at full health, not coming. The one traced had 24 standing floor marks around. It is the bot not walking; whether a player at the door meets the same two foes standing still was not checked.
 
 Files: project files horders/design/batch16-step5zzp/run20h/ (logs, reports, `stall-glarewell.json`).
+
+## 30. Step 5zzzg (23 Dec 2026): the chest names the slot a Treasure is worn in
+
+**Confirmed.** A plain Mythic piece rolls its power on any slot. When that power belongs to a Treasure you don't hold yet, the piece becomes that Treasure where it is (`convertBag`), so the Ice-Saw Mitts can be a ring. The chest took the slot from the Treasure's definition: a worn one read "Your spare chest piece goes up: iLvl 86 to 87 (you wear 87)".
+
+**Built, words only.** The chest's line, its kind ("Treasure ring") and its icon use the slot the piece sits in, and "spare" means it isn't worn. No loot rule, roll or number changes.
+
+**Measured** on the hour-15 save (Emberwright, Key +43): 20 chains of 30 faked wins, putting on every upgrade between wins.
+
+| | Wins of 600 |
+|---|---|
+| Chest shows a held Treasure that a copy changed | 417 |
+| ... with the wrong slot, before / after | 32 / 0 |
+| ... of those, "spare" about a worn piece, before / after | 30 / 0 |
+| A Treasure in a foreign slot somewhere in the bags | 524 |
+| One worn, with another Treasure in its usual slot | 186 |
+
+From the hour-10 save, 0 of 750 single wins made a new one, so it is a late-game thing.
+
+**Open for Steve: may a Treasure sit in a foreign slot at all? Recommended: yes, leave the rule as it is.**
+
+- **For keeping it.** It lets a hero wear two Treasures that normally share a slot (the Shawl on the chest and the Quilt as a ring), in 186 of the 600 wins above. That is a find worth having, past the point where most drops stop mattering. Stopping it would mean taking such pieces off heroes who wear them, or keeping old ones and refusing new ones, and Key fights were tuned with it in.
+- **Against.** The name doesn't match the slot: "Ice-Saw Mitts" as a ring reads like a mistake even when the line is right.
+- **If Steve says no:** stop new ones only (a Mythic power rolls only on its Treasure's own slot), leave worn ones alone, and re-run the 20-hour Key band, because Mythic rolls change.
+
+**Not measured:** how many more fights the second Treasure wins. **Left as it is:** the Journal's Treasures page lists each Treasure under its usual slot, which is where its own drops land.
+
+Checks: tests/gear-verdict-5zz.test.ts (main fails). Probe: project files horders/design/batch16-step5zzzg/treasure-slot-chain.ts (copy into tools/, run with vite-node).
