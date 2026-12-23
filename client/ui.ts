@@ -22,6 +22,7 @@ import { BLUEPRINT_WORD, KILN_FRAME_LINE, KILN_LOCK_LINE, treasureRankHow } from
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
+import { castLine } from './abnote';
 import { effectText, setBonusText, setShare } from '../sim/content/ruletext';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { pix } from './pixicons';
@@ -38,7 +39,7 @@ import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { asShown } from './cbwords';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, topKeyWon, treasureLines, gritFor, rollWords } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, topKeyWon, treasureLines, gritFor, rollWords } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
@@ -1167,7 +1168,7 @@ export class Hud {
       cast.classList.toggle('kick', stop);
       $('tCastFill').style.width = `${(100 * e.castT) / e.castDur}%`;
       const touch = matchMedia('(pointer: coarse)').matches;
-      $('tCastName').textContent = stop ? `${e.castName} · ${touch ? `tap ${w.abilities[3].name}!` : `press F to ${w.abilities[3].name}!`}` : e.castName;
+      $('tCastName').textContent = stop ? castLine(w, e.castName, touch) : e.castName;
     } else cast.hidden = true;
   }
 
@@ -1574,6 +1575,7 @@ export class Hud {
     // The opening (opening.md, first level-up): the draft says what a Spark is, in place of the level line.
     // 12 Dec playtest: "last pick" read as the delve's last pick when another level brings another; say nothing at one.
     const firstPick = w.firstDelve && w.player.level <= 2;
+    const sparkLine = (w.player.dealTakes ?? 1) > 1 ? OPENING_LINES.draftTwo : OPENING_LINES.draft;
     // Batch 14 fix 7b: "Delve level N" ties the HUD's level badge to this delve; the first such draft a hero sees also says
     // it starts over, so a climbing badge isn't read as runs or as the hero's own level.
     // Batch 16 step 5a: "Run level N", the HUD badge's word pair, and the first level-up a hero sees says what a level
@@ -1604,7 +1606,7 @@ export class Hud {
     // Their own lines: at 320 px "· back to 1 next delve" wrapped one word onto a second line.
     // Batch 16 step 5zk (new player, 5zf panel: "RUN LEVEL 2: A SPARK SPARKS ARE POWER-UPS..." read as one run-on line,
     // nmp-009-draft1.png): the opening's line is plain words under the caps, like the reset note.
-    if (firstPick) $('draftLevel').insertAdjacentHTML('beforeend', `<br><span class="eb-note">${OPENING_LINES.draft}</span>`);
+    if (firstPick) $('draftLevel').insertAdjacentHTML('beforeend', `<br><span class="eb-note">${sparkLine}</span>`);
     // Batch 16 step 5n (new player, 20 Dec panel): "Back to level 1 next delve" read as odd at that moment; say whose
     // level starts over.
     // Batch 16 step 5r (small phone panel, 5o, 320 Large text: "three lines of small green caps" over the title): the
@@ -1621,7 +1623,7 @@ export class Hud {
     } else if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) {
       // Batch 14 fix 7f (18 Dec panel: "Spark" with no line): a hero whose first draft isn't the opening's (a save from
       // before it, a skipped opening) gets the opening's line once, lit, where the hold hint goes.
-      $('draftHint').textContent = `${OPENING_LINES.draft} ${touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover}`;
+      $('draftHint').textContent = `${sparkLine} ${touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover}`;
       $('draftHint').classList.add('lit');
     }
     if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) this.markTip('sparkWord');
@@ -2447,7 +2449,9 @@ export class Hud {
       const better = new Set(gearUpgrades(hero, rewards.items).map((u) => u.item.id));
       const strongerIds = new Set(statUpgrades(hero, rewards.items).map((u) => u.item.id));
       const stronger = strongerIds.size;
-      const tagOf = (it: Item) => equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : better.has(it.id) ? '<span class="tagE tagB">Better</span>' : '';
+      // Batch 16 step 5zzzs: a higher item level that still isn't better says why, as Bags would show it raising gear score.
+      const lowTag = (it: Item) => { const n = higherButWeaker(hero, it); return n ? `<span class="tagE tagLow">${n}</span>` : ''; };
+      const tagOf = (it: Item) => equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : better.has(it.id) ? '<span class="tagE tagB">Better</span>' : lowTag(it);
       // Only the pieces worth wearing name the level they'd have on you, as the chest card does (client/winflow.ts fromItem).
       const onYou = (it: Item) => better.has(it.id) || strongerIds.has(it.id) ? asWorn(hero, it).ilvl : it.ilvl;
       const rows = rewards.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, tagOf(it), setsWorn(hero), onYou(it))}</div>`).join('');

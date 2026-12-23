@@ -1837,6 +1837,19 @@ export function statUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
 }
 
 /**
+ * Batch 16 step 5zzzs (5zzzm casual: "none better" on the end screen, then "Gear score +0.4" on the same piece in Bags):
+ * what a piece above the worn one's item level, as it would be worn, is short of when it isn't stronger. Undefined for any other piece.
+ */
+export function higherButWeaker(hero: HeroProfile, it: Item): string | undefined {
+  const cur = equippedItems(hero).find((i) => i.slot === it.slot);
+  if (!cur || cur.id === it.id) return undefined;
+  const as = asWorn(hero, it);
+  if (as.ilvl <= cur.ilvl) return undefined;
+  if (itemScore(as) <= itemScore(cur)) return 'Higher iLvl, weaker stats';
+  return losesEffect(hero, as) ? 'Higher iLvl, but you lose an effect' : undefined;
+}
+
+/**
  * Bags' "Equip best" (Steve, 25 Nov: "an auto equip or equip best button that puts on your highest gear score"): in
  * every slot, wears the bag's highest gear-score piece (itemScore, the score Bags shows and the end screen's Equip
  * upgrade uses) when it beats what is worn there or the slot is empty. Gear score only: it doesn't weigh set bonuses.
