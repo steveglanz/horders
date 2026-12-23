@@ -62,6 +62,7 @@ const LESSON_MIN = 2;
  *  (a Cutwick felled by Kiln Heat was told to stop blue casts, 13 Dec panel). Keyed by the hurtPlayer source name. */
 const FELLED_LESSON: Record<string, string> = {
   'Kiln Heat': 'Kiln Heat: get into the green quarter before the heat comes.',
+  'its Mirror Ward': 'Mirror Ward sends your own hits back. Quench it, or step away until it ends.',
 };
 
 /**
@@ -135,7 +136,8 @@ export const BIG_HIT_SHARE = 0.15;
  * Words open to Steve's veto.
  */
 export function bigHitLine(cause: string | undefined, blow?: string, swing = false): string {
-  // Batch 16 step 5p: "its Mirror Ward" (a reflection) floats as "Mirror Ward!".
+  // Batch 17 step 11e (new player: 39 and 69 health to a Mirror Ward, never knew it was their own hits): say so.
+  if (cause === 'its Mirror Ward' && !blow) return 'Your hits came back!';
   const name = (blow || (cause ? short(cause) : '')).replace(/^its /, '');
   if (!name || name === 'the dungeon') return '';
   // Batch 16 step 5zzk (5zze panel, 4 testers: "Crock!" says who hit, not what with): a foe's plain swing says so.

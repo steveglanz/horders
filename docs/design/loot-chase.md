@@ -541,3 +541,171 @@ So item levels alone stay thin even at three times the size.
 4. **Keep it as it is.**
 
 One place, one class, one save. Files: project files horders/design/batch16-step5zzp/ (`_opt.ts`, `_opt2.ts`: copy into tools/ to run).
+
+## 24. Step 5zzy (22 Dec 2026): Equip best keeps a ring effect that does more for you
+
+The 5zzw veteran's Equip best took off Brass Grommet (Mythic, Hot Rim: crits hit 25% harder, on a hero who always crits) for Bent Nail Ring (Legendary, First Score: 13% harder above 80% health), because item score counts every ring effect as the same 25.
+
+**Measured first** (`tools/ringfx.ts`, the hour-15 save, average bot, same seeds; damage = foe health taken off a second while a foe is near).
+
+The two rings as they would be worn, both iLvl 85:
+
+| Key | Seeds | Wins, Hot Rim / Bent Nail | Bent Nail's damage at the boss | Over the whole run |
+|---|---|---|---|---|
+| Kiln +22 | 40 | 40 / 38 | -4% | -7% |
+| Kiln +44 | 40 | 34 / 36 | +2% | 0% |
+| Kiln +44, other seeds | 60 | 53 / 55 | -6% | -3% |
+| Coldmarrow +35 | 40 | 40 / 39 | -11% | +1% |
+| Wrackline +40 | 40 | 36 / 38 | -20% | -4% |
+| Glarewell +40 | 60 | 57 / 60 | -10% | +10% |
+
+**So the swap was close to a tie, not a clear loss**: 260 against 266 wins of 280. Bent Nail costs damage at the boss in 5 of 6 rows, and makes it up between fights with 42% move speed, where Brass Grommet has pickup range.
+
+Each effect on the same ring, against that ring with no effect (Kiln +22 and +44, Coldmarrow +35, Wrackline +40, 40 seeds each):
+
+| Effect (Mythic) | Damage | Wins of 160 (no effect 143) |
+|---|---|---|
+| Hot Rim | +15% to +25% | 150 |
+| First Score | +3% to +8% | 142 |
+| Thick Glaze | none (-1% to +1%) | 144 |
+| Second Firing | none (-5% to +1%) | 149 |
+
+So the effects are far apart, and one flat number is wrong for them.
+
+**Tried and dropped: ranking rings by what their effect does.** The average bot then won fewer Keys on the hour-10 save (`pastcaps`, 80 runs a seed, 6 seeds: 199 of 240 Keys, main 227). It put on a Hot Rim ring with pickup range over rings with move speed. Hot Rim itself is good there: with move speed it won 151 of 180, the worn ring 142, Hot Rim without it 138.
+
+**Built (design call, open to Steve's veto).** Gear is ranked as before, but a ring is no longer an upgrade if it would cost you an effect worth more to you than what it brings (`losesEffect`, sim/hero.ts). Damage effects are weighed as the Power that adds the same damage, the other two as the Vitality that adds the same health (`effectScore`; Hot Rim follows your crit chance). Equip best, the end screen, the chest's verdict and a Key's aimed piece all use it. You can still put the ring on by hand: its card now says "You lose Hot Rim: Your crits hit 25% harder". The line names a lost weapon, Treasure or Mythic effect too.
+
+**The Key band.** Same Key climbs on main and here (`pastcaps`, 80 runs a seed): hour-10 save, 3 seeds, 113 of 120 Keys won on both; hour-15 save, 3 seeds, 97 here and 101 on main. Together 210 against 214 of 240, inside seed noise, and `tools/keyups.ts` still lifts a worn piece on 500 of 500 Key wins. The 20-hour run was not repeated.
+
+**Found, not changed: item score undervalues move speed and overvalues pickup range.** The same ring with 42% move speed in place of 123% pickup range did 8-13% more damage (Kiln +44, Glarewell +40, 40 seeds each) and its median win was 6-8 s faster. Its weight moves every slot and every seeded run, so it needs its own step. **Done in section 27.**
+
+**Also found, not changed: a bag piece's card ignores the Forge levels it would take over.** Bent Nail Ring's card says "If you equip it: -21.9% damage" and "Gear score -4.5" at iLvl 58, but putting it on carries the slot's Forge levels over (`asWorn`), to iLvl 85 and +7.8% damage. **Fixed in section 25.**
+
+One class, one bot. Checks: tests/ring-score-5zzy.test.ts; `npm run build && node tools/equipbest5zzy.cjs <out>` (430, and 320 with Large text; main fails, branch ALL PASS).
+
+## 25. Step 5zzzc (22 Dec 2026): the item card compares a piece as it would be worn
+
+**Cause.** Equip carries the slot's Forge levels onto the new piece (`carryForge`), but the card's "If you equip it" line and its gear score change compared the piece as it lies in the bags. On the hour-15 save, Bent Nail Ring read "-21.9% damage" and "Gear score -4.5"; Equip gives +7.8% damage and the same gear score.
+
+**Built (words open to Steve's veto).** Both numbers now come from the piece as Equip leaves it (`equipPreview`, sim/hero.ts). When levels carry over, one line says so, since the piece's own stats above are still its bag stats: "Your Forge levels carry over to it: iLvl 58 to 85". The chest's "Better than your worn ring: iLvl A to B" had the same fault and now names the level the piece goes on at. No fight, drop or Equip best number changes.
+
+**Found, not changed: an Upgrade on a spare piece is spent for nothing when the worn piece has more Forge levels.** The spare already takes those levels over, so the paid one is swallowed: Bent Nail Ring goes on at iLvl 85 with or without a 160-ember Upgrade first. **Fixed in section 26.**
+
+Checks: tests/item-compare-5zzzc.test.ts (every spare piece in five saves: the preview is what Equip does); `node tools/equipbest5zzy.cjs <out>` presses Equip and compares it with the card.
+
+## 26. Step 5zzzd (22 Dec 2026): no paying for a Forge level that Equip gives for free
+
+**Confirmed.** While the worn piece has more Forge levels than a spare, the spare takes over the difference on Equip (`forgeCarry`). Each Upgrade paid on the spare makes that difference one smaller, so it goes on at the same item level.
+
+**Built (words open to Steve's veto).** On such a spare the Upgrade button is off and the line under it says "Equip it before you Upgrade it: your Forge levels carry over, so an Upgrade now would be wasted." Once equipped, it can be raised as before. The rule is in `canUpgrade` (sim/forge.ts), so no path can take the embers. The phone card's switched-off Forge buttons, this one and any you can't afford, are now drawn dim, as the wide screen's list already did. A spare that takes nothing over is raised as before, and Temper is unchanged. No cost, cap, drop or fight number changes; bots only raise worn pieces.
+
+**Not covered:** embers already spent this way are not refunded.
+
+Checks: tests/equip-first-5zzzd.test.ts (every spare in five saves: a raise is refused exactly when Equip would swallow it); `node tools/equipbest5zzy.cjs <out>` presses the button.
+
+## 27. Step 5zzze (22 Dec 2026): move speed scores what it is worth, pickup range scores nothing
+
+**Measured first** (`tools/statworth.ts`, average bot, same seeds). Five heroes play the same delves with the same amount of item score added in one stat at a time, so a fair score gives every stat the same gain: hour-15 Emberwright (Kiln Key +56), hour-10 Emberwright (Coldmarrow Key +18), and the tier-13 Cutwick (Coldmarrow t15), Bulwark and Lumen (Kiln t15).
+
+| Added at the old score | Wins, seeds 1-40 a hero | Wins, seeds 101-160 a hero |
+|---|---|---|
+| Nothing | 146 of 200 | 200 of 300 |
+| Power | 149 | 222 |
+| Haste | 155 | 225 |
+| Precision (crit) | 154 | - |
+| Vitality | 148 | - |
+| Move speed | **166** | 231 |
+| Half as much move speed | - | **238** |
+| Pickup range | 146, every line identical to nothing added | - |
+
+- **Move speed: half the amount already won at least as much as a full amount of Power or Haste**, on seeds the first pass didn't use. It mostly saves health (least lost a minute in 4 of 5 heroes in both passes). So its weight doubles, 1.4 to 2.8. An average roll now scores 0.70 a level, beside Vitality 0.70, Precision 0.72, Haste 0.77 and Power 0.96; it was 0.35, the lowest of all.
+- **Pickup range does nothing in a delve.** It only pulls in dropped XP, and foes drop XP only in the stress test (`World.dropGem`, behind `this.stress`). Its weight goes from 0.5 to 0.
+
+**Not proven:** one bot skill (average), no Slagbinder, and 2.8 is "at least this much", not an exact price.
+
+**What changes.** Equip best, the end screen's and chest's verdicts, a Key's aimed piece, Salvage all and the gear a run puts on by itself (below tier 6) lean towards move speed and ignore pickup range. No item, drop or fight number changes.
+
+**The Key band holds** (`pastcaps`, AVG=1 MIX=1, 80 runs a seed, seeds 1/101/303): hour-10 save 93 of 120 Keys won here, 89 on main; hour-15 save 90 and 91. Together 183 against 180 of 240, no clear difference. `tools/keyups.ts` still betters a worn slot on 999 of 1000 Key wins. The fight-budget gate passes in all 12 places. The 20-hour run was not repeated.
+
+**Open, not built: pickup range is a dead stat.** Gear still rolls it, the Hero tab says "How far away dropped XP flies to you", and Ember Pull and Nimble promise +40% of it. Taking it out or giving it a job changes every roll, so it is its own step (roadmap 5zzzf).
+
+Checks: tests/stat-score-5zzze.test.ts; `node tools/equipbest5zzy.cjs <out>`.
+
+## 28. Step 5zzzf (22 Dec 2026): pickup range brings loot bags to you
+
+**Design call (Steve may veto): pickup range got a job instead of being taken out.** It stretches how far off a loot bag on the floor flies to you, by the amount the gear or Spark says. With none, a bag is taken at 46 px, as before (`BAG_REACH`, `World.pickupRange`, `World.updateDrops`). Before this it only moved the XP gems of the stress test.
+
+**Why not remove it.** Taking it out of the stat pool gives every item a different roll, turns about a fifth of the bonus stats into ones that win fights (so the Key foes would need another tune), and needs saved gear rewritten, which can't be undone. This way no item, roll, draft or save changes, and undoing it is one line.
+
+**What it is worth.** Little, and it says so: its item score stays 0, so Equip best still never picks a piece for it. It saves steps, not fights. On 12 bot runs a place on main, the bags not taken the moment they fell lay 46-480 px from the hero: about 2 a run in the Kiln, under 1 in the Foundry, Coldmarrow and the Wrackline. A level 40 roll (about +34%) reaches 62 px; with Ember Pull at rank 3 on top, 136 px.
+
+**Words.** Hero tab: "How far away a loot bag on the floor flies to you." Ember Pull and Nimble keep their line and gain a tip: "Loot bags on the floor fly to you from 40% farther, and you walk 6% faster." (7% for Nimble).
+
+**Left alone:** the Lumen's light motes keep their own reach, because they heal and a wider reach would change fights. If Steve would rather have the stat gone, do it together with a Key foe tune.
+
+**Seeded runs.** Loot and draft rules are the same, but a hero wearing pickup range takes some bags sooner, so that seed plays out differently from there. Heroes with none play exactly as before. The fight-budget gate passes in 11 places; Coldmarrow's Emberwright boss fell to 59 s on its 6 seeds (73 on main), and on 48 seeds it is not shorter: 46 wins, medians 61 and 65 s, against 45 wins, 51 and 64 s on main. So its baseline is refreshed. Two Key saves wearing a lot of it win 59 of 80, main 58 (hour-15 save at Kiln +56, hour-10 save at Coldmarrow +18, seeds 1-40).
+
+Checks: tests/pickup-range-5zzzf.test.ts.
+
+## 29. Step 5zzp, part 2 (23 Dec 2026): Effects to collect, built
+
+Steve picked "Effects to collect" from section 23's card (22 Dec).
+
+**What it does** (`sim/keyfx.ts`). Past the caps, 1 won own Key in 5 (`KEYS.fxShare`) adds a named effect to a worn piece, or raises one. The effects are the strong rings' four (Second Firing, Thick Glaze, First Score, Hot Rim); ranks 1, 2 and 3 are a ring's Epic, Legendary and Mythic numbers. A lower picked Key brings one less often, as with the aimed piece.
+
+- A hero has each effect once, a piece holds one, and a ring never holds one.
+- The same effect on a ring counts once, at its best number. One the ring already gives in full is not found.
+- An effect stays with its slot: Equip, a drop worn mid-run, a Treasure copy and the Weekly Cache all move it to the piece worn there. So it never makes new loot worse, and item scores leave it out.
+- It has its own random stream: every other roll of a run is as before (in a test).
+- With all four at rank 3, nothing more rolls and the Key sheet stops promising it.
+
+**Where it shows.** Key sheet ("1 win in 5 also adds an effect to a worn piece", and the ones you have), the opened chest (name, slot and what it does), the end screen's short line, More, and the piece's card ("First Score, rank 2 of 3: ..."). On short and landscape phones the chest screen leaves the run's numbers to More when there is an effect to name. Check: `tools/keyfxcheck.cjs` (main fails).
+
+**Key foes retuned.** Full 20-hour runs (`tools/firsthour.cjs`), average bot, Key wins in hours 14-20 (band 55-75%). Dry = stretches of 3 delves with no visible upgrade.
+
+| Foe health / damage a level | Seed | Key wins | Top Key won | Dry |
+|---|---|---|---|---|
+| 0.185 / 0.0925 (was) | 7, 8 | 78%, 78% | +99, +89 | 0, 0 |
+| 0.205 / 0.1025 | 7 | 76% | +99 | 0 |
+| **0.215 / 0.1075 (now)** | 7, 8, 10 | 73%, 71%, 74% | +76, +88, +99 | 5, 1, 0 |
+| 0.23 / 0.115 | 7, 8 | 58%, 71% | +58, +83 | 7, 2 |
+| 0.255 / 0.1275 | 7, 8 | 67%, 61% | +64, +57 | 3, 18 |
+
+Before this step 0.185 read 74% and 70% (section 20), so Keys are about as hard as they were. The rows are not one build: 0.215 ran on a later main (#1556-#1566 in) and its driver counts an effect as an upgrade; the others did not. #1558 (move speed's score) is in all of them, so the rise from 74/70 to 78/78 is not the effects alone.
+
+**What it costs.** Dry stretches are back on one seed (5 between hours 13 and 18; there were none before), because lower Keys pay fewer embers for the Forge.
+
+**How long it lasts.** The bot had every effect after 76 to 85 Key wins, around hour 10, in all three runs. After that a Key win pays as it did before this step.
+
+**Found, not fixed: the autopilot can stand still for good.** 2 of the 13 runs lost a seed to one delve that never ended (Coldmarrow Key +5; Glarewell t15), and L7a had one too, before this step. Replayed from the Glarewell save (51 seeds): 3 runs stood 230 to 290 seconds in the Glarewell room "Lensbearer and the Dark", the hero still at the door, the last two foes at full health, not coming. The one traced had 24 standing floor marks around. It is the bot not walking; whether a player at the door meets the same two foes standing still was not checked.
+
+Files: project files horders/design/batch16-step5zzp/run20h/ (logs, reports, `stall-glarewell.json`).
+
+## 30. Step 5zzzg (23 Dec 2026): the chest names the slot a Treasure is worn in
+
+**Confirmed.** A plain Mythic piece rolls its power on any slot. When that power belongs to a Treasure you don't hold yet, the piece becomes that Treasure where it is (`convertBag`), so the Ice-Saw Mitts can be a ring. The chest took the slot from the Treasure's definition: a worn one read "Your spare chest piece goes up: iLvl 86 to 87 (you wear 87)".
+
+**Built, words only.** The chest's line, its kind ("Treasure ring") and its icon use the slot the piece sits in, and "spare" means it isn't worn. No loot rule, roll or number changes.
+
+**Measured** on the hour-15 save (Emberwright, Key +43): 20 chains of 30 faked wins, putting on every upgrade between wins.
+
+| | Wins of 600 |
+|---|---|
+| Chest shows a held Treasure that a copy changed | 417 |
+| ... with the wrong slot, before / after | 32 / 0 |
+| ... of those, "spare" about a worn piece, before / after | 30 / 0 |
+| A Treasure in a foreign slot somewhere in the bags | 524 |
+| One worn, with another Treasure in its usual slot | 186 |
+
+From the hour-10 save, 0 of 750 single wins made a new one, so it is a late-game thing.
+
+**Open for Steve: may a Treasure sit in a foreign slot at all? Recommended: yes, leave the rule as it is.**
+
+- **For keeping it.** It lets a hero wear two Treasures that normally share a slot (the Shawl on the chest and the Quilt as a ring), in 186 of the 600 wins above. That is a find worth having, past the point where most drops stop mattering. Stopping it would mean taking such pieces off heroes who wear them, or keeping old ones and refusing new ones, and Key fights were tuned with it in.
+- **Against.** The name doesn't match the slot: "Ice-Saw Mitts" as a ring reads like a mistake even when the line is right.
+- **If Steve says no:** stop new ones only (a Mythic power rolls only on its Treasure's own slot), leave worn ones alone, and re-run the 20-hour Key band, because Mythic rolls change.
+
+**Not measured:** how many more fights the second Treasure wins. **Left as it is:** the Journal's Treasures page lists each Treasure under its usual slot, which is where its own drops land.
+
+Checks: tests/gear-verdict-5zz.test.ts (main fails). Probe: project files horders/design/batch16-step5zzzg/treasure-slot-chain.ts (copy into tools/, run with vite-node).

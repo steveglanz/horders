@@ -10,7 +10,8 @@ import { TREE_KEYSTONE_POINTS } from './trees';
  */
 export const FIRST_SIGHT = {
   /** Over the first loot rows a hero sees on an end screen. */
-  ilvl: 'iLvl is item level: the higher, the stronger. Your gear score is the average iLvl of what you wear.',
+  // Batch 17 step 11f: it said "the higher, the stronger" over a worn Rare iLvl 4 that beat an Uncommon iLvl 6 (itemScore adds up the stats).
+  ilvl: 'iLvl is item level: higher means bigger stats. A rarer piece has more stats, so it can beat a higher iLvl. Your gear score is the average iLvl of what you wear.',
   /** Lit under the first item a hero opens in the Bags (its Upgrade and Temper buttons). */
   forge: 'The numbers on the buttons are embers. Upgrade raises the item\'s iLvl. Temper swaps its weakest bonus stat for a random other one.',
   /** Batch 15 step 13e: lit under the Bags' Equipped row the first time a hero opens the Bags (phones), until it closes. */

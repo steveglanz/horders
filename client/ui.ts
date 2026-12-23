@@ -15,15 +15,17 @@ import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classe
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
 import { hideWinFlow } from './winflow';
-import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
+import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
 import { BLUEPRINT_WORD, KILN_FRAME_LINE, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
-import { ABILITY_GLYPH, ALT_GLYPH, BOT_GLYPH, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
+import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
+import { pix } from './pixicons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
-import { BANNER_WAIT, speaker, type Voice } from './onemsg';
+import { inside, insideChip, SWALLOW_BANNER } from './inside';
+import { BANNER_WAIT, speaker, type Voice, emberLine, hearthLine } from './onemsg';
 import { display } from './settings';
 import { audio } from './audio';
 import { roleOf } from './net/lobby';
@@ -36,7 +38,7 @@ import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
 import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightWord, frontTip, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
-import { gearIfEquipped, keyChase, keyChaseLine, pastCapsLine } from '../sim/progressline';
+import { gearIfEquipped, keyChase, keyChaseLine, keyFxFindLine, pastCapsLine } from '../sim/progressline';
 import { refireOpen } from '../sim/forge';
 import { RUSH_RUN, type RushDone, type RushRewards } from '../sim/content/bossrush';
 import { journalOpen } from '../sim/journal';
@@ -123,6 +125,8 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   const fx = it.weaponFx ? `<div class="st" style="color:${c}">${WEAPON_FX[it.weaponFx].name}: ${WEAPON_FX[it.weaponFx].text}</div>` : '';
   // Batch L step L3: a ring's named effect, with its number for the ring's rarity.
   const ringFx = it.ringFx ? `<div class="st" style="color:${c}">${ringFxLine(it)}</div>` : '';
+  // Batch 16 step 5zzp: an effect a won Key put on the piece.
+  const keyFx = it.keyFx ? `<div class="st key-fx"><b>${keyFxLine(it.keyFx).replace(': ', ':</b> ')}</div>` : '';
   // Batch L step L4: an amulet's skill buff.
   const ab = amuletBuff(it);
   const amulet = ab ? `<div class="st amulet" style="color:${c}">${amuletLine(ab, amuletSkills?.[ab.slot])}</div>` : '';
@@ -130,7 +134,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // A set Treasure (CP6) lights its bonuses by rank, worn or not: rank 1 the 2-piece, rank 2 and up both.
   const have = set && it.treasure ? Math.max(setPieces(it), worn?.[set.id] ?? 0) : set && worn ? worn[set.id] ?? 0 : 0;
   const setHtml = set
-    ? `<div class="st set setb" style="--gc:${SET_COLOR}"><div class="sh"><span class="gtile">${glyph(SET_ICON[set.id], 14)}</span><b>${set.name} set</b><span class="verb">${set.verb}</span>${worn && !it.treasure ? `<span class="pips" title="${have} of 3 worn">${[0, 1, 2].map((k) => `<i${k < have ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}</div>`
+    ? `<div class="st set setb" style="--gc:${SET_COLOR}"><div class="sh"><span class="gtile">${pix(SET_ICON[set.id], 16)}</span><b>${set.name} set</b><span class="verb">${set.verb}</span>${worn && !it.treasure ? `<span class="pips" title="${have} of 3 worn">${[0, 1, 2].map((k) => `<i${k < have ? ' class="on"' : ''}></i>`).join('')}</span>` : ''}</div>`
       + set.bonus.map((b, k) => `<div class="sb${(worn || it.treasure) && have >= k + 2 ? ' on' : ''}"><em>${k + 2}</em>${b}</div>`).join('')
       + '</div>'
     : '';
@@ -142,7 +146,7 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div><div class="st">${stats}</div>${fx}${ringFx}${amulet}${myth}${setHtml}</div>`;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div><div class="st">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${setHtml}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -237,12 +241,13 @@ function tipAttr(t: string): string {
 
 /**
  * Batch 16 step 5zzs (5zzr small phone: stood by Rimehounds for 20 s with an ember in hand, dealing nothing, and never
- * knew why). For as long as you hold an ember one chip takes the other chips' place: what is off, always; where to take
- * it, unless something more pressing is speaking (oneMessage). Words open to Steve's veto.
+ * knew why): one chip takes the other chips' place. Step 5zzzi: for the whole job, with the count (onemsg.ts emberLine).
  */
-function emberChip(where: boolean): string {
-  return `<span class="buff ember"${tipAttr(CHIP_TIPS.ember)}>Holding ember: basic attack off${where ? '. Follow the gold line' : ''}</span>`;
+function emberChip(e: EmberState, how: boolean): string {
+  return `<span class="buff ember"${tipAttr(CHIP_TIPS.ember)}>${emberLine(e.left, e.holding, e.up, how)}</span>`;
 }
+/** Carry the ember as the HUD tells it: embers still out, whether you hold one, and the room's foes standing. */
+interface EmberState { left: number; holding: boolean; up: number }
 
 /** The first sentence of a banner line ("Vents flare in turn. The rings..." -> "Vents flare in turn."). */
 function firstSentence(s: string): string {
@@ -263,6 +268,19 @@ export const HEAT_BAR_LINE = 'skills spend it';
 export const HEAT_BAR_SHORT = 'skill fuel';
 /** The resource bar's small words for a class whose resource is called `resource`. */
 export const heatBarLine = (resource: string): string => (resource.length > 6 ? HEAT_BAR_SHORT : HEAT_BAR_LINE);
+/**
+ * Batch 16 step 5zzza (5zzw small phone: "Needs 30 Heat" doesn't say what builds Heat; the coach's line on it waits for
+ * the fight to end): for this long (game s) after such a tap the bar's small words say it. Every class's basic attack
+ * feeds its bar (World.addHeat). Words open to Steve's veto.
+ */
+export const HEAT_BAR_HOW = 'hits build it';
+/** Batch 16 step 5zzzi: the same with an ember in hand, when there are no hits to build it (small phone: "hits build it" with the attack off). */
+export const HEAT_BAR_HELD = 'hands full';
+const HEAT_HOW_TIME = 2.5;
+/** Batch 16 step 5zzza: a shielded foe's state word in its frame: what to do, said while the shield is up. */
+export const WARD_WORD = 'Break its shield';
+/** Batch 17 step 11e: Mirror Ward is up (was "Mirrored"; a new player lost 69 health to their own hits and never knew). Open to Steve's veto. */
+export const MIRROR_WORD = 'Returns your hits';
 
 export class Hud {
   private handlers?: RunHandlers;
@@ -450,7 +468,12 @@ export class Hud {
   get coachHold(): CoachHold | null { return this.coach.hold; }
   coachRelease(): void { this.coach.release(); }
   /** Batch 16 step 5zp: a skill tap short of the resource (the coach says what fills it, once). */
-  resourceDenied(w: World): void { this.coach.resourceDenied(w); }
+  resourceDenied(w: World): void {
+    this.heatHowAt = w.time;
+    this.coach.resourceDenied(w);
+  }
+  /** When (game time) a skill last lacked the resource (HEAT_BAR_HOW). */
+  private heatHowAt = -99;
   coachOwes(h: CoachHold): boolean { return this.coach.owes(h); }
   /** Delves the hero being played has done (main.ts): past a few there are no beginner tips (coach.ts PAST_RUNS). */
   heroRuns?: () => number;
@@ -461,8 +484,10 @@ export class Hud {
   /** The boss-order chip this tick ('' for none), and the other chips. */
   private orderHtml = '';
   private chipsHtml = '';
-  /** Batch 16 step 5zzs: holding an ember (Carry the ember), so its line stands in the chips' place. */
-  private ember = false;
+  /** Batch 16 steps 5zzs and 5zzzi: Carry the ember is running, so its line stands in the chips' place. */
+  private ember: EmberState | null = null;
+  /** Batch 16 step 5zzx: Hold the hearth is running, so its clock stands in the chips' place. */
+  private hearth: World['hearthJob'] = null;
   /** How long the banner on screen has waited behind something more pressing, ms. */
   private hushedMs = 0;
   /** What is speaking now (tools/onemsg5zzj.cjs). */
@@ -480,7 +505,9 @@ export class Hud {
     const banUp = ban.classList.contains('show');
     const popUp = !!pop && !pop.hidden, order = popUp && pop.className !== '' && !pop.classList.contains('cheer');
     const cv = this.coach.voice;
-    const say = fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || this.ember, banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
+    // Batch 17 step 11l: inside Uncle Glut you can only wait, so nothing else gives an order (the chip once the banner has gone).
+    const held = fight && inside(w);
+    const say: Voice | undefined = held ? (banUp && this.bannerCur?.title === SWALLOW_BANNER.inside.title ? 'warn' : 'order') : fight ? speaker({ hold: cv === 'hold', pop: order, warn: banUp && this.lastWarn, urgent: cv === 'urgent', order: !!this.orderHtml || !!this.ember?.holding || (!!this.hearth && this.hearth.heat <= 0), banner: banUp && !this.lastWarn, coach: cv === 'coach' }) : undefined;
     this.speaking = say;
     // Batch 16 step 5zzt (small phone, 5zzr panel: "Two doors: pick one" printed over "Took Conflagration"): between
     // fights too, a banner waits for a big mid-screen order. One that is already fading goes at once.
@@ -489,7 +516,11 @@ export class Hud {
     if (popUp && !order) pop.classList.toggle('bare', !!say);
     this.coach.mute(fight && !!cv && cv !== say);
     const mine = !fight || say === 'order';
-    this.drawBuffs((mine ? this.orderHtml : '') + (this.ember ? emberChip(mine && !this.orderHtml) : this.chipsHtml));
+    // The hearth's clock is no message while the fire burns (as an order it would hush the room's own banner); only the
+    // fire going out is.
+    const h = this.hearth;
+    this.drawBuffs((mine ? this.orderHtml : '') + (this.ember ? emberChip(this.ember, (mine || !say) && !this.orderHtml)
+      : h ? `<span class="buff hearth${h.heat > 0 ? '' : ' out'}"${tipAttr(CHIP_TIPS.hearth)}>${hearthLine(h, mine && !this.orderHtml)}</span>` : this.chipsHtml));
   }
 
   /** A boss's taunt: flavour, so it never wipes a live warning or a banner still waiting its turn; it comes right after (if nothing else is queued). Her newest line wins. */
@@ -502,6 +533,20 @@ export class Hud {
     if (this.bannerNext?.taunt) this.bannerNext = undefined;
     this.banner(title, sub, false, undefined, { ...brief, taunt: true });
   }
+
+  /**
+   * Batch 16 step 5zzz: "The Banked Queen grows restless", for the 1.5 s before her move lands ('' as it lands). The
+   * least pressing line there is: it shows only when nothing else speaks and never waits, as it would be stale.
+   */
+  restless(line: string): void {
+    const up = $('banner').classList.contains('show');
+    if (!line) { if (up && this.restlessUp && this.bannerCur?.title === this.restlessUp) this.bannerTimer = 1; this.restlessUp = ''; return; }
+    const pop = document.getElementById('ipop');
+    if (up || this.bannerNext || (pop && !pop.hidden) || (this.speaking && this.speaking !== 'coach')) return;
+    this.restlessUp = line;
+    this.banner(line, '', false, undefined, { unlisted: true });
+  }
+  private restlessUp = '';
   private hpHtml = '';
   /** The run level the HUD badge shows (batch 14 step 4b), so its text and label change only on a level-up. */
   private runLevel = -1;
@@ -552,8 +597,8 @@ export class Hud {
     // the chip says its word, "Omens" (or "Twist" when it holds only the
     // delve's twist, the Court's Mood: three 5zze testers read "Mood" as nothing), before its glyphs.
     chips.innerHTML = `<button type="button" class="omen-all" aria-label="${label}"><b class="omen-word" aria-hidden="true">${ids.length ? 'Omens' : 'Twist'}</b>`
-      + ids.map((id) => `<span data-omen="${id}" style="--gc:${OMEN_ICON[id].color}">${glyph(OMEN_ICON[id].d, 16)}</span>`).join('')
-      + (heat ? `<span data-heat style="--gc:${HEAT_ICON[heat.id].color}">${glyph(HEAT_ICON[heat.id].d, 16)}</span>` : '')
+      + ids.map((id) => `<span data-omen="${id}" style="--gc:${OMEN_ICON[id].color}">${pix(OMEN_ICON[id].px, 16)}</span>`).join('')
+      + (heat ? `<span data-heat style="--gc:${HEAT_ICON[heat.id].color}">${pix(HEAT_ICON[heat.id].px, 16)}</span>` : '')
       + '</button>';
     const btn = chips.querySelector<HTMLButtonElement>('button')!;
     setTip(btn, () => ids.map((id) => `<b>Omen: ${OMENS[id].name}</b><br>${OMENS[id].text}`)
@@ -597,6 +642,9 @@ export class Hud {
     if (!b || !text) return;
     // Fixed on the page, not inside the tile: the tile clips its rounded cooldown sweep (overflow hidden).
     document.querySelector(`.abnote[data-slot="${slot}"]`)?.remove();
+    // Batch 16 step 5zzz ("No cast to stop" printed across the button's own "Stops cast" tag): the note takes the tag's place.
+    const tag = b.querySelector<HTMLElement>('.ftag');
+    if (tag) tag.style.visibility = 'hidden';
     const n = document.createElement('span');
     n.className = 'abnote';
     n.dataset.slot = String(slot);
@@ -608,11 +656,15 @@ export class Hud {
     n.style.left = `${Math.round(Math.max(4, Math.min(innerWidth - wd - 4, r.left + r.width / 2 - wd / 2)))}px`;
     // On the tile's own top half: above it the note covered the next tile's name (320 px, 2x2 bar), and on the middle it
     // hid this tile's own name ("Ready in 3 s" over Flame Wave, 5zv small phone; batch 16 step 5zz). The name sits low.
-    n.style.top = `${Math.round(r.top + Math.max(2, Math.min(r.height * 0.18, r.height / 2 - n.offsetHeight)))}px`;
+    n.style.top = `${Math.round(r.top + (tag ? 2 : Math.max(2, Math.min(r.height * 0.18, r.height / 2 - n.offsetHeight))))}px`;
     b.classList.remove('denied');
     void b.offsetWidth;
     b.classList.add('denied');
-    setTimeout(() => { n.remove(); b.classList.remove('denied'); }, 1400);
+    setTimeout(() => {
+      // (A newer note on this button still holds the tag's place.)
+      if (tag && n.isConnected) tag.style.visibility = '';
+      n.remove(); b.classList.remove('denied');
+    }, 1400);
   }
 
   bindRun(h: RunHandlers): void {
@@ -742,8 +794,12 @@ export class Hud {
     // Clarity pass (12 Dec, kid playtest): the bar says what it is for, not just its name. Overheat says what it gives.
     // Batch 15 step 13e (5 of 6 testers still asked what Heat and its number were): "skills spend it" says the number is
     // what a skill costs from, and Overheat names what doubles (WORD_LINES.heat: "From 80, your fire hits twice as hard").
-    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${w.overheated ? 'fire hits ×2!' : heatBarLine(w.classDef.resource)}</i></span><b>${Math.floor(p.heat)}</b>`);
-    const kick = w.interruptTarget() >= 0;
+    const how = w.time >= this.heatHowAt && w.time - this.heatHowAt < HEAT_HOW_TIME;
+    setHtml($('heatText'), `<span>${w.classDef.resource}<i>${how ? (this.ember?.holding ? HEAT_BAR_HELD : HEAT_BAR_HOW) : w.overheated ? 'fire hits ×2!' : heatBarLine(w.classDef.resource)}</i></span><b>${Math.floor(p.heat)}</b>`);
+    // Batch 17 step 11l: inside Uncle Glut no button works, so none looks ready.
+    const shut = inside(w);
+    const kick = !shut && w.interruptTarget() >= 0;
+    for (const b of [...this.abButtons, ...(this.rollButton ? [this.rollButton] : [])]) b.classList.toggle('shut', shut);
     this.abButtons.forEach((b, i) => {
       // A stored Blink charge (Hot Heels) makes the button ready while the cooldown runs.
       const cd = i === 1 && p.blinkCharges > 0 ? 0 : p.cds[i];
@@ -945,7 +1001,33 @@ export class Hud {
     b.style.bottom = bottom;
     b.style.left = left;
     b.style.right = left ? '8px' : '';
+    // Batch 17 step 11b (Hammerdeep tester, 320 wide in a party: "The Solder Pot  Br" ran off the screen): beside the
+    // party frames the banner has only the room right of them, and its words are fitted again for that room, also when
+    // the foe frame comes or goes while it is up.
+    b.classList.toggle('beside', !!left);
+    b.style.maxWidth = left ? `${window.innerWidth - parseFloat(left) - 8}px` : '';
+    if (left !== this.fittedLeft && !this.fitting && !b.classList.contains('brief')) this.fitBanner();
     this.placeDing();
+  }
+
+  /** The left edge (beside the party frames, '' for the whole width) the banner's words were last fitted for. */
+  private fittedLeft = '';
+  private fitting = false;
+
+  /** Fits the banner's words to the room it has, and again if its new height moves it beside the party frames or away. */
+  private fitBanner(): { one: boolean; full: boolean } {
+    const b = $('banner');
+    this.fitting = true;
+    let fit = { one: false, full: false };
+    for (let i = 0; i < 2; i++) {
+      this.fittedLeft = b.style.left;
+      fit = this.fitWords();
+      this.bannerTop = '';
+      this.placeBanner();
+      if (b.style.left === this.fittedLeft) break;
+    }
+    this.fitting = false;
+    return fit;
   }
 
   /** The foe the target frame shows (enemy index, -1 for none): on phones its name isn't repeated over its head. */
@@ -990,15 +1072,16 @@ export class Hud {
     // V3 (variety, 12 Dec): the remade Kiln Mother's frame names her version and what to do ("Breathing · get behind her").
     // Batch 3 step 4: the Dowager Bellows and the Glass Heir name theirs too ("Flowing · lean into the tide").
     const kmVer = bossVersion(e.kind, w.bossVariant, w.kmStage);
-    $('tTitle').textContent = e.named >= 0 ? `Named · ${AFFIXES[e.affix]}` : kmVer ? `${kmVer.name} · ${kmVer.does}` 
+    // Step 5zzza: a Warded one with its shield up is "Named", and the state word (WARD_WORD) speaks of the shield.
+    $('tTitle').textContent = e.named >= 0 ? (e.ward > 0 && AFFIXES[e.affix] === 'Warded' ? 'Named' : `Named · ${AFFIXES[e.affix]}`) : kmVer ? `${kmVer.name} · ${kmVer.does}` 
       // Batch 15 step 13e: a job word ("CHARGER") says what the foe does and the answer instead (JOB_LINE).
-      : jobLine(e.def.title) ?? (e.def.stationary ? 'Objective' : '');
+      // One order at a time (step 5zzza): with its shield up the state word is the order, unless it is casting.
+      : e.ward > 0 && !e.castId ? '' : jobLine(e.def.title) ?? (e.def.stationary ? 'Objective' : '');
     // Panel 12 Dec: in stage 2 the Kiln Mother sits in the kiln and can't be hurt; three testers read her bar stuck at
     // 60% as "my hits do nothing". The frame says where she is and what to do instead.
     // Batch 16 step 5e (min-maxer: "break the bellows" with no marker found): the line names the gold mark they wear.
     const inKiln = e.kind === 'kilnMother' && w.kmStage === 2;
-    const extra = inKiln ? KILN_FRAME_LINE : e.kind === 'maelra' && w.temper > 0 ? ` · Temper ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? 'Mirrored' : e.ward > 0 ? (e.named >= 0 && AFFIXES[e.affix] === 'Warded' ? 'Shield up' : 'Warded') : '';
-    // A Warded named elite already says "Warded" in its title, so the live state reads "Shield up".
+    const extra = inKiln ? KILN_FRAME_LINE : e.kind === 'maelra' && w.temper > 0 ? `Armor ×${w.temper}` : like(e.kind) === 'glassWarden' && e.aux2 > 0 ? MIRROR_WORD : e.ward > 0 ? WARD_WORD : '';
     const phases = w.kmOpen && e.kind === 'kilnMother' ? 2 : BOSS_PHASES[e.kind] ?? 3; // the opening's short Kiln Mother has 2
     // YSMERETV2 stage 2: two flames, one bar (they share their health), and the frame says so.
     // Full-build playtest 13 Dec: the first second the Boil-over countdown shows, one banner says it's a deadline.
@@ -1015,10 +1098,10 @@ export class Hud {
     const showNext = !!plan?.next && !clock;
     const phaseLine = showNext || phases <= 1 ? '' : `Phase ${w.bossPhase} of ${phases}`;
     const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phaseLine))  : e.stunT > 0 ? 'Stunned' : '';
-    // Join with a dot ("Enraged · Warded"); Maelra's Temper already brings its own.
-    $('tPhase').textContent = state && extra && !extra.startsWith(' · ') ? `${state} · ${extra}` : state + extra;
-    // Batch 16 step 5l: the frame's live state word answers a tap (Warded, Shield up, Mirrored).
-    const stateTip = extra === 'Warded' || extra === 'Shield up' ? CHIP_TIPS.warded : extra === 'Mirrored' ? CHIP_TIPS.mirrored : '';
+    // Join with a dot ("Stunned · Break its shield", "Phase 2 of 3 · Armor ×3").
+    $('tPhase').textContent = state && extra ? `${state} · ${extra}` : state + extra;
+    // Batch 16 step 5l: the frame's live state word answers a tap (Break its shield, Returns your hits, Armor).
+    const stateTip = extra === WARD_WORD ? CHIP_TIPS.warded : extra === MIRROR_WORD ? CHIP_TIPS.mirrored : e.kind === 'maelra' && w.temper > 0 ? CHIP_TIPS.armor : '';
     if (($('tPhase').getAttribute('data-tip') ?? '') !== stateTip) {
       if (stateTip) $('tPhase').setAttribute('data-tip', stateTip);
       else { $('tPhase').removeAttribute('data-tip'); hideTipFor($('tPhase')); }
@@ -1028,7 +1111,7 @@ export class Hud {
       $('tFill').style.width = `${(100 * w.shadowLeft) / 60}%`;
       $('tPct').textContent = `${Math.ceil(w.shadowLeft)}s · ${Math.round(w.shadowDamage).toLocaleString()} dmg`;
     } else {
-      const pct = Math.max(0, e.hp) / e.maxHp;
+      const pct = w.bossShare(e);
       $('tFill').style.width = `${100 * pct}%`;
       $('tPct').textContent = `${Math.ceil(pct * 100)}%`;
     }
@@ -1052,20 +1135,21 @@ export class Hud {
     // QA 11 Dec (phone): a Warded boss sat at 49% for 12 s with only "Warded" in small text. Show the shield on the bar,
     // after her health (or over its end when it would run past full), so you can see it go down as you hit it.
     const ward = $('tWard');
-    const share = shadow ? 0 : Math.min(1, Math.max(0, e.ward) / e.maxHp);
+    const share = shadow || e.ward <= 0 ? 0 : Math.min(1, w.bossShare(e, e.hp + e.ward) - w.bossShare(e));
     ward.hidden = share <= 0.002;
     if (!ward.hidden) {
-      const hp = Math.max(0, e.hp) / e.maxHp;
+      const hp = w.bossShare(e);
       ward.style.left = `${100 * Math.min(hp, 1 - share)}%`;
       ward.style.width = `${100 * share}%`;
     }
     const cast = $('tCast');
     if (e.castId) {
       cast.hidden = false;
-      cast.classList.toggle('kick', w.canStop(e));
+      const stop = w.canStop(e) && !inside(w);
+      cast.classList.toggle('kick', stop);
       $('tCastFill').style.width = `${(100 * e.castT) / e.castDur}%`;
       const touch = matchMedia('(pointer: coarse)').matches;
-      $('tCastName').textContent = w.canStop(e) ? `${e.castName} · ${touch ? `tap ${w.abilities[3].name}!` : `press F to ${w.abilities[3].name}!`}` : e.castName;
+      $('tCastName').textContent = stop ? `${e.castName} · ${touch ? `tap ${w.abilities[3].name}!` : `press F to ${w.abilities[3].name}!`}` : e.castName;
     } else cast.hidden = true;
   }
 
@@ -1073,7 +1157,7 @@ export class Hud {
 
   /** The dungeon route, like an MMO dungeon's boss list. */
   private updateQuests(w: World): void {
-    const key = `${w.encounter}:${w.phase}${w.halls ? `:${w.halls.done}:${w.halls.packs.map((p) => p.state[1]).join('')}` : ''}`;
+    const key = `${w.encounter}:${w.phase}${w.victory ? ':won' : ''}${w.halls ? `:${w.halls.done}:${w.halls.packs.map((p) => p.state[1]).join('')}` : ''}`;
     if (key === this.questKey) return;
     this.questKey = key;
     if (w.stress) { $('quests').innerHTML = ''; return; }
@@ -1091,8 +1175,9 @@ export class Hud {
     }
     $('quests').innerHTML = `<h3>${w.dungeonDef.name}</h3>` + w.route.map((id, i) => {
       const def = ENCOUNTERS[id];
-      const done = i < w.encounter;
-      const now = i === w.encounter;
+      // Batch 17 step 11f: a fallen boss is no fight still to win (her name tag stood over her last words).
+      const done = i < w.encounter || w.victory;
+      const now = i === w.encounter && !w.victory;
       // L1: the first delve's coach line replaces the fight's tip here too.
       const tip = (w.firstDelve ? coachLine(id, w.unlocked(3) ? w.abilities[3].name : undefined, w.abilities[0]?.name, w.rematch ? w.abilities[FIRST_DELVE.upgrade.slot]?.name : undefined, PLANT.classes.includes(w.cls)) : undefined) ?? def.tip;
       return `<div class="q${done ? ' done' : ''}${now ? ' now' : ''}"><div class="qn">${def.name}</div>${now ? `<div class="qp">${tip}</div>` : ''}</div>`;
@@ -1114,7 +1199,7 @@ export class Hud {
     const gulp = w.dungeonId === 'hoard' ? w.heroes.findIndex((h) => (h.player.swallowT ?? 0) > 0) : -1;
     if (gulp >= 0) {
       const left = Math.ceil(w.heroes[gulp].player.swallowT ?? 0);
-      order(2, `<span class="buff debuff"${tipAttr(CHIP_TIPS.swallowed)}>${w.heroes[gulp].player === p ? `Swallowed ${left}s: allies break the Craw` : `Break the Craw! ${w.heroes[gulp].name} inside ${left}s`}</span>`);
+      order(2, `<span class="buff debuff"${tipAttr(CHIP_TIPS.swallowed)}>${w.heroes[gulp].player === p ? insideChip(left) : `Break the Craw! ${w.heroes[gulp].name} inside ${left}s`}</span>`);
     }
     // The Flue (raid 4): your Decree's clock, and how to pass it; once passed, how long you're Spent. Allies' seals
     // show on their party frames.
@@ -1135,7 +1220,7 @@ export class Hud {
     if (p.sanctT > 0) out.push(p.canopy ? `<span class="buff" style="--bc:#a8d0ff"${tipAttr(`Canopy: ${abText('Canopy')}`)}>Canopy</span>` : `<span class="buff" style="--bc:#ffd27a"${tipAttr(`Sanctuary: ${abText('Sanctuary')}`)}>Sanctuary</span>`);
     if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0"${tipAttr(CHIP_TIPS.stored + (w.rank('noon') > 0 ? CHIP_TIPS.storedNoon : ''))}>Stored dmg +${Math.floor(p.brilliance)}</span>`);
     if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2"${tipAttr(CHIP_TIPS.ward(Math.ceil(p.ward)))}>Ward ${Math.ceil(p.ward)}</span>`);
-    if (w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d"${tipAttr(CHIP_TIPS.ready(w.abilities[2].name, w.classDef.resource))}>${w.abilities[2].name} ready</span>`);
+    if (!inside(w) && w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d"${tipAttr(CHIP_TIPS.ready(w.abilities[2].name, w.classDef.resource))}>${w.abilities[2].name} ready</span>`);
     // The Pressworks: Pressed means stay out of the next Downstroke.
     if ((p.pressedT ?? 0) > 0 && !press) out.push(`<span class="buff" style="--bc:#ff6a5a"${tipAttr(CHIP_TIPS.pressed)}>Pressed ${Math.ceil(p.pressedT ?? 0)}s</span>`);
     // Mythic and Treasure powers stand all run. Batch 16 step 5l: they come before the timed set chips, so on a narrow
@@ -1178,11 +1263,14 @@ export class Hud {
       const n = p.warmth ?? 0;
       const cut = n >= SET_TUNING.hkMax && w.setCount('hearthkeeper') >= 3;
       const embers = Array.from({ length: SET_TUNING.hkMax }, (_, k) => `<i${k < n ? ' class="on"' : ''}></i>`).join('');
-      out.push(`<span class="buff warmth${n > 0 ? ' lit' : ''}${cut ? ' full' : ''}" style="--bc:#ffab52" data-tip="Warmth ${n} of ${SET_TUNING.hkMax}: +${Math.round(n * SET_TUNING.hkDamage * 100)}% damage${cut ? `, ${Math.round(SET_TUNING.hkCut * 100)}% less damage taken` : ''}">${glyph(SET_ICON.hearthkeeper, 13)}Warmth<span class="em">${embers}</span>${cut ? `<b>-${Math.round(SET_TUNING.hkCut * 100)}%</b>` : ''}</span>`);
+      out.push(`<span class="buff warmth${n > 0 ? ' lit' : ''}${cut ? ' full' : ''}" style="--bc:#ffab52" data-tip="Warmth ${n} of ${SET_TUNING.hkMax}: +${Math.round(n * SET_TUNING.hkDamage * 100)}% damage${cut ? `, ${Math.round(SET_TUNING.hkCut * 100)}% less damage taken` : ''}">${pix(SET_ICON.hearthkeeper, 16)}Warmth<span class="em">${embers}</span>${cut ? `<b>-${Math.round(SET_TUNING.hkCut * 100)}%</b>` : ''}</span>`);
     }
     // Down, there is nothing to dodge: the down banner says who is coming.
-    this.orderHtml = p.hp > 0 ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
-    this.ember = p.hp > 0 && w.carrying(w.acting);
+    // Nor once the boss has fallen (batch 17 step 11f: "stand in the gold circle!" stayed up over her last words).
+    this.orderHtml = p.hp > 0 && !w.victory ? orders.sort((a, b) => a.rank - b.rank)[0]?.html ?? '' : '';
+    const job = p.hp > 0 ? w.emberJob : null;
+    this.ember = job && { left: job.embers.filter((e) => !e.set).length, holding: w.carrying(w.acting), up: w.enemies.filter((e) => e.alive && e.pack === job.pack).length };
+    this.hearth = p.hp > 0 ? w.hearthJob : null;
     // Batch 16 step 5zzq (5zzl survivors fan: down, "the screen just said Reviving 53%"): once the down banner has gone
     // (or a warning holds it back), one chip says what felled you until you are up. It takes the other chips' place:
     // nothing they say matters while you are down.
@@ -1214,7 +1302,13 @@ export class Hud {
     const row = $('fxRow');
     row.classList.remove('tight');
     if (!mapUp) return;
-    const cut = () => ([...$('buffs').children] as HTMLElement[]).filter((c) => c.scrollWidth > c.clientWidth + 1);
+    // The words' own box, not scrollWidth: that counts a chip's tap area (::before, 2 px past its sides) as cut words, so
+    // every chip was left off between fights.
+    const words = document.createRange();
+    const cut = () => ([...$('buffs').children] as HTMLElement[]).filter((c) => {
+      words.selectNodeContents(c);
+      return words.getBoundingClientRect().right > c.getBoundingClientRect().right + 1;
+    });
     if (!cut().length) return;
     row.classList.add('tight');
     cut().forEach((c) => c.remove());
@@ -1269,7 +1363,14 @@ export class Hud {
     const box = $('toasts');
     box.prepend(el);
     while (box.children.length > 4) box.lastChild!.remove();
-    setTimeout(() => el.remove(), 4500);
+    // Batch 17 step 7: it is hidden while a Spark pick is up (index.html), so that time doesn't count: a drop that came
+    // with the pick was gone before anyone could read it.
+    let left = 4500;
+    const step = (): void => {
+      if ($('draft').hidden) left -= 500;
+      if (left > 0) setTimeout(step, 500); else el.remove();
+    };
+    setTimeout(step, 500);
   }
 
   /** Batch 16 step 5zs part 2: the line a party-row tap shows (hero `k`, or -1 for the aim taken off). */
@@ -1731,6 +1832,7 @@ export class Hud {
   banner(title: string, sub: string, full = false, next?: BannerNext, brief: BannerShort = {}): void {
     const { short, shortTitle, unlisted, oneLine, stack, taunt } = brief;
     const mustRead = full;
+    this.bannerMustRead = full;
     const warn = this.warnNext;
     this.lastWarn = this.warnFrom;
     $('banner').classList.toggle('said', this.warnSaid);
@@ -1749,10 +1851,44 @@ export class Hud {
     b.classList.add('show');
     b.classList.toggle('warn', warn);
     b.classList.toggle('line', line);
-    b.classList.remove('full', 'brief');
+    // The last banner's wrapping goes first: its height would decide where this one is placed.
+    b.classList.remove('full', 'brief', 'warn2', 'line2', 'stack');
     // Placed now, not on the next tick, so it doesn't flash at the stylesheet's spot first.
+    this.fitting = true;
     this.bannerTop = '';
     this.placeBanner();
+    const { one, full: long } = this.fitBanner();
+    // A follow-up shows once this banner times out, unless another banner takes its place first (a boss's waiting
+    // line stays queued: "Combustion is lit!" right after a Fire Rings warning used to lose her "Mind the pots.").
+    this.bannerNext = next ?? (this.bannerNext?.taunt ? this.bannerNext : undefined);
+    this.bannerNextAt = 0;
+    this.bannerTimer = performance.now() + (long ? 5000 : one ? 3000 : 3200);
+    // Full-build panel 13 Dec (320x568): the target frame and a 2-4 line banner stacked about 150 px over the fight and
+    // hid the hero. On a short portrait phone a banner keeps its sub for 2 s (2.5 s when it wraps), then shrinks to its
+    // title, a slim line. Lines the player must read whole (the first delve's coach) and warnings (already one line) stay.
+    // (Since 13 Dec a short phone's banner is already one line, so only a warning-free non-line banner still shrinks.)
+    this.bannerBriefAt = this.shortPhone() && !one && !mustRead && !warn && sub ? performance.now() + (long ? 2500 : 2000) : 0;
+    this.placeDing();
+    this.hushedMs = 0;
+    this.oneMessage();
+  }
+
+  /** Lines the player must read whole (the first delve's coach) are never cut to a few words. */
+  private bannerMustRead = false;
+
+  /** The words of the banner on screen, as one line or wrapped, in the width it has now. */
+  private fitWords(): { one: boolean; full: boolean } {
+    const { title, sub, short, shortTitle, unlisted, oneLine, stack } = this.bannerCur!;
+    const mustRead = this.bannerMustRead;
+    const b = $('banner');
+    const warn = b.classList.contains('warn');
+    const line = !warn;
+    let full = mustRead;
+    const titleEl = $('bannerTitle');
+    const subEl = $('bannerSub');
+    titleEl.textContent = title;
+    subEl.textContent = sub;
+    subEl.style.fontSize = '';
     // One line: shrink the sub until it fits (down to 10 px). A sub that still doesn't fit (a 320 px phone and a long
     // line, like the Long Night's) wraps to a second line rather than losing its end to an ellipsis.
     const two = warn ? 'warn2' : 'line2';
@@ -1816,22 +1952,13 @@ export class Hud {
         for (px = parseFloat(getComputedStyle(subEl).fontSize) || 11; px > 10 && lines() > 1;) { px -= 0.5; subEl.style.fontSize = `${px}px`; }
         if (lines() > 1) subEl.style.fontSize = '';
       }
-      this.bannerTop = '';
-      this.placeBanner();
     }
-    // A follow-up shows once this banner times out, unless another banner takes its place first (a boss's waiting
-    // line stays queued: "Combustion is lit!" right after a Fire Rings warning used to lose her "Mind the pots.").
-    this.bannerNext = next ?? (this.bannerNext?.taunt ? this.bannerNext : undefined);
-    this.bannerNextAt = 0;
-    this.bannerTimer = performance.now() + (full ? 5000 : one ? 3000 : 3200);
-    // Full-build panel 13 Dec (320x568): the target frame and a 2-4 line banner stacked about 150 px over the fight and
-    // hid the hero. On a short portrait phone a banner keeps its sub for 2 s (2.5 s when it wraps), then shrinks to its
-    // title, a slim line. Lines the player must read whole (the first delve's coach) and warnings (already one line) stay.
-    // (Since 13 Dec a short phone's banner is already one line, so only a warning-free non-line banner still shrinks.)
-    this.bannerBriefAt = this.shortPhone() && !one && !mustRead && !warn && sub ? performance.now() + (full ? 2500 : 2000) : 0;
-    this.placeDing();
-    this.hushedMs = 0;
-    this.oneMessage();
+    // A name wider than the room beside the party frames ("Platehand and Pots") wraps, with its words under it.
+    if (b.classList.contains('beside') && !b.classList.contains('stack')) {
+      const room = b.getBoundingClientRect().right - (parseFloat(getComputedStyle(b).paddingRight) || 0);
+      if (Math.max(titleEl.getBoundingClientRect().right, sub ? subEl.getBoundingClientRect().right : 0) > room + 0.5) b.classList.add(two, 'stack');
+    }
+    return { one, full };
   }
 
   /**
@@ -1863,8 +1990,8 @@ export class Hud {
       const chip = role === 'dps' ? '' : `<em class="pfr ${role}">${role === 'tank' ? 'Tank' : 'Healer'}</em>`;
       // Fill with bots: a bot's class tile wears the bot mark on its corner instead of "(bot)" after the name,
       // so the name and role chip keep the row's room on a phone.
-      const bot = isBotAlly(w, j) ? `<span class="pfbot" title="Bot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
-      rows.push(`<div class="pf${bot ? ' bot' : ''}${aims ? ' tap' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${glyph(ic.d, 14)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div><em class="pfh" aria-hidden="true"></em></div>`);
+      const bot = isBotAlly(w, j) ? `<span class="pfbot" title="Bot" aria-label="Bot">${pix(BOT_BADGE, 8)}</span>` : '';
+      rows.push(`<div class="pf${bot ? ' bot' : ''}${aims ? ' tap' : ''}" data-h="${j}" style="--gc:${ic.color}"><span class="gtile">${pix(ic.px, 16)}${bot}</span><div class="pfb"><div class="pfn"><b></b>${chip}<em class="pfd"></em><i>Down</i></div><div class="pfbar"><div></div></div></div><em class="pfh" aria-hidden="true"></em></div>`);
     }
     // G6: in a boss fight the party shares one pick-up; this chip shows whether it's still there.
     if (rows.length) rows.push('<div class="pfrev" hidden><span class="rvg">+</span><span class="rvt"></span></div>');
@@ -2074,6 +2201,18 @@ export class Hud {
     this.clearBanner();
   }
 
+  /** Batch 17 step 11f: a warning still up when the last fight on is won goes with it. So does what waits behind it: the won fight's own lines. */
+  endWarning(): void {
+    if (!this.lastWarn || !$('banner').classList.contains('show')) return;
+    this.clearBanner();
+  }
+
+  /** Batch 17 step 11l: the swallowed hero is out (or digested), so "Wait" and "Break the Craw" go at once. */
+  endSwallow(): void {
+    const t = this.bannerCur?.title;
+    if (t === SWALLOW_BANNER.inside.title || t === SWALLOW_BANNER.outside.title) this.clearBanner();
+  }
+
   /** Takes the banner (and any follow-up queued behind it) off the screen now. */
   clearBanner(): void {
     $('banner').classList.remove('show');
@@ -2204,6 +2343,8 @@ export class Hud {
         // Batch 16 step 5zzv (min-maxer, 5zzr panel: "+136 embers" alone under "kept the 20 embers you carried").
         if (rewards.keyEmbers) notes.push(`<b>The Key paid +${rewards.keyEmbers} embers</b>`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
+        // Batch 16 step 5zzp: the effect this win brought, in full.
+        if (rewards.keyFx) notes.push(`<b>${keyFxFindLine(rewards.keyFx)}</b> · ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}`);
         if (rewards.keyCapUp) notes.push(`<b>New best Key: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
         bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon), own: rewards.keyOwn };
       }
@@ -2295,6 +2436,7 @@ export class Hud {
     // "Felled by Cousin Fork" says nothing new under "So close. Cousin Fork still stands.", so it gives way then.
     bi.blow = card.blow && !$('endSub').textContent?.includes(card.blow.replace(/^Felled by (the )?/, '')) ? card.blow : undefined;
     // Batch 8 fix 9b: main.ts sets rewards.progress (noteProgress remembers it); a caller that didn't gets the pure line.
+    if (rewards?.keyFx) bi.effect = keyFxFindLine(rewards.keyFx);
     bi.progress = rewards && 'progress' in rewards ? rewards.progress : rewards && hero ? pastCapsLine(hero, s.victory, rewards) : undefined;
     if (rewards?.newBest && s.victory) bi.best = `New best time: ${clock(s.time)}`;
     // Batch 16 step 5zzd (5zza panel: "Your closest try here yet" on a 0:09 loss in room 1 with no damage dealt): only a
@@ -2381,8 +2523,8 @@ export class Hud {
       `<i${j === w.acting ? ' class="me"' : ''} style="--gc:${CLASS_ICON[w.heroes[j].cls].color};flex-grow:${Math.max(0.001, sh.dmg[j] / tot)}"></i>`).join('')}</div>` : '';
     box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `You ${pc(w.acting)}% · ` : ''}Party</span>` + others.map((j) => {
       const ic = CLASS_ICON[w.heroes[j].cls];
-      const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${glyph(BOT_GLYPH, 10)}</span>` : '';
-      return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${glyph(ic.d, 16)}${bot}</span><b></b>${tot > 0 ? `<s>${pc(j)}%</s>` : ''}</button>`;
+      const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${pix(BOT_BADGE, 8)}</span>` : '';
+      return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${pix(ic.px, 16)}${bot}</span><b></b>${tot > 0 ? `<s>${pc(j)}%</s>` : ''}</button>`;
     }).join('');
     box.querySelectorAll<HTMLButtonElement>('.ep').forEach((b) => {
       const j = Number(b.dataset.h);

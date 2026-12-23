@@ -1,0 +1,119 @@
+// Batch 16 step 5zzp part 2 ("Effects to collect"): a won Key whose seed brings an effect, and how the player hears of it.
+// Real build, 2D, the hour-10 Key save made strong (worn iLvl 85, own Kiln Key +46), at 430x932, 320x568 and 844x390, normal
+// and Large text, with and without a "Wear" button; once finding a new effect, once raising one already worn. Checks:
+//   sheet  the Key sheet says how often a win brings an effect, and which ones are held
+//   chest  the opened chest's screen names the effect, the slot and what it does, on screen and uncut
+//   end    the end screen's short lines carry it, uncut
+//   card   the worn piece's card says "rank N of 3" and what it does
+// Usage: npx vite build && node tools/keyfxcheck.cjs <outDir>   (DIST=folder for another build, SEED, ONLY=844x390). Exits 1 on a FAIL.
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const out = path.resolve(process.argv[2] || '/tmp/keyfx');
+fs.mkdirSync(out, { recursive: true });
+const SEED = process.env.SEED || '5';
+const NAMES = /(Second Firing|Thick Glaze|First Score|Hot Rim)/;
+const hero = (raise, wear) => {
+  const h = JSON.parse(fs.readFileSync(path.join(__dirname, 'heroes/hero-h10-keys.json'), 'utf8'));
+  h.keys = { ...h.keys, kiln: 46 }; h.keyBest = { ...h.keyBest, kiln: 45 };
+  for (const it of h.inventory) if (Object.values(h.equipped).includes(it.id)) {
+    it.ilvl = 85;
+    // Raising: every effect sits on a piece at rank 1, so whichever the seed picks goes to rank 2.
+    const k = ['weapon', 'head', 'chest', 'hands'].indexOf(it.slot);
+    if (raise && k >= 0) it.keyFx = { id: ['secondFiring', 'thickGlaze', 'firstScore', 'hotRim'][k], rank: 1 };
+  }
+  if (wear) {
+    // The lowest worn piece is a plain helm, so the win's piece is one to put on: the chest screen gets its Wear button.
+    const helm = h.inventory.find((i) => i.id === h.equipped.head);
+    helm.ilvl = 78;
+    for (const k of ['treasure', 'rank', 'mythic', 'set', 'weaponFx']) delete helm[k];
+  }
+  return JSON.stringify(h);
+};
+const dist = path.resolve(process.env.DIST || 'dist');
+const srv = http.createServer((q, r) => {
+  const p = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname));
+  const f = p.startsWith(dist) && fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html');
+  r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2' }[path.extname(f)] || 'application/octet-stream' });
+  r.end(fs.readFileSync(f));
+}).listen(0);
+
+(async () => {
+  const b = await chromium.launch();
+  let bad = 0;
+  const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
+  const one = async ([W, H, text, raise, wear]) => {
+    const tag = `${W}x${H} ${text} ${raise ? 'raise' : 'new'}${wear ? ' wear' : ''}`;
+    const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await ctx.route('https://*.supabase.co/**', (r) => r.abort());
+    await ctx.route('https://challenges.cloudflare.com/**', (r) => r.abort());
+    await ctx.addInitScript(([sv, d]) => {
+      if (sessionStorage.getItem('seeded')) return;
+      localStorage.clear(); localStorage.setItem('horders.hero.v1', sv); sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('horders.display.v1', JSON.stringify(d));
+    }, [hero(raise, wear), { text }]);
+    const page = await ctx.newPage();
+    const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    const shot = (n) => page.screenshot({ path: path.join(out, `${tag.replace(/ /g, '-')}-${n}.png`) });
+    await page.goto(`http://127.0.0.1:${srv.address().port}/?seed=${SEED}&hd2d=0`);
+    await page.waitForFunction(() => !!window.__ember?.hub() && document.getElementById('wake')?.hidden !== false, null, { timeout: 60000 });
+    await page.waitForTimeout(800);
+    await page.evaluate(() => { const hb = window.__ember.hub(); hb.dungeon = 'kiln'; hb.render(); document.querySelector('.prep-chip[data-prep="key"]').click(); });
+    await page.waitForTimeout(400);
+    const sheet = await page.evaluate(() => document.querySelector('#sheetBody .key-fxline')?.innerText ?? '');
+    await shot('1-sheet');
+    ok(/^1 win in 5 also adds an effect/.test(sheet) && /You have: /.test(sheet) === raise, `(${tag}) sheet: "${sheet}"`);
+    await page.locator('#sheetBody [data-key]').tap();
+    await page.waitForFunction(() => {
+      const s = window.__ember.scene(); const w = s?.world; if (!w) return false;
+      s.autopilot = true; s.autoPick = true; s.warp = 10;
+      for (const h of w.heroes) h.player.hp = h.player.maxHp;
+      for (const e of w.enemies) if (e.alive && e.hp > 1) e.hp = 1;
+      if (w.state === 'draft') { if (w.choicesOf(0).length) w.choose(0); return false; }
+      return !document.querySelector('#end').hidden;
+    }, null, { timeout: 300000, polling: 250 });
+    await page.waitForFunction(() => !document.querySelector('#winflow .wf-chest')?.hidden, null, { timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(1500);
+    const box = await page.locator('#winflow .wf-chest').boundingBox();
+    if (box) await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.7);
+    await page.waitForTimeout(3500);
+    const chest = await page.evaluate(() => {
+      const e = document.querySelector('#winflow .wf-fx'), r = e?.getBoundingClientRect();
+      const all = [...document.querySelectorAll('#winflow p, #winflow button')].filter((x) => x.getBoundingClientRect().height && !x.closest('[hidden]'));
+      return { wear: document.querySelector('#winflow .wf-wear')?.hidden === false, text: e?.textContent ?? '', on: !!r && r.height > 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, cut: all.filter((x) => { const q = x.getBoundingClientRect(); return q.right > innerWidth + 1 || q.bottom > innerHeight + 1 || q.top < -1; }).map((x) => x.className || x.textContent) };
+    });
+    await shot('2-chest');
+    ok(NAMES.test(chest.text) && (raise ? / 2\/3 on your /.test(chest.text) : /^New: /.test(chest.text)) && /\. .+\.$/.test(chest.text), `(${tag}) chest: "${chest.text}"`);
+    ok(chest.on && !chest.cut.length && chest.wear === !!wear, `(${tag}) chest screen: line ${chest.on ? 'on screen' : 'OFF SCREEN'}, Wear button ${chest.wear}, cut: ${JSON.stringify(chest.cut)}`);
+    await page.locator('#winflow .wf-more').click();
+    await page.waitForTimeout(600);
+    const end = await page.evaluate(() => ({
+      brief: document.getElementById('endBrief')?.innerText ?? '',
+      cut: [...document.querySelectorAll('#endBrief *')].filter((x) => x.clientWidth && x.scrollWidth > x.clientWidth + 1).length,
+      full: [...document.querySelectorAll('#end *')].filter((x) => !x.children.length || x.matches('p,li')).map((x) => x.textContent).join(' | '),
+    }));
+    await shot('3-end');
+    ok(NAMES.test(end.brief) && !end.cut, `(${tag}) end lines: "${end.brief.replace(/\n+/g, ' / ')}"${end.cut ? ' CUT' : ''}`);
+    await page.locator('#menuBtn').click();
+    await page.waitForTimeout(800);
+    const card = await page.evaluate(() => {
+      const h = window.__ember.hero(), hb = window.__ember.hub();
+      const it = h.inventory.filter((i) => i.keyFx).sort((a, z) => z.keyFx.rank - a.keyFx.rank)[0];
+      if (!it) return { text: '', worn: false };
+      hb.openItem(it.id);
+      return { text: document.querySelector('#sheetBody .key-fx, .key-fx')?.innerText ?? '', worn: h.equipped[it.slot] === it.id };
+    });
+    await page.waitForTimeout(500);
+    await shot('4-card');
+    ok(card.worn && NAMES.test(card.text) && card.text.includes(`rank ${raise ? 2 : 1} of 3`), `(${tag}) card: "${card.text}"`);
+    ok(!errs.length, `(${tag}) no page error ${errs[0] ?? ''}`);
+    await ctx.close();
+  };
+  const jobs = [[430, 932, 'normal', false], [430, 932, 'normal', true], [320, 568, 'normal', false], [320, 568, 'large', true],
+    [320, 568, 'large', false, true], [320, 568, 'normal', true, true], [844, 390, 'normal', false, true], [844, 390, 'large', true]];
+  const only = process.env.ONLY; // e.g. ONLY=844x390
+  if (only) jobs.splice(0, jobs.length, ...jobs.filter(([w, h]) => `${w}x${h}` === only));
+  for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map((j) => one(j).catch((e) => ok(false, `(${j.join(' ')}) ${e.message.split('\n')[0]}`))));
+  await b.close(); srv.close();
+  console.log(bad ? `${bad} FAIL` : 'ALL PASS');
+  process.exit(bad ? 1 : 0);
+})();

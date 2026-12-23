@@ -45,6 +45,16 @@ export function keyParLine(time: number, from: number, to: number, victory: bool
 }
 
 /**
+ * The end screen's main button after a Key played at `played`, when the next one here is `next` (hero.ts keyPlayed).
+ * Batch 16 step 5zzza (5zzw veteran: a lost +41 offered "Key +40 again"): "again" only for the same Key; one that moved
+ * says which way. Words open to Steve's veto.
+ */
+export function keyButton(played: number, next: number): string {
+  if (next === played) return `Key +${next} again`;
+  return next > played ? `On to Key +${next}` : `Down to Key +${next}`;
+}
+
+/**
  * Batch 12 step 6: past the caps the end screen's loot folds to this one line, the rows a tap away. `better`: pieces
  * that beat what is worn (gearUpgrades: better by item score and gear score); `equipped`: pieces now worn (after the Equip upgrade button);
  * `raised`: worn Treasures a copy raised (TreasureNote.ilvl, batch L step L7b); `stronger`: statUpgrades (batch 16 5zz).
@@ -80,6 +90,8 @@ export interface EndBriefInput {
   best?: string;
   /** Batch 10 step 3: this win reached the Court's First Seal ("Tier 7 is sealed."). */
   seal?: boolean;
+  /** Batch 16 step 5zzp: the effect a won Key put on a worn piece (sim/progressline.ts keyFxFindLine). */
+  effect?: string;
   /** Batch 8 step 4: past the caps, a win's one progress line (sim/progressline.ts pastCapsLine). */
   progress?: string;
   /** A new Spark or Relic for the pool (its name). */
@@ -217,6 +229,7 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   // Batch 16 step 5zy: in a party run your share comes right after a level (and a lost run's blow and Key), so the
   // short phone screen shows it.
   if (r.share) out.push(r.share);
+  if (r.effect) out.push(r.effect);
   if (r.best) out.push(r.best);
   // Batch 8 step 4: past the caps a level never comes, so the progress line ("Refire ready", a new best Key, gear up) is
   // the win's "you got stronger" news, ranked above Sparks, Treasures, Deeds, the Key and every ember line.

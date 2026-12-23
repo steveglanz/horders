@@ -878,12 +878,25 @@ const HAMMER_CLAY = { stone: '#686674', floor: '#dcdae0', wall: '#8c889c', face:
  * back light a smaller warm pool at the room's own fire (vents, ladle, furnace, chimneys), the front light cool and dim.
  * The Flue's chimneys and the Smeltery's furnace wear the wall texture too. Their other props are unchanged.
  */
-/** Batch 9 fix 1d: the Flue boss room's one chimney, standing at the back like the Smeltery's legs (was a flue mouth under the fight). */
-const FLUE_CHIMNEY = { z: 3.8, size: 4.6 };
-/** Batch 6 fix 7n: the Smeltery boss room's one standing foot, how far back of the middle and how big (the ring's were 3). */
+/**
+ * Batch 9 fix 1d: the Flue boss room's one chimney, how far back of the middle and how big (was a flue mouth under the
+ * fight). Batch 17 step 11q: it stood in the ring (z 3.8, size 4.6) and its brick foot hid the red marks; now it stands off
+ * the floor, in the middle of the back wall (in place of the wall's own middle chimney), with the throne beside it. Its
+ * fallen soot and bricks (`soot`, flat) lie on the floor before it.
+ */
+const FLUE_CHIMNEY = { z: 8.3, size: 3.7, soot: { z: 6.8, size: 4.6 } };
+/**
+ * Batch 6 fix 7n: the Smeltery boss room's floor piece (the sand mould and the molten river), how far back of the middle and
+ * how big. Batch 17 step 11k: only what lies flat is in the ring. The Colossus's legs stood on it, in the fight (the boss
+ * and the red marks went behind them); they now stand off the floor, astride the furnace's mouth (BOSS_LEGS_BACK).
+ */
 const SMELT_FOOT = { z: 4.4, size: 5.6 };
-/** Batch 8 fix 1a: the Crucible boss room's one great pot, how far back of the middle and how big (the ring's were 3). */
-const CRUCIBLE_POT = { z: 4.0, size: 4.6 };
+/**
+ * Batch 8 fix 1a: the Crucible boss room's one great pot, how far back of the middle and how big. Batch 17 step 11k: it
+ * stood in the ring (z 4.0, size 4.6) and hid Grandmother Slag for 28% of a fight; now it stands off the floor, under the
+ * ladle's pour. Its spill of cooled slag (`spill`, flat) stays where it was.
+ */
+const CRUCIBLE_POT = { z: 9.0, size: 3.7, spill: { z: 4.0, size: 4.6 } };
 const LATER_LIGHT = { backI: 24, backD: 16, front: '#aab0c4', frontI: 8 };
 const ASHVENTS_CLAY = { stone: '#6f6467', floor: '#dcdcdc', wall: '#c4bab6', face: '#b4aaa6', cap: '#d8d8d8', ...LATER_LIGHT };
 const PRESS_CLAY = { stone: '#646c76', floor: '#dcdcdc', wall: '#c8c0b0', face: '#b8b0a0', cap: '#c8c8c8', ...LATER_LIGHT };
@@ -988,7 +1001,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   if (id === 'flue') {
     // FLUE_CLAY: the chimneys are the map's ash firebrick, their caps its sand coping.
     const chimBrick = placeMat(look!.wall, FLUE_CLAY.face), chimCap = placeMat(look!.cap, FLUE_CLAY.cap);
-    for (const [a, w] of [[Math.PI, 3.4], [Math.PI - 0.78, 2.2], [Math.PI + 0.78, 2.2]] as const) {
+    // The middle of the wall is the great chimney's (FLUE_CHIMNEY).
+    for (const [a, w] of [[Math.PI - 0.78, 2.2], [Math.PI + 0.78, 2.2]] as const) {
       const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.7, 0, Math.cos(a) * 9.7); g.lookAt(0, 0, 0);
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, 13, 1.9), chimBrick);
       body.position.y = 6.2; body.castShadow = body.receiveShadow = true; g.add(body);
@@ -997,8 +1011,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       const inner = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.36, 0.9), chimInner); inner.position.set(0, 0.8, 0.97); g.add(inner);
       room.add(g);
     }
-    // The throne stands outside the floor, against the back wall, so it never hides a fight.
-    const throne = new THREE.Group(); throne.position.set(0, FLOOR, -9.1);
+    // The throne stands outside the floor, against the back wall, so it never hides a fight, right of
+    // the great chimney and turned to the middle (batch 17 step 11q; it stood behind the chimney).
+    const throne = new THREE.Group(); throne.position.set(3.4, FLOOR, -8.5); throne.rotation.y = -0.38;
     // One mesh per material (26 Nov): six meshes with shadows were 12 draws, and the Flue arena's north rim with
     // four heroes reached 106 of 96.
     const brassParts: THREE.BufferGeometry[] = [new THREE.BoxGeometry(3.3, 0.3, 0.8).translate(0, 4.25, 0)], flameParts: THREE.BufferGeometry[] = [];
@@ -1059,7 +1074,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   } else if (id === 'crucible') {
     // A giant ladle tilted on a frame at the back, pouring a molten stream into the pit. Outside the floor.
     const ironC = new THREE.MeshStandardMaterial({ color: '#3a302c', roughness: 0.55, metalness: 0.7 });
-    const molten = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 0.5, 0.14) }); molten.userData.base = molten.color.clone(); glows.push(molten);
+    const molten = seeThrough(new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 0.5, 0.14) })); molten.userData.base = molten.color.clone(); glows.push(molten);
     const lg = new THREE.Group(); lg.position.set(0, 0, -9.3);
     for (const x of [-2.4, 2.4]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6, 0.4), ironC); post.position.set(x, 3, 0); lg.add(post); }
     const beam = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.4, 0.4), ironC); beam.position.y = 6; lg.add(beam);
@@ -1147,7 +1162,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const castI = new THREE.MeshStandardMaterial({ color: '#3a3e48', roughness: 0.55, metalness: 0.7 });
     const fg = new THREE.Group(); fg.position.set(0, 0, -9.7);
     // SMELT_CLAY: the furnace is the map's iron ashlar.
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 6.5, 1.8), placeMat(look!.wall, SMELT_CLAY.face)); body.position.y = 3.25; fg.add(body);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 6.5, 1.8), seeThrough(placeMat(look!.wall, SMELT_CLAY.face))); body.position.y = 3.25; fg.add(body);
     const mm = new THREE.MeshBasicMaterial({ map: canvasTex(archCanvas()), transparent: true, color: new THREE.Color(1, 1, 1) }); mm.userData.base = mm.color.clone(); glows.push(mm);
     const mouth = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.6), mm); mouth.position.set(0, 1.35, 0.92); fg.add(mouth);
     const hood = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.5, 2.2), castI); hood.position.y = 6.6; fg.add(hood);
@@ -1474,11 +1489,13 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // (fix 7k's flue mouth under the fight read as a pit or a steaming basin, rerun7).
     // Batch 6 fix 7n: the Smeltery's boss room shows one great foot at the back of the ring, not three small ones that
     // read as pot bases (the Crucible's).
-    const lmAt = id === 'flue' ? [{ x: 0, z: -FLUE_CHIMNEY.z, y: FLOOR + 0.006, yaw: 0, size: FLUE_CHIMNEY.size }]
+    const lmAt = id === 'flue' ? [{ x: 0, z: -FLUE_CHIMNEY.soot.z, y: FLOOR + 0.006, yaw: 0, size: FLUE_CHIMNEY.soot.size }]
       : id === 'smeltery' ? [{ x: 0, z: -SMELT_FOOT.z, y: FLOOR + 0.006, yaw: 0, size: SMELT_FOOT.size }]
-      : id === 'crucible' ? [{ x: 0, z: -CRUCIBLE_POT.z, y: FLOOR + 0.006, yaw: 0, size: CRUCIBLE_POT.size }]
+      : id === 'crucible' ? [{ x: 0, z: -CRUCIBLE_POT.spill.z, y: FLOOR + 0.006, yaw: 0, size: CRUCIBLE_POT.spill.size }]
       // Batch 9 fix 1c: the Ashvents' near piece is gone (its flat grates read as Kiln fire pits); its stacks stand on the far three.
       : (id === 'ashvents' ? [1, 2, 3] : [0, 1, 2, 3]).map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
+    /** What stands up, where it is not on its floor piece (batch 17 steps 11k and 11q). */
+    const upAt = id === 'flue' ? [{ ...lmAt[0], z: -FLUE_CHIMNEY.z, size: FLUE_CHIMNEY.size }] : lmAt;
     const lm = landmarkMesh(id, lmAt);
     if (lm) {
       // No polygon offset here: at the boss room's camera it pulled the flat mouth over the feet rings 2.4 cm above it.
@@ -1486,7 +1503,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       room.add(lm.mesh);
       // Batch 6 fixes 7k/7l/7p: the map rooms' flame jets (Ashvents) and smoke column + stack (Flue) in the boss room too.
       const one = id === 'flue' || id === 'smeltery' || id === 'crucible';
-      const d = landmarkDressing(id, lmAt, lm.smoke, saver, FLOOR, (k) => one || id === 'ashvents' || (solid && k !== 0));
+      const d = landmarkDressing(id, upAt, lm.smoke, saver, FLOOR, (k) => one || id === 'ashvents' || (solid && k !== 0), 0);
       // Drawn before the sprites (renderOrder), so the additive jets light the floor but never wash a foe or hero
       // standing in them, and the Flue's smoke never greys one over.
       if (d) { d.group.traverse((o) => { o.renderOrder = -0.5; }); room.add(d.group); lmTick = d.tick; }
@@ -1496,9 +1513,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // Batch 8 fix 1a: the Crucible's three small pots round the ring read as cooking pots (the Kiln, rerun5); its boss
     // room stands one great brimming pot at the back instead (SOLID.crucibleBoss).
     // Batch 9 step 1: the Smeltery's Colossus legs, with the molten river run back to the furnace and away east.
-    const sm = id === 'crucible' ? solidMesh('crucibleBoss', lmAt, !saver)
+    const sm = id === 'crucible' ? solidMesh('crucibleBoss', [{ ...lmAt[0], z: -CRUCIBLE_POT.z, size: CRUCIBLE_POT.size }], !saver)
       : id === 'smeltery' ? solidMesh('smelteryBoss', lmAt, !saver)
-      : id === 'flue' || id === 'ashvents' ? solidMesh(id, lmAt, !saver)
+      : id === 'flue' || id === 'ashvents' ? solidMesh(id, upAt, !saver)
       : solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
@@ -1529,7 +1546,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   // KILN_CLAY (rule 5): in the Kiln the back light is the great kiln's mouth, a warm pool, and the front light (no fire
   // stands there) is cool and dim, like the map's follow light.
   const clayLight = id === 'kiln' ? KILN_CLAY : pc ?? null;
-  addLight(th.backLight, clayLight ? clayLight.backI : 34, clayLight ? clayLight.backD : 22, new THREE.Vector3(0, 2.4, -8.2), 1.4);
+  // Batch 17 step 11k: higher and further out in the Crucible and the Flue, whose great pot and chimney stand at the wall (lit from 2.4 the pot glared white).
+  addLight(th.backLight, clayLight ? clayLight.backI : 34, clayLight ? clayLight.backD : 22, id === 'crucible' ? new THREE.Vector3(0, 4.2, -5.6) : id === 'flue' ? new THREE.Vector3(0, 4.4, -4.4) : new THREE.Vector3(0, 2.4, -8.2), 1.4);
   if (!saver) addLight(clayLight ? clayLight.front : th.frontLight, clayLight ? clayLight.frontI : 14, 14, new THREE.Vector3(0, 2.2, 7.6), 2.0);
   // Life (Steve, 23 Nov: "it's kind of dead. I don't want to make it busy, but I want to have something"): quiet motion
   // that every room has, ticked by frame(): faint shafts of light swaying down from above, low mist drifting over the
@@ -4269,8 +4287,14 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
     { const h = heroes[0];
       if (h?.mesh.visible && w.heroes.length) {
         const ht = nameTop(h);
-        seeAt(camera, seeFeet.set(cx, FLOOR, cz), seeHead.set(cx, FLOOR + ht * tiltCos, cz - ht * tiltSin), Math.min(SELF_LIFT, dist * 0.5));
-      } else seeAt(camera); }
+        seeAt(0, camera, seeFeet.set(cx, FLOOR, cz), seeHead.set(cx, FLOOR + ht * tiltCos, cz - ht * tiltSin), Math.min(SELF_LIFT, dist * 0.5));
+      } else seeAt(0, camera);
+      // Batch 17 step 11k: and over the boss (its body only: what stands in front of the boss, not what it stands before).
+      const bi = w.enemies.findIndex((q) => q.alive && q.def.rank === 'boss'), bh = foeHeads[bi];
+      if (bh && bh.at === frameNo) {
+        const up = (bh.h - FLOOR) / tiltCos;
+        seeAt(1, camera, seeFeet.set(bh.x, FLOOR, bh.z + up * tiltSin), seeHead.set(bh.x, bh.h, bh.z));
+      } else seeAt(1, camera); }
     if (occ.visible) {
       // Sized and placed on the camera each frame (the zoom and the phone's shape change the view).
       const d = camDist * OCC.depth, hv = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), wv = hv * camera.aspect * 1.08, oh = hv * OCC.h;

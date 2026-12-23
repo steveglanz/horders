@@ -19,8 +19,9 @@
 import './winflow.css';
 import type { World } from '../sim/world';
 import { asWorn } from '../sim/forge';
+import { keyFxFindLine } from '../sim/progressline';
 import { gearUpgrades, statUpgrades, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
-import { ITEM_LINES, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
+import { ITEM_LINES, keyFxLine, RARITY, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
 
@@ -64,7 +65,7 @@ export const ICONS: Record<string, string[]> = {
   hands: ['....kk.kk.kk....', '...kBkkBkkBkk...', '...kBkkBkkBkbk..', '...kBkkBkkBkbk..', 'kk.kBbbbbbbbbk..', 'kBkkBbbbbbbbbk..', 'kBbkBbbbbbbbdk..', '.kBbbbbbbbbbdk..', '..kBbbbbbbbdk...', '...kggggggggk...', '...kgddddddgk...', '...kkkkkkkkkk...'],
   trinket: ['...kk......kk...', '...kgk....kgk...', '....kgk..kgk....', '.....kgkkgk.....', '......kggk......', '.....kkkkkk.....', '....kcCCCcck....', '...kcCCcccccdk..', '...kcCccccccdk..', '...kccccccccdk..', '....kccccccdk...', '.....kkkkkk.....'],
 };
-const IPAL: Record<string, string> = {
+export const IPAL: Record<string, string> = {
   k: C.ink, W: C.clay4, w: C.clay2, G: C.glaze2, g: C.gold2, s: C.gold3, B: C.bone, b: C.ash3, o: C.ember, r: C.red,
   y: C.ember2, Y: C.gold4, c: C.glaze, C: C.glaze2, d: C.gold1, i: C.ash2,
 };
@@ -285,6 +286,8 @@ export interface ChestPick {
   line?: string;
   /** What it does for you: "Your ring goes up: iLvl 4 to 5", "Better than your worn helm: iLvl 12 to 15". */
   up?: string;
+  /** Batch 16 step 5zzp: the effect a won Key put on a worn piece, and what it does. */
+  effect?: string;
   /** How many pieces the Wear button puts on (main.ts presses the end screen's own Equip upgrade button). */
   wear?: number;
   /** Batch 16 step 5zzn: the slot the Wear button names when its one piece isn't the one shown ("Wear the helm"). */
@@ -314,7 +317,7 @@ export function moreLine(p: ChestPick): string {
   const bits: string[] = [];
   if (fromChest > 0) bits.push(`${fromChest} ${p.found ? '' : 'more '}from the chest`);
   if (foes > 0) bits.push(`${foes} found on foes`);
-  const copyLine = copies > 0 ? `${copies} ${copies === 1 ? 'copy' : 'copies'} of Treasures you hold` : '';
+  const copyLine = copies > 0 ? copies === 1 ? '1 copy of a Treasure you already have' : `${copies} copies of Treasures you already have` : '';
   if (!bits.length) return copyLine ? `Also: ${copyLine}` : '';
   return `Also in your Bags: ${bits.join(', ')}${copyLine ? `. ${copyLine[0].toUpperCase()}${copyLine.slice(1)}` : ''}`;
 }
@@ -364,7 +367,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const withOther = !!h && !!other && h.by === other.id;
     const by = h && h.by !== shown ? all.find((i) => i.id === h.by)?.name : undefined;
     return {
-      ...p, more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
+      ...p, ...(rewards?.keyFx ? { effect: `${keyFxFindLine(rewards.keyFx)}. ${keyFxLine(rewards.keyFx).replace(/^[^:]*: /, '')}` } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : undefined,
       hp: h && !withOther ? `M${lost}${by ? `: ${by}` : ''}` : undefined,
@@ -378,11 +381,12 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     // Batch 16 step 5zz part 2: one gear verdict (sim/hero.ts statUpgrades). A piece with stronger stats but a lower item
     // level is not "better" (it would lower gear score) and the worn one is not better either: the line says both.
     const stronger = !upgrade && w && w.id !== it.id && hero && statUpgrades(hero, [it]).length > 0;
-    const asIlvl = stronger && hero ? asWorn(hero, it).ilvl : it.ilvl;
+    // Batch 16 step 5zzzc: the "better" line too names the level it goes on at (it said the level before Forge levels carry over).
+    const asIlvl = (stronger || upgrade) && hero ? asWorn(hero, it).ilvl : it.ilvl;
     // Batch 16 step 5zzn: a piece the run put on says what it replaced, both ways when its item level is lower.
     const from = rewards?.wornInRun?.find((x) => x.id === it.id)?.from;
     const up = w && w.id === it.id ? `You are wearing it: ${from === undefined ? '' : from > it.ilvl ? `stronger stats, iLvl ${from} to ` : from < it.ilvl ? `iLvl ${from} to ` : 'stronger stats, same '}${from !== undefined && from !== it.ilvl ? it.ilvl : `iLvl ${it.ilvl}`}`
-      : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${it.ilvl}`
+      : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${asIlvl}`
         : upgrade ? `Fills your empty ${SLOT_WORD[it.slot]} slot: iLvl ${it.ilvl}`
           : stronger && w ? `Stronger stats than your worn ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `iLvl ${w.ilvl} to ${asIlvl}` : `the same iLvl ${asIlvl}`}`
             : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
@@ -398,7 +402,9 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const t = TREASURES[n.treasure];
     const held = hero?.inventory.find((i) => i.treasure === n.treasure);
     const name = held?.name ?? t?.name ?? 'Treasure';
-    const slot = t?.slot ?? 'trinket';
+    // Batch 16 step 5zzzg (5zzzb veteran: the Shawl worn as a ring read "Your spare chest piece goes up"): a Mythic power
+    // rolls on any slot and convertBag makes that piece the Treasure where it is, so the slot is the held piece's own.
+    const slot = held?.slot ?? t?.slot ?? 'trinket';
     // Batch 16 step 5zz part 2 (veteran: "Your gloves go up: iLvl 27 to 33" while the Hero tab's worn gloves read 47): a
     // raised Treasure you hold but don't wear is the spare one, and the line names what you wear.
     const wornId = hero?.equipped[slot];
@@ -492,7 +498,7 @@ class WinFlow {
         <div class="wf-loot" hidden>
           <p class="wf-hint wf-taphint">Tap the chest to open it</p>
           <div class="wf-item" aria-live="polite">
-            <p class="wf-kind"></p><p class="wf-name"></p><p class="wf-line"></p><p class="wf-up"></p><p class="wf-hp"></p><p class="wf-also"></p>
+            <p class="wf-kind"></p><p class="wf-name"></p><p class="wf-line"></p><p class="wf-up"></p><p class="wf-fx"></p><p class="wf-hp"></p><p class="wf-also"></p>
             <button type="button" class="wf-wear" data-sfx="equip" hidden></button>
             <p class="wf-moreitems"></p>
           </div>
@@ -666,12 +672,15 @@ class WinFlow {
     this.q('.wf-line').textContent = p.line ?? '';
     this.q('.wf-line').hidden = !p.line;
     this.q('.wf-up').textContent = p.up ?? '';
+    this.q('.wf-fx').textContent = p.effect ?? '';
     this.q('.wf-hp').textContent = p.hp ?? '';
     this.q('.wf-also').textContent = p.also ?? '';
     // A short phone drops the piece's flavour line to make room for these (winflow.css).
-    this.root.classList.toggle('full', !!(p.hp || p.also));
+    this.root.classList.toggle('full', !!(p.hp || p.also || p.effect));
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.
-    this.root.classList.toggle('packed', !!(p.hp || p.also) && !!p.wear);
+    this.root.classList.toggle('packed', !!(p.hp || p.also || p.effect) && !!p.wear);
+    // Batch 16 step 5zzp: a Key's effect is the news; the run's numbers wait under More on any short or landscape phone.
+    this.root.classList.toggle('found-fx', !!p.effect);
     const wear = this.q<HTMLButtonElement>('.wf-wear');
     wear.hidden = !p.wear;
     wear.disabled = false;

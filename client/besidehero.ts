@@ -40,3 +40,58 @@ export function besideHero(x: number, half: number, t: number, b: number, hero: 
   if (x + half <= hero.l || x - half >= hero.r || b <= hero.t || t >= hero.b) return x;
   return x < (hero.l + hero.r) / 2 ? hero.l - half - gap : hero.r + half + gap;
 }
+
+export function overlaps(a: Box, b: Box): boolean {
+  return a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+}
+
+/**
+ * Batch 16 step 5zzz: the middle height for a word that must not print on any of `taken`: its own when it is clear, else the
+ * nearest clear spot above or below one of them, between `top` and `bottom`. Undefined when there is no such spot.
+ */
+export function clearY(m: Box, taken: readonly Box[], top: number, bottom: number, gap: number): number | undefined {
+  const y0 = (m.t + m.b) / 2, hh = (m.b - m.t) / 2;
+  const near = taken.filter((q) => m.l < q.r && m.r > q.l);
+  const clear = (y: number) => near.every((q) => y + hh <= q.t || y - hh >= q.b);
+  if (clear(y0)) return y0;
+  let best: number | undefined, far = Infinity;
+  for (const q of near) for (const y of [q.t - hh - gap, q.b + hh + gap]) {
+    const d = Math.abs(y - y0);
+    if (d < far && y - hh >= top && y + hh <= bottom && clear(y)) { far = d; best = y; }
+  }
+  return best;
+}
+
+/**
+ * Batch 16 step 5zzzh: the middle for a hit's name or a heal, clear of your figure and of `taken`: over your head when there
+ * is room, else beside you (the banner of a boss's move leaves a 320 px phone none above), else the nearest clear spot in
+ * its own column. Undefined when there is no such spot. `view`: what it must stay inside.
+ */
+export function clearSpot(m: Box, me: Box, taken: readonly Box[], view: Box, gap: number): { x: number; y: number } | undefined {
+  const x0 = (m.l + m.r) / 2, y0 = (m.t + m.b) / 2, hw = (m.r - m.l) / 2, hh = (m.b - m.t) / 2;
+  const all = [...taken, me];
+  const over = clearY(m, all, view.t, Math.max(view.t, me.t), gap);
+  if (over !== undefined) return { x: x0, y: over };
+  // Level with your figure: the left first, away from the buttons.
+  const mid = Math.min(Math.max(y0, me.t + hh), Math.max(me.t + hh, me.b - hh));
+  for (const x of [me.l - gap - hw, me.r + gap + hw]) {
+    if (x - hw < view.l || x + hw > view.r) continue;
+    const y = clearY({ l: x - hw, r: x + hw, t: mid - hh, b: mid + hh }, all, view.t, view.b, gap);
+    if (y !== undefined && y + hh > me.t && y - hh < me.b) return { x, y };
+  }
+  const y = clearY(m, all, view.t, view.b, gap);
+  return y === undefined ? undefined : { x: x0, y };
+}
+
+/**
+ * Batch 17 step 11f: the middle of a word (`hw`, `hh`: half its size) that would print under the buttons in the corner: slid to
+ * their left when it fits there (its left edge at `left` or more) without landing on any of `taken`, else just above them.
+ * Its own spot when it is clear of them.
+ */
+export function offButtons(m: { x: number; y: number; hw: number; hh: number }, bar: Box, left: number, gap: number, taken: readonly Box[]): { x: number; y: number } {
+  const at = (x: number, y: number): Box => ({ l: x - m.hw, r: x + m.hw, t: y - m.hh, b: y + m.hh });
+  if (!overlaps(at(m.x, m.y), bar)) return { x: m.x, y: m.y };
+  const x = bar.l - gap - m.hw;
+  if (x - m.hw >= left && !taken.some((q) => overlaps(at(x, m.y), q))) return { x, y: m.y };
+  return { x: m.x, y: bar.t - gap - m.hh };
+}

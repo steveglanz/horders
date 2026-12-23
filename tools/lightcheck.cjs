@@ -2,7 +2,8 @@
 //   1. Full and Light each play the same Kiln delve (seed, hero, bot) for STEADY_S seconds of real time. Light's median
 //      frame must be at most RATIO (0.7) of Full's, and its draw calls per frame no higher.
 //   2. Graphics: Auto with ?slowframe=40 (every 3D frame made 40 ms slower) must drop to Light by itself within
-//      DROP_S seconds, and Full with the same slow frames must not.
+//      DROP_S seconds, and Full with the same slow frames must not. Auto must also drop with ?slowframe=1200 (over a
+//      second a frame, as the CI Android emulator draws Full).
 // Fails on any page or console error too. OUT=dir saves a 390x844 shot of each mode (side by side: tools/lightshots
 // in the PR used it). CI runs it in the never-lose kiln job (tools/neverlose.cjs).
 //
@@ -111,14 +112,14 @@ const steady = (page, secs) => page.evaluate((secs) => new Promise((done) => {
     if (res.light.calls > res.full.calls) fail(`Light draws more calls a frame (${res.light.calls}) than Full (${res.full.calls})`);
   }
   // The auto drop, forced: 40 ms extra a frame keeps the median over 25 ms on any machine.
-  for (const mode of ['auto', 'full']) {
-    const { ctx, page, errs } = await open(browser, mode, '&slowframe=40').catch((e) => { fail(`${mode} + slow: ${e.message.split('\n')[0]}`); return {}; });
+  for (const [mode, slow] of [['auto', 40], ['full', 40], ['auto', 1200]]) {
+    const { ctx, page, errs } = await open(browser, mode, `&slowframe=${slow}`).catch((e) => { fail(`${mode} + slow: ${e.message.split('\n')[0]}`); return {}; });
     if (!page) continue;
     try {
       const t1 = Date.now();
       const dropped = await page.waitForFunction(() => window.__ember.scene()?.hd2d?.stats().light, null, { timeout: DROP_S * 1000, polling: 250 }).then(() => true, () => false);
       const s = Math.round((Date.now() - t1) / 1000);
-      console.log(`${mode} + slow frames: ${dropped ? `dropped to Light after ${s} s` : `stayed Full for ${DROP_S} s`}`);
+      console.log(`${mode} + ${slow} ms slower frames: ${dropped ? `dropped to Light after ${s} s` : `stayed Full for ${DROP_S} s`}`);
       if (mode === 'auto' && !dropped) fail(`Auto didn't drop to Light within ${DROP_S} s of slow frames`);
       if (mode === 'full' && dropped) fail('Full dropped to Light');
       if (mode === 'auto' && dropped) {

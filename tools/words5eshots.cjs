@@ -7,11 +7,12 @@
 //   heat   a saved hero in a fresh browser (basic coach on) hears the Heat line in the first 40 s of its first fight
 // Fails on a page error or a check below. Usage: npx vite build && node tools/words5eshots.cjs <outDir>  (KINDS=a,b)
 const { chromium } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/words5e');
 fs.mkdirSync(out, { recursive: true });
 const hero = fs.readFileSync(path.resolve('tools/heroes/hero-h10-keys.json'), 'utf8');
-const dist = path.resolve('dist');
+const dist = path.resolve(process.env.DIST || 'dist');
 const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.url, 'http://x').pathname); const f = fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html'); r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0);
 const KINDS = process.env.KINDS ? process.env.KINDS.split(',') : ['omens', 'draft', 'newab', 'item', 'heat'];
 
@@ -36,7 +37,7 @@ const KINDS = process.env.KINDS ? process.env.KINDS.split(',') : ['omens', 'draf
     const shot = (n = '') => page.screenshot({ path: path.join(out, `${tag}${n}.png`) });
     const startRun = async () => {
       await page.evaluate(() => { const hb = window.__ember.hub(); hb.dungeon = 'kiln'; hb.tier = 15; hb.render(); document.getElementById('startBtn').click(); });
-      await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 20, null, { timeout: 30000 });
+      await runStarted(page);
     };
     if (kind === 'omens') {
       await startRun();

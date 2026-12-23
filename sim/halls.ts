@@ -366,7 +366,9 @@ export const TWO_FIGHT_TUNE: Partial<Record<DungeonId, { sparks?: number; escort
   hammerdeep: { sparks: 2, namedB: true, escortFull: true },
   // F6 the Pressworks (group, 21 Dec 2026, probe as F5 at t10/13/16): the Hammerdeep's set as it is; with it Oskel's
   // fight ran 92-102 s at t10 and the party won 63/90 (main 74), so ENTRY_BOSS pressworks hp x0.8 at every tier: 76/90.
-  pressworks: { sparks: 2, namedB: true, escortFull: true },
+  // Batch 17 step 2 (22 Dec 2026): the Ashvents' answer here too. The whole pack made the door guard's room end 48 of 80
+  // casual runs (roomfeel, t10, five classes); with one foe of it and HARDER.group 1.6 -> 1.2, 1 of 80 (fight-danger.md).
+  pressworks: { sparks: 2, namedB: true, escortFull: true, escortLast: 1 },
   // F7 the Ashvents (group, 21 Dec 2026; probe as F5, t7/10/13, seeds 1-6): no trash packs either, so the Hammerdeep's tune
   // as it is, and Cousin Fork's ENTRY_BOSS rows x0.85 (with the map alone wins were 81/90, every loss in her fight). Wins
   // 87/90 (main 89), time to the boss 54-82 s (main 110-164), boss 48-80 s.
@@ -617,10 +619,13 @@ export function hearthSpot(m: HallsGeo, room: number): { x: number; y: number } 
 
 /**
  * Top ten step 4, "Carry the ember": where room `room`'s embers lie and its brazier stands. The brazier is just inside the
- * far doorway (the corridor on toward the door guard); one ember just inside the near doorway, the others out to either
- * side of the room's middle, so each carry crosses the room. EMBER_SPOTS sets how many and how far.
+ * far doorway (the corridor on toward the door guard); one ember by the near doorway, the others out to either side of
+ * the room's middle, so each carry crosses the room. EMBER_SPOTS sets how many and how far.
+ * Batch 16 step 5zzzi: the one by the doorway lies `doorSide` of the room's radius off to the side. It lay on the way in,
+ * so every hero held it 0.6 s after the pack woke, attack off with all seven Rimehounds up (small phone: 34 of 259 health
+ * left). Now taking one is a choice: fight first, or carry with the pack on you.
  */
-export const EMBER_SPOTS = { count: 4, doorIn: 90, side: 0.75, pad: 70 };
+export const EMBER_SPOTS = { count: 4, doorIn: 90, doorSide: 0.5, side: 0.75, pad: 70 };
 export function emberJobSpots(m: HallsGeo, room: number): Extract<HallsJob, { kind: 'ember' }> {
   const rm = m.rooms[room];
   // The near doorway is the corridor in from the room before (it ends in this room as its b), the far one the corridor on
@@ -636,7 +641,8 @@ export function emberJobSpots(m: HallsGeo, room: number): Extract<HallsJob, { ki
   const S = EMBER_SPOTS;
   const at = (x: number, y: number) => { const q = roomClamp(rm, x, y, S.pad); return { x: Math.round(q.x), y: Math.round(q.y) }; };
   const brazier = at(far.x - ux * S.doorIn, far.y - uy * S.doorIn);
-  const embers = [at(near.x + ux * S.doorIn, near.y + uy * S.doorIn)];
+  const off = rm.r * S.doorSide;
+  const embers = [at(near.x + ux * S.doorIn + uy * off, near.y + uy * S.doorIn - ux * off)];
   const mx = (near.x + far.x) / 2, my = (near.y + far.y) / 2, w = rm.r * S.side;
   for (let k = 1; k < S.count; k++) {
     const side = k % 2 ? 1 : -1, back = Math.floor((k - 1) / 2) * 0.15;

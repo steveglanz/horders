@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, equipBest, equip, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
+  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, equipBest, equip, equipPreview, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, itemScore,
   grantBossReward, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -40,11 +40,11 @@ import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind 
 import { KEYS, keyEmbers, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
 import { canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
-import { statSwap } from '../sim/content/words5n';
+import { effectsLost, statSwap } from '../sim/content/words5n';
 import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bestInSlot, bisGaps, bisLine, type BestInSlot } from '../sim/bis';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
-import { forgeReady, keyLootLine, keyLossHeld } from '../sim/progressline';
+import { forgeReady, keyFxSheetLine, keyLootLine, keyLossHeld } from '../sim/progressline';
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, HOME_TAP_LINES, litKey, SKY_CROP, townScale, townState, type TownState } from './town';
@@ -52,7 +52,9 @@ import { setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
 import { FIRST_SIGHT, HELP } from '../sim/content/help';
-import { BOOK_ICON, BOT_GLYPH, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, SLOT_ICON, WEAPON_FX_ICON, glyph, heatTile, omenTile, seenIcon } from './icons';
+import { BOOK_ICON, BOT_ICON, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, WEAPON_FX_ICON, heatTile, omenTile, seenIcon } from './icons';
+import { gridSvg, pix, PIX, type PixId } from './pixicons';
+import { ICONS as PIECES, IPAL } from './winflow';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** CP6: set once the Journal has been opened (its "New" mark and the Hearthkeeper's first line go away). */
@@ -135,7 +137,12 @@ function bisTipHtml(b: BestInSlot, slotWord: string): string {
 /** A role's class glyph in a small tinted tile (the Bulwark is the tank, the Lumen the healer). */
 function roleTile(cls: 'bulwark' | 'lumen', size: number): string {
   const ic = CLASS_ICON[cls];
-  return `<span class="gtile" style="--gc:${ic.color}">${glyph(ic.d, size)}</span>`;
+  return `<span class="gtile" style="--gc:${ic.color}">${pix(ic.px, size)}</span>`;
+}
+
+/** A gear slot's picture in the bags: the same piece that rises out of the win screen's chest. */
+function pieceIcon(slot: Slot, size: number): string {
+  return gridSvg(PIECES[slot], size, IPAL, false);
 }
 
 /** The shared bottom sheet (docs/design/mobile-ux.md §3.6). Content is game data only. */
@@ -222,6 +229,10 @@ export class Hub {
     };
     this.tabs?.addEventListener('change', apply);
     document.body.classList.toggle('tabs', !!this.tabs?.matches);
+    document.querySelectorAll<HTMLElement>('.pic[data-pix]').forEach((el) => {
+      const id = el.dataset.pix!;
+      el.innerHTML = id in PIX ? pix(id as PixId, 24) : pieceIcon(id as Slot, 24);
+    });
     $('tabbar').querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) =>
       b.addEventListener('click', () => this.go(b.dataset.tab as HubTab)));
     const follow = () => { $('tabbar').hidden = $('title').hidden && $('bag').hidden; this.syncTabbar(); };
@@ -549,7 +560,7 @@ export class Hub {
     // Hero chip: class glyph, class name (dropped below 360 px by CSS), level.
     const cls = h.cls ?? 'emberwright';
     const ci = CLASS_ICON[cls];
-    $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 18)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
+    $('heroChip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${pix(ci.px, 16)}</span><span class="th-name">${CLASSES[cls].name}</span><span class="lv">Lv ${h.level}</span>`;
     // Batch 16 step 5zp (5zl panel, new player: "the chip looks tappable and gives no tap feedback"): until the hero page
     // opens the chip is drawn shut (dimmed, dashed edge); a tap still has the Hearthkeeper say when it opens.
     $('heroChip').classList.toggle('shut', !st.lit.trade);
@@ -787,7 +798,7 @@ export class Hub {
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${glyph(SET_ICON[it.set], 11)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
+        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
         : `<button type="button" class="slot empty" data-slot="${slot}" data-sfx="click"><span class="sl"><span>${SLOT_LABEL[slot]}</span></span><span class="nm">Empty</span>${bisRow(bis[slot])}</button>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
@@ -810,7 +821,7 @@ export class Hub {
     const worn = items.length;
     const sheet = heroSheet(h);
     $('heroCard').innerHTML = `
-      <div class="who"><span class="gtile${glow ? ' glowing' : ''}" style="--gc:${ci.color}${glow ? `;--glow:${glow.color}` : ''}"${glow ? ` title="Wearing ${glow.name}"` : ''}>${glyph(ci.d, 30)}</span>
+      <div class="who"><span class="gtile${glow ? ' glowing' : ''}" style="--gc:${ci.color}${glow ? `;--glow:${glow.color}` : ''}"${glow ? ` title="Wearing ${glow.name}"` : ''}>${pix(ci.px, 32)}</span>
         <div><b>${CLASSES[cls].name}</b>${h.wear?.title ? `<div class="worn-title">${h.wear.title}</div>` : ''}<div class="sub"><span class="lv">Lv ${h.level}</span><span>${CLASSES[cls].role}</span></div></div></div>
       <div class="meter" title="Hero experience"><div style="width:${xpPct}%"></div></div>
       <div class="kv"><span>${atCap ? 'Max level' : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</span><span class="xp">${atCap ? '' : `${(need - h.xp).toLocaleString()} to Lv ${h.level + 1}`}</span></div>
@@ -849,7 +860,7 @@ export class Hub {
       el.addEventListener('click', () => toggleTip(el));
     });
     // Delve tab's hero strip: class, level and XP in one row; tap for the Hero tab.
-    $('heroStrip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${glyph(ci.d, 22)}</span>`
+    $('heroStrip').innerHTML = `<span class="gtile" style="--gc:${ci.color}">${pix(ci.px, 24)}</span>`
       + `<span class="hs-main"><span class="hs-name"><b>${CLASSES[cls].name}</b><span class="lv">Lv ${h.level}</span></span>`
       + `<span class="meter" style="display:block"><span style="display:block;width:${xpPct}%"></span></span></span>`
       + (pts ? `<span class="hs-pts" title="${pts} talent ${pts === 1 ? 'point' : 'points'} to spend">${pts}<span class="hs-pw"> ${pts === 1 ? 'point' : 'points'}</span></span>` : '') + '<i class="chev" aria-hidden="true"></i>';
@@ -902,7 +913,7 @@ export class Hub {
       // Batch 10 step 2: a class behind the First Seal can't be picked (its screens, unlit in the Trade Hall, are step 3).
       const shut = sealed(h, { cls: id });
       return `<button class="cls ${id === cls ? 'active' : ''}" style="--gc:${ic.color}" aria-pressed="${id === cls}" data-cls="${id}"${shut ? ' disabled data-sealed' : ''} title="${c.role}. ${c.blurb}">`
-        + `<span class="gtile" style="width:40px;height:40px">${glyph(ic.d, 24)}</span><b>${c.name}</b><span class="cl">${shut ? 'Sealed' : ch ? `Lv ${ch.level}` : c.role}</span></button>`;
+        + `<span class="gtile" style="width:40px;height:40px">${pix(ic.px, 24)}</span><b>${c.name}</b><span class="cl">${shut ? 'Sealed' : ch ? `Lv ${ch.level}` : c.role}</span></button>`;
     }).join('')
       // Batch 10 step 3: the classes behind the First Seal stay unlit, and one line says where they went.
       + (CLASS_IDS.some((id) => sealed(h, { cls: id }))
@@ -1020,7 +1031,7 @@ export class Hub {
         + (why && this.lockTap
           ? `<div class="dg-info lockwhy" data-d="${this.lockTap}" role="status"><b>${DUNGEONS[this.lockTap].name}</b><span>${why}</span></div>`
           : `<div class="dg-info" data-d="${this.dungeon}"><b>${picked.name}</b><span>${picked.blurb}</span>`
-          + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 14)}${roleTile('lumen', 14)}</span>` : ''}<span class="slbl">${label}</span></span></div>`)
+          + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 16)}${roleTile('lumen', 16)}</span>` : ''}<span class="slbl">${label}</span></span></div>`)
         // Batch 10 step 3 (free-part.md 1): at the Seal, one row under the places opens what's behind it.
         + (atSeal(h) ? `<button class="seal-row-btn" data-seal-open data-sfx="open"><b>${SEAL_NAME}</b><span>See what's behind <span aria-hidden="true">›</span></span></button>` : '');
     const tiers: string[] = [];
@@ -1201,7 +1212,7 @@ export class Hub {
     // Seasons are off at launch (roadmap "Next batch" step 5): no season chip, sheet or In season badge.
     // In a party: a chip with the head count that opens the Group tab.
     if (this.partyClasses.length > 1) {
-      chips.unshift(`<button class="prep-chip on" data-group data-sfx="open"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.5-3.5 3-5.5 6-5.5s5.5 2 6 5.5M15 14.6c3 .1 5.2 1.9 5.8 5.4"/></svg><span>Party <b>${this.partyClasses.length}/4</b></span></button>`);
+      chips.unshift(`<button class="prep-chip on" data-group data-sfx="open">${pix('party', 16)}<span>Party <b>${this.partyClasses.length}/4</b></span></button>`);
     }
     return `<div class="prep">${chips.join('')}</div>`;
   }
@@ -1338,6 +1349,7 @@ export class Hub {
       + `<div class="key-stats"><span>Foe health <b>+${Math.round((sc.hp - 1) * 100)}%</b></span><span>Foe damage <b>+${Math.round((sc.dmg - 1) * 100)}%</b></span><span>Par <b>${par}</b></span></div>`
       // Batch 16 step 5zzp: the loot promise comes first, against what you wear (keyLootLine).
       + `<div class="hint key-loot"><b>${keyLootLine(h, this.dungeon, level)}</b></div>`
+      + (keyFxSheetLine(h, this.dungeon, level) ? `<div class="hint key-fxline">${keyFxSheetLine(h, this.dungeon, level)}</div>` : '')
       // Batch 6 fix step 6a: the one-line hint for the ladder past the caps (no-chores rule: new upgrades say what they do).
       // Batch 14 fix 7c: in item levels the player can hold against their own (the panel's min-maxer read "5 item levels
       // higher" as higher than what he wore, which was 7+ above every drop).
@@ -1382,7 +1394,7 @@ export class Hub {
   /** CP6: the hero card's one Journal button (docs/design/journal.md), once the Journal is lit. "New" until first opened. */
   private journalButton(): string {
     const fresh = !readFlag(JOURNAL_READ_KEY);
-    return `<button class="bookbtn" data-journal data-sfx="open"><span class="crest" aria-hidden="true">${glyph(BOOK_ICON, 16)}</span><span>Journal</span>`
+    return `<button class="bookbtn" data-journal data-sfx="open"><span class="crest" aria-hidden="true">${pix(BOOK_ICON, 16)}</span><span>Journal</span>`
       + `${fresh ? '<b class="jr-new">New</b>' : ''}<i class="chev" aria-hidden="true"></i></button>`;
   }
 
@@ -1449,17 +1461,17 @@ export class Hub {
     const h = this.hero();
     const have = collectionOf(h);
     const book = journalTreasures(h, have);
-    const icon = (t: TreasureDef): string => 'mythic' in t.rule ? MYTHIC_ICON[t.rule.mythic] : 'weaponFx' in t.rule ? WEAPON_FX_ICON[t.rule.weaponFx] : SET_ICON[t.rule.set];
+    const icon = (t: TreasureDef): PixId => 'mythic' in t.rule ? MYTHIC_ICON[t.rule.mythic] : 'weaponFx' in t.rule ? WEAPON_FX_ICON[t.rule.weaponFx] : SET_ICON[t.rule.set];
     const ruleText = (t: TreasureDef): string => 'mythic' in t.rule ? MYTHICS[t.rule.mythic].text : 'weaponFx' in t.rule ? WEAPON_FX[t.rule.weaponFx].text
       : `2 pieces: ${SETS[t.rule.set].bonus[0]} 3 pieces: ${SETS[t.rule.set].bonus[1]}`;
     const row = ({ def: t, found, rank }: JournalTreasure): string => {
       const who = `${SLOT_LABEL[t.slot]} · ${t.cls ? CLASSES[t.cls].name : 'Any class'}`;
       const color = t.cls ? CLASS_ICON[t.cls].color : 'var(--gold)';
-      if (!found) return `<div class="tr-row" style="--gc:${color}"><span class="gtile">${glyph(icon(t), 17)}</span><span class="tr-txt"><b>Not found yet</b><span class="muted">${who}</span></span></div>`;
+      if (!found) return `<div class="tr-row" style="--gc:${color}"><span class="gtile">${pix(icon(t), 24)}</span><span class="tr-txt"><b>Not found yet</b><span class="muted">${who}</span></span></div>`;
       const pips = rank ? `<span class="tr-rank" role="img" aria-label="Rank ${rank} of ${TREASURE_MAX_RANK}">${[1, 2, 3].map((n) => `<i class="${n <= rank ? 'on' : ''}"></i>`).join('')}</span>` : '';
       const now = rank ? t.rankText[rank - 1] : 'Not in your bags';
       const line = ITEM_LINES[t.name];
-      return `<details class="tr-row on" style="--gc:${color}"><summary><span class="gtile">${glyph(icon(t), 17)}</span>`
+      return `<details class="tr-row on" style="--gc:${color}"><summary><span class="gtile">${pix(icon(t), 24)}</span>`
         + `<span class="tr-txt"><b>${t.name}</b><span class="muted">${who} · ${now}</span></span>${pips}<i class="chev" aria-hidden="true"></i></summary>`
         + `<div class="tr-more">${line ? `<p class="tr-line">${line}</p>` : ''}<p>${ruleText(t)}</p>`
         + `<ol class="tr-ladder">${t.rankText.map((x, i) => `<li class="${i + 1 === rank ? 'on' : ''}"><b>Rank ${i + 1}</b> ${x}</li>`).join('')}</ol></div></details>`;
@@ -1641,7 +1653,7 @@ export class Hub {
     const { missing } = partyLabel(this.dungeon, this.members());
     const chip = (role: 'tank' | 'healer', cls: 'bulwark' | 'lumen', name: string): string => {
       const ok = !missing.includes(role);
-      return `<span class="rolechip ${ok ? 'ok' : 'need'}" style="--gc:${CLASS_ICON[cls].color}">${roleTile(cls, 14)}${name} ${ok ? '✓' : '✗'}</span>`;
+      return `<span class="rolechip ${ok ? 'ok' : 'need'}" style="--gc:${CLASS_ICON[cls].color}">${roleTile(cls, 16)}${name} ${ok ? '✓' : '✗'}</span>`;
     };
     const need = missing.length ? `Needs: ${missing.map((r) => (r === 'tank' ? 'Tank' : 'Healer')).join(' and ')}. ` : '';
     // A full party has nobody left to invite.
@@ -1659,7 +1671,7 @@ export class Hub {
     const raid = DUNGEONS[this.dungeon].raid ? ' In the raid, a party with bots counts once toward the world boss, not triple.' : '';
     const tip = `Bots fill the party to ${BOT_FILL.partySize}. They wear copies of your gear at ${Math.round(BOT_FILL.gearScale * 100)}% strength, without the special powers of Mythic gear, weapons or sets, so a real party does better. A bot-filled win pays like a solo dungeon: no extra group item from the boss.${raid}`;
     const on = this.fillOn();
-    return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${glyph(BOT_GLYPH, 15)}Fill with bots${on ? ' ✓' : ''}</button>`;
+    return `<button class="prep-chip fillbots${on ? ' on' : ''}" data-fill aria-pressed="${on}" data-tip="${tip}">${pix(BOT_ICON, 16)}Fill with bots${on ? ' ✓' : ''}</button>`;
   }
 
   private gritLine(): string {
@@ -1710,11 +1722,11 @@ export class Hub {
       + sn.entries.filter((e) => e.kind === k).map((e) => {
         // Y6: a met entry carries its own glyph (the trait's badge, the event's mark, the Heat's glyph, a crown for a boss version).
         const ic = e.seen ? seenIcon(e.kind, e.id) : null;
-        return `<span class="seen-e ${e.seen ? 'met' : ''}" title="${e.seen ? e.tip : 'Not met yet'}"${ic ? ` style="--gc:${ic.color}"` : ''}>${ic ? glyph(ic.d, 14) : e.seen ? '' : '<i aria-hidden="true">?</i>'}${e.name}</span>`;
+        return `<span class="seen-e ${e.seen ? 'met' : ''}" title="${e.seen ? e.tip : 'Not met yet'}"${ic ? ` style="--gc:${ic.color}"` : ''}>${ic ? pix(ic.px, 16) : e.seen ? '' : '<i aria-hidden="true">?</i>'}${e.name}</span>`;
       }).join('')
       + '</div>').join('');
     return `<div class="seen">${rows}</div>`
-      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes, events and delve twists change from run to run: keep delving to meet them all.</div>`;
+      + `<div class="hint">${sn.seen} of ${sn.total} met. Bosses, named foes and delve twists change from run to run: keep delving to meet them all.</div>`;
   }
 
   /** Top ten step 13: the Dares menu is open (Kiln tier 3 won), in a solo dungeon, with no party or bots. */
@@ -1891,6 +1903,7 @@ export class Hub {
   private forgeNext(it: Item): string {
     const h = this.hero();
     const up = canUpgrade(h, it);
+    if (!up.ok && up.equipFirst) return `<div class="hint forge-next">${up.reason}.</div>`;
     const gain = upgradeGain(it, critFull(h, it));
     if (!gain || (!up.ok && !up.refire && !/^Needs/.test(up.reason))) return '';
     return `<div class="hint forge-next">${up.refire ? 'Refire' : 'Upgrade'} to iLvl ${it.ilvl + 1}: <b class="up">${gain}</b>`
@@ -1917,13 +1930,19 @@ export class Hub {
    */
   private swapStats(it: Item, cur: Item): string {
     // Batch 16 step 5zzv (5zzu's words): crit that is past 100% either way is no gain and no loss, so it isn't listed.
+    // Batch 16 step 5zzzc: compared as it would be worn, with the slot's Forge levels carried over, and the card says so.
     const h = this.hero();
-    const full = critFull(h, it) && critFull(h, cur);
-    const all = statSwap(it, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
+    const after = equipPreview(h, it);
+    const full = critFull(after.hero, after.item) && critFull(h, cur);
+    const carried = after.item.ilvl > it.ilvl ? `<div class="hint swap-forge">Your Forge levels carry over to it: iLvl ${it.ilvl} to <b class="up">${after.item.ilvl}</b></div>` : '';
+    const all = statSwap(after.item, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
     const d = full ? all.filter((x) => x.stat !== 'crit') : all;
-    if (!all.length) return '';
-    if (!d.length) return '<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>';
-    return `<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>`;
+    // Batch 16 step 5zzy: an effect that comes off with the worn piece is named, on its own line.
+    const gone = effectsLost(it, cur);
+    const lost = gone.length ? `<div class="hint swap-stats swap-lost">You lose <b class="down">${gone.join(' · ')}</b></div>` : '';
+    if (!all.length) return carried + lost;
+    if (!d.length) return `${carried}<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>${lost}`;
+    return `${carried}<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>${lost}`;
   }
 
   /**
@@ -2001,7 +2020,13 @@ export class Hub {
       }
       return r;
     };
-    act('[data-u]', 'u', (id) => forged(id, 'up', () => upgradeItem(h, id)));
+    act('[data-u]', 'u', (id) => forged(id, 'up', () => {
+      const it = h.inventory.find((i) => i.id === id);
+      const refire = !!it && !!canUpgrade(h, it).refire;
+      const ok = upgradeItem(h, id);
+      if (ok && refire) telemetry.refired();
+      return ok;
+    }));
     // Batch L step L4: Temper on a Rare+ amulet rerolls its skill buff.
     const isAmulet = (id: string): boolean => { const it = h.inventory.find((i) => i.id === id); return !!it && amuletTemper(it); };
     act('[data-tm]', 'tm', (id) => forged(id, 'temper', () => (isAmulet(id) ? temperAmulet(h, id) : temperItem(h, id))));
@@ -2054,12 +2079,10 @@ export class Hub {
    * Batch 16 step 5g (19 Dec panel, min-maxer B3: "Gear score -3" for a piece 10 item levels lower, where the sheet says
    * gear score is the average item level of what you wear, about -1.7): the line beside "Wearing now" said the stat
    * score gap (itemScore) under the gear score's name. It now says how the gear score would move if you wore this
-   * piece instead, the number the Equipped header shows.
+   * piece instead, the number the Equipped header shows. Step 5zzzc: with the slot's Forge levels carried over.
    */
-  private swapDelta(h: HeroProfile, it: Item, cur: Item): string {
-    const worn = equippedItems(h);
-    const after = worn.length ? Math.round(((worn.reduce((a, i) => a + i.ilvl, 0) - cur.ilvl + it.ilvl) / worn.length) * 10) / 10 : it.ilvl;
-    const d = gearDelta(gearScore(h), after);
+  private swapDelta(h: HeroProfile, it: Item): string {
+    const d = gearDelta(gearScore(h), gearScore(equipPreview(h, it).hero));
     return d ? `<b class="${d.startsWith('-') ? 'down' : 'up'}">${d}</b>` : '<b>same</b>';
   }
 
@@ -2075,7 +2098,7 @@ export class Hub {
     if (firstForge) { (h.tipsSeen ??= []).push('forge'); this.save(); }
     const cur = isWorn ? undefined : equippedItems(h).find((i) => i.slot === it.slot);
     const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets)}</div>`
-      + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it, cur)}</span></div>`
+      + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it)}</span></div>`
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${itemHtml(cur, '', sets)}</div>` : '')
       + (isWorn ? `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>` : '')
       + (cur ? this.swapStats(it, cur) : '')
@@ -2222,8 +2245,8 @@ export class Hub {
     const rank = it.treasure ? Math.min(TREASURE_MAX_RANK, it.rank ?? 1) : 0;
     const pips = rank ? `<span class="itr" aria-hidden="true">${Array.from({ length: TREASURE_MAX_RANK }, (_, k) => `<i${k < rank ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
     return `<${tag} class="itile${isWorn ? ' worn' : ''}${rank ? ' tr' : ''}"${tap ? ` data-i="${it.id}"` : ` data-ti="${it.id}" role="img"`} style="--rc:${r.color}" aria-label="${it.name}, ${r.name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}${rank ? `, Treasure rank ${rank} of ${TREASURE_MAX_RANK}` : ''}${it.set ? `, ${SETS[it.set].name} set piece` : ''}${isWorn ? ', equipped' : ''}">`
-      + `<span class="ig">${glyph(SLOT_ICON[it.slot], 26)}</span><span class="il">${it.ilvl}</span>${pips}`
-      + (it.set ? `<span class="is" style="color:${SET_COLOR}">${glyph(SET_ICON[it.set], 11)}</span>` : '')
+      + `<span class="ig">${pieceIcon(it.slot, 32)}</span><span class="il">${it.ilvl}</span>${pips}`
+      + (it.set ? `<span class="is" style="color:${SET_COLOR}">${pix(SET_ICON[it.set], 16)}</span>` : '')
       + (isWorn ? '<span class="ie">E</span>' : '') + (tap && this.freshIds.has(it.id) ? '<i class="inew" aria-hidden="true"></i>' : '') + `</${tag}>`;
   }
 

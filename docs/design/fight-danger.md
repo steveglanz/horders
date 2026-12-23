@@ -717,3 +717,218 @@ wins as before (19 -> 19 of 32); room 2's median goes 36 -> 22-24 s for that pla
 named median over the 45 s line (baseline 33, main today 41). On 48 seeds it is luck: per-6-seed medians average 42.8 s on
 main and 43.5 s here, wins 15 vs 12 of 48. Its baseline cell and the Ashvents' are refreshed. That 25-31% win rate for an
 average Pressworks t10 party is on main too, and is worth its own look.
+
+## Batch 17 step 1 (22 Dec 2026): the Foundry and the Glarewell for a player's hands
+
+`tools/roomfeel.ts` MODE=solo, client Omens and Heat, week 2972, hero-t2 / hero-t3 files. The casual (reaction 0.5 s,
+forgets 90% of marks) is a model, not a person. Main re-measured first: the plan's 30 and 41 of 80 came back exactly
+(seeds 1-16). A retry with 1 Grit stack (new `GRIT=1`) adds little: 35 and 47.
+
+**Tries**, casual wins of 80, seeds 1-16:
+
+| Change | Foundry t2 | Glarewell t3 |
+|---|---|---|
+| main | 30 | 41 |
+| door guard brings no escort | 34 | |
+| 60% health back after a room | 34 | |
+| 2 entrance Sparks | 37 | (has them) |
+| softer Glass Heir only (`ENTRY_BOSS` hit 0.35 -> 0.25) | | 47 |
+| `HARDER.early` hit 1 | 51 | 60 |
+
+Fewer foes was the answer at the Ashvents (5zzi), not here: the Foundry's escort is a trash pair, and the door guard
+itself (the Twin Jugs and the Warden, 23 of 46 ended there) is what hurts. The extra hits put on these two doors on
+14 Dec were sized on the average bot. They were also the same for every class, on top of melee's x2.2, and with them
+off the Cutwick still won only 3 and 5 of 16.
+
+**Design call (Steve may veto):** `HARDER.early` hit 1.4 -> 1.15 at Foundry t2 and 1.5 -> 1.2 at Glarewell t3, and a new
+class share `cls` there: Cutwick 0.6 in both, Bulwark 0.8 at the Foundry. Foe health, foe counts and every other tier
+are unchanged. Steve's 12 Dec "harder" ask stays for the classes it was about: with everything multiplied the Cutwick
+still takes x1.5 a hit at both doors and the Bulwark x2.0 at the Foundry (x3.1 before; 1 = before that ask).
+
+**After**, casual wins of 32 (seeds 1-16, then 17-32, which no number was picked on for the Foundry; the Glarewell
+Cutwick went 0.7 -> 0.6 after both sets):
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| Foundry t2, main | 10 | 4 | 24 | 17 | 16 | 71 of 160 (44%) |
+| Foundry t2, now | 19 | 21 | 27 | 22 | 24 | **113 (71%)** |
+| Glarewell t3, main | 17 | 8 | 23 | 15 | 24 | 87 of 160 (54%) |
+| Glarewell t3, now | 19 | 17 | 27 | 21 | 31 | **115 (72%)** |
+
+- **Average bot:** wins 80 -> 80 and 76 -> 78 of 80 (the 78 with the Cutwick at 0.7; at 0.6 it wins 32 of 32). It is hurt
+  less: its median lowest health by class goes from 52-74% to 65-79% at the Foundry, over the 30-70% band for two of five.
+- **Bosses**, average bot, matrix sweep on seeds 1-12 with #1563 in: 60-77 s in nine of ten cells (main 53-88). The
+  Emberwright's Dowager Bellows is 53 s, as on main. Both places' gates pass on the old baseline.
+
+**Still true:** one tier up is still steep for the casual, unchanged here: Foundry t3 14 of 40 (Cutwick 0 of 8), Glarewell
+t4 17 of 40 (Cutwick 1 of 8). Seeds 1-8, hero-t3 and hero-t4. Roadmap row 1b, built below. (This first said the Slagbinder
+also won 1 of 8 there; its hero file was a copy of the Cutwick's, so that row was a second Cutwick.)
+
+Logs and probe: project files horders/classes/batch17-step1/.
+
+## Batch 17 step 1b (22 Dec 2026): one tier past the door
+
+Same tool and settings as step 1 (casual, client Omens and Heat, week 2972), Foundry t3 on hero-t3 and Glarewell t4 on
+hero-t4. "Before" is step 1's branch.
+
+**A wrong test hero.** `tools/heroes/matrix/slagbinder/hero-t4.json` and `hero-t6.json` were copies of the Cutwick's, class
+included. `tools/roomfeel.ts` plays the class in the file, so step 1's "Slagbinder 1 of 8" was a second Cutwick; a real
+Slagbinder wins 9 of 16. Both files now say `slagbinder` (the gear is still the copied gear), and
+tests/matrix-heroes.test.ts checks every file's class. `tools/matrix.ts` names the class itself, so no gate number moves.
+
+**What fells the casual.** Foundry t3: room 2's door guard (Twin Jugs and Glass Warden, 32 of 53 losses), as at t2.
+Glarewell t4: the Glass Heir, 35 of 38. Her hits were 0.35 at t3, **0.67 at t4** and 0.5 at t5: a spike.
+
+**Tries**, casual wins of 80, seeds 1-16:
+
+| Change | Foundry t3 | Glarewell t4 |
+|---|---|---|
+| before | 27 | 42 |
+| `HARDER.early` hit 1.3 -> 1.1, Cutwick x0.55, Bulwark x0.75 | **50** | |
+| the same at hit 1 | 50 | |
+| the same at 1.1, no extra foe health | 52 | |
+| melee share only (Cutwick x0.6, Bulwark x0.8) | | 44 |
+| Glass Heir's `ENTRY_BOSS` hit 0.67 -> 0.5 | | 50 |
+| 0.67 -> 0.45, Cutwick x0.75 in her fight | | **55** |
+
+**Design call (Steve may veto):** the two bold rows. Foe and boss health, foe counts and every other tier are unchanged.
+
+**After**, casual wins of 32 (seeds 1-16 picked the numbers, 17-32 are fresh: 52 and 56 of 80):
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| Foundry t3, before | 6 | 1 | 16 | 13 | 15 | 51 of 160 (32%) |
+| Foundry t3, now | 15 | 24 | 20 | 19 | 24 | **102 (64%)** |
+| Glarewell t4, before | 12 | 9 | 14 | 28 | 14 | 77 of 160 (48%) |
+| Glarewell t4, now | 17 | 17 | 20 | 28 | 29 | **111 (69%)** |
+
+- **Average bot**, seeds 1-16: 78 -> 80 and 76 -> 79 of 80.
+- **Bosses**, matrix sweep on seeds 1-12: eight of ten cells within 5 s of before. The Glarewell Lumen goes 68 -> 60 s and
+  the Bulwark 69 -> 90 s, the two ends of the 60-90 s budget. Outside it, as before: Foundry Emberwright 52 s and Lumen 52 s,
+  Foundry Bulwark 91 s (89), Glarewell Slagbinder 92 s.
+- Both places' gates pass on the old baseline (they play Foundry t4 and Glarewell t7).
+
+**Still true:** the Bulwark at Foundry t3 is the lowest, 15 of 32, and Mirror Ward is its most common last blow. The casual
+is a model, not a person. Tiers past these two were not measured for it.
+
+Logs: project files horders/classes/batch17-step1b/.
+
+## Batch 17 step 2 (22 Dec 2026): the Pressworks for a player's hands
+
+`tools/roomfeel.ts` MODE=group with Fill bots, hero-t10 files, five classes. Casual rows: client Omens, week 2972. The
+"all-average party" is the gate's cell (`tools/matrix.ts`, Lumen lead, every hero at average skill, Omens rotated).
+
+**What felled the casual on main**, t10, seeds 1-16: 70 of 80 runs lost, 48 in room 2 (the door guard with the whole first
+pack), 5 in room 1, 17 at Cousin Stamp. Room 2's last blows were the Hand Press's Ground Pound and the Press Weight's Weight Drop.
+
+**Tries**, casual wins of 80 and runs ended in room 2:
+
+| Change (each on top of the last) | wins | room 2 |
+|---|---|---|
+| main | 10 | 48 |
+| the door guard brings one foe (`escortLast` 1, as the Ashvents) | 16 | 16 |
+| room hits x1.6 -> x1.2 (`HARDER.group`), Cousin Stamp's hits x0.72 -> x0.5 | 32 | 1 |
+| a second missed turn hits x1.3, not x2 (`DOWN_TURNS.owedMult`) | **46** | 1 |
+
+With only one foe and softer rooms the all-average party still won 11 of 24 (main 10): it lost at Cousin Stamp. His hits
+at x0.62 gave 12, x0.55 17, x0.48 20.
+
+**Design calls (Steve may veto):** the four changes above, and at t11-12 the same softer hits (0.75 / 0.68 -> 0.52 / 0.5)
+with 10% more health at t11, where his fight ran short. The row scales everything he does, so the
+crush line and a second Downstroke are softer at t10-12 too. `owedMult` changes a batch 6 rule, so its own bar was re-run: an
+average lead who skips every turn must still lose at least half. Lumen and Cutwick, 16 seeds each: main wins 3 of 32,
+now **12 of 32**. Skipping still loses the fight, but no longer nearly always.
+
+**After:**
+
+| | Bulwark | Cutwick | Emberwright | Lumen | Slagbinder | all |
+|---|---|---|---|---|---|---|
+| casual t10, main (of 32) | 11 | 2 | 0 | 3 | 9 | 25 of 160 (16%) |
+| casual t10, now | 29 | 11 | 6 | 11 | 25 | **82 (51%)** |
+| casual t11, main -> now (of 8) | 1 -> 8 | 0 -> 2 | 0 -> 2 | 0 -> 1 | 3 -> 7 | 4 -> 20 of 40 |
+| casual t12, main -> now (of 8) | 5 -> 8 | 0 -> 2 | 0 -> 0 | 2 -> 5 | 1 -> 5 | 8 -> 20 of 40 |
+
+- Seeds 1-16 chose the numbers. Seeds 17-32 are fresh: 15 -> 36 of 80, lower than the 46 on the first set. Room 2 ended
+  1 run on each set (main 48 and 31).
+- **All-average party**, t10: 10 -> 22 of 24 on seeds 1-24, 8 -> 24 of 24 on fresh seeds 25-48. At 46 of 48 it is a little over
+  the 85-95% band for average skill (variety.md); taking hits back up to x0.57 cost the casual 5 of 46 wins, so it stays.
+- **Cousin Stamp**, all-average parties of all five leads, seeds 1-6, t10-12: median 60-82 s in all 15 cells (main 32-87 s).
+- Tiers 13 and 15 (room hits and `escortLast` only, 4 seeds a lead, before the `owedMult` change): 16 -> 15 and 11 -> 10 of 20.
+
+**Still true:** the Emberwright, Cutwick and Lumen win only 19-34% by the casual's hands. About half of those losses are plates on
+the player's own turn, which the model forgets 9 times in 10, as it does any mark, though the game calls it out by name. Whether a
+person misses that often is not measured. Roadmap row 2b.
+
+Logs and probes: project files horders/classes/batch17-step2/.
+
+## Batch 17 step 3 (23 Dec 2026): a Bulwark at the raid bosses
+
+`tools/roomfeel.ts` MODE=group with Fill bots, PLAYER=casual, client Omens, week 2972, seeds 1-16 unless said.
+
+**1. Most of the gap was the test hero.** The batch 17 table played `hero-t13.json` for both classes. The Bulwark's is
+level 13 with gear score 21.7; the Emberwright's is level 19 with 28.2. Raids open at levels 15-18, so that Bulwark can't
+stand at any of these doors, and its Fill bots wear the same low gear. New heroes, both classes from the same tool
+(`tools/progression.ts` as it is, saved by level): level 13 (gear 27.2 both) and levels 15-18 (gear 30-34).
+
+**2. With matched heroes only the Crucible failed.** Casual wins of 16, Bulwark / Emberwright:
+
+| | Crucible | Strongroom | Smeltery | Flue |
+|---|---|---|---|---|
+| Table's files, t12, main | 4 / 14 | 11 / 15 | 6 / 15 | 12 / 16 |
+| Door tier (8, 9, 10, 11), hero at the door's level (15, 16, 17, 18), main | **7 / 16** | 16 / 16 | 16 / 15 | 16 / 16 |
+| same, now | **10 / 16** | 16 / 16 | 16 / 15 | 16 / 16 |
+| t12, level 13 and gear 27.2 for both, main | **5 / 15** | 14 / 16 | 8 / 12 | 12 / 15 |
+| same, now | **10 / 15** | 14 / 16 | 8 / 12 | 12 / 15 |
+
+The Bulwark is now at 62% or more of the Emberwright's wins in every cell (asked: 60%). On 32 seeds the Crucible's Bulwark
+went 15 -> 24 at t8 and 10 -> 18 at t12 (gear 27.2). At t12 with level 15 heroes: 12 -> 14 of 16, Emberwright 16 of 16.
+
+**3. The cause: Grandmother Slag asked for two opposite things at once.** In her last phase Cinder Marks (spread out, 2.5 s)
+could start while the Full Ladle's gold ring (gather, 4 s) was still up. Whoever had gathered burst on each other: over 64
+Bulwark runs, 19 of 78 Marks casts overlapped the ring and felled 41 heroes; the other 59 felled 3 (counted with the bot change below already in). Bots at full health
+died at once. It could hit any class. The Bulwark met it more because its fights run longer (64 s against 33-38 s).
+
+**Not the cause:** the Ladle Pour. It is the tank's biggest hit (65-84% of health a fight), but with no Seared bonus (t8 15
+-> 15, t12 10 -> 11 of 32) or 25% softer on top (16 and 15) the wins hardly moved. The healer stands 94-98% of the fight.
+
+**Changes:**
+- sim/world.ts: her Crucible Vents and Cinder Marks wait until no gold circle is up. Held moves come as soon as it lands.
+- sim/bot.ts `soakFor`: Fill bots no longer count on a person who tanks to fill one of two gold circles while enough bots
+  stand to fill them. An empty circle blasts the whole party. Measured apart on 32 seeds: the first change alone gives
+  21 (t8) and 12 (t12), both together 24 and 18. The Ashvents' casual Bulwark is unchanged (3 of 16 before and after).
+
+No health or hit number changed. The gate passes at all four raids, the Ashvents and the Pressworks on the old baseline.
+
+**Still true:** the casual Bulwark wins 3 of 16 at Ashvents t9 (hero-t10); Cousin Fork's Bellow Slam is the most common last
+blow. With the under-levelled `hero-t13` Bulwark the Crucible at t12 is now 8 of 16. A raid at its door tier on level 6-9
+files (`hero-t8` to `hero-t10`) is lost by everyone, but no such hero can open the door.
+
+Logs, probes and the matched heroes: project files horders/classes/batch17-step3/.
+
+## A tester who can fight (batch 17 step 9, 22 Dec 2026)
+
+The play driver ran one blind order at a time, so testers lost Keys the slow player model wins. `node tools/playdriver.cjs
+fight <seconds> [orders]` now takes standing orders ("stay near the Crock, press 3 then 1 when lit, step off red marks")
+and gives the controls back at each new danger, a low bar, a Spark pick or the end of the room, with a log of what it did.
+The hands are not sim/bot.ts: they follow only the orders, and see and miss things as roomfeel's players do (`hands:casual`
+0.5 s late and 9 of 10 marks missed, the default; `hands:average` 0.3 s, 1 in 5). A mark they stop at counts as seen.
+
+Delver's Key at the Kiln, Emberwright, hour-15 save (h15new.json, batch16-step5zzb), 20 seeds in the sim
+(`tools/fightorders.ts`, the same hands; a job room is answered with `stay:job`):
+
+| Key | roomfeel casual | `fight`, default orders | roomfeel average | `fight hands:average` |
+|---|---|---|---|---|
+| +20 | 19 | 16 | 19 | 18 |
+| +35 | 6 | 4 | 19 | 18 |
+| +46 | 2 | 0 | 17 | 13 |
+
+In the real build (2D, phone view, random seeds) the default orders won **8 of 10** at Key +20, about 20 orders a run; the
+game's bot walked between rooms and took the Sparks. One more run at +20 was played with every step, card and order by hand:
+won.
+
+Orders matter: with no dodging, no kicks and no gold rings the hands won 0 of 20 at +20. But standing still
+with no skills, only dodging and kicking, won 15 of 20: at a Key this far under the save the basic attack is enough.
+
+Limits: other classes at Kiln tier 11 (hero-t13 saves, 20 seeds, `fight` / casual): Bulwark 16 / 15, Lumen 16 / 19,
+Cutwick 13 / 15, **Slagbinder 10 / 18**, so don't read a Slagbinder tester's losses as the game's fault without a check. Raid mechanics (the Decree, the
+Ebb's rafts, the Glare's shade) have no order; step there by `move` or `stay:x,y`. Party runs were only smoke-tested.
