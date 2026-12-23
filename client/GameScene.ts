@@ -64,7 +64,7 @@ import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
 import { barMarks, isUnderBar, type UnderBar } from './underbar';
-import { BESIDE, besideHero, sideOf, stepAside, type Box, clearY, overlaps } from './besidehero';
+import { BESIDE, besideHero, sideOf, stepAside, type Box, clearY, offButtons, overlaps } from './besidehero';
 
 /** Step 5zu: the solo Long Night line. Its hit is nightMax x (1 - your coal's warmth), wherever you stand. */
 export const LONG_NIGHT_SOLO = "It can't be stopped. The brighter your coal, the less it takes";
@@ -748,7 +748,7 @@ export class GameScene extends Phaser.Scene {
     finishTextures(this);
     const w = this.world;
     this.firstQuenchSaid = false;
-    this.bigHitName = ''; this.bigHitAt = -99; this.bigHitFloat = undefined; this.maxHpSeen = 0;
+    this.bigHitName = ''; this.bigHitAt = -99; this.bigHitFloat = undefined; this.maxHpSeen = 0; this.pickEvents = [];
     // Batch 16 step 5zu: last run's button note and max-health line don't carry into this one (the driver read them with a negative secondsAgo).
     this.abNoteText = ''; this.abNoteAt = -99; this.maxHpNoteText = ''; this.maxHpNoteAt = -99;
     audio.theme(themeFor(w.dungeonId));
@@ -1597,6 +1597,9 @@ export class GameScene extends Phaser.Scene {
   private raftImgs: { deck: Phaser.GameObjects.Image; rim: Phaser.GameObjects.Image }[] = [];
   private drainImg?: Phaser.GameObjects.Image;
 
+  /** Events a hand pick pushed between steps, for the next handleEvents. */
+  private pickEvents: SimEvent[] = [];
+
   private pick(i: number): void {
     if (this.world.state !== 'draft') return;
     const chosen = this.world.choices[i] ? TALENTS[this.world.choices[i].id as TalentId] : undefined;
@@ -1611,7 +1614,11 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     telemetry.pick(this.world.choices.map((c) => c.id), this.world.choices[i]?.id);
+    // Batch 17 step 11f: what the pick itself says (a Relic taken) is kept for the next step's events: a step clears the
+    // list first, so the Relic's pick-up line never showed and the max-health line had no "why".
+    const said = this.world.events.length;
     this.world.choose(i, 0);
+    this.pickEvents.push(...this.world.events.slice(said));
     this.log?.pick(i, 0);
     if (this.world.state === 'draft') this.hud.showDraft(this.world);
     else this.hud.hideDraft();
@@ -1855,7 +1862,7 @@ export class GameScene extends Phaser.Scene {
         }
         if (rolled && !w.rollReady && (!this.autopilot || this.queued?.held)) this.queued = null;
         this.acc -= TICK;
-        this.handleEvents(w.events);
+        this.handleEvents(this.pickEvents.length ? [...this.pickEvents.splice(0), ...w.events] : w.events);
       }
     }
     if (this.coop?.role === 'host') this.coop.frame(w, this.time.now);
@@ -1864,6 +1871,9 @@ export class GameScene extends Phaser.Scene {
     if ((!this.coop || this.coop.role === 'host') && w.state === 'draft') {
       for (let i = 1; i < w.heroes.length; i++) if ((!this.coop || isBotAlly(w, i)) && w.choicesOf(i).length) { w.use(i); const c = botChoose(w); w.use(0); w.choose(c, i); this.log?.pick(c, i); }
     }
+    // Batch 17 step 11f ("Max health 245 → 234" after a Spark had just made it 275): picks in a row land between steps, so a
+    // rise is taken in as it comes, and the line then starts from the number the last pick left.
+    if (w.state === 'draft' && this.maxHpHero === w.acting) this.maxHpSeen = riseSeen(this.maxHpSeen, w.player.maxHp);
     if ((!this.paused || this.coop) && w.state === 'draft') {
       const key = w.player.level * 100 + w.player.pendingLevels;
       if (this.autopilot && this.autoPick && w.choices.length) this.pick(botChoose(w));
@@ -2687,7 +2697,8 @@ export class GameScene extends Phaser.Scene {
         case 'relic':
           if (ev.hero !== w.acting) break;
           // 1.0 CP2: a Relic picked up (a short line), or the Spare Wick catching a fatal blow (the old Rising Draught's gold column).
-          if (ev.picked) { this.hud.ding(relicHpLine ? `${RELICS[ev.id].name} · ${relicHpLine.replace(/: .*$/, '')}` : RELICS[ev.id].name); break; }
+          // (Batch 17 step 11f: one with a health cost is named by the max-health line over the hero; both at once printed on each other.)
+          if (ev.picked) { if (!relicHpLine) this.hud.ding(RELICS[ev.id].name); break; }
           // CP4 Kiln Wash: a blow turned aside (a small line, like a Parry; it can come every 8 s).
           if (ev.id === 'kilnWash') {
             this.floatText(ev.x, ev.y - 34, 'Washed off', '#5fe0c8', 16);
@@ -3119,6 +3130,9 @@ export class GameScene extends Phaser.Scene {
         case 'encounterClear':
           // Batch 16 step 5d: the won fight's banner goes with it (the opening's rooms are titled by FIRST_DELVE.names).
           if (w.hallsOn) this.hud.endFightBanner([ENCOUNTERS[ev.id].name, ...(w.firstDelve && FIRST_DELVE.names[ev.id] ? [FIRST_DELVE.names[ev.id]!] : [])]);
+          // Batch 17 step 11f (Wrackline tester, 3 of 3 rooms: "The Ebb! Get on a raft" over a cleared room): so does a warning,
+          // once no other room is awake: nothing it warned of is coming any more.
+          if (!w.halls?.packs.some((p) => p.state === 'awake')) this.hud.endWarning();
           // Batch 16 step 5zzk (5zze casual: a side room's fight didn't move "1 room to the boss", and nothing said it was extra).
           this.hud.ding(ev.index + 1 >= w.route.length ? 'Victory!' : w.halls?.packs.some((p) => !p.main && p.state === 'cleared' && !p.skipped && p.slot === ev.index && p.enc === ev.id) ? 'Bonus cleared!' : 'Cleared!');
           break;
@@ -4552,6 +4566,16 @@ export class GameScene extends Phaser.Scene {
           const below = q.b + gap + hh, above = q.t - gap - hh;
           t.txt.y = below + hh < view.bottom ? below : above - hh > hudClear.b ? above : t.txt.y;
         }
+        // Batch 17 step 11f ("Red Iron!" half behind the buttons at 320): on a phone a name or call-out keeps off the buttons,
+        // beside them if there is room there, else above. (Damage numbers have their own rule, numbersApart.)
+        if (hudClear.bar && !t.num && this.hud.compact) {
+          const k = Math.min(1, t.txt.scaleX), hw = (t.txt.width * k) / 2, h2 = (t.txt.height * k) / 2; // its settled size
+          const at = offButtons({ x: t.txt.x, y: t.txt.y, hw, hh: h2 }, hudClear.bar, view.x + 4 / cam.zoom, gap,
+            [...hudClear.words, ...(hudClear.frames ? [hudClear.frames] : []), ...(t.name ? this.floats.filter((o) => o !== t && o.name && o.life > 0).map((o) => floatBox(o.txt)) : [])]);
+          t.txt.setPosition(at.x, at.y);
+          // The pop-in must not swell over them either.
+          if (overlaps(floatBox(t.txt), hudClear.bar)) t.txt.setScale(k);
+        }
       }
       if (t.name && !this.bridge) {
         // A name's settled size: the pop-in scale would shove its neighbour about.
@@ -4568,7 +4592,7 @@ export class GameScene extends Phaser.Scene {
         if (met.length || !marks.every((q) => off(t.txt.y, q))) {
           // The nearest spot just above or below a mark, a banner or another hit name still up that touches none of them
           // and stays under the top HUD, so two names stay apart as step 5zp stacks them.
-          const all = [...marks, ...others.map(boxOf), ...(hudClear?.words ?? []), ...(hudClear?.frames ? [hudClear.frames] : [])];
+          const all = [...marks, ...others.map(boxOf), ...(hudClear?.words ?? []), ...(hudClear?.frames ? [hudClear.frames] : []), ...(hudClear?.bar && this.hud.compact ? [hudClear.bar] : [])];
           const roof = Math.max(hudB, hudClear?.b ?? -Infinity);
           const clear = (y: number) => all.every((q) => off(y, q));
           let best = t.txt.y, bd = Infinity;
@@ -6388,6 +6412,8 @@ export class GameScene extends Phaser.Scene {
       if (float) {
         const tw = g.measureText(t.text).width;
         const dmg = !!lift?.num;
+        // Whole on the screen, as in 2D (batch 17 step 11f: the 3D tilt put a call-out by the right edge past it).
+        if (!dmg && tw + 8 < W) p = { x: Math.min(W - 4 - tw / 2, Math.max(4 + tw / 2, p.x)), y: p.y };
         if (me && dmg) p = { x: besideHero(p.x, tw / 2, p.y - size / 2, p.y + size / 2, me, 2), y: p.y };
         const box = { l: p.x - tw / 2, r: p.x + tw / 2, t: p.y - size / 2, b: p.y + size / 2 };
         // To the nearest clear spot above or below the words already here (step 5zzz: foes' names too), the banner and the
@@ -8095,8 +8121,10 @@ export class GameScene extends Phaser.Scene {
 
   private wrackDraw(g: Phaser.GameObjects.Graphics, now: number): void {
     const w = this.world;
-    const pulling = w.ebbT > 0;
-    const warn = w.ebbWarnT > 0;
+    // (Batch 17 step 11f: the sim's clocks stop where they are when a room is cleared, so between fights the water lies still.)
+    const fight = w.phase === 'fight';
+    const pulling = fight && w.ebbT > 0;
+    const warn = fight && w.ebbWarnT > 0;
     // H3d: on a Halls map the drain sits in the woken room (World.wrackX/Y, wrackRoom; -1 or absent in the arena), and
     // the Ebb's streaks run in from that room's rim, not the arena's.
     const wx = w as unknown as { wrackX?: number; wrackY?: number; wrackRoom?: number };
@@ -9601,6 +9629,11 @@ function floatBox(t: Phaser.GameObjects.Text): Box {
 /** Step 5zp: the words when max health falls in a run: "Max health 1026 → 872: Spare Wick". */
 export function maxHpLine(from: number, to: number, why: string): string {
   return `Max health ${Math.round(from)} → ${Math.round(to)}${why ? `: ${why}` : ''}`;
+}
+
+/** Batch 17 step 11f: the max health the next maxHpLine starts from, while picks are being made: rises count at once, a fall waits to be said. 0 = not read yet. */
+export function riseSeen(seen: number, now: number): number {
+  return seen > 0 ? Math.max(seen, now) : seen;
 }
 
 /** Step 5zp: a hit name's source, without its count: "Hound ×2!" and "Hound!" are both "Hound". */

@@ -25,7 +25,7 @@ after the older tips (red, gold, plant, Parry, no interrupter), 6 s each.
 | Word | Where | Line |
 |---|---|---|
 | Spark (before the first card) | The first draft a hero sees that isn't the opening's (a save from before it, a skipped opening), lit where the hold hint goes | "Sparks are power-ups for this delve. Pick one. Hold a card to read more about it." (the opening's own first draft already says it; it marks the word seen) |
-| iLvl and gear score | Over the first loot rows on an end screen, lit | "iLvl is item level: the higher, the stronger. Your gear score is the average iLvl of what you wear." |
+| iLvl and gear score | Over the first loot rows on an end screen, lit | "iLvl is item level: higher means bigger stats. A rarer piece has more stats, so it can beat a higher iLvl. Your gear score is the average iLvl of what you wear." (batch 17 step 11f; was "the higher, the stronger") |
 | Temper (and the Forge's numbers) | Under the first item opened in the Bags, lit in place of the grey line; the costs also wear a small ember | "The numbers on the buttons are embers. Upgrade raises the item's iLvl. Temper rerolls its weakest bonus stat." |
 | Tier | The Delve sheet's Difficulty line (always; it is the row's own line) | "Tier is how hard a place is: higher tiers, tougher foes and better loot." then "Win your top tier to open the next." (or, at tier 1, "Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.") |
 
@@ -587,6 +587,35 @@ Check: `npm run build && node tools/partybanner17s11b.cjs <out>` (about a minute
 | "The Solder Pot  Br" ran off a 320 screen in a party (Hammerdeep) | On a short phone the banner moves beside the party frames, but kept the whole screen's width there, so its words were fitted to room it didn't have | It is as wide as the room beside the frames and its words are fitted to that: the name, then the line under it, a little closer to the edges. Fitted again when the foe frame comes or goes while it is up |
 
 Seen, not changed: at 320 with Large text a boss's two-line warning reaches up to 25 px into the last party frame, as on main.
+
+## Batch 17 step 11f (23 Dec 2026): small leftovers from the five hand-played places
+
+Check: `npm run build && node tools/leftovers17s11f.cjs <out>` (about a minute a view; `VIEWS=2d,3d`, `SIZES=`, `KINDS=death,ebb,maxhp,names`, `DIST=`). Main fails every kind in 2D at 320 and 430 wide; branch ALL PASS in 2D and 3D. Drawing and words only: no pick, foe or number changed. Words open to Steve's veto.
+
+| Finding (tester) | Cause | Change |
+|---|---|---|
+| "Heavy Draught: stand in the gold circle!" and "Dowager Bellows" still up over her death line (Foundry) | The gold ring outlives her in the sim, and the route tag still counted her as the fight to win | Once the boss has fallen no order chip shows and the route tag goes |
+| "The Ebb! Get on a raft" over a cleared room, 3 of 3 rooms (Wrackline) | A warning stayed until its own time was up. The water's clock also stops mid-way when a room clears (3 of 36 clears in a bot probe), so foam and lit rafts could stay too | A warning goes with the last fight that is on, in every place; between fights the water lies still |
+| "Max health 245 → 234" after a card had made it 275 (Foundry) | Two picks in a row happen between two steps of the game, so the line compared with the number before both. A Relic's own event was wiped the same way: its pick-up line never showed for a hand pick, and the line had no "why" | "Max health 275 → 234: Spare Wick". A Relic with no health cost shows its name as its pick-up line; one with a cost is said once, in the max-health line |
+| "Red Iron!" cut by the buttons at 320 (Hammerdeep) | In 2D only damage numbers kept off the buttons | On phones a hit's name or a call that would print there slides to their left, or goes just above them. In 3D, which already did that, a call by the side edge is now whole |
+| "The higher the iLvl, the stronger" over a worn Rare iLvl 4 that beat an Uncommon iLvl 6 (Foundry) | True within one rarity only: a Rare has 2 bonus stats, an Uncommon 1 | "iLvl is item level: higher means bigger stats. A rarer piece has more stats, so it can beat a higher iLvl." |
+
+### Are 10 Sparks and a Relic in a 2:40 Pressworks run too many? (design, answer for Steve)
+
+**Recommendation: leave the number of picks as it is.** Nothing was changed. The tester's 10 is the top end, not the usual run.
+
+Bot runs at the door tiers, 16 seeds a row, main path only (`average` hands; `casual` picks the same number):
+
+| Place, tier | Sparks a run (lowest to highest) | Relic | From tough foes' chests | Most cards in a row |
+|---|---|---|---|---|
+| Pressworks 10 | 6.1 (4-7) | 1 | 2.1 | 3.3 |
+| Hammerdeep 6 | 6.1 (4-7) | 1 | 2.1 | 3.3 |
+| Ashvents 9 | 5.4 (4-7) | 1 | 1.4 | 2.6 |
+
+- Where they come from: 2 at the entrance, 1 a room, and 1 from each tough foe's chest (the Hand Press and its like). The bots never enter a side room; the tester's log includes one, which pays a Spark for the room and one for each tough foe in it. So the extra picks were earned by an optional fight.
+- One tester said "too many". Of the four who played the other places (4 to 6 stops), two called it right, one a bit many and one slightly too many.
+- What was tried: only the first chest in a room gives a Spark. It takes the Pressworks from 6.1 to 5.6 and the longest row from 3.3 to 2.9 cards. Wins of 16: average 15 to 14, casual 4 to 2, too few runs to call either a change. It buys little and costs power in the place step 2 has just made fairer.
+- What to do if another tester says it: treat the row of cards before the boss, not the count. The door guard's room gives up to 4 Sparks and then the Relic. Paying a side room's tough foes in embers instead of Sparks would cut the top end and leave the main path, and its balance, alone.
 
 ## Batch 17 step 11c (23 Dec 2026): whose turn it is, on Cousin Stamp's plate
 
