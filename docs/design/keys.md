@@ -8,7 +8,7 @@ All the numbers are in `KEYS` in `sim/content/keys.ts`. The hero side is `applyK
 - **Tier:** `keyTier(maxTier)` is the hero's best beaten tier (one below their highest unlocked tier).
 - **Omens:** `keyOmens(tier, week, level)` gives the tier's usual weekly Omens, plus one more every 2 key levels, taken in the week's Omen order (`omenOrder`), up to all of them (five until CP5, eight from 29 Nov 2026, [omens.md](omens.md)).
 - **Toughness:** each key level adds 12% to enemy health and 6% to enemy damage, on top of the tier (6% and 3% until batch 7 fix step 5a, then 8% and 4% until fix step 5d) (`keyScale`, applied in `spawn` and `tierDamage`).
-- **Par time:** 480 s for the whole delve.
+- **Par time:** by place, for the whole delve (`KEYS.parBy`; 480 s where a place has none): Kiln 4:45, Foundry 4:00, Glarewell 4:00, Coldmarrow 4:15, Wrackline 5:00 since 23 Dec 2026, when Key bosses past the tier cap became a full fight again (loot-chase.md section 40).
 
   | Result | Key change |
   |---|---|
