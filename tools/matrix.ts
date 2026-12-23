@@ -108,10 +108,10 @@ export const sweepHero = (tier: number): string | undefined => {
  * Batch 17 step 12b (23 Dec 2026): the Wrackline is where a hero climbs through hour two, and hero-t10/hero-t13 are not that
  * hero (the Emberwright's hero-t13 is level 19, a real save at tier 13 is level 9-11). Its tiers 11-14, and its gate row,
  * play climb-t11 to climb-t14. The Emberwright's are real saves (tools/firsthour.cjs SAVE_DIR=... SEED=8: go-15, go-19,
- * go-20, go-29, unworn items dropped), the other classes' tools/progression.ts SNAP=11,12,13,14. The other places still
- * play hero-t10/t13 at these tiers (roadmap row 12d).
+ * go-20, go-29, unworn items dropped), the other classes' tools/progression.ts SNAP=11,12,13,14.
+ * Batch 17 step 12d: so do the other four solo places' tiers 11-14. Tier 15 plays hero-t13 everywhere: a hero stays there for good.
  */
-export const CLIMB_TIERS: Partial<Record<DungeonId, number[]>> = { wrackline: [11, 12, 13, 14] };
+export const CLIMB_TIERS: Partial<Record<DungeonId, number[]>> = Object.fromEntries(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'].map((p) => [p, [11, 12, 13, 14]]));
 const soloHero = (place: DungeonId, tier: number): string | undefined => (CLIMB_TIERS[place]?.includes(tier) ? `climb-t${tier}` : sweepHero(tier));
 /**
  * A door that opens by hero level (openLevel: the Ashvents at 9, the Pressworks at 12, the raids 15-18) never sees a hero
