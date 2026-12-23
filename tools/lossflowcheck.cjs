@@ -146,6 +146,11 @@ const draw = (page, c) => page.evaluate((c) => {
       judge(`${tag} ${name}`, L);
       if (name === 'full') check(`${tag} full: the better piece can be worn`, L.btns?.includes('Wear the better piece'));
       await page.screenshot({ path: `${out}/${tag}-${n++}-${name}.png` });
+      if (name === 'full') {
+        await page.evaluate(() => { window.__eq = 0; document.querySelector('#rewards .eqUp')?.addEventListener('click', () => { window.__eq++; }); });
+        await page.locator('#lossflow .lf-wear').tap();
+        check(`${tag} full: Wear presses the end screen's own button once`, await page.evaluate(() => window.__eq === 1 && document.querySelector('#lossflow .lf-wear').disabled && !document.getElementById('lossflow').hidden));
+      }
     }
     await page.evaluate(() => { window.__args = window.__real; });
     await page.locator('#lossflow .lf-more').tap();
