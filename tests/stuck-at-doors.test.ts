@@ -4,6 +4,10 @@ import { botChoose, botInput } from '../sim/bot';
 import { quantize } from '../sim/runlog';
 import { BOT_WALK_STEP, HALLS, WAY_NONE, WayMemo, clampHalls, hallsWay } from '../sim/halls';
 import type { DungeonId } from '../sim/content/dungeon';
+import { ownRoomsOff } from './ownroomsoff';
+
+// The stuck spots below are on the maps of that day; tests/ownrooms.test.ts walks each place's own rooms.
+ownRoomsOff();
 
 // 23 Dec 2026: a 20-hour bot run hit a delve that never ended (Glarewell, a ring room): the last two foes shook on the
 // spot between two ways round the island, and the bot stood shooting the island.
