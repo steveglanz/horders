@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
+import { easeRuns, newHero, savedRuns, switchClass } from '../sim/hero';
 import { EASE_IN_FOES, KILNTRASH } from '../sim/halls';
 
 // The ease-in after the opening (design, 27 Nov 2026, "Smooth the jump into delve 2").
@@ -34,5 +35,32 @@ describe('ease-in: a save\'s 2nd and 3rd delves', () => {
     expect(kiln(1, { dungeon: 'foundry' }).easeIn).toBe(0);
     expect(kiln(1, { bounty: 20000 }).easeIn).toBe(0);
     expect(kiln(1, { party: [{ cls: 'lumen' }] }).easeIn).toBe(0);
+  });
+});
+
+describe('ease-in by class (Steve 23 Dec 2026: the class pick after the first win)', () => {
+  const lose = (h: ReturnType<typeof newHero>) => { h.runs++; };
+  it('eases every class\'s first two delves, whenever it is first picked', () => {
+    const h = newHero();
+    expect(easeRuns(h)).toBe(0);
+    lose(h); // the opening
+    expect([easeRuns(h), savedRuns(h)]).toEqual([1, 1]);
+    switchClass(h, 'bulwark');
+    expect(easeRuns(h)).toBe(1);
+    lose(h);
+    expect(easeRuns(h)).toBe(2);
+    lose(h);
+    expect(easeRuns(h)).toBe(3);
+    // The Emberwright still has both of its own, and so does a class started later.
+    switchClass(h, 'emberwright');
+    expect(easeRuns(h)).toBe(1);
+    switchClass(h, 'lumen');
+    expect([easeRuns(h), savedRuns(h)]).toEqual([1, 3]);
+    // An Emberwright who never delved on a save that has: its first delve is a normal Kiln, eased.
+    const g = newHero();
+    switchClass(g, 'duskblade');
+    lose(g);
+    switchClass(g, 'emberwright');
+    expect(easeRuns(g)).toBe(1);
   });
 });

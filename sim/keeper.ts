@@ -46,7 +46,7 @@ function topTier(h: HeroProfile): number {
   return Math.max(...characters(h).map((c) => c.maxTier ?? 1));
 }
 /**
- * A place's door is open and drawn on the Delve sheet (a showTier holds the Hammerdeep back to tier 7) for some class.
+ * A place's door is open and drawn on the Delve sheet (a showTier can hold a place back; none does now) for some class.
  * Batch 7 step 2 (15 Dec 2026): the later group places and raids also open by hero level (openLevel, placeOpen in
  * sim/hero.ts), so one class must have both the tier and the level; until then the door shows "Level N" and is shut.
  */

@@ -21,7 +21,7 @@ import { botTree } from '../sim/content/trees';
 import { wipeSave } from '../sim/savewipe';
 import { CHEST_A } from '../sim/content/chests';
 import { craftRank } from '../sim/content/craft';
-import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
+import { altsOn, firstClearHere, applyDeeper, applyRun, peekChest, payDeeperStake, blueprintMark, easeRuns, equippedItems, HeroProfile, newHero, newerHero, resetProgress, gritFor, rekeyDrops, keyLevelOf, keyPlayed, keysOpen, pickKey, placeOpen, savedRuns, shareEmbers, switchClass, toTree } from '../sim/hero';
 import { noteProgress } from '../sim/progressline';
 import { DUNGEONS, raidCountsTriple, worldBossLabel } from '../sim/content/dungeon';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
@@ -33,6 +33,7 @@ import { MAX_PARTY } from './net/party';
 import { BOT_ICON, CLASS_ICON } from './icons';
 import { pix } from './pixicons';
 import { showFlatBadge } from './flatart';
+import { asksPick, clearPick, pickDue, showClassPick } from './classpick';
 import { bonusSlots, homeHub, opensOnWake, retryCard, showWake, Wake } from './opening';
 import { hd2dModule, hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, prefetchHd2d } from './hd2d/api';
 import { startTextures } from './textures';
@@ -357,6 +358,7 @@ function finishRun(w: World, quit = false) {
     ({ drops, equipped } = rekeyDrops(hero, drops, equipped));
     summary = { ...summary, tier: Math.min(summary.tier ?? 1, playTop(hero)) };
   }
+  if (summary.firstDelve) pickDue();
   const topBefore = hero.maxTier;
   const felledBefore = bossesFelled(hero).length;
   const wornBefore = wornScores(hero);
@@ -498,7 +500,8 @@ function startRun(bounty = false, key = false): void {
     rematch: !stress && savedRuns(hero) === 0 ? hero.openingLosses ?? 0 : undefined,
     bonusSlots: bonusSlots(hero),
     // The ease-in (World.easeIn): a save's 2nd and 3rd delves get smaller Kiln tier 1 packs, no Court's Mood and no boss Omen.
-    runsDone: savedRuns(hero),
+    // Each class gets its own (easeRuns): a class first picked at delve 10 starts as gently as one picked at delve 2.
+    runsDone: easeRuns(hero),
     cls: hero.cls ?? 'emberwright',
     stance: hero.stance,
     alts: altsOn(hero.cls ?? 'emberwright', hero),
@@ -853,7 +856,7 @@ function warmOpts(): WorldOptions | null {
   if (DUNGEONS[dungeon]?.style !== 'solo' && !opening) return null;
   return {
     seed: 1, dungeon, tier: opening ? 1 : hub.tier, halls: true,
-    firstDelve: runs === 0, rematch: runs === 0 ? hero.openingLosses ?? 0 : undefined, runsDone: runs,
+    firstDelve: runs === 0, rematch: runs === 0 ? hero.openingLosses ?? 0 : undefined, runsDone: easeRuns(hero),
     cls: opening ? 'emberwright' : hero.cls ?? 'emberwright', stance: hero.stance,
     heroLevel: hero.level, unlockLevel: hero.level, gear: equippedItems(hero), passives: hero.passives, bonusSlots: bonusSlots(hero),
     week: weekOf(Date.now()), day: dayOf(Date.now()),
@@ -997,11 +1000,27 @@ el('deleteAcctBtn').addEventListener('click', async () => {
     localStorage.removeItem('horders.coach.v1');
     localStorage.removeItem('horders.tips.v1');
     localStorage.removeItem('horders.firstOpen.v1');
+    clearPick();
   } catch {
     // Nothing stored to clear.
   }
   location.reload();
 });
+/**
+ * Steve 23 Dec 2026: the class pick comes right after the first win, over the town, once (client/classpick.ts). Also on
+ * load, for an app closed on the opening's end card.
+ */
+function askClass(): void {
+  if (!asksPick(hero)) return;
+  showClassPick(el('classPick'), hero, (cls) => {
+    if (cls !== (hero.cls ?? 'emberwright')) switchClass(hero, cls);
+    hub.tier = startTier(hero);
+    save();
+    telemetry.tutorial(`pick_${cls}`);
+    hub.render();
+  });
+}
+askClass();
 // After the opening, its Home card's one button goes home to Wick: the hub of Delve and the Forge only (homeHub), so
 // the player sees the Forge light and can spend the embers before delve 2 (CP3 panel, 27 Nov: Delve again skipped it,
 // and that hub only showed after a reload). From there Delve starts delve 2.
@@ -1009,7 +1028,7 @@ el('againBtn').addEventListener('click', () => {
   // A lost opening's Forge card: its one button takes the upgrade (lit with the loss) and goes back to her door.
   if (el('end').classList.contains('openloss')) startRun();
   else if (el('end').classList.contains('rush')) startRush();
-  else if (homeHub(hero) && el('end').classList.contains('home')) toHub();
+  else if (homeHub(hero) && el('end').classList.contains('home')) { toHub(); askClass(); }
   else {
     // The place and tier just played, not the hub's pick of the moment (batch 16 steps 4a and 5zzg).
     backToLast();
@@ -1636,7 +1655,7 @@ function coopButton(): void {
   // Batch 12 fix 9c (17 Dec panel): after a Key the button names the Key it starts ("Key +12 again"), the level the
   // result just moved it to (startRun asks keyPlayed the same way). Batch 16 step 5zzza: "again" only when it didn't move.
   const keyAgain = lastKey && !lastBounty && keysOpen(hero) ? keyButton(lastKeyLevel, keyPlayed(hero, againPlace()), lastKeyOwn) : 'Delve again';
-  again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Home to the Forge' : keyAgain;
+  again.textContent = coop?.role === 'guest' ? 'Waiting for the host' : homeHub(hero) ? 'Back to Wick' : keyAgain;
 }
 const hubRender = hub.render.bind(hub);
 hub.render = () => {
