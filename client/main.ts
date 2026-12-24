@@ -1129,6 +1129,29 @@ el('endMore').addEventListener('click', () => {
   // The button sits in the sticky button row, so bring the first row it opened into view.
   if (more) [...el('end').querySelectorAll<HTMLElement>('#stats, #endBoss, #endShape, #endTalents')].find((e) => e.offsetHeight)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
+// Batch 16 step 5zzzzzd (casual, 5zzzzy panel: "See the 2 pieces" only turned its arrow): what a line on the end screen
+// opens comes up above the buttons that stay at the bottom.
+el('end').addEventListener('click', (e) => {
+  const line = (e.target as HTMLElement).closest<HTMLElement>('.fold > summary, .lootFold');
+  const box = line?.closest<HTMLElement>('.fold') ?? line?.parentElement?.querySelector<HTMLElement>('.lootRows');
+  if (!line || !box) return;
+  // (A <details> opens after its click.)
+  setTimeout(() => {
+    if (box instanceof HTMLDetailsElement ? !box.open : box.hidden) return;
+    const foot = el('end').querySelector<HTMLElement>('.end-foot')!, sc = scroller(box);
+    if (!sc) return;
+    const top = line.getBoundingClientRect().top - sc.getBoundingClientRect().top - 12;
+    const down = box.getBoundingClientRect().bottom + 10 - foot.getBoundingClientRect().top;
+    // As far as it all shows, or until its own line is at the top.
+    if (down > 0) sc.scrollBy({ top: Math.min(down, Math.max(0, top)), behavior: 'smooth' });
+  }, 0);
+});
+/** The box that scrolls `e`. */
+function scroller(e: HTMLElement): HTMLElement | null {
+  let p = e.parentElement;
+  while (p && !(p.scrollHeight > p.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement;
+  return p;
+}
 el('quitBtn').addEventListener('click', () => {
   if (coop?.role === 'host') coop.endRun();
   syncLobby();

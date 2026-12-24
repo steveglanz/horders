@@ -109,8 +109,9 @@ export function signLift(m: Box, taken: readonly Box[], hero: Box | undefined, t
   const at = (d: number, by = 0): Box => ({ l: m.l, r: m.r, t: m.t + d - by, b: m.b + d + by });
   // (Step 5zzzzh: past the top HUD or the screen's edge is no spot either, sp1-029: "Embers x2 30%" cut in half by the top edge.)
   taken = [...taken, { l: -Infinity, r: Infinity, t: -Infinity, b: top }, { l: -Infinity, r: Infinity, t: bottom, b: Infinity }];
-  if (!taken.some((q) => overlaps(at(0, was ? 6 : 0), q))) return 0;
+  // (Step 5zzzzzd: your hero alone moves it too, sp1-039: the odds lay over a hero walking past the jar.)
   const all = hero ? [...taken, hero] : taken;
+  if (!all.some((q) => overlaps(at(0, was ? 6 : 0), q))) return 0;
   const mid = (m.t + m.b) / 2, h = m.b - m.t;
   // (From a hair inside, so a sign only touching something looks for its next spot too.)
   const near = (q: readonly Box[]): number | undefined => { const y = clearY(m, q, top, bottom, 4); return y === undefined || Math.abs(y - mid) > SIGN_STRAY ? undefined : y - mid; };

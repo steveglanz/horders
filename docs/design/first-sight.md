@@ -1087,3 +1087,22 @@ After, by boss (320, seed 1): Kiln Mother 39.7%, Banked Queen 33.1% (mostly her 
 **Why 2 and not more.** At 10 the ranged bot stood and shot all fight, and the Dowager Bellows fell in 41 s instead of 79 (12 seeds). At 2 it backs off as it did and fights keep their length.
 
 **Left, on purpose.** Party places: tanks and healers have to stand close there, so nothing changed. No new marker was added.
+
+## Batch 16 step 5zzzzzd (24 Dec 2026): slips from the 5zzzzy panel
+
+Checks: `npm run build && node tools/smallthings5zzzzzd.cjs <out>` (`KINDS=key,loot,foot,list,map,jar2,jar3,icon,lava,chalk`, `SIZES=320,430`, `DIST=`, `DSF=2` for pictures; 430x932, and 320x568 with Large text; about two minutes; main fails every kind it judges at 320, `chalk` is a picture only) and `tests/slips-5zzzzzd.test.ts`. No fight number changed. Words and calls open to Steve's veto.
+
+| Finding (5zzzzy panel) | Cause | Change |
+|---|---|---|
+| "New best Key" after a +19, under "Your best Key (+22)" | It counts that place's best | "New best Key here: the Forge can now raise items one more level" |
+| "See the 2 pieces" only turns its arrow | The pieces opened under the buttons that stay at the bottom | Whatever a line on the end screen opens scrolls up above those buttons |
+| "Less" and "Town" tiny at Large text | An older rule held them at 15 px | They follow the page's text size (23 px at Large). At 320 the three buttons stand closer, and "Delve again" is a little smaller (26 px, was 31) so all three fit |
+| The places' list cut mid-row over the tiers (320 Large) | The tier row stands over the list | Until you scroll, it covers the cut row whole, and a small gold arrow says there is more below |
+| The open map's Close jams the chips (320 Large) | Close is wider than Map | Under 360 px wide the chips step aside while the map is open |
+| The Sealed Jar's sign over the hero | It stepped off the buttons, the arrow and banners, but your hero alone never moved it | It steps off your hero too, in 2D and 3D. With no clear spot near, it would still sooner cover your hero than go |
+| "Grate Shield" with a sword | One picture for every weapon | Nine hand-drawn kinds, picked by the name's last word (`client/weaponpix.ts`): shield, hammer, knife, lamp, gun, poker, shovel, brazier, lens. A test holds every weapon name in the game to one |
+| "TH" on the Coldmarrow's floor | Not frost: Quick Study's chalk tally marks, on any place's floor. Fading them (batch 14 fix 5b) was not enough | (call) Smudges of chalk dust and a dropped stub: nothing with strokes |
+| The Kiln's lava strips look pasted on | A ruled rectangle with square ends | 3D: broken stone banks, round tips (what burns always was round-ended), scorched floor and a glow, dark while it is cold. The width that burns is the same. 2D keeps its strip (sprites-2d.md waits on Steve) |
+
+**Left, on purpose.**
+- *An upgrade line leaves out crit lost past 100%* (design call): that crit did nothing, so nothing was lost. The Bags leave it out the same way (step 5zzv), and the Hero page's Crit line says "Past 100% adds nothing". Another number on the line would be one more to read for no change.

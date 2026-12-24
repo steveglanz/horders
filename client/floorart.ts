@@ -11,7 +11,7 @@
  * dither between them, not smooth gradients.
  */
 import Phaser from 'phaser';
-import { INK, Pix, R, add, type Ramp } from './propart';
+import { INK, PROP_PX, Pix, R, add, type Ramp } from './propart';
 
 /** A small seeded hash, the same every load. */
 function hash(x: number, y: number, s = 0): number { const h = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453; return h - Math.floor(h); }
@@ -65,6 +65,71 @@ function lavaTile(): Pix {
     }
   }
   return p;
+}
+
+/** How far a channel's banks reach past its middle line's own box, world units: the stones and the scorched floor. */
+const BANK_PAD = 40;
+/** How far past its line's ends the flowing tile runs, as a share of the channel's width; the banks' art closes the round tips. */
+export const LAVA_REACH = 0.3;
+
+/**
+ * Batch 16 step 5zzzzzd (veteran, 5zzzzy panel: the lava strips look "pasted on"): a channel's banks, drawn for its own
+ * slope on the floor's upright pixel grid. Frame 0 is stone: broken slabs along the edge and round the tips (what burns is
+ * a line's round-ended band, World.inLava), and scorched floor past them. Frame 1 is its heat, shown as hot as it is:
+ * the bright rim against the stones and their glow on the floor. `dx`, `dy`: its line; `w`: its width; world units.
+ */
+export function lavaBanks(scene: Phaser.Scene, dx: number, dy: number, w: number): string {
+  const key = `fpBank:${Math.round(dx)}:${Math.round(dy)}:${Math.round(w)}`;
+  if (scene.textures.exists(key)) return key;
+  const W = Math.ceil((Math.abs(dx) + w + 2 * BANK_PAD) / PROP_PX), H = Math.ceil((Math.abs(dy) + w + 2 * BANK_PAD) / PROP_PX);
+  const len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, hw = w / 2;
+  /** Along the line from its middle, and how far past the edge of what burns (inside: below 0). */
+  const where = (x: number, y: number): { a: number; d: number } => {
+    const wx = (x + 0.5 - W / 2) * PROP_PX, wy = (y + 0.5 - H / 2) * PROP_PX, a = wx * ux + wy * uy, past = Math.max(0, Math.abs(a) - len / 2);
+    return { a, d: Math.hypot(past, wy * ux - wx * uy) - hw };
+  };
+  // The slabs: one a cell of a jittered grid, each its own height and colour.
+  const CELL = 6;
+  const slab = (x: number, y: number): { k: number; edge: number; u: number; v: number } => {
+    let k = 0, a = 1e9, b = 1e9, u = 0, v = 0;
+    const cx = Math.floor(x / CELL), cy = Math.floor(y / CELL);
+    for (let j = cy - 1; j <= cy + 1; j++) for (let i = cx - 1; i <= cx + 1; i++) {
+      const px = (i + 0.15 + 0.7 * hash(i, j, 5)) * CELL, py = (j + 0.15 + 0.7 * hash(i, j, 6)) * CELL, q = Math.hypot(x + 0.5 - px, y + 0.5 - py);
+      if (q < a) { b = a; a = q; k = hash(i, j, 7); u = x + 0.5 - px; v = y + 0.5 - py; } else if (q < b) b = q;
+    }
+    return { k, edge: b - a, u, v };
+  };
+  const stone = new Pix(W, H), hot = new Pix(W, H), stoneA = new Float32Array(W * H), hotA = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const { a, d } = where(x, y), i = y * W + x;
+    if (d > BANK_PAD) continue;
+    const s = slab(x, y);
+    // Each slab reaches its own way in (never past 5 units) and out (always over the flowing tile's square corners).
+    const inner = -1 - 4 * s.k, outer = 9 + 9 * hash(Math.floor(s.k * 997), 3, 8);
+    if (d >= inner && d <= outer) {
+      const lit = -s.u - s.v;
+      stone.set(x, y, s.edge < 0.9 ? R.ink[0] : lit > 2.2 ? R.clay[3] : lit > -1.5 ? R.clay[s.k > 0.5 ? 2 : 1] : R.clay[0]);
+      stoneA[i] = 1;
+    } else if (d > outer) { // scorched floor, dithered out
+      const dark = band(0.6 * (1 - (d - 9) / (BANK_PAD - 9)), 3, x, y);
+      if (dark > 0) { stone.set(x, y, R.ink[0]); stoneA[i] = dark; }
+    } else if (Math.abs(a) > len / 2 + w * (LAVA_REACH - 0.04)) { // the tip past the flowing tile: crusted over
+      stone.set(x, y, s.k > 0.55 ? R.clay[1] : R.ink[1]);
+      stoneA[i] = 1;
+      if (s.edge < 1.1) { hot.set(x, y, R.ember[3]); hotA[i] = 0.95; } // glowing seams, once it heats
+    }
+    if (d < inner && d >= inner - PROP_PX * 1.4) { hot.set(x, y, hash(x, y, 9) > 0.7 ? '#fff0b8' : R.ember[4]); hotA[i] = 0.9; }
+    else if (d >= inner) {
+      const g = band(0.55 * (1 - d / BANK_PAD), 4, x, y);
+      if (g > 0) { hot.set(x, y, R.ember[2]); hotA[i] = g; }
+    }
+  }
+  add(scene, key, W, H, [stone, hot], (x, y, f) => (f ? hotA : stoneA)[y * W + x]);
+  return key;
+}
+/** Drops the last delve's banks (each room's channel has its own). Call before a scene draws its first. */
+export function dropBanks(scene: Phaser.Scene): void {
+  for (const k of scene.textures.getTextureKeys()) if (k.startsWith('fpBank:')) scene.textures.remove(k);
 }
 
 /** The Glarewell's pillar seen from above: a fluted pale stone drum, a gold inlay ring and a sun-eye; frame 1 broken. */

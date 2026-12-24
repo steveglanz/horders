@@ -162,12 +162,17 @@ body.text-large #end { --z: 1.14px; }
   #end#end .end-foot:has(#lowerBtn:not([hidden])) #againBtn { font-size: calc(19 * var(--z)); }
 }
 /* Short phones name More and Back to town in a word (index.html data-short). */
-#end#end .end-foot :is(#endMore, #menuBtn)::after { font-size: calc(20 * var(--z)); }
+/* (Three ids: index.html's own 15 px for these two, whose :not(:has(#lowerBtn)) counts as an id, won over two. Batch 16 step 5zzzzzd: "Less" and "Town" tiny at Large text.) */
+#end#end#end .end-foot :is(#endMore, #menuBtn)::after { font-size: calc(20 * var(--z)); }
 #end .end-foot button:disabled { color: var(--ash4); text-shadow: none; background: #1d1619; box-shadow: var(--pixel); }
 /* The short phones' one-line loot row (index.html) keeps its layout: the iLvl at the right. */
 #end#end #rewards .item .info > .st :is(.il, .rn) { font-size: calc(18 * var(--z)); }
 @media (max-width: 374px) {
   #end#end#end .end-foot:has(#lowerBtn:not([hidden])) #againBtn { font-size: calc(21 * var(--z)); }
+  /* (The three in one row at 320 with Large text, every word whole.) */
+  #end#end .end-foot { gap: 6px; }
+  #end#end#end#end .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn) { padding-left: 7px; padding-right: 7px; }
+  #end#end#end .end-foot:not(:has(#lowerBtn:not([hidden]))) #againBtn { min-width: 0; padding-left: 4px; padding-right: 4px; font-size: calc(23 * var(--z)); white-space: nowrap; }
   #end #endTitle { font-size: calc(40 * var(--z)); }
   #end #stats b { font-size: calc(24 * var(--z)); }
   #end #stats span { font-size: calc(16 * var(--z)); }

@@ -48,7 +48,7 @@ import { swingReachFor } from './hd2d/simconsts';
 import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
 import { PROP_PX, propTex, upright } from './propart';
 import { MAELRA_VENT3D_PX, maelraVentTex3d, ventTex3d } from './ventart';
-import { RAFT3D_DECK, floorPx, floorTex3d, type FloorArt } from './floorart';
+import { LAVA_REACH, RAFT3D_DECK, dropBanks, floorPx, floorTex3d, lavaBanks, type FloorArt } from './floorart';
 import { BRANCH_COLOR, Hud, type BannerNext } from './ui';
 import { PLATE_ARROW, platePlace, plateWord, type PlateHud } from './plateword';
 import { SHORT_TITLE } from './shorttips';
@@ -453,6 +453,8 @@ export class GameScene extends Phaser.Scene {
   private caveRocks: Phaser.GameObjects.Image[] = [];
   private kilnVentImgs: Phaser.GameObjects.Image[] = [];
   private lavaStrips: Phaser.GameObjects.TileSprite[] = [];
+  /** 3D: each strip's banks (stone) and their heat (floorart.ts lavaBanks). */
+  private lavaBankImgs: { stone: Phaser.GameObjects.Image; hot: Phaser.GameObjects.Image }[] = [];
   /** V8: Foundry vent steam, on its own layer under the main graphics so it never covers a class ring. */
   private steamGfx: Phaser.GameObjects.Graphics | null = null;
   /**
@@ -644,6 +646,8 @@ export class GameScene extends Phaser.Scene {
     this.caveRocks = [];
     this.kilnVentImgs = [];
     this.lavaStrips = [];
+    this.lavaBankImgs = [];
+    dropBanks(this);
     this.steamGfx = null;
     this.darkGfx = null;
     this.surfGfx = null;
@@ -4930,7 +4934,7 @@ export class GameScene extends Phaser.Scene {
       const lavaKey = this.bridge ? floorTex3d(this, 'fpLava') : 'lavaTile';
       if (ts && ts.texture.key !== lavaKey) { ts.destroy(); ts = undefined as unknown as Phaser.GameObjects.TileSprite; }
       if (!ts) ts = this.lavaStrips[k] = this.add.tileSprite(0, 0, 64, 64, lavaKey).setDepth(1.5);
-      ts.setVisible(true).setPosition((c.x1 + c.x2) / 2, (c.y1 + c.y2) / 2).setSize(len, c.w).setRotation(ang);
+      ts.setVisible(true).setPosition((c.x1 + c.x2) / 2, (c.y1 + c.y2) / 2).setSize(len + (this.bridge ? 2 * LAVA_REACH * c.w : 0), c.w).setRotation(ang);
       // Same flow speed in world units; in 3D it steps whole art pixels, so the pixels stay crisp.
       if (this.bridge) { ts.setTileScale(PROP_PX, PROP_PX); ts.tilePositionX = -Math.round(now / 60 / PROP_PX); } else ts.tilePositionX = -now / 60;
       // Phase 18 Halls (design's rule, #665): on the map a strip is cooled crust (heat 0, harmless) until its room's pack
@@ -4945,6 +4949,15 @@ export class GameScene extends Phaser.Scene {
       const pulse = 0.5 + 0.5 * Math.sin(now / 300);
       // While it heats, the glow flares fast and bright: the warning that it is about to burn.
       const flare = heating ? 0.22 + 0.16 * (0.5 + 0.5 * Math.sin(now / 55)) : 0;
+      if (this.bridge) {
+        // Batch 16 step 5zzzzzd: broken stone banks and round tips in the floor's own pixels; no ruled lines.
+        const key = lavaBanks(this, c.x2 - c.x1, c.y2 - c.y1, c.w);
+        const b = this.lavaBankImgs[k] ??= { stone: this.add.image(0, 0, key, '0').setDepth(1.51), hot: this.add.image(0, 0, key, '1').setDepth(1.52) };
+        if (b.stone.texture.key !== key) { b.stone.setTexture(key, '0'); b.hot.setTexture(key, '1'); }
+        for (const im of [b.stone, b.hot]) im.setVisible(true).setPosition(ts.x, ts.y).setScale(PROP_PX);
+        b.hot.setAlpha(Math.min(1, (0.8 + 0.2 * pulse) * heat + 2 * flare));
+        return;
+      }
       g.lineStyle(c.w + 26, 0xff5a14, (0.1 + 0.05 * pulse) * heat + flare).lineBetween(c.x1, c.y1, c.x2, c.y2);
       // Cooled: a faint ember seam down the middle, so it still reads as lava rock and not as floor.
       if (heat < 1) g.lineStyle(3, 0xff6a1f, 0.28 * (1 - heat)).lineBetween(c.x1, c.y1, c.x2, c.y2);
@@ -4954,6 +4967,7 @@ export class GameScene extends Phaser.Scene {
       }
     });
     for (let k = w.lava.length; k < this.lavaStrips.length; k++) this.lavaStrips[k].setVisible(false);
+    for (let k = this.bridge ? w.lava.length : 0; k < this.lavaBankImgs.length; k++) { this.lavaBankImgs[k].stone.setVisible(false); this.lavaBankImgs[k].hot.setVisible(false); }
     w.flareVents.forEach((v, k) => {
       let img = this.kilnVentImgs[k];
       // Batch 13 step 6a: the 3D look draws its own pixel-art vents (client/ventart.ts); the 2D look keeps textures.ts's.

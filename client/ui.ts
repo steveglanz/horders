@@ -15,6 +15,7 @@ import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpar
 import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
+import { pieceKey } from './weaponpix';
 import { chestPick, hideWinFlow, ICONS as PIECES, IPAL } from './winflow';
 import { hideLossFlow, showEndCard, showLossFlow, type LossArt } from './lossflow';
 import { deeperView, homeView, openingView, rushView } from './endcards';
@@ -127,7 +128,7 @@ export function setAmuletSkills(h: HeroProfile): void {
 const SLOT_WORD: Partial<Record<Item['slot'], string>> = { trinket: 'Amulet' };
 
 /** A loot row's picture: the piece that rises out of the win screen's chest, on a plate of its rarity (batch 18 step 5). */
-const lootPic = (it: Item): string => `<span class="it-pic" aria-hidden="true">${gridSvg(PIECES[it.slot], 32, IPAL, false)}</span>`;
+const lootPic = (it: Item): string => `<span class="it-pic" aria-hidden="true">${gridSvg(PIECES[pieceKey(it.slot, it.name)], 32, IPAL, false)}</span>`;
 
 /** `worn`: the hero's set piece counts, so the card can light the bonuses already active. */
 export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, number>>, onYou = it.ilvl): string {
@@ -2699,9 +2700,10 @@ export class Hud {
         // Batch 16 step 5zzv (min-maxer, 5zzr panel: "+136 embers" alone under "kept the 20 embers you carried").
         if (rewards.keyEmbers) notes.push(`<b>The Key paid +${rewards.keyEmbers} embers</b>`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
+        // Batch 16 step 5zzzzzd (veteran: +19 "new best" after "Your best Key (+22)"): it is this place's best, so it says "here".
         // Batch 16 step 5zzzzl: the effect this win went to, in full.
         if (rewards.keySteer) notes.push(`<span class="steer-note">${steerNote(rewards.keySteer)}</span>`);
-        if (rewards.keyCapUp) notes.push(`<b>New best Key: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
+        if (rewards.keyCapUp) notes.push(`<b>New best Key here: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
         bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon), own: rewards.keyOwn };
       }
       // Batch 12 step 6 (batch 10 panel issue 7): at the level cap the XP bar only ever read "Max level", so it goes and
