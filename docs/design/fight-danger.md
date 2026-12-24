@@ -1125,3 +1125,54 @@ uneven too (a median 10-16%) and was left: Coldmarrow t4 already lost wins to th
 
 **Gate:** passes on main's baseline at the five solo places, the Hammerdeep and the Ashvents; none of its cells is on a changed tier.
 Check: tests/guard-room-5zzzzd.test.ts. Data: project files horders/design/batch16-step5zzzzd/.
+
+## Step 5zzzzw built (batch 16, 24 Dec 2026): the last room asks for a step
+
+Panel 5zzzzt: casual 1 and both small phones could about have stood still in the last room before the boss. Measured first with
+`tools/roomfeel.ts` (client Omens and Heat, week 2972, five classes, matrix heroes), on main 85394a6.
+
+**What it found.** As a whole the last room is not soft: a casual loses a median 27-73% of its health there in the solo places
+(16 seeds a class) and 51-89% in the Hammerdeep, Ashvents and Pressworks (12 seeds), so the casuals' Ashvents t9 (75% for a
+Bulwark) was an easy draw. The raids were not measured. Two kinds of last room are soft:
+
+- **The Twin Lamps at the Glarewell** (one in four of its last rooms): a median 0-14% for every class at tiers 3-5.
+- **The Emberwright's, at the Coldmarrow, Glarewell t5 and Wrackline**: 10-18% for a casual. Standing still, it lost 0% to
+  Weaver and Jar at Coldmarrow t4, the very room both small phones named, and a median 0-3% at six of the nine place and tier pairs tried: a shooter fells the room on
+  its way in, so more damage on foes that never arrive changes nothing.
+
+**Design call (Steve may veto).** When the door guard's room has taken no health off the hero for 2.5 s, its nearest free foe
+Lobs at the hero's feet: the Kiln Spout's own mark, sound and name, 1.6 s to step off (`GUARD_LOB`, sim/world.ts). It costs 14% of
+max health if you stay, nothing if you step. Pack chasers never throw, and a hero under 70% health is left alone. So it comes
+only when the room is asking nothing. Coldmarrow, Wrackline, and the Twin Lamps at the Glarewell; tiers up to 7; solo; never on
+a Key. No text explains it. The Kiln, and so a new hero's first delves, does not have it.
+
+**Casual, five classes, the door guard's room** (Coldmarrow and Wrackline on seeds 17-32, not used to pick the numbers; Glarewell
+t3 and t5 on 1-16, t4 on 1-48):
+
+| Place | health lost, median | rooms costing under 15% | Emberwright's median | wins |
+|---|---|---|---|---|
+| Coldmarrow t4 | 30 -> 44% | 35 -> 5% | 11 -> 33% | 67 -> 70 of 80 |
+| Coldmarrow t5 | 22 -> 39% | 39 -> 5% | 14 -> 36% | 71 -> 75 of 80 |
+| Wrackline t5 | 38 -> 44% | 16 -> 8% | 26 -> 40% | 50 -> 51 of 80 |
+| Wrackline t6 | 77 -> 69% | 19 -> 2% | 13 -> 29% | 26 -> 30 of 80 |
+| Glarewell t3 | 28 -> 30% | 32 -> 20% | 21 -> 25% | 64 -> 65 of 80 |
+| Glarewell t4, seeds 1-16 | 32 -> 36% | 34 -> 24% | 21 -> 33% | 62 -> 64 of 80 |
+| Glarewell t4, seeds 17-48 | 41 -> 42% | 22 -> 14% | 16 -> 28% | 131 -> 130 of 160 |
+| Glarewell t5 | 27 -> 34% | 34 -> 22% | 12 -> 17% | 48 -> 47 of 80 |
+
+An Emberwright who stands still there: 0-29% -> 13-43%, wins 82 -> 81 of 144. Average bot, seven place and tier pairs, seeds 1-6:
+201 -> 198 of 210 wins; Coldmarrow t7, its biggest drop (28 -> 25 of 30), was run again on 16 more seeds: 73 -> 73 of 80.
+Coldmarrow t6 and Wrackline t7 were run only with the first cut (it threw down to 50% health): wins 11 -> 12 and 25 -> 28 of 80.
+
+**Tried and dropped:** flat Spout damage (437 -> 417 of 720 wins, the Lumen paid most); the Lob on every Glarewell last room (t4
+193 -> 174 of 240); every tier (it reshuffled the gate's six-seed cells at Coldmarrow t10 and Wrackline t13 past their boss
+limits, and nothing had been tuned up there).
+
+**Embers taken by a hero who stands and shoots** (`tools/emberpick.ts` PLAYERS=step, 40 seeds each): 0 of 40 rooms at Coldmarrow t4,
+1 of 40 at Foundry t4. Rare, so 5zzzzo's rule stays.
+
+**Still true:** the first room at Coldmarrow t4-5 is the softer one now (a casual's median 3-5%). Left, with a note in the brief.
+An Emberwright still pays only 17% at Glarewell t5. No person or panel has played this.
+
+Checks: tests/guard-lob-5zzzzw.test.ts, tools/guardlob5zzzzw.cjs (pictures, 3D). roomfeel takes GUARD='{"quiet":3}' to try numbers.
+Data: project files horders/design/batch16-step5zzzzw/.

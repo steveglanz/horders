@@ -39,12 +39,13 @@ import { BOT_FILL, fillClasses, standInGear } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
 import type { Input } from '../sim/world';
 import { toolOmens, toolRules } from './omenopt';
-import { FILL_LEASH, TICK } from '../sim/world';
+import { FILL_LEASH, GUARD_LOB, TICK } from '../sim/world';
 import { botTree } from '../sim/content/trees';
 import { heatForRun } from '../sim/content/heat';
 import { TWO_FIGHT_TUNE } from '../sim/halls';
 import { CASUAL_TURN_MISS, countTurns, noTurns, takesTurns } from './ownturn';
 
+if (process.env.GUARD) Object.assign(GUARD_LOB, JSON.parse(process.env.GUARD));
 if (process.env.TUNE) Object.assign(TWO_FIGHT_TUNE[(process.env.DUNGEON ?? 'ashvents') as 'ashvents'] ??= {}, JSON.parse(process.env.TUNE));
 const mode = process.env.MODE ?? 'group';
 const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8,9,10').split(',').map(Number);

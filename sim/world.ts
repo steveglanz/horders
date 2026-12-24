@@ -3576,6 +3576,40 @@ export class World {
     return TWO_FIGHT_TUNE[this.dungeonId]?.guardHp?.[this.tier];
   }
 
+  /** GUARD_LOB: seconds the door guard's room has gone without taking health off the hero, and its health a tick ago. */
+  private guardQuiet = 0;
+  private guardSeenHp = 0;
+
+  /**
+   * GUARD_LOB (batch 16 step 5zzzzw): when the door guard's room has not touched the hero for `quiet` s, its nearest
+   * free foe Lobs at the hero's feet, the Kiln Spout's move. Only on places with TWO_FIGHT_TUNE.guardLob, solo, never on
+   * a Key run or for a hero still in the ease-in. Draws nothing from the run's rng.
+   */
+  private guardLobTick(dt: number): void {
+    const tune = TWO_FIGHT_TUNE[this.dungeonId], share = tune?.guardLob;
+    if (!share || this.tier > GUARD_LOB.top || this.heroes.length > 1 || this.stress || this.keyLevel || this.easeIn || !twoFightMap(this.halls!)) return;
+    const k = this.halls!.packs.findIndex((pk) => pk.guard && pk.state === 'awake' && (tune!.guardLobIn?.includes(pk.enc) ?? true));
+    const p = this.player;
+    if (k < 0 || p.hp <= 0) { this.guardQuiet = 0; this.guardSeenHp = p.hp; return; }
+    this.guardQuiet = p.hp < this.guardSeenHp ? 0 : this.guardQuiet + dt;
+    this.guardSeenHp = p.hp;
+    if (this.guardQuiet < GUARD_LOB.quiet || p.hp < p.maxHp * GUARD_LOB.spare) return;
+    // A pack chaser (a hound, a Shade, a Snuffer) never throws; nor does a foe already in a cast.
+    let i = -1, best = Infinity;
+    for (let j = 0; j < this.enemies.length; j++) {
+      const e = this.enemies[j];
+      if (!e.alive || e.pack !== k || e.castId || FOE_AI_LUNGERS.has(e.kind)) continue;
+      const d = dist2(p.x, p.y, e.x, e.y);
+      if (d < best) { best = d; i = j; }
+    }
+    if (i < 0) return;
+    this.guardQuiet = 0;
+    const e = this.enemies[i];
+    this.startCast(i, 'emberLob', 'Lob', VARIETY.lobCast, false);
+    this.addTelegraph('circle', p.x, p.y, VARIETY.lobRadius, 0, 0, VARIETY.lobLand, (p.maxHp * share) / (this.tierDamage * this.harderHit), 'hit', i);
+    this.events.push({ type: 'spitLob', index: i, x1: e.x, y1: e.y, x2: p.x, y2: p.y });
+  }
+
   /** TWO_FIGHT_TUNE.guardHit: this class's share of the hits while the door guard's room is awake, on the tiers guardHp lists. */
   private get guardHit(): number {
     const hit = TWO_FIGHT_TUNE[this.dungeonId]?.guardHit?.[this.cls];
@@ -4473,6 +4507,7 @@ export class World {
       if (this.emberJob) this.emberTick(dt);
       if (this.hearthJob) this.hearthTick(dt);
       if (this.sealJob) this.sealTick();
+      this.guardLobTick(dt);
       for (let k = 0; k < m.packs.length; k++) {
         if (m.packs[k].state !== 'awake') continue;
         // Carry the ember / Hold the hearth: the room clears when the job is done, not when its foes fall.
@@ -16425,6 +16460,11 @@ export const RESTLESS = {
   moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide', ondrel: 'Iron Hook', oskel: 'Stamp Row', ysmeret: 'Fork Leap' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
+/**
+ * The door guard's Lob (World.guardLobTick): thrown after `quiet` s in which its room took no health off the hero, never
+ * at a hero under `spare` of its health, up to tier `top`. TWO_FIGHT_TUNE.guardLob is what one takes, as a share of max health.
+ */
+export const GUARD_LOB = { quiet: 2.5, spare: 0.7, top: 7 };
 /** Foes that lob like the Kiln's Spout (the Wrackline's Bilge Pot, CP5 docs/design/wrackline-foes.md). */
 export const SPITTERS: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'chimneyPot', 'tapPot']);
 export const FOE_AI_OWN_MOVE: ReadonlySet<EnemyKind> = new Set<EnemyKind>(['emberSpitter', 'bilgePot', 'ashwall', 'dimhorn', 'lampeye', 'ballast', 'ashbuck', 'kilnMother', 'sluiceCrawler', 'chimneyPot', 'smoker', 'mallet', 'skimPot', 'tapPot', 'billet']);
