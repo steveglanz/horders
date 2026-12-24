@@ -1174,6 +1174,8 @@ export interface Player {
   onrushT?: number;
   /** Rim Rush (Fusion, top ten step 3): seconds left in which the next Rim Smash hits harder after a Charge. */
   rushT?: number;
+  /** Shear Spin (Fusion): Rending Dash landed, and the next swing is its spin. */
+  spinNext?: boolean;
   prevented: number;
   echoT: number;
   /** Bulwark: the foe its shield faces (the last Shield Sweep target); its hits are partly blocked. */
@@ -1253,6 +1255,12 @@ export type SimEvent =
   | { type: 'decreeBurst'; hero: number }
   | { type: 'officePulse'; n: number }
   | { type: 'explode'; x: number; y: number; r: number }
+  /**
+   * Batch 16 step 5zzzzz: a Fusion's own effect (worn as a skill trick or drafted) plays, on its skill's beat, for its own
+   * look and sound. A blow round (x, y) out to `r`, facing `angle`; for one that travels, from (x, y) along `angle` for `r`.
+   * `echo`: its other beat (a burning foe bursting for Brush Fire, Charge readying the smash for Rim Rush).
+   */
+  | { type: 'trick'; id: TalentId; hero: number; x: number; y: number; angle: number; r: number; echo?: true }
   /** Glarewell: a Glare went off; `hit` is whether it caught the hero in the light. */
   | { type: 'glare'; x: number; y: number; hit: boolean }
   | { type: 'brandBurst'; x: number; y: number; r: number }
@@ -6530,6 +6538,7 @@ export class World {
     const dmg = 50 * (1 + 0.2 * this.rank('emberCarpet')) * (1 + TREE.charWave * this.tree('char')) * this.dmgMult;
     if (tide) this.addZone(p.x, p.y, CAPSTONES_2.tideZoneR, CAPSTONES_2.tideZoneDps * this.dmgMult, CAPSTONES_2.tideZoneTime);
     const brush = this.rank('brushFire') > 0;
+    if (brush) this.trickShown('brushFire', p.x, p.y, ang, r);
     this.forEachNear(p.x, p.y, r + 40, (i) => {
       const e = this.enemies[i];
       const dx = e.x - p.x;
@@ -6554,6 +6563,11 @@ export class World {
     this.events.push({ type: 'ability', hero: this.acting, slot: 0, x: p.x, y: p.y, angle: ang, r });
   }
 
+  /** Batch 16 step 5zzzzz: tells the view and the sound that the acting hero's Fusion or skill trick just played (the 'trick' event). */
+  private trickShown(id: TalentId, x: number, y: number, angle: number, r: number, echo = false): void {
+    this.events.push({ type: 'trick', id, hero: this.acting, x, y, angle, r, ...(echo ? { echo: true } : {}) });
+  }
+
   /** Brush Fire (Fusion): the wave sets its foe burning; one that was already burning bursts onto the foes around it. */
   private brushFire(i: number, wasBurning: boolean, dmg: number): void {
     const e = this.enemies[i];
@@ -6563,7 +6577,7 @@ export class World {
         const o = this.enemies[j];
         if (j !== i && o.alive && dist2(x, y, o.x, o.y) <= sq(r + o.def.radius)) this.damageEnemy(j, dmg * FUSION.burstK, true);
       });
-      this.events.push({ type: 'explode', x, y, r });
+      this.trickShown('brushFire', x, y, 0, r, true);
     }
     if (!e.alive) return;
     e.burnDps = Math.max(e.burnDps, FUSION.brushDps * Math.max(1, this.rank('searingBurn')) * this.dmgMult);
@@ -6597,6 +6611,7 @@ export class World {
         if (e.alive && segDist2(e.x, e.y, x1, y1, p.x, p.y) <= sq(30 + e.def.radius)) this.damageEnemy(i, FUSION.pathDmg * this.dmgMult, true);
       }
       p.lanceT = 0;
+      this.trickShown('pokerStep', x1, y1, datan2(p.y - y1, p.x - x1), dhypot(p.x - x1, p.y - y1));
     }
     this.events.push({ type: 'blink', hero: this.acting, x1, y1, x2: p.x, y2: p.y });
   }
@@ -7335,7 +7350,7 @@ export class World {
     const amt = this.plateAmount;
     const twin = this.rank('twinPour') > 0;
     // Hot Coat (Fusion): putting on Molten Plating fires the cannon at once, fully charged (a gunner's shot).
-    if (this.gunner && this.rank('hotCoat') > 0) this.chargedShot(1, false);
+    if (this.gunner && this.rank('hotCoat') > 0 && this.chargedShot(1, false)) this.trickShown('hotCoat', p.x, p.y, p.facing, SLAG_KIT.cannonRange);
     if (this.heroes.length === 1) {
       this.plate(this.acting, amt * (twin ? 1.5 : 1));
       return;
@@ -7554,23 +7569,26 @@ export class World {
     if (crack) for (const j of hits) this.makeBrittle(j);
   }
 
-  /** Charged shot (CHARGE): the gunner releases Q, charged `c` (0-1), at its target (the boss first, as its cannon does). */
-  private chargedShot(c: number, reload = true): void {
+  /** Charged shot (CHARGE): the gunner releases Q, charged `c` (0-1), at its target (the boss first, as its cannon does). False with nothing to shoot at. */
+  private chargedShot(c: number, reload = true): boolean {
     const p = this.player;
     let t = this.bladeTarget(SLAG_KIT.cannonRange);
     if (this.bossIndex >= 0) {
       const boss = this.enemies[this.bossIndex];
       if (boss.alive && boss.def.rank === 'boss' && dist2(p.x, p.y, boss.x, boss.y) < sq(SLAG_KIT.cannonRange + boss.def.radius)) t = this.bossIndex;
     }
-    if (t < 0) return;
+    if (t < 0) return false;
     const e = this.enemies[t];
     const ang = datan2(e.y - p.y, e.x - p.x);
     const L = SLAG_KIT.cannonRange;
+    const crack = c >= FUSION.crackCharge && this.rank('crackLine') > 0;
     this.events.push({ type: 'chargedShot', x1: p.x, y1: p.y, x2: p.x + dcos(ang) * L, y2: p.y + dsin(ang) * L, c, hero: this.acting });
-    this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1, c >= FUSION.crackCharge && this.rank('crackLine') > 0);
+    this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1, crack);
+    if (crack) this.trickShown('crackLine', p.x, p.y, ang, L);
     this.addHeat(CHARGE.slag * c);
     // The next plain shot comes a full reload later (not after Hot Coat's free shot: the cannon keeps its rhythm).
     if (reload) p.volleyT = Math.max(p.volleyT, SLAG_KIT.cannonEvery / this.loadout.hasteMult);
+    return true;
   }
 
   private lob(t: number): void {
@@ -7875,8 +7893,8 @@ export class World {
     }
   }
 
-  /** High Noon: all stored Brilliance at once, as a piercing beam. */
-  private sunbeam(): void {
+  /** High Noon: all stored Brilliance at once, as a piercing beam. Returns the way it went. */
+  private sunbeam(): number {
     const p = this.player;
     const t = this.bladeTarget(LUMEN_REACH.reach);
     const ang = t >= 0 ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
@@ -7890,6 +7908,7 @@ export class World {
       const e = this.enemies[i];
       if (e.alive && segDist2(e.x, e.y, p.x, p.y, x2, y2) <= sq(14 + e.def.radius)) this.damageEnemy(i, dmg, true);
     }
+    return ang;
   }
 
   private radiantBurst(): void {
@@ -7928,9 +7947,11 @@ export class World {
       }
     }
     // Noon Flash (Fusion): the burst also fires the High Noon sunbeam (its own 4s timer runs on).
-    if (this.rank('noonFlash') > 0 && this.bladeTarget(LUMEN_REACH.reach) >= 0) this.sunbeam();
+    if (this.rank('noonFlash') > 0 && this.bladeTarget(LUMEN_REACH.reach) >= 0) this.trickShown('noonFlash', p.x, p.y, this.sunbeam(), LUMEN_REACH.reach);
     // Lamp Walk (Fusion): the burst calls your Sanctuary to where you stand.
     if (this.rank('lampWalk') > 0 && p.sanctT > 0) {
+      const from = dhypot(p.x - p.sanctX, p.y - p.sanctY);
+      if (from > 1) this.trickShown('lampWalk', p.sanctX, p.sanctY, datan2(p.y - p.sanctY, p.x - p.sanctX), from);
       p.sanctX = p.x;
       p.sanctY = p.y;
     }
@@ -8186,6 +8207,7 @@ export class World {
     const rush = (p.rushT ?? 0) > 0;
     p.rushT = 0;
     this.slamCone(ang, rush ? FUSION.rushMult : 1, true);
+    if (rush) this.trickShown('rimRush', p.x, p.y, ang, 150);
     const echo = this.rank('shieldEcho');
     if (echo > 0) {
       p.echoT = 0.4;
@@ -8261,6 +8283,7 @@ export class World {
     if (this.rank('rimRush') > 0) {
       p.cds[0] = 0;
       p.rushT = FUSION.rushTime;
+      this.trickShown('rimRush', p.x, p.y, ang, 70, true);
     }
     this.events.push({ type: 'dash', hero: this.acting, x1, y1, x2: p.x, y2: p.y, dodge: false });
   }
@@ -8280,7 +8303,7 @@ export class World {
         const e = this.enemies[i];
         if (dist2(p.x, p.y, e.x, e.y) <= sq(r + e.def.radius)) this.damageEnemy(i, dmg * (e.def.rank === 'normal' ? 1 : FUSION.bloomBig), true);
       });
-      this.events.push({ type: 'explode', x: p.x, y: p.y, r });
+      this.trickShown('spikeBloom', p.x, p.y, 0, r);
     }
     this.events.push({ type: 'ability', hero: this.acting, slot: 2, x: p.x, y: p.y, angle: 0, r: 70 });
   }
@@ -8346,7 +8369,10 @@ export class World {
       p.rhythmN = inTime ? Math.min(CAPSTONES_2.rhythmMax, (p.rhythmN ?? 0) + 1) : 0;
       p.lastSwingAt = this.time;
     }
-    const spin = this.rank('bladeStorm') > 0 && p.swings % 4 === 0;
+    // Shear Spin's landing swing spins without the Spark too (a skill trick has no Whirling Dusk behind it).
+    const shear = !!p.spinNext;
+    p.spinNext = undefined;
+    const spin = (shear || this.rank('bladeStorm') > 0) && p.swings % 4 === 0;
     const r = this.swingReach;
     const half = spin ? Math.PI : ((130 * Math.PI) / 360) * (1 + 0.15 * this.rank('longReach'));
     const laneK = (p.laneN ?? 0) > 0 ? 1 + SITE_CARDS.laneDmg * this.rank('readTheLane') : 1;
@@ -8387,6 +8413,7 @@ export class World {
       if (n !== undefined) this.damageEnemy(n, dmg * this.treasureNum('mirrorstep'), true);
     }
     this.events.push({ type: 'swing', x: p.x, y: p.y, angle: ang, r, arc: half * 2, spin, blade: true });
+    if (shear) this.trickShown('shearSpin', p.x, p.y, ang, r);
   }
 
   private rendingDash(): void {
@@ -8426,7 +8453,10 @@ export class World {
     // Flurry Step: a kill brings the dash straight back.
     if (killed && this.rank('flurryStep') > 0) p.cds[0] = 0;
     // Shear Spin (Fusion): the swing you land with is the fourth one, a Whirling Dusk spin.
-    if (this.rank('shearSpin') > 0) p.swings += 3 - (p.swings % 4);
+    if (this.rank('shearSpin') > 0) {
+      p.swings += 3 - (p.swings % 4);
+      p.spinNext = true;
+    }
     // Land swinging.
     p.volleyT = Math.min(p.volleyT, 0.05);
     this.events.push({ type: 'dash', hero: this.acting, x1, y1, x2: p.x, y2: p.y, dodge: false });
@@ -8517,7 +8547,7 @@ export class World {
         o.burnT = Math.max(o.burnT, FUSION.spillTime);
         o.burnBy = this.acting;
       });
-      this.events.push({ type: 'explode', x: cx, y: cy, r });
+      this.trickShown('redSpill', cx, cy, datan2(cy - p.y, cx - p.x), r);
     }
     this.forEachNear(cx, cy, 120, (i) => {
       if (i === t) return;
@@ -8784,6 +8814,11 @@ export class World {
       if (e.def.rank === 'boss' && BOSS_RUSH.names[e.kind] && !roundWall) {
         const l = this.runBossRush(i, p, d, dt, speed);
         if (l) { mx = l.x; my = l.y; }
+      }
+      // BOSS_ROOM: a solo boss and the foes she calls stop at arm's length instead of walking on to your very spot.
+      if (this.heroes.length === 1 && this.bossUp && !roundWall && e.lungeW <= 0 && e.lungeD <= 0 && (e.def.rank === 'boss' ? !(e.kind === 'kilnMother' && this.kmStage === 2) : !FOE_AI_OWN_MOVE.has(e.kind))) {
+        const m = this.bossRoom(e, dx, dy, d, speed);
+        if (m) { mx = m.x; my = m.y; }
       }
       // Hold the hearth: a Douser runs for the brazier, not its hero (HEARTH_JOB).
       if (this.hearthJob && e.lungeW <= 0 && e.lungeD <= 0) {
@@ -9103,6 +9138,20 @@ export class World {
     this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i, undefined, BOSS_RUSH.names[e.kind]);
     this.events.push({ type: 'bossRush', index: i, name: BOSS_RUSH.names[e.kind] ?? 'Rush' });
     return { x: 0, y: 0 };
+  }
+
+  /**
+   * BOSS_ROOM: how a foe in a solo boss fight moves once it is `gap` from touching you: it stands, or, when it is below you
+   * on the screen (where its body hides you), walks round you to your side. Null while it is further off: it walks as ever.
+   * Never out of its swing's reach (FOE_SWING.reach), so it hits as before.
+   */
+  private bossRoom(e: Enemy, dx: number, dy: number, d: number, speed: number): { x: number; y: number } | null {
+    if (d > e.def.radius + PLAYER_RADIUS + BOSS_ROOM.gap) return null;
+    const below = -dy / d; // 1: straight below you
+    if (below <= BOSS_ROOM.below || speed <= 0) return { x: 0, y: 0 };
+    // Round the nearer side.
+    const side = dx === 0 ? 1 : -Math.sign(dx), k = speed * BOSS_ROOM.round;
+    return { x: side * below * k, y: -Math.sqrt(1 - below * below) * k };
   }
 
   /**
@@ -15899,6 +15948,24 @@ export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> =
 export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
 
 /**
+ * 24 Dec 2026: the class share of a raid boss (ENTRY_BOSS `lead`, `leadHit`) at the tiers a raid door offers under 15. Raid
+ * doors open at levels 15-18, so the hero who picks a lower tier is that same hero: with heroes of the door's own level
+ * an Emberwright's boss died in 24-41 s there, a Bulwark's in 36-66 s and a Cutwick's in 43-67 s, while the Lumen's and
+ * the Slagbinder's ran 53-86 s. After, on fresh seeds, each class pools at 65-83 s in every raid. One share per place, since the gap was the same at every tier. Table: docs/design/balance.md
+ * "Raid bosses under tier 15".
+ * Later that day, for the casual player (roomfeel): the Crucible Bulwark's health 1.6 -> 1.3 (it won 74 of 112, boss 93 s),
+ * the Crucible Slagbinder a softer row (5 of 16 at t8), the Strongroom's shares down about 14% (91-97 s), and the Smeltery a
+ * little softer for the Bulwark and Slagbinder. Table: the same
+ * section, "Casual players".
+ */
+const RAID_LEAD = {
+  crucible: { lead: { emberwright: 2.25, bulwark: 1.3, duskblade: 1.2, slagbinder: 0.92 }, leadHit: { emberwright: 0.65, bulwark: 0.8, duskblade: 0.9, slagbinder: 0.85 } },
+  hoard: { lead: { emberwright: 2.5, bulwark: 1.9, duskblade: 1.38 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9 } },
+  smeltery: { lead: { emberwright: 2.4, bulwark: 1.8, duskblade: 1.5 }, leadHit: { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8, slagbinder: 0.8 } },
+  flue: { lead: { emberwright: 2.8, bulwark: 1.95, duskblade: 1.7 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } },
+} satisfies Partial<Record<DungeonId, { lead: Partial<Record<ClassId, number>>; leadHit: Partial<Record<ClassId, number>> }>>;
+
+/**
  * Roadmap batch 4 step 2 (15 Dec 2026): boss fights 60-90 s at each solo place's entry tier and the two after it. At
  * those tiers the bosses died in 15-55 s (average skill, hero-t4/t6). `hp` is her health share on top of PLACE_HP,
  * EARLY_BOSS_HP and FOUNDRY_BOSS_HP; `hit` scales every hit in her fight, so the longer fight costs the hero about the
@@ -15950,7 +16017,7 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // wins 62 / 61 / 64 -> 62 / 69 / 70 of 72.
   hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.65 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 1.85 } },
     7: { hp: 0.88, hit: 0.48, party: { emberwright: 1.98 } }, 8: { hp: 0.88, hit: 0.48, party: { emberwright: 1.95 } }, 9: { hp: 0.86, hit: 0.48, party: { emberwright: 2 } },
-    10: { hp: 0.9, hit: 0.6, party: { emberwright: 1.7 } }, 11: { hp: 0.8, hit: 0.6, party: { emberwright: 1.75 } }, 12: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 13: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 14: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 15: { hp: 0.8, hit: 0.6, party: { emberwright: 1.6 } } },
+    10: { hp: 0.9, hit: 0.6, party: { emberwright: 1.7 } }, 11: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 12: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 13: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 14: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 15: { hp: 0.8, hit: 0.6, party: { emberwright: 1.6 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
   // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's. Pressworks t15-16 are step 3's bot-fill row (0.75/0.8).
@@ -16021,10 +16088,10 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // player, heroes of the door's own level, seeds 1-16: every lead 61-89 s now. Only tier 15, and only one real hero;
   // parties of real players keep the row. Table: docs/design/fight-danger.md "Batch 17 step 11m".
   // EMBER_REACH (24 Dec 2026): the Crucible's Emberwright lead 2.1 -> 1.95; with her shorter reach the fight ran 91 s (gate), now 86.
-  crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6, lead: { emberwright: 1.95 }, leadHit: { emberwright: 0.65, bulwark: 0.75 } }, 16: { hp: 2.5, hit: 0.45 } },
-  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.4, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
-  smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4, lead: { emberwright: 2, bulwark: 1.35, duskblade: 1.3 }, leadHit: { emberwright: 0.58, bulwark: 0.55, duskblade: 0.75, slagbinder: 0.8 } }, 16: { hp: 2, hit: 0.27 } },
-  flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37, lead: { emberwright: 2, bulwark: 1.4, duskblade: 1.2 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } }, 16: { hp: 2.5, hit: 0.28 } },
+  crucible: { 8: { hp: 5.5, hit: 0.75, ...RAID_LEAD.crucible }, 9: { hp: 4.6, hit: 0.72, ...RAID_LEAD.crucible }, 10: { hp: 3.8, hit: 0.68, ...RAID_LEAD.crucible }, 11: { hp: 3.5, hit: 0.66, ...RAID_LEAD.crucible }, 12: { hp: 3.3, hit: 0.65, ...RAID_LEAD.crucible }, 13: { hp: 2.8, hit: 0.6, ...RAID_LEAD.crucible }, 14: { hp: 2.5, hit: 0.6, ...RAID_LEAD.crucible }, 15: { hp: 2.5, hit: 0.6, lead: { emberwright: 1.95 }, leadHit: { emberwright: 0.65, bulwark: 0.75 } }, 16: { hp: 2.5, hit: 0.45 } },
+  hoard: { 9: { hp: 5.5, hit: 0.95, ...RAID_LEAD.hoard }, 10: { hp: 5, hit: 0.95, ...RAID_LEAD.hoard }, 11: { hp: 4.4, hit: 0.9, ...RAID_LEAD.hoard }, 12: { hp: 3.9, hit: 0.85, ...RAID_LEAD.hoard }, 13: { hp: 3.3, hit: 0.85, ...RAID_LEAD.hoard }, 14: { hp: 3.3, hit: 0.8, ...RAID_LEAD.hoard }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.4, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
+  smeltery: { 10: { hp: 3.2, hit: 0.37, ...RAID_LEAD.smeltery }, 11: { hp: 2.9, hit: 0.35, ...RAID_LEAD.smeltery }, 12: { hp: 2.6, hit: 0.33, ...RAID_LEAD.smeltery }, 13: { hp: 2.3, hit: 0.37, ...RAID_LEAD.smeltery }, 14: { hp: 2, hit: 0.37, ...RAID_LEAD.smeltery }, 15: { hp: 2, hit: 0.4, lead: { emberwright: 2, bulwark: 1.35, duskblade: 1.3 }, leadHit: { emberwright: 0.58, bulwark: 0.55, duskblade: 0.75, slagbinder: 0.8 } }, 16: { hp: 2, hit: 0.27 } },
+  flue: { 11: { hp: 3.3, hit: 0.39, ...RAID_LEAD.flue }, 12: { hp: 2.8, hit: 0.39, ...RAID_LEAD.flue }, 13: { hp: 2.5, hit: 0.39, ...RAID_LEAD.flue }, 14: { hp: 2.5, hit: 0.37, ...RAID_LEAD.flue }, 15: { hp: 2.5, hit: 0.37, lead: { emberwright: 2, bulwark: 1.4, duskblade: 1.2 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } }, 16: { hp: 2.5, hit: 0.28 } },
 };
 
 /**
@@ -16386,6 +16453,15 @@ export const FOE_AI = {
   lungeMin: 70, lungeMax: 200, lungeLen: 170, lungeArc: 0.32, lungeWind: 0.8, lungeSpeed: 560, lungeHit: 1.5,
   lungeEvery: 7, lungeFirst: 1, lungeSpread: 4, lungeCap: 2,
 };
+/**
+ * Batch 16 step 5zzzzzc (5zzzzy panel, both small phones: "my own hero gets buried under the boss"): a solo boss used to
+ * walk until she stood on your very spot, so on a small phone her body lay over more than half of yours for about three
+ * quarters of a fight. She now stops `gap` short of touching you, inside her swing's reach (14), and when she is below you
+ * by more than `below` (1 = straight down) she walks round to your side at `round` of her walk. The foes
+ * she calls do the same (five Snuffers piled on one spot). Party fights are left alone: tanks and healers there stand close.
+ */
+export const BOSS_ROOM = { gap: 2, below: 0.3, round: 1 };
+
 /**
  * Combat pass step 2 (Steve, 5 Dec: the full combat pass; "I just ran in circles around the first boss"): every walking
  * solo and group boss answers a hero who keeps out of her reach with a rush (World.runBossRush). `far` px from her middle

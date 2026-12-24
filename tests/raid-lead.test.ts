@@ -28,8 +28,14 @@ describe('batch 17 step 11m: a raid boss lasts for the hero a player brings (ENT
     expect(raid('emberwright', 2).entryBoss).toMatchObject({ hp: row.hp, hit: row.hit });
   });
 
-  it('only tier 15 has shares', () => {
+  it('every tier the door offers has shares: the doors open by level, so it is the same hero at each', () => {
+    for (const place of ['crucible', 'hoard', 'smeltery', 'flue'] as const) for (const [t, r] of Object.entries(ENTRY_BOSS[place]!)) {
+      if (Number(t) > 15) continue;
+      expect(r.lead?.emberwright, `${place} t${t}`).toBeGreaterThan(1.5);
+      expect(r.leadHit?.emberwright, `${place} t${t}`).toBeLessThan(1);
+    }
     const t12 = ENTRY_BOSS.hoard![12];
-    expect(raid('emberwright', 3, 12).entryBoss).toMatchObject({ hp: t12.hp, hit: t12.hit });
+    expect(raid('emberwright', 3, 12).entryBoss!.hp).toBeCloseTo(t12.hp * t12.lead!.emberwright!, 6);
+    expect(raid('emberwright', 0, 12).entryBoss).toMatchObject({ hp: t12.hp, hit: t12.hit });
   });
 });

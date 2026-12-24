@@ -1048,3 +1048,42 @@ Checks: `npm run build && node tools/smallthings5zzzzv.cjs <out>` (`KINDS=party,
 | "The Hearthkeepe" in the loot box | A word wider than the box at 320 Large | For such a name the picture gives way to a strip in its rarity's colour |
 | Equip best leaves a higher-iLvl ring | It judges by strength and never said so | One line under it: "Sulphur Ring stays in the bag. Higher iLvl, weaker stats." Only while Equip best is up or the piece is new since the last look |
 | A gold ring with a red "!" | On purpose: empty | (call) Gold means come, red means go. An empty vent's badge is a gold arrow pointing in, and its dashes are gold; a green tick once someone stands there. The Pressworks' plate the same. Ysmeret's lone flames still turn red, since they are about to burn |
+
+## Batch 16 step 5zzzzzb (24 Dec 2026): the whole party fell
+
+Checks: `npm run build && node tools/partyfell5zzzzzb.cjs <out>` (`KINDS=onyou,fell`, `SIZES=390x844,320x568`, `DIST=`; 320 with Large text; about a minute; main fails both) and `tests/lossflow.test.ts`. No fight number changed. Words open to Steve's veto.
+
+| Finding (5zzzzy panel, both casuals) | Cause | Change |
+|---|---|---|
+| "Edda is on the way", then YOU FELL | A party's run is lost only when all are down, and nothing said so | The loss screen counts everyone: "You all fell", "You both fell" for two, "The Tide took you all" in the Foundry, "You all fell in fight 2 of 3." Alone it stays "You fell". "On the way" goes the moment the last one is down |
+| "On you" alone in a box over the boss's bar | A phone's warning dropped the blow's name when the cast bar had it | The name always stands with it: "Anvilfall! On you". The Downstroke's "Your turn" too. Only the opening's lines, whole sentences, still leave the name to the cast bar |
+
+## Batch 16 step 5zzzzzc (24 Dec 2026): find yourself under the boss
+
+Checks: `npm run build && node tools/heroclear5zzzzzc.cjs <out>` (`SIZES=`, `PLACES=`, `SEEDS=`, `CLS=`, `DIST=`) and `tests/boss-room.test.ts`. Calls open to Steve's veto.
+
+**Measured first.** The testers' own hands play each solo boss for 30 s in the real 3D build, and every frame counts how much of your figure has something painted on it or behind it (a boss, her helpers, their bars, words). Red marks are not counted: they are the warning.
+
+Share of the fight with more than half of you covered, all five solo bosses together:
+
+| | Before | After |
+|---|---|---|
+| 320x568, Emberwright, seed 1 | 51.6% | 16.0% |
+| 320x568, Emberwright, seed 2 | 48.6% | 15.8% |
+| 430x932, Emberwright, seed 1 | 50.1% | 16.9% |
+| 320x568, Cutwick (melee), Kiln, Foundry and Coldmarrow | 60.3% | 22.8% |
+
+After, by boss (320, seed 1): Kiln Mother 39.7%, Banked Queen 33.1% (mostly her Snuffers), Dowager Bellows 7.3%, the Glass Heir and Aunt Ebb 0%. The same build run twice differs by up to 15 points for one boss and about 5 over all five.
+
+**Why.** Nothing told a boss to stop. She walked until she stood on your very spot, at every phone size.
+
+| Finding | Change |
+|---|---|
+| The boss stands on you | (call) In a solo boss fight she stops 2 short of touching you, and when she is below you on the screen, where her body hides yours, she walks round to your side (`BOSS_ROOM`, sim/world.ts). Rushes are as before, and you can still walk into her |
+| Five Snuffers on one spot | The foes a solo boss calls do the same |
+| A foe's bar across your face | It steps off you, as it did off another foe's bar; a small foe's bar is left off while it would lie on you |
+| "I could not tell which circle was which" | (call) The edge of your coal's light in the Coldmarrow was orange beside the gold rings. It is one thin bone-white line now, and its glow is fainter. It still turns red as the coal runs low |
+
+**Why 2 and not more.** At 10 the ranged bot stood and shot all fight, and the Dowager Bellows fell in 41 s instead of 79 (12 seeds). At 2 it backs off as it did and fights keep their length.
+
+**Left, on purpose.** Party places: tanks and healers have to stand close there, so nothing changed. No new marker was added.

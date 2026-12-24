@@ -59,7 +59,7 @@ import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
 import { dangerAt } from './danger';
 import { SIM, swingReachFor } from './simconsts';
-import { makeSmears } from './smears';
+import { makeSmears, TRICK_LOOKS, type TrickKind } from './smears';
 import { buildHalls3d, type HallsView } from './halls3d';
 import { buildKm3d, makeKmBellows } from './kilnmother3d';
 import { buildSlag3d } from './ondrelslag3d';
@@ -1061,7 +1061,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     for (const q of scopeParts) q.dispose();
   } else if (id === 'ashvents') {
     // Three fumaroles: ash-rock cones with a gold vent glowing in each crater and smoke rising into the dark.
-    const ashRock = new THREE.MeshStandardMaterial({ color: '#6a5a54', roughness: 0.95, map: grain });
+    // They open a window over the boss (seethrough.ts): at the wall the middle one cut Cousin Fork's heads off.
+    const ashRock = seeThrough(new THREE.MeshStandardMaterial({ color: '#6a5a54', roughness: 0.95, map: grain }));
     const smoke = new THREE.MeshBasicMaterial({ map: puffTex(['rgba(84,72,70,0.4)', 'rgba(118,102,98,0.42)', 'rgba(150,134,126,0.45)'], 72), transparent: true, depthWrite: false });
     for (const [a, r] of [[Math.PI, 2.2], [Math.PI - 0.8, 1.6], [Math.PI + 0.8, 1.6]] as const) {
       const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5); g.lookAt(0, 0, 0);
@@ -1499,10 +1500,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const lmAt = id === 'flue' ? [{ x: 0, z: -FLUE_CHIMNEY.soot.z, y: FLOOR + 0.006, yaw: 0, size: FLUE_CHIMNEY.soot.size }]
       : id === 'smeltery' ? [{ x: 0, z: -SMELT_FOOT.z, y: FLOOR + 0.006, yaw: 0, size: SMELT_FOOT.size }]
       : id === 'crucible' ? [{ x: 0, z: -CRUCIBLE_POT.spill.z, y: FLOOR + 0.006, yaw: 0, size: CRUCIBLE_POT.spill.size }]
-      // Batch 18 step 2: the Strongroom's coffers, the Hammerdeep's anvils and the press beds stand at the back wall.
+      // Batch 18 step 2: the Strongroom's coffers, the Hammerdeep's anvils and the press beds stand at the back wall, the Ashvents' vent stacks round it.
       : STAND_BOSS[id] ? STAND_BOSS[id].map((p) => ({ x: p.x, z: p.z, y: FLOOR + 0.006, yaw: p.turn, size: p.size }))
-      // Batch 9 fix 1c: the Ashvents' near piece is gone (its flat grates read as Kiln fire pits); its stacks stand on the far three.
-      : (id === 'ashvents' ? [1, 2, 3] : [0, 1, 2, 3]).map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
+      : [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
     /** What stands up, where it is not on its floor piece (batch 17 steps 11k and 11q). */
     const upAt = id === 'flue' ? [{ ...lmAt[0], z: -FLUE_CHIMNEY.z, size: FLUE_CHIMNEY.size }] : lmAt;
     const lm = landmarkMesh(id, lmAt, true);
@@ -1524,7 +1524,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // Batch 9 step 1: the Smeltery's Colossus legs, with the molten river run back to the furnace and away east.
     const sm = id === 'crucible' ? solidMesh('crucibleBoss', [{ ...lmAt[0], z: -CRUCIBLE_POT.z, size: CRUCIBLE_POT.size }], !saver)
       : id === 'smeltery' ? solidMesh('smelteryBoss', lmAt, !saver)
-      : id === 'flue' || id === 'ashvents' || STAND_BOSS[id] ? solidMesh(id, upAt, !saver)
+      : id === 'flue' || STAND_BOSS[id] ? solidMesh(id, upAt, !saver)
       : solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
@@ -2682,6 +2682,8 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     hcRect.setXYZW(nHeroCast++, r[0], r[1], r[2], r[3]);
   };
   const heroEdge = new HeroEdge();
+  /** What stands over you this frame (inspect().cover, for tools/heroclear5zzzzzc.cjs): your figure's box, and each foe's whole drawn frame with its picture. */
+  const coverNow = { me: undefined as BodyBox | undefined, foes: [] as { i: number; box: BodyBox; flip: boolean; key: string; fr: number | string }[], art: (key: string, fr: number | string) => foeCanvas(key, fr) };
   const seeFeet = new THREE.Vector3(), seeHead = new THREE.Vector3();
   const seeNear: number[] = [];
   const HERO_BODY_W = 0.8, HERO_EDGE_REACH = 0.5;
@@ -3604,6 +3606,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     heroCasts.instanceMatrix.needsUpdate = hcRect.needsUpdate = true;
 
     // Foes.
+    coverNow.me = meBox; coverNow.foes.length = 0;
     feetN = 0;
     batchesBegin();
     let fi = 0, bossOn = false, bossX = 0, bossZ = 0, bossH = 0, bossR = 0;
@@ -3710,6 +3713,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       if (wu > 0) { fa.dx = Math.cos(e.swingA); fa.dz = Math.sin(e.swingA); }
       const rear = e.castId && !hold ? 0.03 + 0.02 * Math.sin(t * 12) : 0;
       let wd: number, ht: number;
+      let drawn: { key: string; fr: number | string } = { key: '', fr: 0 };
       // Cousin Fork's Fork Leap (RESTLESS, sim World.forkLeapF): 0..1 through her flight, -1 on the ground. The sim moves
       // her in a straight line; the drawing lifts her on an arc over it, so it reads as a jump (12 Dec).
       const leapF = e.kind === 'ysmeret' ? w.forkLeapF : -1;
@@ -3746,6 +3750,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
             if (PIX[key][want] && (brace || dash || !(strike || e.castId))) fr = want;
           }
         }
+        drawn = { key, fr };
         if (batched(key, e.def.rank)) {
           // Drawn through its kind's batch (below): f.mesh only carries the pose, unseen.
           const c = foeCanvas(key, fr)!, d = foeSize(key, c);
@@ -3795,7 +3800,11 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       const rushLean = !charging ? 0 : flip * side * (brace ? RUSH_ART.leanBack * bk : dash ? -RUSH_ART.lean : RUSH_ART.leanBack * skidK);
       f.mesh.rotation.set(-SPRITE_TILT, 0, e.stunT > 0 ? Math.sin(t * 16) * 0.1 : -fa.dx * (0.3 * ak - 0.14 * wu) + rock + rushLean);
       f.mesh.visible = true;
-      if (meBox) heroCover += coverOf(meBox, bodyBox(f.mesh.position.x, f.mesh.position.z, air + hop, wd * rise, ht * rise));
+      if (meBox) {
+        const fx = f.mesh.position.x, fz = f.mesh.position.z, fh = f.mesh.scale.y;
+        heroCover += coverOf(meBox, bodyBox(fx, fz, air + hop, wd * rise, ht * rise));
+        coverNow.foes.push({ i, box: { x: fx, y: fz * tiltSin - (air + hop) * tiltCos - fh / 2, w: Math.abs(f.mesh.scale.x), h: fh }, flip: f.mesh.scale.x < 0, ...drawn });
+      }
       // Her shadow stays on the floor under her and shrinks as she rises: the ground mark that says where she is.
       addFeet(x, z, e.def.radius * S * 1.25 * rise * (1 - LEAP_ART.shadow * arc), e.def.radius * S * rise);
       if (e.kind === 'ashwall') {
@@ -4445,8 +4454,9 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       return sfx.splice(0);
     },
     heroPx,
-    inspect: () => ({ scene, camera }),
+    inspect: () => ({ scene, camera, cover: coverNow }),
     shatter,
+    trick: (ev) => { if (ev.id in TRICK_LOOKS) smears.trick(ev.id as TrickKind, ev.x * S, ev.y * S, ev.angle, ev.r * S, ev.echo); },
     draws() {
       // Draw breakdown tool (01 Dec 2026, docs/art/wrackline-draws): the first call hooks every object in the scene
       // (onAfterRender / onAfterShadow); later calls return what drew in the frames since the last call, per object

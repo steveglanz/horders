@@ -1334,7 +1334,7 @@ Files: project files horders/design/batch16-step5zzzzx/ (`twist.ts`: copy into t
 - **It plays in every run**, not only Keys, and in co-op each hero brings their own. In the sim it is that Fusion at rank 1 (`World.rank`) without counting as a Spark, so nothing about drafts or Maxed Sparks changes.
 - **The worn trick's Fusion card stays out of the draft**, as it would add nothing; an ordinary Spark takes its place. The class's other Fusion still comes up.
 - **A trick needs its skill.** With that skill swapped for an ability option the trick does nothing, the row says "Needs Blink", and its Fusion is drafted as usual.
-- **Only the picked card counts this win now** (effects too). 5zzzzt's veteran read "1 of 5 wins" on both as already held.
+- **Only the picked card counts this win now** (effects too). 5zzzzt's veteran read "1 of 5 wins" on both as already held. *Changed by step 5zzzzza, below.*
 - Design calls open to Steve's veto: the name "skill trick", tricks playing outside Keys, an effect on the second card once one trick is learned, and the words.
 
 **Keys stay about as hard.** Each save after 10 more won Keys under the old rule and the new one, same places and Keys as the table above, 36 seeds (`after10.ts`):
@@ -1352,4 +1352,40 @@ So Key foes were left alone. The Slagbinder gained the most again.
 
 **Not run:** the 20-hour Key check. The ten wins the tricks take delay the effects, and late Key wins were at 74.6% of a 55-75% band, so run it (seeds 7, 8 and 1007) before any more power goes in. No person has played a trick outside its Fusion.
 
-Checks: tests/skill-tricks-5zzzzx.test.ts, `tools/keyfxcheck.cjs` (chest, end screen and Key sheet at eight sizes), `tools/tricks5zzzzx.cjs` (Trade Hall for all five classes, then a run).
+### Seen in a fight (batch 16 step 5zzzzz, 24 Dec 2026)
+
+Two veterans wore Brush Fire in a Key and neither noticed it (panel 5zzzzy). Two causes, neither of them the player's:
+
+- **The 3D view never drew it.** Brush Fire, Red Spill and Spike Bloom showed only as the common burst, which lives on the 2D effects layer the 3D view doesn't carry, so they drew nothing at all. The others leaned on marks the plain skill or a Spark shares.
+- **Shear Spin did nothing as a trick.** The spin was read off Whirling Dusk, a Spark a trick doesn't bring: 23 dashes, no spin, the same swings as without it. The swing after Rending Dash now spins by itself, once a dash, as the card says (`Player.spinNext`). Its numbers are the spin's own. The table above measured it as nothing, so its 30 of 36 is the Cutwick without a trick.
+
+Every Fusion, worn as a trick or drafted, now sends a `trick` event on its skill's own beat, and has a look (`TRICK_LOOKS`, client/hd2d/smears.ts) and a short sound (`TRICK_SOUND`, client/audio/cues.ts) of its own. No words, no new numbers, and no draw of their own: they are drawn with the blows' light.
+
+| Trick | What you see |
+|---|---|
+| Brush Fire | flames run out over the ground through the wave; a foe already burning goes up in its own ring of fire |
+| Poker Step | an iron poker, white hot at the head, thrust down the path of the Blink |
+| Red Spill | rose drops thrown out of the target in all directions |
+| Shear Spin | the blade's light goes all the way round |
+| Rim Rush | a ring closes on you as Charge lands; the smash rings out in two bright rims |
+| Spike Bloom | a star of iron spikes |
+| Noon Flash | a broad beam of sun |
+| Lamp Walk | light carried from the old spot, and a ring closing on you |
+| Crack Line | a jagged split runs out along the shot |
+| Hot Coat | slag flares off the plates and a molten bolt leaves the cannon |
+
+None is a foe's red. The look was judged by eye, trick against plain skill at the same tick, by the thread that built it; no tester has seen it yet.
+
+Checks: tests/trick-look-5zzzzz.test.ts, `tools/tricklook5zzzzz.cjs` (a sheet a trick, draws, and that the old build fails), tests/skill-tricks-5zzzzx.test.ts, `tools/keyfxcheck.cjs` (chest, end screen and Key sheet at eight sizes), `tools/tricks5zzzzx.cjs` (Trade Hall for all five classes, then a run).
+
+### Not learned until you leave it there (batch 16 step 5zzzzza, 24 Dec 2026)
+
+Both 5zzzzy veterans met a card already ticked, all pips lit, saying "Learned". One took the trick as banked, tapped the other card as a second prize and went home without it.
+
+- **Both cards say what this win would make of them**, in the same words: "Would be learned", "Would be rank 2", "Would be 3 of 5". The pip this win would fill is a gold outline on both.
+- **The tick and the filled pip come with a tap**, on whichever card is tapped, the marked one included. "Learned" is said only on the end screen, once the chest is left.
+- **The heading is "Put this win on one"** for tricks and effects alike, in place of three headings.
+- The rule is as it was: the win waits on the gold-edged card, so leaving without a tap loses nothing. A lone last card has nowhere else to go, so it is ticked and says "Learned" at once.
+- Design calls open to Steve's veto: the words, and keeping the gold edge on the waiting card before a tap.
+
+Not checked: fresh testers, and the lone card in a browser. Check: `tools/keyfxcheck.cjs` (ten set-ups, two with both tricks at 4 of 5).
