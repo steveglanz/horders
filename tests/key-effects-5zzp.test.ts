@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { KEYS } from '../sim/content/keys';
 import { RING_FX, RING_FX_IDS, SLOTS, keyFxLine, keyFxValue, type Item, type Rarity, type RingFxId, type Slot } from '../sim/content/items';
 import { applyRun, equip, equipPreview, equippedItems, itemScore, loadoutFrom, makeItem, newHero, type HeroProfile } from '../sim/hero';
-import { KEY_FX_SLOTS, fxHeld, homeFx, keyFxOdds, keyFxOpen, offerKeyFx, steerKeyFx, steered, type KeyFxSteer } from '../sim/keyfx';
+import { KEY_FX_SLOTS, fxHeld, homeFx, keyFxOdds, keyFxOpen, offerKeyFx, steerKeyFx, steered, type FxId, type KeyFxCard, type KeyFxSteer } from '../sim/keyfx';
 import { PROGRESS_LINE_MAX, keyFxFindLine, keyFxSheetLine, steerLine } from '../sim/progressline';
+import { FUSIONS } from '../sim/content/emberwright';
 import { Rng } from '../sim/rng';
 import { World, type RunSummary } from '../sim/world';
 
@@ -26,6 +27,8 @@ function capped(ringFx?: RingFxId): HeroProfile {
   h.keys = { kiln: 43 };
   for (const sl of SLOTS) { const it = give(h, sl, 'mythic', 77); delete it.ringFx; if (sl === 'ring' && ringFx) it.ringFx = ringFx; }
   h.nextItemId = nextId;
+  // Both skill tricks learned (skill-tricks-5zzzzx.test.ts has them open), so a win works on effects alone.
+  h.tricks = { known: [...FUSIONS.emberwright], on: 'pokerStep' };
   return h;
 }
 const wornIn = (h: HeroProfile, s: Slot) => equippedItems(h).find((i) => i.slot === s)!;
@@ -53,17 +56,17 @@ describe('effects from won Keys', () => {
 
   it('five wins on one add it, and leaving without a tap keeps to the one nearest its rank', () => {
     const h = capped();
-    let first: RingFxId | undefined;
+    let first: FxId | undefined;
     for (let n = 0, seed = 1; n < 5; seed++) {
       const st = offerKeyFx(structuredClone(h), seed, keyWin(), 43)!;
       first ??= st.cards[0].id;
       if (!st.cards.some((c) => c.id === first)) continue;
       const real = offerKeyFx(h, seed, keyWin(), 43)!;
-      steerKeyFx(h, real, first);
+      steerKeyFx(h, real, first!);
       expect(real.picked).toBe(first);
       n++;
       expect(fxHeld(h).length).toBe(n === 5 ? 1 : 0);
-      if (n < 5) expect(h.fxWork).toEqual({ [first]: n });
+      if (n < 5) expect(h.fxWork).toEqual({ [first!]: n });
     }
     expect(fxHeld(h)).toMatchObject([{ id: first, rank: 1 }]);
     expect(h.fxWork).toBeUndefined();
@@ -84,7 +87,7 @@ describe('effects from won Keys', () => {
       expect(steerKeyFx(h, st, a)).toBe(false);
       expect(steerKeyFx(h, st, b)).toBe(true);
       expect(JSON.stringify([fxHeld(h), Object.entries(h.fxWork ?? {}).sort()])).not.toBe(was);
-      expect(fxHeld(h).filter((f) => f.id === a && f.rank === st.cards.find((c) => c.id === a)!.rank)).toEqual([]);
+      expect(fxHeld(h).filter((f) => f.id === a && f.rank === (st.cards.find((c) => c.id === a) as KeyFxCard).rank)).toEqual([]);
       steerKeyFx(h, st, a);
       expect(JSON.stringify([fxHeld(h), Object.entries(h.fxWork ?? {}).sort()])).toBe(was);
     }

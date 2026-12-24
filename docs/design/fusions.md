@@ -55,3 +55,6 @@ Probe as above with `CLS=bulwark,lumen,slagbinder`; wins and average delve secon
 - Gate `CHECK=1 CLASSES=bulwark,lumen,slagbinder npx tsx tools/matrix.ts`: pass. Full test suite passes.
 
 All five classes now have two Fusions (10 in all), so top ten step 3 is done.
+
+## Skill tricks (24 Dec 2026)
+Won Delver's Keys teach a Fusion's own effect for good, without its parts (loot-chase.md section 45). A new Fusion also needs a row in `TRICKS` (sim/content/tricks.ts); a test fails without it.

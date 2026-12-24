@@ -6,15 +6,21 @@
  * stack: the best number a hero wears counts (loadoutFrom), so one the ring already gives at full is not found.
  * An effect belongs to its slot: put another piece on and it moves over (homeFx), so it never makes new loot worse and
  * item scores leave it out. See docs/design/loot-chase.md sections 29 and 39.
+ * Step 5zzzzx (his pick, 24 Dec: "Change how a skill plays"): the class's two skill tricks (content/tricks.ts) come first,
+ * on the same wins; an effect fills the second card once one trick is learned, and has both once both are (section 45).
  */
 import { Rng } from './rng';
 import { equippedItems, keyLevelOf, type HeroProfile, type RunSummaryKey } from './hero';
 import { pastCaps } from './forge';
+import { FUSIONS, type TalentId } from './content/emberwright';
 import { KEYS, keyPieceShare } from './content/keys';
 import { KEY_FX_RANKS, RING_FX_IDS, SLOTS, keyFxValue, ringFxValue, type Item, type KeyFx, type RingFxId, type Slot } from './content/items';
 
 /** Slots an effect can sit in, in the order they fill. */
 export const KEY_FX_SLOTS: Slot[] = SLOTS.filter((s) => s !== 'ring');
+
+/** What a won Key can work on: a ring's effect, or a skill trick. */
+export type FxId = RingFxId | TalentId;
 
 /** What a won Key did: the effect, its new rank, and the slot it sits in. */
 export interface KeyFxFind extends KeyFx { slot: Slot }
@@ -37,9 +43,14 @@ export function keyFxOpen(h: HeroProfile): KeyFxFind[] {
   return out;
 }
 
-/** Of 100 wins at Key `level` in `place`, how many offer effects to work on (0 below the caps, or with every effect full). */
+/** The skill tricks a won Key could still teach this hero. */
+export function tricksOpen(h: Pick<HeroProfile, 'cls' | 'tricks'>): TalentId[] {
+  return FUSIONS[h.cls ?? 'emberwright'].filter((id) => !h.tricks?.known.includes(id));
+}
+
+/** Of 100 wins at Key `level` in `place`, how many offer something to work on (0 below the caps, or with every trick and effect held). */
 export function keyFxOdds(h: HeroProfile, place: Parameters<typeof keyLevelOf>[1], level: number): number {
-  if (!pastCaps(h) || !(KEYS.fxWins > 0) || !keyFxOpen(h).length) return 0;
+  if (!pastCaps(h) || !(KEYS.fxWins > 0) || !(tricksOpen(h).length || keyFxOpen(h).length)) return 0;
   return Math.max(1, Math.round(100 * keyPieceShare(level, keyLevelOf(h, place))));
 }
 
@@ -53,24 +64,35 @@ export interface KeyFxCard extends KeyFxFind {
   now: number;
 }
 
+/** A skill trick a won Key offers to teach. */
+export interface TrickCard { trick: true; id: TalentId; had: number }
+
+export type KeyCard = KeyFxCard | TrickCard;
+
 /** What a won Key offered, and the one this win went to. */
-export interface KeyFxSteer { cards: KeyFxCard[]; picked: RingFxId }
+export interface KeyFxSteer { cards: KeyCard[]; picked: FxId }
 
 /** Whether this win finishes the card's rank. */
-export const cardDone = (c: KeyFxCard): boolean => c.had + 1 >= KEYS.fxWins;
+export const cardDone = (c: KeyCard): boolean => c.had + 1 >= KEYS.fxWins;
 
 /** The card this win went to. */
-export const steered = (st: KeyFxSteer): KeyFxCard => st.cards.find((c) => c.id === st.picked)!;
+export const steered = (st: KeyFxSteer): KeyCard => st.cards.find((c) => c.id === st.picked)!;
 
-function setWork(h: HeroProfile, id: RingFxId, wins: number): void {
+function setWork(h: HeroProfile, id: FxId, wins: number): void {
   const { [id]: _old, ...rest } = h.fxWork ?? {};
   const next = wins > 0 ? { ...rest, [id]: wins } : rest;
   if (Object.keys(next).length) h.fxWork = next;
   else delete h.fxWork;
 }
 
-function putStep(h: HeroProfile, c: KeyFxCard): void {
+function putStep(h: HeroProfile, c: KeyCard): void {
   if (!cardDone(c)) return setWork(h, c.id, c.had + 1);
+  if ('trick' in c) {
+    setWork(h, c.id, 0);
+    // The first one learned is worn at once; after that the player swaps in town.
+    h.tricks = { known: [...(h.tricks?.known ?? []), c.id], on: h.tricks?.on ?? c.id };
+    return;
+  }
   const worn = equippedItems(h);
   const it = worn.find((i) => i.keyFx?.id === c.id) ?? worn.find((i) => i.slot === KEY_FX_SLOTS.find((s) => worn.some((w) => w.slot === s && !w.keyFx)));
   if (!it) return;
@@ -79,15 +101,21 @@ function putStep(h: HeroProfile, c: KeyFxCard): void {
   c.slot = it.slot;
 }
 
-function takeStep(h: HeroProfile, c: KeyFxCard): void {
+function takeStep(h: HeroProfile, c: KeyCard): void {
   setWork(h, c.id, c.had);
+  if ('trick' in c) {
+    const known = h.tricks?.known.filter((id) => id !== c.id) ?? [];
+    if (!known.length) delete h.tricks;
+    else h.tricks = { known, on: h.tricks!.on === c.id ? known[0] : h.tricks!.on };
+    return;
+  }
   const it = cardDone(c) ? h.inventory.find((i) => i.keyFx?.id === c.id) : undefined;
   if (it && c.was) it.keyFx = { id: c.id, rank: c.was };
   else if (it) delete it.keyFx;
 }
 
 /**
- * A won Key's offer: up to two of the open effects, drawn on its own stream, so every other roll is as before. The win
+ * A won Key's offer: the skill tricks not learned yet, then open effects, two cards in all, drawn on its own stream, so every other roll is as before. The win
  * goes to the one nearest its next rank straight away (that card is marked), so leaving without a tap loses nothing;
  * steerKeyFx moves it. `own`: the hero's own Key before the run moved it.
  */
@@ -95,22 +123,24 @@ export function offerKeyFx(h: HeroProfile, seed: number, s: RunSummaryKey, own: 
   if (!s.victory || !s.keyLevel || !pastCaps(h) || !(KEYS.fxWins > 0)) return undefined;
   const rng = new Rng(seed ^ 0x3c6ef372);
   if (rng.next() >= keyPieceShare(s.keyLevel, own)) return undefined;
+  const work = (id: FxId) => Math.min(KEYS.fxWins - 1, h.fxWork?.[id] ?? 0);
+  const tricks = tricksOpen(h).map((id): TrickCard => ({ trick: true, id, had: work(id) }));
   const open = keyFxOpen(h);
-  while (open.length > 2) open.splice(rng.int(open.length), 1);
-  if (!open.length) return undefined;
+  while (open.length && open.length + tricks.length > 2) open.splice(rng.int(open.length), 1);
+  if (!open.length && !tricks.length) return undefined;
   const worn = equippedItems(h);
-  const cards = open.map((f): KeyFxCard => {
+  const cards: KeyCard[] = [...tricks, ...open.map((f): KeyFxCard => {
     const was = worn.find((i) => i.keyFx?.id === f.id)?.keyFx?.rank ?? 0;
     const now = Math.max(was ? keyFxValue({ id: f.id, rank: was }) : 0, ...worn.filter((i) => i.ringFx === f.id).map((i) => ringFxValue(f.id, i.rarity)));
-    return { ...f, had: Math.min(KEYS.fxWins - 1, h.fxWork?.[f.id] ?? 0), was, now };
-  });
+    return { ...f, had: work(f.id), was, now };
+  })];
   const mark = cards.reduce((a, c) => (c.had > a.had ? c : a));
   putStep(h, mark);
   return { cards, picked: mark.id };
 }
 
 /** Moves this win from the marked effect to `id`, another one it offered. False when there is nothing to move. */
-export function steerKeyFx(h: HeroProfile, st: KeyFxSteer, id: RingFxId): boolean {
+export function steerKeyFx(h: HeroProfile, st: KeyFxSteer, id: FxId): boolean {
   const to = st.cards.find((c) => c.id === id);
   if (!to || id === st.picked) return false;
   takeStep(h, steered(st));
