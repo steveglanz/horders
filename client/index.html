@@ -543,6 +543,15 @@
   /* Batch 16 step 5zzv: a worn piece answers a tap (its card, hub.ts). */
   button.slot { display: block; width: 100%; min-width: 0; margin: 0; font-family: inherit; text-align: left; color: var(--ink); cursor: pointer; }
   .slot.empty .nm { color: var(--muted); font-weight: 400; }
+  /* Batch L step L5: best in slot under each Hero tab slot (sim/bis.ts); a tap says which piece and where it drops. */
+  .slot[data-slot] { cursor: pointer; }
+  .gear > .slot { min-width: 0; }
+  .slot .bis { display: block; margin-top: 3px; font-size: 10px; color: var(--muted); letter-spacing: 0.02em; }
+  .slot .bis b { font-weight: 600; }
+  .slot .bis.met { color: #7fd67a; font-weight: 600; }
+  .bis-tip { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.12); }
+  .bis-tip .bis-ok { color: #7fd67a; }
+  .bis-tip .bis-gap { color: var(--muted); }
   /* Batch 16 step 5h: the stat sheet under the gear (sim/statsheet.ts): the total big, where it comes from small. */
   .hstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .hstat { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; min-height: 48px; padding: 6px 9px; border-radius: 10px; background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.05); text-align: left; color: var(--ink); }
@@ -1168,6 +1177,7 @@
     .hub-top .pill { padding: 0 10px; }
   }
   @media (max-width: 340px) {
+    .slot .bis { font-size: 9px; letter-spacing: 0; }
     .hub-top .ember { grid-column: 1; grid-row: 1; }
     .hub-top .snd-cell, .hub-top > #bagBtn { grid-column: 3; grid-row: 1; }
     .hub-top .logo { grid-column: 1 / -1; grid-row: 2; }
