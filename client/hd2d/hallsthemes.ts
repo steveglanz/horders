@@ -67,6 +67,20 @@ const stone = (p: THREE.BufferGeometry): THREE.BufferGeometry => { (p.attributes
 /** Marks a part as timber (2): the Hammerdeep's oak, where its prop material carries a wood texture (stoneMasked). */
 const wood = (p: THREE.BufferGeometry): THREE.BufferGeometry => { (p.attributes.stone.array as Float32Array).fill(2); return p; };
 
+/** Marks a part as pitted rock (-1): plain vertex colour with pumice holes in it (solidgeo.ts pixelSkin). */
+const pitted = (p: THREE.BufferGeometry): THREE.BufferGeometry => { (p.attributes.stone.array as Float32Array).fill(-1); return p; };
+/** A broken rock 1 across: a ball knocked into flat faces, each corner pushed in or out by `seed`. */
+function boulder(seed: number): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(0.5, 1), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const k = 0.92 + 0.2 * Math.sin(x * 9 + seed * 2.1) * Math.cos(z * 8 - seed * 1.3) + 0.1 * Math.sin(y * 11 + seed * 4.7);
+    p.setXYZ(i, x * k, y * k, z * k);
+  }
+  g.computeVertexNormals(); // no shared corners, so every face stays flat
+  return g;
+}
+
 /** The forge bellows' plan: half its width at `u` (0 = the round back, 1 = the neck the nozzle leaves). A pear. */
 const BELLOWS_W: readonly [number, number][] = [[0, 0.16], [0.05, 0.29], [0.14, 0.4], [0.28, 0.45], [0.45, 0.41], [0.62, 0.31], [0.8, 0.19], [1, 0.1]];
 const BELLOWS_BACK = -0.52, BELLOWS_LONG = 0.92;
@@ -373,10 +387,12 @@ export function themeProp(id: ThemeId): THREE.BufferGeometry {
     for (const [y, r] of [[0.06, 0.5], [0.17, 0.42], [0.28, 0.34], [0.38, 0.26], [0.47, 0.18]] as const) parts.push(stone(part(cyl, y % 0.22 < 0.11 ? '#c8b4aa' : '#dcc8be', 0.02 * Math.sin(y * 40), y, 0, r, 0.1, r * 0.9)));
     parts.push(stone(part(cyl, '#ccb8ae', 0.48, 0.05, 0.22, 0.24, 0.1, 0.22)), stone(part(cyl, '#e0ccc2', 0.48, 0.14, 0.22, 0.16, 0.08, 0.15)));
   } else if (id === 'pumice') {
-    // Pale pumice boulders heaped against the wall.
-    parts.push(part(ball, '#d0c4bc', 0, 0.26, -0.05, 0.62, 0.52, 0.56));
-    parts.push(part(ball, '#c4b6ae', -0.44, 0.17, 0.1, 0.4, 0.34, 0.38));
-    parts.push(part(ball, '#dacec6', 0.42, 0.14, 0.14, 0.34, 0.28, 0.32));
+    // Pale pumice heaped against the wall. Batch 18 step 3: it was three smooth pink balls, read as smoke in the 23 Dec
+    // audit; now broken, pitted rock in the vents' own grey ash, with small pieces fallen at its foot.
+    for (const [c, x, y, z, sx, sy, sz, sd] of [
+      ['#8c8a7c', 0, 0.23, -0.05, 0.68, 0.56, 0.6, 1], ['#747366', -0.42, 0.13, 0.1, 0.46, 0.36, 0.42, 2], ['#969385', 0.42, 0.11, 0.12, 0.4, 0.3, 0.38, 3],
+      ['#7f7d70', 0.12, 0.05, 0.36, 0.22, 0.16, 0.2, 4], ['#8f8c7f', -0.16, 0.04, 0.4, 0.14, 0.11, 0.15, 5], ['#6c6b60', 0.66, 0.03, 0.3, 0.12, 0.09, 0.12, 6],
+    ] as const) parts.push(pitted(part(boulder(sd), c, x, y, z, sx, sy, sz)));
   } else if (id === 'press') {
     // A small screw press: a riveted iron base, two posts, a crossbeam with brass bolt heads, the screw spindle and its
     // handle bar over it, and the ram hanging over a brass die (the press strokes). The iron parts wear the Pressworks'

@@ -15,7 +15,7 @@
  */
 import * as THREE from 'three';
 import { seeThrough } from './seethrough';
-import { SolidPart, lathe, rng, solidGeo, withGrain } from './solidgeo';
+import { SolidPart, lathe, rng, solidGeo, surfaced, withGrain } from './solidgeo';
 import { anvilSolid, chestSolid, pressSolid } from './standing';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLOW, PLACE_RAMP, Placed, Shaft, WORLD_RAMP, kilnDressing, nearestTex } from './kilnroom';
@@ -468,7 +468,7 @@ function flueChimney(): THREE.BufferGeometry {
   P.push({ g: new THREE.SphereGeometry(0.16, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.2, 0.35, 0.8).translate(0, 0, D / 2 + 0.06), ramp: R.soot, base: 2.4, jit: 1 });
   // Batch 18 step 2: bricks fallen off it, lying on the soot (they were painted on the floor).
   for (const [x, z, a] of [[-0.24, 0.28, 0.4], [0.2, 0.31, -0.3], [0.05, 0.4, 1.2], [-0.1, 0.37, -0.9], [0.3, 0.22, 0.2]]) P.push({ g: new THREE.BoxGeometry(0.075, 0.034, 0.04).rotateY(-a).translate(x, 0.017, z + FLUE_STACK.back), ramp: B, base: 1.6, jit: 0.8, grain: 1 });
-  return solidGeo(P, 71).translate(0, 0, -FLUE_STACK.back);
+  return solidGeo(surfaced(P), 71).translate(0, 0, -FLUE_STACK.back);
 }
 
 /**
@@ -523,7 +523,7 @@ function crucibleBossSolid(long = true): THREE.BufferGeometry {
     P.push({ g: new THREE.BoxGeometry(len + 0.04, 0.003, w + 0.05).rotateY(-an).translate((ax + bx) / 2, 0.002, (az + bz) / 2), ramp: S, base: 1.5, jit: 0.5 });
     P.push({ g: new THREE.BoxGeometry(len + 0.02, 0.004, w).rotateY(-an).translate((ax + bx) / 2, 0.005, (az + bz) / 2), ramp: A, base: long ? 3.4 : 2.4, jit: 0.5, glow: 0.35 * gk });
   }
-  return solidGeo(P, 43);
+  return solidGeo(surfaced(P, [[S, 4]]), 43);
 }
 
 /**
@@ -576,7 +576,7 @@ function crucibleMapSolid(): THREE.BufferGeometry {
     const [ax, az] = seam[k], [bx, bz] = seam[k + 1], len = Math.hypot(bx - ax, bz - az), an = Math.atan2(bz - az, bx - ax);
     P.push({ g: new THREE.BoxGeometry(len + 0.02, 0.004, 0.014).rotateY(-an).translate((ax + bx) / 2, 0.016, (az + bz) / 2), ramp: A, base: 2.0, jit: 0.3, glow: 0.05 });
   }
-  return solidGeo(P, 53);
+  return solidGeo(surfaced(P, [[G, 4]]), 53);
 }
 
 /**
@@ -660,7 +660,7 @@ function colossusLegs(boss: boolean): THREE.BufferGeometry {
     }
   }
   P.push(...smelteryWorks(!boss));
-  return solidGeo(P, 37);
+  return solidGeo(surfaced(P, [[I, 5]]), 37);
 }
 
 /**
@@ -687,7 +687,7 @@ function ventStacks(): THREE.BufferGeometry {
     // Fire in the mouth.
     P.push({ g: new THREE.CircleGeometry(RB * 0.42, 10).rotateX(-Math.PI / 2).translate(x, h - 0.01, z), ramp: A, base: 4, jit: 0.4, glow: 0.5 });
   });
-  return solidGeo(P, 61);
+  return solidGeo(surfaced(P), 61);
 }
 
 /** The landmarks that stand up off their floor piece (fixes 7i/7j), and where their fume rises (share of the side). `wall`: it stands against the room's far wall (landmarkplace.ts), not part-way in. */
