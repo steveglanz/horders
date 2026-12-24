@@ -239,6 +239,39 @@ export const SOUNDS = {
     { wave: 'noise', f: 0, dur: 0.05, vol: 0.18, lp: 3200, hp: 400, curve: 3 },
     { wave: 'square', f: 900, f2: 500, dur: 0.03, delay: 0.01, vol: 0.04, lp: 4000 },
   ],
+  // ---- skill tricks (batch 16 step 5zzzzz): short layers over the skill's own sound, each its class's material.
+  /** Brush Fire: dry grass catching, a crackle that spreads. */
+  trickBrushFire: [0, 0.07, 0.12, 0.2, 0.25].map((delay, k) => ({ wave: 'noise' as const, f: 0, dur: 0.06, delay, vol: 0.2 - 0.02 * k, lp: 9000 - 900 * k, hp: 3000, curve: 3 })),
+  /** Poker Step: the iron poker rings as it goes through. */
+  trickPokerStep: clang(1250, 0.24, 0.3),
+  /** Red Spill: a wet splash and three drops. */
+  trickRedSpill: [
+    { wave: 'noise', f: 0, dur: 0.14, vol: 0.2, lp: 1500, lp2: 500, hp: 250, curve: 2 },
+    ...[0.12, 0.19, 0.25].map((delay, k) => ({ wave: 'sine' as const, f: 620 + 130 * k, f2: 1150 + 180 * k, dur: 0.05, delay, vol: 0.14 })),
+  ],
+  /** Shear Spin: the shears sing all the way round, up and back. */
+  trickShearSpin: [
+    { wave: 'tri', f: 1500, f2: 3100, dur: 0.16, vol: 0.12, a: 0.02, trem: [30, 0.6] },
+    { wave: 'tri', f: 3100, f2: 1700, dur: 0.16, delay: 0.14, vol: 0.1, trem: [30, 0.6] },
+  ],
+  /** Rim Rush: the rim struck twice. */
+  trickRimRush: join(clang(700, 0.22, 0.18), clang(940, 0.22, 0.26).map((v) => ({ ...v, delay: (v.delay ?? 0) + 0.1 }))),
+  /** Spike Bloom: iron points shot out, a ratchet of clicks. */
+  trickSpikeBloom: [0, 0.03, 0.06, 0.09, 0.12].map((delay, k) => ({ wave: 'square' as const, f: 1900 + 260 * k, f2: 1200 + 260 * k, dur: 0.035, delay, vol: 0.11, lp: 7000, curve: 3 })),
+  /** Noon Flash: a sunbeam, a clear held note that opens. */
+  trickNoonFlash: [
+    { wave: 'saw', f: note(10), f2: note(10), dur: 0.34, vol: 0.12, a: 0.02, lp: 1200, lp2: 6000 },
+    { wave: 'sine', f: note(17), dur: 0.34, vol: 0.12, a: 0.02 },
+  ],
+  /** Lamp Walk: the lamp's light carried over, a soft slide up to a bell. */
+  trickLampWalk: join([{ wave: 'sine', f: 440, f2: 880, dur: 0.24, vol: 0.16, a: 0.04, curve: 1 }], chime(A5, 0.22, 0.13, 0.35)),
+  /** Crack Line: clay splitting along the shot. */
+  trickCrackLine: [0, 0.05, 0.09, 0.15, 0.24].map((delay, k) => ({ wave: 'noise' as const, f: 0, dur: 0.05, delay, vol: 0.26 - 0.03 * k, lp: 3800 - 350 * k, hp: 900, curve: 3 })),
+  /** Hot Coat: slag flung off the plates, a hiss over a hot thud. */
+  trickHotCoat: [
+    { wave: 'tri', f: 420, f2: 150, dur: 0.16, vol: 0.24, curve: 2 },
+    { wave: 'noise', f: 0, dur: 0.3, delay: 0.05, vol: 0.13, lp: 9000, lp2: 5000, hp: 3500, curve: 2 },
+  ],
   duskDash: join(whoosh(1500, 6000, 0.2, 0.35), [{ wave: 'saw', f: 400, f2: 900, dur: 0.12, vol: 0.06, lp: 3000 }]),
   duskStep: whoosh(5000, 1800, 0.22, 0.22),
   /** 1.0 CP2 Overheat: the Emberwright's own fire scorches it, a sharp sizzle and a vented hiss. */

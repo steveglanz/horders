@@ -2293,6 +2293,12 @@ export class GameScene extends Phaser.Scene {
           this.blast(ev.x, ev.y, ev.r);
           this.ring(ev.x, ev.y, ev.r, 0xffa050, 0.3);
           break;
+        case 'trick':
+          // Batch 16 step 5zzzzz: a skill trick working, shown on its skill's own beat. The effects layer never reaches the 3D
+          // view, so it draws its own (client/hd2d/smears.ts); 2D gets a plainer mark.
+          if (this.hd2d?.trick) this.hd2d.trick(ev);
+          else this.trick2d(ev);
+          break;
         case 'ysFlare':
           // YSMERETV2: a lone flame flared and hit every hero.
           this.blast(ev.x, ev.y, YSMERETV2.flareR, DANGER);
@@ -7150,6 +7156,28 @@ export class GameScene extends Phaser.Scene {
       const sp = 60 + Math.random() * 160;
       const sz = 1 + Math.random() * 1.2;
       this.emit(this.fx, 'spark', undefined, x, y, 0.4 + Math.random() * 0.35, { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drag: 0.94, sx0: sz, sx1: sz * 0.3 });
+    }
+  }
+
+  /** The 2D look's mark for a skill trick (the 'trick' event): a streak for one that travels, a burst for one round a spot. */
+  private trick2d(ev: Extract<SimEvent, { type: 'trick' }>): void {
+    const x2 = ev.x + Math.cos(ev.angle) * ev.r, y2 = ev.y + Math.sin(ev.angle) * ev.r;
+    const line = (color: number, life: number) => this.addShape({ kind: 'line', x: ev.x, y: ev.y, x2, y2, r: 0, angle: 0, color, life });
+    const round = (color: number, arc = Math.PI * 2) => {
+      this.addShape({ kind: 'cone', x: ev.x, y: ev.y, x2: 0, y2: 0, r: ev.r, angle: ev.angle, arc, color, life: 0.35 });
+      if (arc > 6) this.ring(ev.x, ev.y, ev.r, color, 0.35);
+    };
+    switch (ev.id) {
+      case 'brushFire': if (ev.echo) this.blast(ev.x, ev.y, ev.r); round(0xffb62e, ev.echo ? Math.PI * 2 : (110 * Math.PI) / 180); break;
+      case 'pokerStep': line(0xfff6d8, 0.4); break;
+      case 'redSpill': round(0xf25aa6); break;
+      case 'shearSpin': round(0xffb4e2); break;
+      case 'rimRush': round(0xffe08a, ev.echo ? Math.PI * 2 : (100 * Math.PI) / 180); break;
+      case 'spikeBloom': round(0xe8e2d8); break;
+      case 'noonFlash': line(0xfff2a8, 0.4); break;
+      case 'lampWalk': line(0xffe9a8, 0.4); this.ring(x2, y2, 105, 0xffe9a8, 0.45); break;
+      case 'crackLine': line(0xe8d8c4, 0.5); break;
+      case 'hotCoat': line(0xffb440, 0.4); this.ring(ev.x, ev.y, 66, 0xffb440, 0.35); break;
     }
   }
 

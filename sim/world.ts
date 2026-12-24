@@ -1174,6 +1174,8 @@ export interface Player {
   onrushT?: number;
   /** Rim Rush (Fusion, top ten step 3): seconds left in which the next Rim Smash hits harder after a Charge. */
   rushT?: number;
+  /** Shear Spin (Fusion): Rending Dash landed, and the next swing is its spin. */
+  spinNext?: boolean;
   prevented: number;
   echoT: number;
   /** Bulwark: the foe its shield faces (the last Shield Sweep target); its hits are partly blocked. */
@@ -1253,6 +1255,12 @@ export type SimEvent =
   | { type: 'decreeBurst'; hero: number }
   | { type: 'officePulse'; n: number }
   | { type: 'explode'; x: number; y: number; r: number }
+  /**
+   * Batch 16 step 5zzzzz: a Fusion's own effect (worn as a skill trick or drafted) plays, on its skill's beat, for its own
+   * look and sound. A blow round (x, y) out to `r`, facing `angle`; for one that travels, from (x, y) along `angle` for `r`.
+   * `echo`: its other beat (a burning foe bursting for Brush Fire, Charge readying the smash for Rim Rush).
+   */
+  | { type: 'trick'; id: TalentId; hero: number; x: number; y: number; angle: number; r: number; echo?: true }
   /** Glarewell: a Glare went off; `hit` is whether it caught the hero in the light. */
   | { type: 'glare'; x: number; y: number; hit: boolean }
   | { type: 'brandBurst'; x: number; y: number; r: number }
@@ -6529,6 +6537,7 @@ export class World {
     const dmg = 50 * (1 + 0.2 * this.rank('emberCarpet')) * (1 + TREE.charWave * this.tree('char')) * this.dmgMult;
     if (tide) this.addZone(p.x, p.y, CAPSTONES_2.tideZoneR, CAPSTONES_2.tideZoneDps * this.dmgMult, CAPSTONES_2.tideZoneTime);
     const brush = this.rank('brushFire') > 0;
+    if (brush) this.trickShown('brushFire', p.x, p.y, ang, r);
     this.forEachNear(p.x, p.y, r + 40, (i) => {
       const e = this.enemies[i];
       const dx = e.x - p.x;
@@ -6553,6 +6562,11 @@ export class World {
     this.events.push({ type: 'ability', hero: this.acting, slot: 0, x: p.x, y: p.y, angle: ang, r });
   }
 
+  /** Batch 16 step 5zzzzz: tells the view and the sound that the acting hero's Fusion or skill trick just played (the 'trick' event). */
+  private trickShown(id: TalentId, x: number, y: number, angle: number, r: number, echo = false): void {
+    this.events.push({ type: 'trick', id, hero: this.acting, x, y, angle, r, ...(echo ? { echo: true } : {}) });
+  }
+
   /** Brush Fire (Fusion): the wave sets its foe burning; one that was already burning bursts onto the foes around it. */
   private brushFire(i: number, wasBurning: boolean, dmg: number): void {
     const e = this.enemies[i];
@@ -6562,7 +6576,7 @@ export class World {
         const o = this.enemies[j];
         if (j !== i && o.alive && dist2(x, y, o.x, o.y) <= sq(r + o.def.radius)) this.damageEnemy(j, dmg * FUSION.burstK, true);
       });
-      this.events.push({ type: 'explode', x, y, r });
+      this.trickShown('brushFire', x, y, 0, r, true);
     }
     if (!e.alive) return;
     e.burnDps = Math.max(e.burnDps, FUSION.brushDps * Math.max(1, this.rank('searingBurn')) * this.dmgMult);
@@ -6596,6 +6610,7 @@ export class World {
         if (e.alive && segDist2(e.x, e.y, x1, y1, p.x, p.y) <= sq(30 + e.def.radius)) this.damageEnemy(i, FUSION.pathDmg * this.dmgMult, true);
       }
       p.lanceT = 0;
+      this.trickShown('pokerStep', x1, y1, datan2(p.y - y1, p.x - x1), dhypot(p.x - x1, p.y - y1));
     }
     this.events.push({ type: 'blink', hero: this.acting, x1, y1, x2: p.x, y2: p.y });
   }
@@ -7334,7 +7349,7 @@ export class World {
     const amt = this.plateAmount;
     const twin = this.rank('twinPour') > 0;
     // Hot Coat (Fusion): putting on Molten Plating fires the cannon at once, fully charged (a gunner's shot).
-    if (this.gunner && this.rank('hotCoat') > 0) this.chargedShot(1, false);
+    if (this.gunner && this.rank('hotCoat') > 0 && this.chargedShot(1, false)) this.trickShown('hotCoat', p.x, p.y, p.facing, SLAG_KIT.cannonRange);
     if (this.heroes.length === 1) {
       this.plate(this.acting, amt * (twin ? 1.5 : 1));
       return;
@@ -7553,23 +7568,26 @@ export class World {
     if (crack) for (const j of hits) this.makeBrittle(j);
   }
 
-  /** Charged shot (CHARGE): the gunner releases Q, charged `c` (0-1), at its target (the boss first, as its cannon does). */
-  private chargedShot(c: number, reload = true): void {
+  /** Charged shot (CHARGE): the gunner releases Q, charged `c` (0-1), at its target (the boss first, as its cannon does). False with nothing to shoot at. */
+  private chargedShot(c: number, reload = true): boolean {
     const p = this.player;
     let t = this.bladeTarget(SLAG_KIT.cannonRange);
     if (this.bossIndex >= 0) {
       const boss = this.enemies[this.bossIndex];
       if (boss.alive && boss.def.rank === 'boss' && dist2(p.x, p.y, boss.x, boss.y) < sq(SLAG_KIT.cannonRange + boss.def.radius)) t = this.bossIndex;
     }
-    if (t < 0) return;
+    if (t < 0) return false;
     const e = this.enemies[t];
     const ang = datan2(e.y - p.y, e.x - p.x);
     const L = SLAG_KIT.cannonRange;
+    const crack = c >= FUSION.crackCharge && this.rank('crackLine') > 0;
     this.events.push({ type: 'chargedShot', x1: p.x, y1: p.y, x2: p.x + dcos(ang) * L, y2: p.y + dsin(ang) * L, c, hero: this.acting });
-    this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1, c >= FUSION.crackCharge && this.rank('crackLine') > 0);
+    this.cannon(t, 1 + (CHARGE.mult - 1) * c, SLAG_KIT.cannonPierce + (1 - SLAG_KIT.cannonPierce) * c, c >= 1, crack);
+    if (crack) this.trickShown('crackLine', p.x, p.y, ang, L);
     this.addHeat(CHARGE.slag * c);
     // The next plain shot comes a full reload later (not after Hot Coat's free shot: the cannon keeps its rhythm).
     if (reload) p.volleyT = Math.max(p.volleyT, SLAG_KIT.cannonEvery / this.loadout.hasteMult);
+    return true;
   }
 
   private lob(t: number): void {
@@ -7874,8 +7892,8 @@ export class World {
     }
   }
 
-  /** High Noon: all stored Brilliance at once, as a piercing beam. */
-  private sunbeam(): void {
+  /** High Noon: all stored Brilliance at once, as a piercing beam. Returns the way it went. */
+  private sunbeam(): number {
     const p = this.player;
     const t = this.bladeTarget(LUMEN_REACH.reach);
     const ang = t >= 0 ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
@@ -7889,6 +7907,7 @@ export class World {
       const e = this.enemies[i];
       if (e.alive && segDist2(e.x, e.y, p.x, p.y, x2, y2) <= sq(14 + e.def.radius)) this.damageEnemy(i, dmg, true);
     }
+    return ang;
   }
 
   private radiantBurst(): void {
@@ -7927,9 +7946,11 @@ export class World {
       }
     }
     // Noon Flash (Fusion): the burst also fires the High Noon sunbeam (its own 4s timer runs on).
-    if (this.rank('noonFlash') > 0 && this.bladeTarget(LUMEN_REACH.reach) >= 0) this.sunbeam();
+    if (this.rank('noonFlash') > 0 && this.bladeTarget(LUMEN_REACH.reach) >= 0) this.trickShown('noonFlash', p.x, p.y, this.sunbeam(), LUMEN_REACH.reach);
     // Lamp Walk (Fusion): the burst calls your Sanctuary to where you stand.
     if (this.rank('lampWalk') > 0 && p.sanctT > 0) {
+      const from = dhypot(p.x - p.sanctX, p.y - p.sanctY);
+      if (from > 1) this.trickShown('lampWalk', p.sanctX, p.sanctY, datan2(p.y - p.sanctY, p.x - p.sanctX), from);
       p.sanctX = p.x;
       p.sanctY = p.y;
     }
@@ -8185,6 +8206,7 @@ export class World {
     const rush = (p.rushT ?? 0) > 0;
     p.rushT = 0;
     this.slamCone(ang, rush ? FUSION.rushMult : 1, true);
+    if (rush) this.trickShown('rimRush', p.x, p.y, ang, 150);
     const echo = this.rank('shieldEcho');
     if (echo > 0) {
       p.echoT = 0.4;
@@ -8260,6 +8282,7 @@ export class World {
     if (this.rank('rimRush') > 0) {
       p.cds[0] = 0;
       p.rushT = FUSION.rushTime;
+      this.trickShown('rimRush', p.x, p.y, ang, 70, true);
     }
     this.events.push({ type: 'dash', hero: this.acting, x1, y1, x2: p.x, y2: p.y, dodge: false });
   }
@@ -8279,7 +8302,7 @@ export class World {
         const e = this.enemies[i];
         if (dist2(p.x, p.y, e.x, e.y) <= sq(r + e.def.radius)) this.damageEnemy(i, dmg * (e.def.rank === 'normal' ? 1 : FUSION.bloomBig), true);
       });
-      this.events.push({ type: 'explode', x: p.x, y: p.y, r });
+      this.trickShown('spikeBloom', p.x, p.y, 0, r);
     }
     this.events.push({ type: 'ability', hero: this.acting, slot: 2, x: p.x, y: p.y, angle: 0, r: 70 });
   }
@@ -8345,7 +8368,10 @@ export class World {
       p.rhythmN = inTime ? Math.min(CAPSTONES_2.rhythmMax, (p.rhythmN ?? 0) + 1) : 0;
       p.lastSwingAt = this.time;
     }
-    const spin = this.rank('bladeStorm') > 0 && p.swings % 4 === 0;
+    // Shear Spin's landing swing spins without the Spark too (a skill trick has no Whirling Dusk behind it).
+    const shear = !!p.spinNext;
+    p.spinNext = undefined;
+    const spin = (shear || this.rank('bladeStorm') > 0) && p.swings % 4 === 0;
     const r = this.swingReach;
     const half = spin ? Math.PI : ((130 * Math.PI) / 360) * (1 + 0.15 * this.rank('longReach'));
     const laneK = (p.laneN ?? 0) > 0 ? 1 + SITE_CARDS.laneDmg * this.rank('readTheLane') : 1;
@@ -8386,6 +8412,7 @@ export class World {
       if (n !== undefined) this.damageEnemy(n, dmg * this.treasureNum('mirrorstep'), true);
     }
     this.events.push({ type: 'swing', x: p.x, y: p.y, angle: ang, r, arc: half * 2, spin, blade: true });
+    if (shear) this.trickShown('shearSpin', p.x, p.y, ang, r);
   }
 
   private rendingDash(): void {
@@ -8425,7 +8452,10 @@ export class World {
     // Flurry Step: a kill brings the dash straight back.
     if (killed && this.rank('flurryStep') > 0) p.cds[0] = 0;
     // Shear Spin (Fusion): the swing you land with is the fourth one, a Whirling Dusk spin.
-    if (this.rank('shearSpin') > 0) p.swings += 3 - (p.swings % 4);
+    if (this.rank('shearSpin') > 0) {
+      p.swings += 3 - (p.swings % 4);
+      p.spinNext = true;
+    }
     // Land swinging.
     p.volleyT = Math.min(p.volleyT, 0.05);
     this.events.push({ type: 'dash', hero: this.acting, x1, y1, x2: p.x, y2: p.y, dodge: false });
@@ -8516,7 +8546,7 @@ export class World {
         o.burnT = Math.max(o.burnT, FUSION.spillTime);
         o.burnBy = this.acting;
       });
-      this.events.push({ type: 'explode', x: cx, y: cy, r });
+      this.trickShown('redSpill', cx, cy, datan2(cy - p.y, cx - p.x), r);
     }
     this.forEachNear(cx, cy, 120, (i) => {
       if (i === t) return;

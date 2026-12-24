@@ -189,6 +189,12 @@ const ALT_ABILITY: Record<AltId, SoundId> = {
   slagMortar: 'slagMortar',
 };
 
+/** Each skill trick's own sound (batch 16 step 5zzzzz), by Fusion. */
+const TRICK_SOUND: Partial<Record<TalentId, SoundId>> = {
+  brushFire: 'trickBrushFire', pokerStep: 'trickPokerStep', redSpill: 'trickRedSpill', shearSpin: 'trickShearSpin', rimRush: 'trickRimRush',
+  spikeBloom: 'trickSpikeBloom', noonFlash: 'trickNoonFlash', lampWalk: 'trickLampWalk', crackLine: 'trickCrackLine', hotCoat: 'trickHotCoat',
+};
+
 const ABILITY: Record<ClassId, (SoundId | null)[]> = {
   // Slot 3 is the F button, each class its own (11 Dec 2026; was one shared zap): Quench, Hush, Shield Toss, Kick, Clinker.
   emberwright: ['emberWave', null, 'emberNova', 'quench'],
@@ -571,6 +577,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'bossSay': return null; // CP3 Kiln Mother taunts: text only, the stage cues already sound
     case 'bossEnrage': return null;
     case 'phase': return { id: (c.boss === 'worldShadow' && c.worldBoss && SHADOW_STING[c.worldBoss]) || phaseSting(c.boss, ev.phase), vol: ev.phase >= 3 ? 1.15 : 1 };
+    // Batch 16 step 5zzzzz: a skill trick's own sound, laid over its skill's. A friend's is softer.
+    case 'trick': { const id = TRICK_SOUND[ev.id]; return id ? { id, jitter: 0.05, vol: (mine(ev.hero) ? 1 : 0.5) * (ev.echo ? 0.7 : 1) } : null; }
     case 'explode':
     case 'strike': return { id: 'explode', jitter: 0.12 };
     // Ironload lands as a slam the size of IRONLOAD.radius in the Hammerdeep: its own crushing weight.
@@ -1347,6 +1355,7 @@ export const THROTTLE: Partial<Record<SoundId, number>> = {
   crit: 0.06,
   kill: 0.05,
   shieldSwing: 0.07,
+  trickBrushFire: 0.2, // one wave can burst every burning foe at once
   bladeSwing: 0.07,
   // A pack swinging at once is one rush, not a stack; trash wind-ups many foes share (Hounds, Wardens) likewise.
   foeSwing: 0.12, bossSwing: 0.3, snapWarn: 0.5, slamWarn: 0.6, poundWarn: 0.6, flareWarn: 0.5, glareWarn: 0.6, brandWarn: 0.9,

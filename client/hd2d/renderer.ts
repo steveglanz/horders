@@ -59,7 +59,7 @@ import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
 import { dangerAt } from './danger';
 import { SIM, swingReachFor } from './simconsts';
-import { makeSmears } from './smears';
+import { makeSmears, TRICK_LOOKS, type TrickKind } from './smears';
 import { buildHalls3d, type HallsView } from './halls3d';
 import { buildKm3d, makeKmBellows } from './kilnmother3d';
 import { buildSlag3d } from './ondrelslag3d';
@@ -4447,6 +4447,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     heroPx,
     inspect: () => ({ scene, camera }),
     shatter,
+    trick: (ev) => { if (ev.id in TRICK_LOOKS) smears.trick(ev.id as TrickKind, ev.x * S, ev.y * S, ev.angle, ev.r * S, ev.echo); },
     draws() {
       // Draw breakdown tool (01 Dec 2026, docs/art/wrackline-draws): the first call hooks every object in the scene
       // (onAfterRender / onAfterShadow); later calls return what drew in the frames since the last call, per object
