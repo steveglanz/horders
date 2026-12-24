@@ -553,6 +553,7 @@
   .slot .bis.met { color: #7fd67a; font-weight: 600; }
   .bis-tip { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.12); }
   .bis-tip .bis-ok { color: #7fd67a; }
+  .bis-tip .bis-ok svg { display: inline-block; vertical-align: -1px; }
   .bis-tip .bis-gap { color: var(--muted); }
   /* Batch 16 step 5h: the stat sheet under the gear (sim/statsheet.ts): the total big, where it comes from small. */
   .hstats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -920,7 +921,7 @@
   #endMastery .m-best { margin-top: 4px; color: var(--muted); font-size: 12px; }
   #endMastery .m-best.new { color: #ffc861; }
   /* CP3 opening, PR 4: the Home card (client/ui.ts homeCard). Embers, her item, Rolled and Quenched, "Bring more.", one button. */
-  #end.home :is(#endXp, #endBoss, #endShape, #endTalents, #endParty, #stats, #endCause, #menuBtn, #lowerBtn) { display: none !important; }
+  #end.home :is(#endXp, #endAll, #stats, #endCause, #menuBtn, #lowerBtn) { display: none !important; }
   #end.home .end-grid { grid-template-columns: 1fr; }
   #end.home .end-col { display: none; }
   /* CP3 opening, PR 4: the hub after the opening, until the second delve, is Delve and the Forge only (client/opening.ts homeHub). */
@@ -963,7 +964,7 @@
   #end:is(.home, .rush, .deeper) #endTitle { margin-top: auto; }
   #end:is(.home, .rush, .deeper) .end-foot { margin-top: auto; }
   /* Batch 14 fix 7g: the Deeper Door's end, on the Rush layout: embers, any Treasure line, the room's finds. */
-  #end.deeper :is(#stats, #endBoss, #endShape, #endTalents, #endParty, #endBrief, #endMore, #endCause) { display: none !important; }
+  #end.deeper :is(#stats, #endAll, #endBrief, #endMore, #endCause) { display: none !important; }
   #end.deeper .end-grid { grid-template-columns: 1fr; width: 100%; max-width: 440px; margin-left: auto; margin-right: auto; }
   #stats:empty { display: none; }
   /* Kid playtest 13 Dec (issue 5): on a phone the win/loss screen was a wall of rows (Red hits dodged, Gold circles, world
@@ -971,6 +972,8 @@
      #endMore. Wide screens show everything and no button. The opening's own cards (.home/.openloss) and Boss Rush keep
      their layouts. */
   #endMore { display: none; }
+  /* The loss screen said what hurt most; here it waits under Every number. A win's flavour line was read on the chest. */
+  #end.more:not(.home, .rush, .deeper, .openloss) #endCause, #end.win.more:not(.home, .rush, .deeper, .openloss) #endSub { display: none; }
   #endBrief { display: none; margin-top: 8px; font-size: 15px; line-height: 1.35; color: var(--gold); font-weight: 600; }
   #endBrief div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -997,8 +1000,9 @@
     #end:not(.home, .rush, .deeper, .openloss) #endMore { display: block; order: -1; flex: 1 0 100%; max-width: none; min-height: 44px; padding: 0 18px; font-size: 14px; }
     #end:not(.home, .rush, .deeper, .openloss) .end-foot { flex-wrap: wrap; row-gap: 8px; padding-top: 10px; }
     #end .end-foot button { white-space: nowrap; padding-left: 10px; padding-right: 10px; }
+    #end.more #rewards { order: -1; }
     @media (max-height: 520px) and (min-width: 561px) { #end:not(.home, .rush, .deeper, .openloss) #endMore { order: 0; flex: 1 1 0; max-width: 260px; min-height: 52px; } }
-    #end:not(.home, .rush, .deeper, .openloss, .more) :is(#stats, #endBoss, #endShape, #endTalents, #endMastery .m-tiles) { display: none !important; }
+    #end:not(.home, .rush, .deeper, .openloss, .more) :is(#stats, #endAll) { display: none !important; }
     /* Batch 4 step 6b: a loss's best try ("New best try in ...: Aunt Ebb at 22% health") and any new best stay on the
        short screen, so a loss at the wall shows how close it came without a tap; a win's old best waits under More. */
     #end.win:not(.home, .rush, .deeper, .openloss, .more) #endMastery .m-best:not(.new) { display: none !important; }
@@ -1007,7 +1011,7 @@
        best, a new Spark, the Key, the embers), then the XP bar and the loot. The full notes, the lesson card, who hurt
        you and the party wait behind #endMore. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endBrief:not(:empty) { display: block; }
-    #end:not(.home, .rush, .deeper, .openloss, .more) :is(#endCause, #endMastery, #endParty, #endXp .note) { display: none !important; }
+    #end:not(.home, .rush, .deeper, .openloss, .more) :is(#endCause, #endMastery, #endXp .note) { display: none !important; }
     /* Batch 12 step 6: at the level cap #endXp holds only the notes (no XP bar), so the short screen drops its box. */
     #end:not(.home, .rush, .deeper, .openloss, .more) #endXp.capped { display: none !important; }
     /* Batch 15 step 13c (19 Dec panel: "a big empty gap" on a tall phone's win and loss screens, "no level reached",
@@ -1019,7 +1023,7 @@
     @media (min-height: 700px) {
       #end:not(.home, .rush, .deeper, .openloss, .more) #endBrief .tall { display: block; }
       #end:not(.home, .rush, .deeper, .openloss, .more) #stats:not(:empty) { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
-      #end:not(.home, .rush, .deeper, .openloss, .more) #stats > [data-stat="level"] { display: none; }
+      #end:not(.home, .rush, .deeper, .openloss, .more) #stats > .st-share { display: none; }
     }
   }
   /* The lost opening: how close it was (her health left), the tiles, then the Forge's one upgrade. */
@@ -1046,7 +1050,8 @@
   .rush-pay b { font: 700 40px var(--serif); color: var(--gold); line-height: 1; }
   .rush-pay span { font-size: 13px; color: var(--muted); line-height: 1.45; }
   .rush-pay.none span { font-size: 14px; }
-  #stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 18px; }
+  #stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+  #stats .st-share { grid-column: 1 / -1; margin: 0; font-size: 14px; }
   #stats div { padding: 10px 6px; border-radius: 12px; background: var(--card); border: 1px solid var(--card-line); }
   #stats b { display: block; font: 600 22px var(--serif); font-variant-numeric: tabular-nums; }
   #stats span { display: block; margin-top: 2px; font-size: 11px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
@@ -1055,15 +1060,15 @@
   #endXp .top, #rewards .top, .wbcard .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
   #endXp .top b, #rewards .top b, .wbcard .top b { font: 600 16px var(--serif); }
   #endXp .top span { color: var(--xp); font-weight: 700; }
-  #endXp .note { margin-top: 6px; font-size: 12px; color: var(--muted); }
-  #endXp .note b { color: var(--gold); }
+  :is(#endXp, #endAlso) .note { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  :is(#endXp, #endAlso) .note b { color: var(--gold); }
   /* One reward per line instead of a run-on paragraph; batch 16 step 5zzzzs ("a wall of small gold text"): its name in
      gold, what it does in plain words under it, a thin rule between two, and the "iLvl is..." line plain too. */
-  #endXp .note .sep { display: none; }
-  #endXp .note .n, #endXp .note .nd { display: block; }
-  #endXp .note .n { font-size: 13px; line-height: 1.35; }
-  #endXp .note .n ~ .n { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--card-line); }
-  #endXp .note .nd { color: var(--ink); }
+  :is(#endXp, #endAlso) .note .sep { display: none; }
+  :is(#endXp, #endAlso) .note .n, #endXp .note .nd { display: block; }
+  :is(#endXp, #endAlso) .note .n { font-size: 13px; line-height: 1.35; }
+  :is(#endXp, #endAlso) .note .n ~ .n { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--card-line); }
+  :is(#endXp, #endAlso) .note .nd { color: var(--ink); }
   #rewards .firstSight { color: var(--ink); font-size: 13px; font-weight: 400; }
   #rewards .top span { font-size: 12px; color: var(--muted); }
   #rewards .item { background: rgba(0,0,0,0.22); }
@@ -1336,7 +1341,7 @@
     #target .tname { flex-wrap: wrap; row-gap: 1px; }
     #tName { flex: 0 1 auto; max-width: 100%; }
     #tTitle, #tPhase { flex: none; white-space: nowrap; }
-    #stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    #stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     /* X9: the run-shape chips stay small; a long one ("Events: Cave-in, Vent surge x2, High water") wraps as a rounded box, not a stretched pill. */
     #endShape { gap: 4px; }
     #endShape .shape { font-size: 11px; padding: 3px 8px; border-radius: 10px; }
@@ -1354,7 +1359,7 @@
     .toast .ts { display: inline; flex: 0 1 auto; margin-left: auto; padding-left: 6px; font-weight: 700; white-space: normal; text-align: right; }
     /* Batch 16 step 5zzzzj: what the swap cost stays whole; it drops under the arrow when a narrow toast can't hold both. */
     .toast .cost { display: inline-block; white-space: nowrap; }
-    #rewards .item .info > .st ~ .st { display: none; }
+    #rewards .item .info > :is(.st ~ .st, .it-more) { display: none; }
     #end:not(.past) #rewards .top span::after { content: "Hold a piece for its stats"; }
     .snd-panel .row input[type=checkbox] { width: 24px; height: 24px; }
     #pause .snd-panel input[type=range] { min-height: 40px; }
@@ -1368,7 +1373,7 @@
     #rewards .item { padding: 6px 10px; }
     #rewards .item + .item { margin-top: 4px; }
     #rewards .item .info { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; min-width: 0; }
-    #rewards .item .info > .st { display: none; }
+    #rewards .item .info > :is(.st, .it-more) { display: none; }
     #rewards .item .info > .st:has(.il) { display: block; flex: none; margin: 0 0 0 auto; font-size: 0; white-space: nowrap; }
     #rewards .item .info > .st .il { font-size: 12px; }
     /* Batch 16 step 5zzd (5zza panel, small phone with Colour-blind on: rarity only by colour in the loot list): the
@@ -2412,10 +2417,12 @@
     <div class="end-grid">
       <div class="end-col">
         <div id="endXp" class="box"></div>
-        <div id="endBoss" class="box wbcard"></div>
-        <div id="endShape" aria-label="This run's shape"></div>
-        <div id="endTalents"></div>
-        <div id="endParty" aria-label="Your party: tap a hero to look"></div>
+        <!-- Batch 16 step 5zzzzzf: everything a player may look up stands behind one line (client/ui.ts showEnd). -->
+        <details id="endAll" class="fold"><summary class="top"><b id="endAllName">Every number</b><i class="chev" aria-hidden="true"></i></summary>
+          <section id="endFight"><div class="top"><b>How you fought</b></div><div id="endTiles"></div><div id="endParty" aria-label="Your party: tap a hero to look"></div></section>
+          <section id="endRun"><div class="top"><b>This delve</b><span id="endRunSay"></span></div><div id="endShape" aria-label="This run's shape"></div><div id="endTalents" aria-label="Your Sparks"></div></section>
+          <section id="endAlso"><div class="top"><b>Also earned</b></div><div id="endNotes" class="note"></div><div id="endBoss" class="box wbcard"></div></section>
+        </details>
       </div>
       <div id="rewards" class="box loot"></div>
     </div>

@@ -110,7 +110,7 @@ const RUNS = {
   async key(b, size, tag) {
     const o = await open(b, size, '2d', T8); await delve(o.page, 'kiln', 1, '2d', T);
     await END(o.page, { won: true, items: [], more: { keyFrom: 19, keyTo: 20, keyCapUp: 1 } });
-    const said = await o.page.evaluate(() => document.getElementById('endXp').textContent);
+    const said = await o.page.evaluate(() => document.getElementById('endAll').textContent);
     ok(/New best Key here: the Forge/.test(said), `(${tag}) key: ${said.slice(0, 200)}`);
     return o;
   },

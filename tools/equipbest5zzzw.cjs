@@ -41,12 +41,11 @@ async function view(b, [w, hgt], large) {
   await page.waitForTimeout(400);
   const card = await page.evaluate(() => {
     const body = document.getElementById('sheetBody');
-    return { il: body.querySelector('.il').textContent, forge: [...body.querySelectorAll('.swap-forge')].map((e) => e.textContent),
-      gear: [...body.querySelectorAll('.sec-h')].find((e) => /Wearing now/.test(e.textContent))?.textContent ?? '', fits: body.scrollWidth <= body.clientWidth + 1 };
+    return { il: body.querySelector('.il').textContent,       gear: body.querySelector('.gs-row')?.textContent ?? '', fits: body.scrollWidth <= body.clientWidth + 1 };
   });
   await page.screenshot({ path: path.join(out, `glass-${w}.png`) });
   const real = await page.evaluate(() => { document.querySelector('#sheetBody [data-e="i9001"]').click(); const h = window.__ember.hero(); return h.inventory.find((i) => i.id === 'i9001').ilvl; });
-  ok(card.il === `iLvl 46 (${real} on you)` && card.forge.length === 1 && card.fits, `${tag}: the card says "${card.il}", "${card.forge.join(' / ')}", "${card.gear}"; Equip puts it on at ${real}`);
+  ok(card.il === `iLvl 46 (${real} on you)` && card.fits, `${tag}: the card says "${card.il}", "${card.gear}"; Equip puts it on at ${real}`);
   await ctx.close();
 }
 (async () => {

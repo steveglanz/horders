@@ -85,7 +85,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
       const items = Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)).filter(Boolean);
       const want = Math.round((items.reduce((a, i) => a + i.ilvl, 0) / items.length) * 10) / 10;
       hub.openItem(it.id);
-      const line = [...document.querySelectorAll('#sheet .sec-h')].find((e) => /Wearing now/.test(e.textContent))?.textContent ?? '';
+      const line = document.querySelector('#sheetBody .gs-row')?.textContent ?? '';
       // Batch 16 step 5zzzc: the truth is the Equip button itself (the slot's Forge levels carry over), then put back.
       const was = JSON.stringify(it), ilvl = it.ilvl, curIlvl = cur.ilvl;
       document.querySelector('#sheetBody [data-e]').click();

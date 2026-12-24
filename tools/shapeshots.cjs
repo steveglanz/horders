@@ -38,6 +38,7 @@ const SIZES = { p320: { width: 320, height: 568, mobile: true }, l568: { width: 
         sc.scene.pause();
         sc.hud.showEnd(w);
         if (document.getElementById('endMore').offsetParent) document.getElementById('endMore').click(); // phones: the chips are under More
+        document.getElementById('endAll').open = true; 
         res([...document.querySelectorAll('#endShape .shape')].map((e) => e.dataset.shape));
       }, 500);
     }));

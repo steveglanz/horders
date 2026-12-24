@@ -466,6 +466,7 @@ function bossShareLine(id?: number): string {
 async function strikeBoss(damage: number, seconds: number, shadowDamage: number, shadowSeconds: number, offBoss?: string): Promise<void> {
   const out = el('endBoss');
   out.innerHTML = '';
+  el('endAlso').append(out);
   if (damage + shadowDamage <= 0) return;
   const r = await cloud.strike(damage, seconds, shadowDamage, shadowSeconds);
   // First, so the card below counts this strike in this hero's own total.
@@ -492,6 +493,10 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
     // Security batch S step 7 (migration 0017): one hero's credit is capped per UTC day.
     out.innerHTML = card('Rested', "You've struck the world boss as hard as one hero can today. Strikes count again tomorrow.");
   }
+  if (!out.innerHTML) return;
+  // Batch 16 step 5zzzzzf: a hit is one more line under Also earned; the killing blow is news and stands on the page.
+  if (r?.ok && r.defeated) el('endXp').after(out);
+  else el('endAlso').hidden = false;
 }
 
 function startRun(bounty = false, key = false): void {
@@ -1127,7 +1132,7 @@ el('endMore').addEventListener('click', () => {
   // Batch 16 step 5zzzzf: opened from the win or loss screen, Show less goes back to it.
   if (!more && (reopenWinFlow() || reopenLossFlow())) return;
   // The button sits in the sticky button row, so bring the first row it opened into view.
-  if (more) [...el('end').querySelectorAll<HTMLElement>('#stats, #endBoss, #endShape, #endTalents')].find((e) => e.offsetHeight)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (more) [...el('end').querySelectorAll<HTMLElement>('#stats, #endAll')].find((e) => e.offsetHeight)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
 });
 // Batch 16 step 5zzzzzd (casual, 5zzzzy panel: "See the 2 pieces" only turned its arrow): what a line on the end screen
 // opens comes up above the buttons that stay at the bottom.

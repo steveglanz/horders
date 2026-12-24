@@ -31,14 +31,14 @@ body.text-large #end { --z: 1.14px; }
 /* The parts: no box round any of them. */
 #end#end :is(.box:not(#endDeeper), #endMastery) { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 #end #endMastery { margin-top: 16px; font-size: calc(19 * var(--z)); line-height: 1.05; }
-#end #endMastery .m-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(150 * var(--z)), 1fr)); gap: 0 18px; }
-#end #endMastery .m-tiles span { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0 8px; white-space: normal; color: var(--ash4); background: var(--line); }
-#end #endMastery .m-tiles b { white-space: nowrap; color: var(--ash5); }
-#end #endMastery .m-tiles .clean b { color: var(--good); }
-#end #endMastery .m-blow { margin-top: 10px; color: #ffb9a3; }
-#end #endMastery .m-lesson { margin-top: 10px; font-size: calc(21 * var(--z)); color: #fffbea; }
-#end #endMastery .m-best { margin-top: 7px; font-size: calc(19 * var(--z)); color: var(--ash4); }
-#end #endMastery .m-best.new { color: var(--gold3); }
+#end :is(#endMastery, #endTiles) .m-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(150 * var(--z)), 1fr)); gap: 0 18px; }
+#end :is(#endMastery, #endTiles) .m-tiles span { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0 8px; white-space: normal; color: var(--ash4); background: var(--line); }
+#end :is(#endMastery, #endTiles) .m-tiles b { white-space: nowrap; color: var(--ash5); }
+#end :is(#endMastery, #endTiles) .m-tiles .clean b { color: var(--good); }
+#end :is(#endMastery, #endTiles) .m-blow { margin-top: 10px; color: #ffb9a3; }
+#end :is(#endMastery, #endTiles) .m-lesson { margin-top: 10px; font-size: calc(21 * var(--z)); color: #fffbea; }
+#end :is(#endMastery, #endTiles) .m-best { margin-top: 7px; font-size: calc(19 * var(--z)); color: var(--ash4); }
+#end :is(#endMastery, #endTiles) .m-best.new { color: var(--gold3); }
 #end .rush-rows li { font-size: calc(20 * var(--z)); }
 #end .rush-rows li + li { border: 0; }
 #end .rush-rows li { background: var(--line); }
@@ -46,18 +46,19 @@ body.text-large #end { --z: 1.14px; }
 /* The run in four numbers. */
 #end #stats { gap: 0; margin-top: 18px; padding: 10px 0 12px; background: linear-gradient(var(--ash1), var(--ash1)) 0 0 / 100% 3px no-repeat, var(--head); }
 #end#end #stats > div { padding: 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+#end #stats .st-share { grid-column: 1 / -1; margin: 11px 0 0; font-size: calc(19 * var(--z)); line-height: 1.05; color: var(--ash5); }
 #end #stats b { font: 400 calc(28 * var(--z))/1 var(--sans); color: #fffbea; text-shadow: none; }
 #end #stats span { margin-top: 3px; font-size: calc(17 * var(--z)); letter-spacing: 0; text-transform: none; color: var(--ash4); }
 
 /* A part's name on its rule. */
 #end .end-grid { gap: 0 34px; margin-top: 0; }
 #end .end-col { gap: 0; }
-#end :is(#endXp, #endBoss, #endShape, #endTalents, #endParty, #rewards):not(:empty) { margin-top: 20px; }
-#end :is(#endXp, #rewards, .wbcard, #endDeeper, #endShape, #endTalents) :is(.top, .dd-top) { align-items: baseline; margin: 0 0 4px; padding-bottom: 6px; background: var(--head); }
-#end :is(#endXp, #rewards, .wbcard, #endDeeper, #endShape, #endTalents) :is(.top, .dd-top) b {
+#end :is(#endXp, #rewards):not(:empty) { margin-top: 20px; }
+#end :is(#endXp, #rewards, .wbcard, #endDeeper, #endAll) :is(.top, .dd-top) { align-items: baseline; margin: 0 0 4px; padding-bottom: 6px; background: var(--head); }
+#end :is(#endXp, #rewards, .wbcard, #endDeeper, #endAll) :is(.top, .dd-top) b {
   font: 400 calc(25 * var(--z))/1 var(--sign); letter-spacing: 0; text-transform: none; color: var(--ash5); text-shadow: none;
 }
-#end :is(#endXp, #rewards, .wbcard, #endDeeper, #endShape, #endTalents) :is(.top, .dd-top) span { font: 400 calc(19 * var(--z))/1 var(--sans); text-align: right; color: var(--ash4); }
+#end :is(#endXp, #rewards, .wbcard, #endDeeper, #endAll) :is(.top, .dd-top) span { font: 400 calc(19 * var(--z))/1 var(--sans); text-align: right; color: var(--ash4); }
 #end #endXp .top span { font-size: calc(23 * var(--z)); color: var(--good); }
 
 /* Batch 18 step 13: a part (or a note) that waits behind its name. A stepped arrow says it opens. */
@@ -70,18 +71,24 @@ body.text-large #end { --z: 1.14px; }
 #end .fold[open] > summary .chev { transform: rotate(90deg); }
 #end .wbcard .fold[open] > summary { margin-bottom: 9px; }
 /* Shut, they stand as one list. */
-#end#end :is(#endBoss, #endShape, #endTalents):not(:empty):has(> .fold) { margin-top: 8px; }
+#end #endAll { margin-top: 14px; }
+#end #endAll section { margin-top: 16px; }
+#end #endAll section > .top { display: flex; justify-content: space-between; gap: 8px; }
+#end #endAll section > div:not(:empty) { margin-top: 9px; }
+#end #endAll > summary:has(#endAllName) { background: var(--head); }
+#end #endAlso .note .n:last-child { background: var(--line); }
+#end #endTiles { font-size: calc(19 * var(--z)); line-height: 1.05; }
+#end #endTiles .m-lesson { font-size: calc(19 * var(--z)); color: var(--ash5); }
 
 /* Hero XP and what the delve did for you. */
 #end .meter { height: 13px; margin: 11px 3px 9px; background: #120e10; box-shadow: var(--pixel); }
-#end #endXp .kv { font-size: calc(18 * var(--z)); color: var(--ash4); }
-#end #endXp .note { margin-top: 8px; font-size: calc(19 * var(--z)); color: var(--ash4); }
-#end #endXp .note .n, #end #endXp .note .n ~ .n { margin: 0; padding: 8px 0 10px; border: 0; font-size: calc(19 * var(--z)); line-height: 1.05; background: var(--line); }
-#end #endXp .note .n:last-child { background: none; }
-#end#end #endXp .note .n.fold { padding: 0; }
-#end #endXp .note .n.fold .nd { margin: 0; padding: 0 24px 11px 0; }
-#end #endXp .note b { color: var(--gold4); }
-#end #endXp .note .nd { margin-top: 3px; color: var(--ash4); }
+#end :is(#endXp, #endAlso) .note { margin-top: 8px; font-size: calc(19 * var(--z)); color: var(--ash4); }
+#end :is(#endXp, #endAlso) .note .n, #end :is(#endXp, #endAlso) .note .n ~ .n { margin: 0; padding: 8px 0 10px; border: 0; font-size: calc(19 * var(--z)); line-height: 1.05; background: var(--line); }
+#end :is(#endXp, #endAlso) .note .n:last-child { background: none; }
+#end#end :is(#endXp, #endAlso) .note .n.fold { padding: 0; }
+#end :is(#endXp, #endAlso) .note .n.fold .nd { margin: 0; padding: 0 24px 11px 0; }
+#end :is(#endXp, #endAlso) .note b { color: var(--gold4); }
+#end :is(#endXp, #endAlso) .note .nd { margin-top: 3px; color: var(--ash4); }
 #end .keynote { padding: 0; border: 0; border-radius: 0; background: none; font-weight: 400; color: #e0caff; }
 #end .keynote.up b { color: var(--good); }
 #end .keynote.down b { color: #ff9a7c; }

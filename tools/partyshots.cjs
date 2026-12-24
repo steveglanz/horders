@@ -94,7 +94,7 @@ const seed = () => {
     await page.waitForTimeout(400);
     const n = await page.evaluate(() => document.querySelectorAll('#endParty .ep').length);
     check(`end screen lists the other heroes (${n})`, n >= 1);
-    await page.evaluate(() => document.getElementById('endParty').scrollIntoView({ block: 'center' }));
+    await page.evaluate(() => { document.getElementById('endAll').open = true; document.getElementById('endParty').scrollIntoView({ block: 'center' }); });
     await page.waitForTimeout(200);
     await page.screenshot({ path: path.join(out, 'end-1-party-row.png') });
     await page.evaluate(() => document.querySelector('#endParty .ep:has(.pfbot)')?.click());
