@@ -3,7 +3,7 @@
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM, FILL_LEASH } from './world';
+import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM, FILL_LEASH, EMBER_REACH } from './world';
 import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
@@ -323,7 +323,7 @@ function altPress(w: World, id: AltId): number | undefined {
   }
   if (id === 'emberDart') {
     // Ember Dart: on cooldown at anything in reach (it is the Emberwright's Q damage now).
-    return w.enemies.some((e) => e.alive && sq(e.x - p.x) + sq(e.y - p.y) < 380 * 380) ? a.slot : undefined;
+    return w.enemies.some((e) => e.alive && sq(e.x - p.x) + sq(e.y - p.y) < sq(ALT_KIT.emberDartRange - 20)) ? a.slot : undefined;
   }
   if (id === 'whiteHeat') {
     // White Heat: when a pack is in the burst, or a big foe is in the leap's reach.
@@ -333,7 +333,7 @@ function altPress(w: World, id: AltId): number | undefined {
       if (!e.alive) continue;
       const d2 = sq(e.x - p.x) + sq(e.y - p.y);
       if (d2 < 190 * 190) inBurst++;
-      if (e.def.rank !== 'normal' && d2 < 440 * 440) bigInReach = true;
+      if (e.def.rank !== 'normal' && d2 < sq(ALT_KIT.whiteHeatLeap - 10)) bigInReach = true;
     }
     return inBurst >= 3 || bigInReach ? a.slot : undefined;
   }
@@ -404,7 +404,7 @@ function classCast(w: World, skill: number): number | undefined {
     const d2 = sq(e.x - p.x) + sq(e.y - p.y);
     if (e.def.rank !== 'normal' || e.def.stationary) {
       if (d2 < 230 * 230) bigNear = true;
-      if (d2 < 440 * 440) bigInReach = true;
+      if (d2 < sq(EMBER_REACH.reach)) bigInReach = true;
     } else {
       if (d2 < 200 * 200) near++;
       if (d2 < 60 * 60) touching++;
@@ -1069,7 +1069,7 @@ function kmStep(w: World): { dx: number; dy: number } | null {
   // safe quarter; a ranged one shoots any bellows in reach from the point of the safe quarter nearest it (inside its
   // edge by 0.08 rad).
   const melee = w.cls === 'duskblade' || w.cls === 'bulwark';
-  const reach = w.cls === 'lumen' ? w.lumenRange - 30 : 560;
+  const reach = w.cls === 'lumen' ? w.lumenRange - 30 : w.cls === 'emberwright' ? EMBER_REACH.reach - 10 : 560;
   const clock = w.kmStepIn;
   let best: { x: number; y: number } | null = null, bd = Infinity;
   for (const e of w.enemies) {
@@ -1906,7 +1906,8 @@ function botMove(w: World, skill = 1): Input {
     fx += ((wp.x - p.x) / wl) * 0.03;
     fy += ((wp.y - p.y) / wl) * 0.03;
   }
-  if (nd > 380 && nd < Infinity) {
+  // The Emberwright's orbs stop at EMBER_REACH: between that and 380 it would circle, out of reach, without a shot.
+  if (nd > (w.cls === 'emberwright' ? EMBER_REACH.reach - BOT_PLANT.reach : 380) && nd < Infinity) {
     fx += (nx / nd) * 0.01;
     fy += (ny / nd) * 0.01;
   }
@@ -2008,6 +2009,8 @@ function shotClear(w: World, e: Enemy): boolean {
 function plantReach(w: World): number {
   if (w.cls === 'lumen') return w.lumenRange;
   if (w.cls === 'slagbinder') return w.gunner ? SLAG_KIT.cannonRange : SLAG_KIT.lobRange;
+  // The Emberwright's orbs reach EMBER_REACH (on screen, 20 Dec 2026): planting further off is standing still for nothing.
+  if (w.cls === 'emberwright') return EMBER_REACH.reach;
   return 480;
 }
 

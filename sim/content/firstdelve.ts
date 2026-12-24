@@ -92,8 +92,9 @@ export const FIRST_DELVE = {
    * the rematch has it from the start). 1.3 was tried and made the rematch resume test diverge after the replay: that was
    * the test's bot (its plant timing lives outside the World), not the game; fixed 15 Dec (batch 3 step 1), and
    * tests/runlog-rematch.test.ts now replays the rematch tick for tick at 1.3 and 1.6, so hp is free to tune.
+   * 24 Dec: 1.6 -> 1.5 with the Emberwright's shorter reach (EMBER_REACH); the bots win as often as before (seeds 1-128: 68 -> 64).
    */
-  rematch: { levels: 3, hp: 1.6, hit: 1.5, retry: 0.1, minHp: 0.6 },
+  rematch: { levels: 3, hp: 1.5, hit: 1.5, retry: 0.1, minHp: 0.6 },
   /**
    * Her Boil-over in the opening (both fights): at `at` s into her fight every hit lands `step` harder each BOIL.every
    * s (from its second step, as in the remade fight), and the heat rolls through the whole room every `pulseEvery` s
