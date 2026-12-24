@@ -10,7 +10,8 @@ import { CLASSES } from '../sim/content/classes';
 import type { ClassId } from '../sim/content/emberwright';
 import { Item, RARITY, SLOTS, Slot, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { BOT_BADGE, CLASS_ICON } from './icons';
-import { pix } from './pixicons';
+import { gridSvg, pix } from './pixicons';
+import { ICONS as PIECES, IPAL } from './winflow';
 import { roleOf } from './net/lobby';
 
 /** One Spark as the sheet shows it (the Hud resolves names and branch colours). */
@@ -75,10 +76,11 @@ export function inspectHtml(h: InspectHero): string {
     + `<span class="ins-gs"><b>${pieceText(pieceScore(worn))}</b><i>Gear score</i></span></div>`;
   const rows = SLOTS.map((s) => {
     const p = bySlot.get(s);
-    if (!p) return `<div class="ins-row empty"><span class="ins-slot">${SLOT_LABEL[s]}</span><span class="ins-nm">Nothing worn</span></div>`;
+    const pic = `<span class="it-pic" aria-hidden="true">${gridSvg(PIECES[s], 32, IPAL, false)}</span>`;
+    if (!p) return `<div class="ins-row empty">${pic}<span class="ins-slot">${SLOT_LABEL[s]}</span><span class="ins-nm">Nothing worn</span></div>`;
     const c = RARITY[p.rarity].color;
     const t = p.treasure ? `<em class="ins-tre">Treasure · rank ${p.rank}</em>` : '';
-    return `<div class="ins-row" style="--rc:${c}"><span class="ins-slot">${SLOT_LABEL[s]}</span><span class="ins-nm">${esc(p.name) || RARITY[p.rarity].name}${t}</span><span class="ins-il">${p.ilvl}</span></div>`;
+    return `<div class="ins-row" style="--rc:${c}">${pic}<span class="ins-slot">${SLOT_LABEL[s]}</span><span class="ins-nm">${esc(p.name) || RARITY[p.rarity].name}${t}</span><span class="ins-il">${p.ilvl}</span></div>`;
   }).join('');
   const gear = `<div class="sec-h"><span>Gear</span><span class="muted">${worn.length}/${SLOTS.length} worn${treasures ? ` · ${treasures} ${treasures === 1 ? 'Treasure' : 'Treasures'}` : ''}</span></div><div class="ins-gear">${rows}</div>`;
   const sparks = h.sparks === undefined
@@ -100,5 +102,8 @@ export function openInspect(h: InspectHero): void {
   title.textContent = (h.name || 'Hero').slice(0, 40) + (h.you ? ' (you)' : '');
   body.innerHTML = inspectHtml(h);
   delete sheet.dataset.prep;
+  delete sheet.dataset.leave;
+  delete sheet.dataset.seal;
+  sheet.dataset.hand = 'hero';
   sheet.hidden = false;
 }

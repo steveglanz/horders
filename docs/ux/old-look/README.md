@@ -1,0 +1,27 @@
+# The title, the Spark cards and pause (batch 18 step 5, part 1)
+
+The first three of the last old-look screens, in the win screen's hand and Wick's own letters. Pictures: `title.jpg`, `sparks.jpg`, `pause.jpg` (390x844, before on the left).
+
+- **Title** (`client/wakescene.ts`, `client/wakehand.css`). The town painter's own Wick with nothing lit (`TownState.heat` 0) and only the Hearthkeeper up, by the last coal. Her two lines come from her, on the paper the town uses. Words unchanged. A frame may take an eighth of the time at most, so a slow phone gets fewer; reduced motion gets one still.
+- **Spark cards** (`client/runhand.css`). No box round the cards; the picture stands on a plate of the branch's colour; a card that changes play is gilt. Each Relic has a drawn picture (`client/relicpix.ts`, 14 x 14). Words unchanged, but a co-op player waiting for the party is no longer told to tap a card.
+- **Pause.** One plate, its parts ruled off, no boxes inside it. Sparks are listed with their pictures instead of a line joined by dots. Resume is the one big gold button.
+
+The type is bigger than the old 11-14 px, so pause scrolls further on small phones; Resume and Quit run stay on the screen (on a phone on its side, Resume does). On the smallest phones Large text leaves the cards at the normal size, so all three still show.
+
+Check: `npm run build && node tools/oldlook18s5.cjs <out>` (about a minute). 13 states on 10 screens: every word in our own fonts, nothing cut, all three cards without a scroll, Resume on the screen, 44 px buttons.
+
+# The Notice Board, the delve's sheets and "More about this delve" (part 2)
+
+Pictures: `board.jpg`, `sheets.jpg`, `more.jpg` (390x844, before on the left).
+
+- **Notice Board** (`client/prephand.css`, with every sheet below). Planks, a nailed paper for Quick Delve and one for Boss Rush, each with its gold button; the Weekly Cache is a crate with three seals, and each reward has its picture.
+- **Twist, Omens, Dares.** A ruled list with pictures. A Dare is a plate: iron while off, red with its price on gold once on. What the delve carries anyway is a flat outline.
+- **Delver's Key.** The key on its plate, its three numbers in a row, one gold Start button, an iron slider.
+- **More about this delve** (`client/endhand.css`). One page with ruled parts in place of the boxes and chips. Loot rows show the piece on its rarity's colour (the stripe down the left is gone); Sparks are listed with pictures as on pause. The Deeper Door is the only box left.
+- **Wide screens** used to list all of these as boxes down the Delve pane. They have the phones' chips and sheets now, so there is one look to keep.
+
+Words are the same but for dots between facts (now lines) and "Hold a piece for its stats". Type is bigger, so sheets scroll further. With "Try tier N" up, a phone's end buttons stand two by two.
+
+Check: `npm run build && node tools/oldlook18s5b.cjs <out>` (about three minutes; KINDS and VPS split it). 14 states on 10 screens: own fonts, 16 px or more, nothing cut, 44 px buttons, no round corner or soft shadow, the Key slider holds still.
+
+Left: the fight display, once PR 1502 is settled.

@@ -1,5 +1,5 @@
 // Batch L step L5 (loot-chase.md 2c, roadmap row L5): the Hero tab's best-in-slot line under each gear slot, shot and
-// checked on phones. Each slot shows "Best: Mythic 38" (or "✓ Best in slot" when the worn piece is it), and a tap on a
+// checked on phones. Each slot shows "Best: Mythic 38" (or a tick and "Best in slot" when the worn piece is it), and a tap on a
 // slot says which piece, where it drops and what the worn one still needs.
 // Fails on a page error or a check below. Usage: npx vite build && node tools/bisshots.cjs <outDir>
 //   (SIZES=390x844,320x568  HEROES=tools/heroes/hero-t4.json,tools/heroes/hero-h10-keys.json)
@@ -46,7 +46,7 @@ const HEROES = (process.env.HEROES || 'tools/heroes/hero-t4.json,tools/heroes/he
       await page.screenshot({ path: path.join(out, `${tag}-gear.png`) });
       console.log(`(${tag}) ${JSON.stringify(r)}`);
       ok(r.length === 6 && r.every((x) => x.slot), `(${tag}) six slots, each tappable`);
-      ok(r.every((x) => /^(Best: Mythic \d+|✓ Best in slot)$/.test(x.text.trim())), `(${tag}) every slot has a best line`);
+      ok(r.every((x) => /^(Best: Mythic \d+|Best in slot)$/.test(x.text.trim())), `(${tag}) every slot has a best line`);
       ok(r.every((x) => x.fits), `(${tag}) no best line is cut off`);
       // Tap the first slot that is not best yet (else the first), and read its tip.
       const pick = (r.find((x) => !x.met) ?? r[0]).slot;

@@ -990,16 +990,6 @@
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn)::after { content: attr(data-short); font-size: 15px; }
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) #againBtn { flex: 1 1 auto; max-width: none; }
   }
-  /* Batch 16 step 5zzk (5zze small phone, 320 with Large text: "Back to town" cut to "Back to towr" beside "Try tier 3"):
-     on a narrow phone the three-button row says "Town", the word the row without "Try tier N" already uses. */
-  @media (max-width: 359px) and (orientation: portrait) {
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn { font-size: 0; }
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn::after { content: attr(data-short); font-size: 14px; }
-    /* Batch 16 step 5zzp: "Try Key +30" and "Key +39 again" side by side: Town takes only its word. */
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) #menuBtn { flex: 0 0 auto; }
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) :is(#lowerBtn, #againBtn) { flex: 1 1 auto; padding: 0 4px; }
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) #againBtn { font-size: 15px; }
-  }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
        button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
@@ -1367,7 +1357,7 @@
     /* Batch 16 step 5zzzzj: what the swap cost stays whole; it drops under the arrow when a narrow toast can't hold both. */
     .toast .cost { display: inline-block; white-space: nowrap; }
     #rewards .item .info > .st ~ .st { display: none; }
-    #rewards .top span::after { content: " · hold for stats"; }
+    #rewards .top span::after { content: "Hold a piece for its stats"; }
     .snd-panel .row input[type=checkbox] { width: 24px; height: 24px; }
     #pause .snd-panel input[type=range] { min-height: 40px; }
     #pause .panel button { min-height: 48px; }
@@ -1700,8 +1690,6 @@
   #coach.hold span::before { content: 'Paused: '; color: var(--gold); }
   @keyframes coachPulse { from { box-shadow: 0 0 0 0 rgba(255,200,97,0.0); } to { box-shadow: 0 0 0 6px rgba(255,200,97,0.55); } }
   /* Delve tab: dungeons scroll sideways, prep (Omens, potion, bounty) folds into chips that open sheets. */
-  .prep { display: none; }
-  body.tabs .prep-full { display: none; }
   /* A prep sheet's title already names the box ("Weekly quests" twice), so the box label steps aside there. */
   #sheet[data-prep] .box > .lbl:first-child { display: none; }
   /* The Notice Board sheet holds three boxes (Quick Delve, Boss Rush, Weekly Cache): their names stay. */
@@ -1711,8 +1699,7 @@
   .weekly .kv > span:last-child { white-space: nowrap; flex: none; }
   .weekly .kv { gap: 10px; }
   /* Chips wrap instead of scrolling sideways: a hidden 5th chip (Key, Weekly) had no hint it was there. */
-  body.tabs .prep { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  body.tabs .prep::-webkit-scrollbar { display: none; }
+  .prep { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .prep-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid var(--card-line); background: var(--card-solid); color: var(--ink); font: 600 13px var(--sans); white-space: nowrap; }
   .prep-chip.on { border-color: rgba(255,200,97,0.5); }
   .prep-chip b { color: var(--gold); }
@@ -2093,42 +2080,8 @@
 
   /* First run and parties on phones. */
   body.tabs .solo-tier { display: none; }
-  /* CP3 opening: the wake screen. A cold town at night, one hearth guttering (style.ts MASTER soot/fire/hearth). Placeholder
-     until visuals' Wick diorama (Checkpoint 3); keep it this quiet. */
-  /* The leave ask (client/appback.ts) can open over the wake screen, so it sits above it. */
-  #sheet[data-leave] { z-index: 50; }
-  #wake { z-index: 45; cursor: pointer; user-select: none; -webkit-user-select: none; background: #0e0b0a; overflow: hidden; touch-action: manipulation; }
-  #wake .wake-sky { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 40% at 50% 100%, rgba(122,30,14,0.35), transparent 70%), linear-gradient(180deg, #0e0b0a 0%, #120d0b 60%, #261d19 100%); }
-  #wake .wake-sky::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: #120d0b; clip-path: polygon(0 40%, 8% 40%, 8% 20%, 14% 8%, 20% 20%, 20% 40%, 34% 40%, 34% 28%, 41% 14%, 48% 28%, 48% 40%, 58% 40%, 58% 24%, 66% 10%, 74% 24%, 74% 40%, 86% 40%, 86% 26%, 92% 16%, 98% 26%, 98% 40%, 100% 40%, 100% 100%, 0 100%); }
-  #wake .wake-hearth { position: absolute; left: 50%; bottom: 13%; width: 0; height: 0; }
-  #wake .wake-hearth i { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(255,226,160,0.9) 0, rgba(240,122,31,0.55) 12%, rgba(194,65,12,0.18) 40%, transparent 70%); animation: wakeGutter 2.6s ease-in-out infinite; }
-  @keyframes wakeGutter { 0%, 100% { opacity: 0.55; scale: 0.9; } 30% { opacity: 0.8; scale: 1; } 55% { opacity: 0.4; scale: 0.85; } 70% { opacity: 0.7; scale: 0.95; } }
-  #wake .wake-title { position: absolute; left: 16px; right: 16px; top: 30%; text-align: center; transition: opacity 0.6s ease; }
-  #wake h1 { margin: 0; font: 700 clamp(30px, 8vw, 44px) var(--serif); letter-spacing: 0.12em; text-transform: uppercase; color: #ffa040; text-shadow: 0 0 18px rgba(240,122,31,0.4); }
-  #wake .wake-tap { margin-top: 18px; font: 500 16px var(--serif); color: #ede3cf; opacity: 0.8; animation: wakeTap 2.4s ease-in-out infinite; }
-  @keyframes wakeTap { 50% { opacity: 0.4; } }
-  #wake:not([data-step="title"]) .wake-title { opacity: 0; }
-  #wake .wake-line { position: absolute; left: 24px; right: 24px; top: 38%; margin: 0 auto; max-width: 30ch; text-align: center; font: italic 400 clamp(18px, 5vw, 24px)/1.45 var(--serif); color: #ede3cf; opacity: 0; }
-  #wake .wake-line.in { animation: wakeLine 0.8s ease-out forwards; }
-  @keyframes wakeLine { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
-  #wake[data-step="title"] .wake-line { display: none; }
-  /* Batch 14 step 4a (batch 12 panel, kid): each line waits LINE_MS (4 s) with no prompt, and read as a black screen that
-     had stalled. A quiet "Tap to go on." fades in under the line once it has landed; "/ ''" keeps it out of the read-out. */
-  #wake .wake-line::after { content: "Tap to go on." / ""; display: block; margin-top: 22px; font: normal 500 15px var(--serif); color: #ede3cf; opacity: 0; }
-  #wake .wake-line.in::after { animation: wakeNext 0.6s ease-out 1.1s forwards; }
-  @keyframes wakeNext { to { opacity: 0.75; } }
-  /* Music credit on the first-load title (top-ten item 9): small, at the foot, only while the title shows. */
-  /* Clarity pass 4: after a lost opening the wake shows a retry card (client/opening.ts retryCard), not the intro. */
-  #wake.retry .wake-title { display: none; }
-  #wake .wake-retry { position: absolute; left: 20px; right: 20px; top: 28%; margin: 0 auto; max-width: 34ch; text-align: center; color: #ede3cf; }
-  #wake .wake-retry .wr-title { margin: 0 0 12px; font: 700 clamp(24px, 7vw, 32px) var(--serif); color: #ffa040; }
-  #wake .wake-retry .wr-line { margin: 0 0 22px; font: 400 16px/1.45 var(--serif); }
-  #wake .wake-retry .wr-btn { display: inline-block; padding: 12px 22px; font: 700 17px var(--serif); color: #2a0f05; background: var(--btn, #e0894a); border: 2px solid #0c090b; border-radius: 3px; box-shadow: 0 3px 0 #0c090b; }
-  #wake .wake-credit { position: absolute; left: 16px; right: 16px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 12px; color: #ede3cf; opacity: 0.6; transition: opacity 0.6s ease; }
-  #wake:not([data-step="title"]) .wake-credit { opacity: 0; }
   .credits .hint:first-child { margin-top: 4px; }
   .credits a { color: inherit; text-decoration: underline; }
-  @media (prefers-reduced-motion: reduce) { #wake .wake-hearth i, #wake .wake-tap { animation: none; } #wake .wake-line.in { animation: none; opacity: 1; } #wake .wake-line.in::after { animation: none; opacity: 0.75; } }
   body.tabs .coop label.open { min-height: 44px; }
   body.tabs .coop label.open input { width: 22px; height: 22px; }
 
@@ -2418,9 +2371,8 @@
 
 <!-- CP3 opening (docs/design/opening.md): a save with no delves opens here, never on the hub. -->
 <div id="wake" class="overlay screen" hidden data-step="title" role="button" tabindex="0" aria-label="Tap to wake">
-  <div class="wake-sky" aria-hidden="true"></div>
-  <div class="wake-hearth" aria-hidden="true"><i></i></div>
-  <div class="wake-title"><h1>Horders</h1><div class="wake-tap">Tap to wake.</div></div>
+  <div class="wake-scene" aria-hidden="true"><canvas class="wake-town"></canvas></div>
+  <div class="wake-title"><h1 aria-label="Horders"><i>H</i><i>o</i><i>r</i><i>d</i><i>e</i><i>r</i><i>s</i></h1><div class="wake-tap">Tap to wake.</div></div>
   <p class="wake-line" aria-live="polite"></p>
   <div class="wake-retry" hidden><h2 class="wr-title"></h2><p class="wr-line"></p><span class="wr-btn"></span></div>
   <p class="wake-credit" id="wakeCredit"></p>

@@ -15,6 +15,7 @@
  * Mockups and research: /mnt/project-files/horders/visuals/octopath-compare/README.md (rounds 2 and 4).
  */
 import * as THREE from 'three';
+import { PUFF_PX, puffFade, puffSize, puffTex } from './puffs';
 import { FLOOR_PX, paintPattern, type FloorPattern } from './floors';
 
 /** World units per texel: the heroes' 48 px grid. */
@@ -633,18 +634,17 @@ function kitMesh(kit: Kit, items: Placed[], glow: boolean, uT: { value: number }
   return m;
 }
 
-/** Soft dark smoke puffs rising, swelling and fading over each point (firing mouths). One draw for the map. */
+/** Dark pixel smoke puffs (puffs.ts) rising, swelling and fading over each point (firing mouths). One draw for the map. */
 function smokePuffs(at: THREE.Vector3[]): { pts: THREE.Points; tick: (t: number) => void } {
   const per = 7, N = Math.max(1, at.length * per), p = new Float32Array(N * 3), ph = new Float32Array(N);
-  const c = mk(32, 32), k = c.getContext('2d')!, g = k.createRadialGradient(16, 16, 0, 16, 16, 16);
-  g.addColorStop(0, 'rgba(60,44,38,0.55)'); g.addColorStop(1, 'rgba(60,44,38,0)'); k.fillStyle = g; k.fillRect(0, 0, 32, 32);
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
   for (let i = 0; i < N; i++) ph[i] = (i % per) / per;
-  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 0.9, transparent: true, depthWrite: false, opacity: 0.8 }));
+  const col = new Float32Array(N * 4).fill(1); geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: puffTex(['rgba(34,24,22,0.34)', 'rgba(60,44,38,0.34)', 'rgba(92,72,62,0.36)'], PUFF_PX), vertexColors: true, size: puffSize(TEXEL), transparent: true, depthWrite: false, opacity: 0.8 }));
   pts.frustumCulled = false;
   const tick = (t: number) => {
-    for (let i = 0; i < at.length * per; i++) { const a = at[(i / per) | 0], f = (t * 0.18 + ph[i]) % 1; p[i * 3] = a.x + Math.sin(f * 5 + i) * 0.25 * f; p[i * 3 + 1] = a.y + f * 2.6; p[i * 3 + 2] = a.z + f * 0.3; }
-    geo.attributes.position.needsUpdate = true;
+    for (let i = 0; i < at.length * per; i++) { const a = at[(i / per) | 0], f = (t * 0.18 + ph[i]) % 1; p[i * 3] = a.x + Math.sin(f * 5 + i) * 0.25 * f; p[i * 3 + 1] = a.y + f * 2.6; p[i * 3 + 2] = a.z + f * 0.3; col[i * 4 + 3] = puffFade(f); }
+    geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
   };
   return { pts, tick };
 }
