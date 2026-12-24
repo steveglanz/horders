@@ -1,0 +1,218 @@
+{
+ "viewport": {
+  "width": 320,
+  "height": 568
+ },
+ "screens": {
+  "fresh-first": {
+   "file": "p320-01-fresh-first.png",
+   "probs": [],
+   "small": []
+  },
+  "home-hub": {
+   "file": "p320-02-home-hub.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40"
+   ]
+  },
+  "town": {
+   "file": "p320-04-town.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40"
+   ]
+  },
+  "forge-bags": {
+   "file": "p320-05-forge-bags.png",
+   "probs": [],
+   "small": [
+    ".itile \"The Stoker's Last Tongs, Mythic Weap\" 40x50",
+    ".itile \"The Pourer's Visor, Epic Head, item \" 40x50",
+    ".itile \"The Banked Queen's Quilt, Legendary \" 40x50",
+    ".itile \"The Bargee's Gloves, Mythic Hands, i\" 40x50",
+    ".itile \"The Taster's Ring, Mythic Ring, item\" 40x50",
+    ".itile \"The Regent's Seal, Legendary Amulet,\" 40x50"
+   ]
+  },
+  "forge-item": {
+   "file": "p320-06-forge-item.png",
+   "probs": [],
+   "small": []
+  },
+  "trade-hall": {
+   "file": "p320-07-trade-hall.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40",
+    "#townBack \"Back to Wick\" 152x38"
+   ]
+  },
+  "long-hall-coop": {
+   "file": "p320-08-long-hall-coop.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40",
+    "#townBack \"Back to Wick\" 152x38"
+   ]
+  },
+  "notice-board": {
+   "file": "p320-09-notice-board.png",
+   "probs": [],
+   "small": []
+  },
+  "journal-places": {
+   "file": "p320-10-journal-places.png",
+   "probs": [],
+   "small": []
+  },
+  "journal-treasures": {
+   "file": "p320-11-journal-treasures.png",
+   "probs": [],
+   "small": []
+  },
+  "journal-deeds": {
+   "file": "p320-12-journal-deeds.png",
+   "probs": [],
+   "small": []
+  },
+  "delve-sheet": {
+   "file": "p320-13-delve-sheet.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40",
+    "#townBack \"Back to Wick\" 152x38"
+   ]
+  },
+  "chip-heat": {
+   "file": "p320-14-chip-heat.png",
+   "probs": [],
+   "small": []
+  },
+  "chip-omens": {
+   "file": "p320-15-chip-omens.png",
+   "probs": [],
+   "small": []
+  },
+  "chip-dares": {
+   "file": "p320-16-chip-dares.png",
+   "probs": [],
+   "small": []
+  },
+  "chip-board": {
+   "file": "p320-17-chip-board.png",
+   "probs": [],
+   "small": []
+  },
+  "chip-key": {
+   "file": "p320-18-chip-key.png",
+   "probs": [],
+   "small": []
+  },
+  "settings": {
+   "file": "p320-19-settings.png",
+   "probs": [],
+   "small": [
+    ".on \"Full\" 50x40",
+    "button \"Reduced\" 83x40",
+    "button \"Off\" 47x40",
+    ".on \"Standard\" 90x40",
+    "button \"Colour-blind\" 115x40",
+    ".on \"Normal\" 70x40",
+    "button \"Large\" 65x40",
+    ".on \"Auto\" 53x40",
+    "button \"Full\" 50x40",
+    "button \"Light\" 60x40",
+    ".on \"3D\" 44x40",
+    "button \"2D (saves battery)\" 158x40",
+    ".on \"On\" 44x40",
+    ".on \"Roll button\" 103x40",
+    "button \"Flick the stick\" 128x40",
+    ".on \"Right\" 60x40",
+    "button \"Left\" 53x40"
+   ]
+  },
+  "settings-about": {
+   "file": "p320-20-settings-about.png",
+   "probs": [],
+   "small": [
+    ".on \"Full\" 50x40",
+    "button \"Reduced\" 83x40",
+    "button \"Off\" 47x40",
+    ".on \"Standard\" 90x40",
+    "button \"Colour-blind\" 115x40",
+    ".on \"Normal\" 70x40",
+    "button \"Large\" 65x40",
+    ".on \"Auto\" 53x40",
+    "button \"Full\" 50x40",
+    "button \"Light\" 60x40",
+    ".on \"3D\" 44x40",
+    "button \"2D (saves battery)\" 158x40",
+    ".on \"On\" 44x40",
+    ".on \"Roll button\" 103x40",
+    "button \"Flick the stick\" 128x40",
+    ".on \"Right\" 60x40",
+    "button \"Left\" 53x40"
+   ]
+  },
+  "run-hud": {
+   "file": "p320-21-run-hud.png",
+   "probs": [],
+   "small": [
+    ".ab \"Roll (Space)\" 125x40"
+   ]
+  },
+  "run-draft": {
+   "file": "p320-22-run-draft.png",
+   "probs": [],
+   "small": []
+  },
+  "run-pause": {
+   "file": "p320-23-run-pause.png",
+   "probs": [],
+   "small": [
+    ".pab \"QuenchInterrupt an enemy cast and st\" 252x42"
+   ]
+  },
+  "run-boss": {
+   "file": "p320-24-run-boss.png",
+   "probs": [],
+   "small": [
+    ".ab \"Roll (Space)\" 125x40"
+   ]
+  },
+  "end-win": {
+   "file": "p320-25-end-win.png",
+   "probs": [],
+   "small": []
+  },
+  "end-key": {
+   "file": "p320-26-end-key.png",
+   "probs": [],
+   "small": []
+  },
+  "end-loss": {
+   "file": "p320-27-end-loss.png",
+   "probs": [],
+   "small": []
+  },
+  "end-loss-more": {
+   "file": "p320-28-end-loss-more.png",
+   "probs": [],
+   "small": []
+  },
+  "seal-sheet": {
+   "file": "p320-29-seal-sheet.png",
+   "probs": [],
+   "small": []
+  }
+ },
+ "look": {
+  "hd2d": true
+ }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { botChoose, botInput, forgetPlant } from '../sim/bot';
+import { botChoose, botInput } from '../sim/bot';
 import { checkOf, quantize, replayRun, RunLog, sameCheck, stepInputs } from '../sim/runlog';
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { World, type WorldOptions } from '../sim/world';
@@ -60,9 +60,6 @@ function roundTrip(opts: WorldOptions, ticks: number, more: number): void {
   // Play on from both: the resumed run carries on exactly as the live one would have.
   const log2 = new RunLog();
   log2.ops = saved.ops;
-  // The bot's memory (plant timing, its way round walls) lives outside the World, and a resumed client starts it empty:
-  // empty it on the live run too, so what is compared is the World.
-  forgetPlant(live);
   play(live, log, more, lcg(11));
   play(back, log2, more, lcg(11));
   expect(state(back)).toBe(state(live));

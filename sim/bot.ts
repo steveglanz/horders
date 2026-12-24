@@ -3,7 +3,7 @@
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM, FILL_LEASH, EMBER_REACH } from './world';
+import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM, FILL_LEASH } from './world';
 import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
@@ -2008,8 +2008,6 @@ function shotClear(w: World, e: Enemy): boolean {
 function plantReach(w: World): number {
   if (w.cls === 'lumen') return w.lumenRange;
   if (w.cls === 'slagbinder') return w.gunner ? SLAG_KIT.cannonRange : SLAG_KIT.lobRange;
-  // The Emberwright's orbs reach EMBER_REACH (on screen, 20 Dec 2026): planting further off is standing still for nothing.
-  if (w.cls === 'emberwright') return EMBER_REACH.reach;
   return 480;
 }
 

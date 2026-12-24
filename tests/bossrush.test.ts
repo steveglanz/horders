@@ -26,9 +26,6 @@ function circle(w: World, r: number, secs: number): { lane: number; toHero: numb
     const k = (r - d) / 60;
     const x = -dy / d + (dx / d) * k, y = dx / d + (dy / d) * k, l = Math.hypot(x, y) || 1;
     w.step({ x: x / l, y: y / l });
-    // Only while the run goes more round her than out (|k| < 1): since the Emberwright's on-screen reach (EMBER_REACH,
-    // 21 Dec 2026) the bot leaves the hero nearer her, and her first rush came while the hero still walked straight out.
-    if (Math.abs(k) >= 1) continue;
     if (w.events.some((ev) => ev.type === 'bossRush')) {
       const lane = w.telegraphs.find((t) => t.alive && t.owner === w.bossIndex && t.shape === 'cone' && t.arc < 0.6)!;
       const toHero = Math.atan2(w.player.y - b.y, w.player.x - b.x);
