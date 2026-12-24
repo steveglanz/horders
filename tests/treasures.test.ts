@@ -136,16 +136,19 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
     expect(treasureLine(r.treasures![0])).toBe("A second Taster's Ring: yours is now rank 2.");
   });
 
-  it('a better copy gives the held one its rarity, item level and stats, and a worn copy is swapped for the held one', () => {
+  it('a better copy gives the held one its rarity, item level and more of its stats, and a worn copy is swapped for the held one', () => {
     const h = hero();
     const held = treasureItem('tastersRing', 'i1', 'epic', 5);
+    const had = structuredClone(held.stats);
     h.inventory.push(held);
     h.nextItemId = 2;
     const copy = treasureItem('tastersRing', 'i2', 'mythic', 12);
     applyRun(h, 9, run(), false, [copy], [copy.id]);
     expect(held.rarity).toBe('mythic');
     expect(held.ilvl).toBe(12);
-    expect(held.stats).toEqual(copy.stats);
+    // Batch 16 step 5zzzzzg: nothing the held one gave goes down, and it has a mythic's five stats.
+    expect(held.stats).toHaveLength(copy.stats.length);
+    for (const s of had) expect(held.stats.find((x) => x.stat === s.stat)!.value).toBeGreaterThanOrEqual(s.value);
     expect(h.equipped.ring).toBe(held.id);
     expect(h.inventory.some((i) => i.id === copy.id)).toBe(false);
   });

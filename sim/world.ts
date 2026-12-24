@@ -18,7 +18,7 @@ import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { trickFor } from './content/tricks';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
-import { Loadout, PointId, heroScore, loadoutFrom, rollDrop } from './hero';
+import { Loadout, PointId, heroScore, loadoutFrom, rollDrop, swapCost } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
 /** Character tree numbers, re-exported so the tools' TUNE=TREE.bulkHp=8 reaches them. */
 export { TREE };
@@ -1378,8 +1378,7 @@ export type SimEvent =
   | { type: 'drop'; x: number; y: number; rarity: Rarity }
   /** Variety V6 part 2: hero `hero` opened the Kiln run's side-room chest at x, y. */
   | { type: 'hallsChest'; x: number; y: number; hero: number }
-  /** `hpLoss`: max health the swap cost, when it lowered it (batch 16 step 5zzzzj). */
-  | { type: 'loot'; item: Item; equipped: boolean; delta: number; hero?: number; hpLoss?: number }
+  | { type: 'loot'; item: Item; equipped: boolean; delta: number; hero?: number }
   | { type: 'encounterStart'; index: number; id: EncounterId; /** Variety V5: the pack's visitors, named on its banner. */ visit?: VisitorId }
   /** Phase 18 Halls: map pack `pack` woke (World.halls.packs), and the party went through the boss door. */
   | { type: 'hallsWake'; pack: number }
@@ -2276,10 +2275,11 @@ export class World {
     this.dungeonId = opts.dungeon ?? 'kiln';
     this.bounty = opts.bounty;
     this.keyLevel = opts.keyLevel ?? 0;
-    ({ hp: this.keyHp, dmg: this.keyDmg } = keyScale(this.keyLevel));
     this.firstClear = !!opts.firstClear && opts.bounty === undefined;
     this.fillBots = opts.fillBots ?? 0;
     this.partySize = clampParty(opts.partySize ?? 1 + Math.min(MAX_PARTY - 1, opts.party?.length ?? 0));
+    // KEYS.growBy answers a class's solo share of the hits (HARDER.byClass), so a party's Key grows as everywhere.
+    ({ hp: this.keyHp, dmg: this.keyDmg } = keyScale(this.keyLevel, this.dungeonId, this.partySize === 1 ? this.cls : undefined));
     this.firstTop = this.firstClear && this.tier === MAX_TIER && !this.keyLevel && !opts.rush && !opts.stress && this.partySize === 1
       && opts.heroLevel !== undefined && opts.heroLevel <= FIRST_TOP.level && FIRST_TOP.boss[this.dungeonId] !== undefined;
     this.firstDelve = !!opts.firstDelve && this.dungeonId === 'kiln' && this.tier === 1 && opts.bounty === undefined && !this.keyLevel && this.partySize === 1;
@@ -14877,7 +14877,9 @@ export class World {
 
   /**
    * Adds an item to this run's haul and wears it right away if it is an upgrade,
-   * unless that would take off a piece of a set whose 2- or 3-piece bonus is active.
+   * unless that would take off a piece of a set whose 2- or 3-piece bonus is active, or cost max health or damage
+   * (batch 16 step 5zzzzzg: half the pieces a run put on over another in a hero's first hour did). Such a piece waits in
+   * the bags, and the chest asks with what it costs (wearCost).
    */
   private pickUp(item: Item): void {
     // A copy of a Treasure this hero wears plays at the worn one's rank for the rest of the run (applyRun merges them).
@@ -14889,22 +14891,20 @@ export class World {
     const me = { cls: this.cls, passives: this.passives, inventory: this.gear, equipped: Object.fromEntries(this.gear.map((g) => [g.slot, g.id])) };
     const delta = Math.round(heroScore(me, item) - (cur ? heroScore(me, cur) : 0));
     const breaksSet = !!cur?.set && cur.set !== item.set && (this.loadout.sets[cur.set] ?? 0) >= 2;
-    const equipped = delta > 0 && !breaksSet;
-    let hpLoss = 0;
+    // The slot's Key effect stays with the slot (sim/keyfx.ts); the drop itself comes home without it.
+    const next = [...this.gear.filter((g) => g.slot !== item.slot), cur?.keyFx ? { ...item, keyFx: cur.keyFx } : item];
+    const cost = cur ? swapCost(me, this.gear, next) : { hp: 0, dmg: 0 };
+    const equipped = delta > 0 && !breaksSet && !cost.hp && !cost.dmg;
     if (equipped) {
-      this.gear = this.gear.filter((g) => g.slot !== item.slot);
-      // The slot's Key effect stays with the slot (sim/keyfx.ts); the drop itself comes home without it.
-      this.gear.push(cur?.keyFx ? { ...item, keyFx: cur.keyFx } : item);
+      this.gear = next;
       this.runEquipped.push(item.id);
       const before = this.loadout.maxHpBonus;
       this.loadout = loadoutFrom(this.passives, this.gear);
       const gain = this.loadout.maxHpBonus - before;
-      // The same whole numbers the "Max health 259 → 238" line shows.
-      hpLoss = Math.round(this.player.maxHp) - Math.round(this.player.maxHp + gain);
       this.player.maxHp += gain;
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.max(0, gain));
     }
-    this.events.push({ type: 'loot', item, equipped, delta, hero: this.acting, ...(hpLoss > 0 ? { hpLoss } : {}) });
+    this.events.push({ type: 'loot', item, equipped, delta, hero: this.acting });
   }
 
   /** Batch 16 step 5zzzf: pickup range stretches BAG_REACH (it used to move only the stress test's XP gems). */

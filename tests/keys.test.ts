@@ -30,6 +30,21 @@ describe("Delver's Keys (P3)", () => {
     expect(plain.summary().keyLevel).toBeUndefined();
   });
 
+  it("a class's own row in a place grows its Key foes faster there, for that class only", () => {
+    const by = KEYS.growBy.emberwright!.coldmarrow!;
+    expect(keyScale(10, 'coldmarrow', 'emberwright').hp).toBeCloseTo(1 + 10 * KEYS.hpPerLevel * by.hp, 9);
+    expect(keyScale(10, 'coldmarrow', 'emberwright').dmg).toBeCloseTo(1 + 10 * KEYS.dmgPerLevel * by.dmg, 9);
+    expect(keyScale(10, 'coldmarrow', 'lumen')).toEqual(keyScale(10));
+    expect(keyScale(10, 'kiln', 'emberwright')).toEqual(keyScale(10));
+    expect(keyScale(0, 'coldmarrow', 'emberwright')).toEqual({ hp: 1, dmg: 1 });
+    const run = (cls: 'emberwright' | 'lumen') => {
+      const at = (keyLevel?: number) => new World({ seed: 3, tier: 15, dungeon: 'coldmarrow', cls, omens: [], keyLevel }).tierDamage;
+      return at(10) / at();
+    };
+    expect(run('emberwright')).toBeCloseTo(keyScale(10, 'coldmarrow', 'emberwright').dmg, 9);
+    expect(run('lumen')).toBeCloseTo(keyScale(10).dmg, 9);
+  });
+
   it('the key moves: +2 fast, +1 inside par, 0 slow, −1 on a loss, never below 1', () => {
     expect(keyStep(true, KEYS.par * KEYS.fast)).toBe(2);
     expect(keyStep(true, KEYS.par)).toBe(1);
