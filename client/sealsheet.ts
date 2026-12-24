@@ -6,7 +6,7 @@
  *   1. In Wick: the Delve sheet's "7 · Sealed" tier and "The Court's First Seal · See what's behind ›" row under the
  *      places (hub.ts), the keeper line "The Court sealed tier 7." (sim/keeper.ts), the end screen's "Tier 7 is sealed."
  *      (client/endbrief.ts). No pop-up, badge or timer.
- *   2. What's behind the Seal (sealSheetHtml): a sealed door of Court clay with a wax seal, what's behind it, the
+ *   2. What's behind the Seal (sealSheetHtml): the sealed door (client/sealdoor.ts), what's behind it, the
  *      promise, Break the Seal, Not now and Restore purchases.
  *   3. Settings (sealSettingsHtml): the Seal's row (Sealed / Broken), Restore purchases and the offline line.
  *
@@ -19,7 +19,8 @@ import { DUNGEONS, DUNGEON_IDS } from '../sim/content/dungeon';
 import { MAX_TIER } from '../sim/content/scaling';
 import { FREE_PART } from '../sim/content/freepart';
 import type { SealHolder } from '../sim/content/freepart';
-import { townPix } from './townicons';
+import { sealDoorSvg } from './sealdoor';
+import { placePix, townPix } from './townicons';
 
 /** The Seal's name everywhere it shows (vision.md; Steve may veto). */
 export const SEAL_NAME = "The Court's First Seal";
@@ -82,6 +83,9 @@ export function sealBehind(): string[] {
   ];
 }
 
+/** A picture beside each of sealBehind()'s lines, in its order. */
+const behindPix = (): string[] => [townPix('key'), townPix('helm'), placePix('hammerdeep'), townPix('party'), townPix('chest')];
+
 /** Batch 10 fix 9c: what the sheet says once the Seal is broken (the payoff the 17 Dec casual didn't get). */
 export const SEAL_BROKEN_HEAD = 'The Seal is broken. Every door is open.';
 
@@ -92,19 +96,22 @@ export const SEAL_PROMISE = 'Everything you have stays yours, Seal or not. One p
  * The sheet behind the Seal (opened from the "7 · Sealed" tier, the Seal row, the Trade Hall's line or the end screen).
  * Its buttons: [data-seal-buy] (aria-disabled until a store answers), [data-seal-no] closes, [data-seal-restore], and
  * #sealMsg for the store's answers, right under Break the Seal (batch 10 fix 9c: at the sheet's foot it was missed).
+ * Break the Seal, its answer and Not now stand at the foot of the screen (.seal-foot) while the rest scrolls behind them.
  * Once broken (`broken`, or sealBrokenView after a buy or restore): the head says so in place of the intro, "Behind it"
- * reads "Open now" with a tick on each line, Not now reads Close and the Restore line goes.
+ * reads "Open now" with a drawn tick on each line, the door stands open, Not now reads Close and the Restore line goes.
  */
 export function sealSheetHtml(broken = false): string {
   return `<div class="seal-sheet${broken ? ' broken' : ''}">`
     + `<p class="seal-opened" role="status">${broken ? SEAL_BROKEN_HEAD : ''}</p>`
     + `<p class="seal-intro"${broken ? ' hidden' : ''}>The Court sealed the deep doors past tier ${FREE_PART.lastTier}. Break the Seal once and every door stays open, on every phone you link.</p>`
-    + '<div class="seal-door" aria-hidden="true"><div class="sd-arch"><span class="sd-wax"></span></div></div>'
-    + `<div class="sec-h"><span class="seal-list-h">${broken ? 'Open now' : 'Behind it'}</span></div><ul class="seal-list">${sealBehind().map((l) => `<li>${l}</li>`).join('')}</ul>`
+    + `<div class="seal-door" aria-hidden="true">${sealDoorSvg(broken)}</div>`
+    + `<div class="sec-h"><span class="seal-list-h">${broken ? 'Open now' : 'Behind it'}</span></div><ul class="seal-list">${sealBehind().map((l, i) => `<li><span class="sl-pic" aria-hidden="true">${behindPix()[i]}</span><span>${l}</span></li>`).join('')}</ul>`
     + `<p class="seal-promise">${SEAL_PROMISE}</p>`
+    + '<div class="seal-foot">'
     + `<button class="sbtn seal-buy" data-seal-buy aria-disabled="true" data-sfx="click">Break the Seal · ${SEAL_NOT_ON_SALE}</button>`
     + '<p class="small seal-msg" id="sealMsg" aria-live="polite"></p>'
     + `<button class="sbtn seal-no" data-seal-no data-sfx="back">${broken ? 'Close' : 'Not now'}</button>`
+    + '</div>'
     + `<p class="seal-restore"${broken ? ' hidden' : ''}>Already broke it? <button class="linkbtn" data-seal-restore data-sfx="click">Restore purchases</button></p>`
     + '</div>';
 }
@@ -116,6 +123,7 @@ export function sealBrokenView(root: HTMLElement): void {
   const q = (sel: string) => root.querySelector<HTMLElement>(sel);
   q('.seal-opened')!.textContent = SEAL_BROKEN_HEAD;
   q('.seal-list-h')!.textContent = 'Open now';
+  q('.seal-door')!.innerHTML = sealDoorSvg(true);
   q('[data-seal-no]')!.textContent = 'Close';
   q('.seal-restore')!.hidden = true;
   q('.seal-intro')!.hidden = true;
