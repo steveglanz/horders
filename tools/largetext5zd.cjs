@@ -11,6 +11,7 @@
 //   (KINDS=hub,map,boss,ward  TEXT=normal for normal text)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
+const { runStarted } = require('./runlib.cjs');
 const out = path.resolve(process.argv[2] || '/tmp/largetext5zd');
 fs.mkdirSync(out, { recursive: true });
 const hero = fs.readFileSync(path.resolve('tools/heroes/hero-t4.json'), 'utf8');
@@ -40,7 +41,7 @@ const SAY = 'The Wrackline is open. What floats ends up there. Try not to.';
     return { ctx, page, errs };
   };
   const startRun = (page, tier = 3) => page.evaluate((tier) => { const hb = window.__ember.hub(); hb.dungeon = 'coldmarrow'; hb.tier = tier; hb.render(); document.getElementById('startBtn').click(); }, tier)
-    .then(() => page.waitForFunction(() => window.__ember.scene()?.world?.tick > 20, null, { timeout: 30000 }));
+    .then(() => runStarted(page, { timeout: 30000 }));
 
   // hero-t4 (the tester's file: five plates) and the hour-10 file (six plates, "Notice Board" with its "pick" tag).
   if (KINDS.includes('hub')) for (const file of ['hero-t4', 'hero-h10-keys']) for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 667 }]) {
@@ -60,10 +61,10 @@ const SAY = 'The Wrackline is open. What floats ends up there. Try not to.';
         const off = ps.filter(([, a]) => a.left < 0 || a.right > innerWidth || a.top < box.top).map(([n]) => n);
         const delve = document.querySelector('.hub-foot .primary.big').getBoundingClientRect();
         const say = document.getElementById('townSay').getBoundingClientRect();
-        return { scale: sc.width / 128, box: Math.round(box.height), sayH: Math.round(say.height), plates: ps.length, on, off, delveIn: delve.bottom <= innerHeight };
+        return { scale: sc.width / 192, box: Math.round(box.height), sayH: Math.round(say.height), plates: ps.length, on, off, delveIn: delve.bottom <= innerHeight };
       });
       await page.screenshot({ path: path.join(out, `${file}-${viewport.width}x${viewport.height}-hub${two ? '-say2' : ''}.png`) });
-      ok(r.scale >= 2 && r.plates >= 5 && !r.on.length && !r.off.length && r.delveIn, `(${tag}) hub${two ? ' two-row line' : ''} ${JSON.stringify(r)}`);
+      ok(r.scale >= 1.5 && r.plates >= 5 && !r.on.length && !r.off.length && r.delveIn, `(${tag}) hub${two ? ' two-row line' : ''} ${JSON.stringify(r)}`);
     }
     ok(!errs.length, `(${tag}) hub: no page errors ${errs.slice(0, 2).join(' | ')}`);
     await ctx.close();

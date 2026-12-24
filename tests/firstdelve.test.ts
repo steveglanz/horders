@@ -116,7 +116,7 @@ describe('L1: the first delve', () => {
     expect(t2).toBeCloseTo(3800 * 1.22 * KILN_BOSS_HP[2] * BOSS_FURY.hp.kiln * (SOLO_TIER_SHARE.kiln?.emberwright?.[2] ?? 1));
     // Kiln: full growth to tier 3 (the first rule tier), halved above (tiergrowth.ts).
     // Batch 13 step 2: from tier 4 her TIER_BOSS curve and the solo class's share on top.
-    expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 2 * 1.11 * BOSS_FURY.hp.kiln * TIER_BOSS.kiln!.hp[4] * TIER_BOSS.kiln!.cls!.emberwright!);
+    expect(boss({ tier: 4 })).toBeCloseTo(3800 * 1.22 ** 2 * 1.11 * BOSS_FURY.hp.kiln * TIER_BOSS.kiln!.hp[4] * TIER_BOSS.kiln!.cls!.emberwright! * (SOLO_TIER_SHARE.kiln?.emberwright?.[4] ?? 1));
     const open = 3800 * FIRST_DELVE.hp * FIRST_DELVE.bossHp * BOSS_FURY.hp.kilnOpen;
     expect(boss({ tier: 1, firstDelve: true })).toBeCloseTo(open * FIRST_DELVE.lose.hp);
     // Rematches: her rematch share, less FIRST_DELVE.rematch.retry for each one after the first, never under minHp.

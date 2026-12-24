@@ -2,11 +2,11 @@
 // her bubble (#townSay) wraps to at most two rows below 700 px tall and clips a third (client/clay.css). This puts each
 // KEEPER_LINES line (sim/keeper.ts), and the town's other bubble lines, in the bubble as the hub does (renderKeeper) on
 // a 320x568 phone and checks each fits two rows with SPARE px (default 12) less room on every row, since an iPhone's
-// system font is not the one this machine draws with. It also checks the town scene keeps its x2 scale (256 px wide)
+// system font is not the one this machine draws with. It also checks the town scene keeps its x1.5 scale (288 px wide)
 // with a two-row bubble.
 // It judges every line, or only the ids named in ONLY (comma ids).
 // Batch 14 fix 5a (18 Dec): VIEW=568x320 checks a phone on its side, where the scene sits left of a narrower bubble that
-// clamps at three rows (the scene still x2).
+// clamps at three rows (the scene still x1.5).
 // Usage: npx vite build && [VIEW=568x320] node tools/keeperfit.cjs [hero.json]
 const { chromium } = require('playwright');
 const { execSync } = require('child_process');
@@ -20,7 +20,7 @@ const dist = path.resolve('dist');
 const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.url, 'http://x').pathname); const f = fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html'); r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0);
 (async () => {
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const ctx = await b.newContext({ viewport: { width: VW, height: VH }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
   const page = await ctx.newPage();
@@ -57,8 +57,8 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     if (!ok) bad++;
     console.log(`${VW}x${VH} ${ok ? 'ok    ' : 'FAILED'} ${r.rows} rows  ${r.id.padEnd(16)} ${r.text}`);
   }
-  const sceneOk = canvasW === 256;
-  console.log(`town scene with a two-row bubble: ${canvasW} px wide ${sceneOk ? 'ok (x2)' : 'FAILED (want 256, x2)'}`);
+  const sceneOk = canvasW === 288;
+  console.log(`town scene with a two-row bubble: ${canvasW} px wide ${sceneOk ? 'ok (x1.5)' : 'FAILED (want 288, x1.5)'}`);
   if (!sceneOk) bad++;
   console.log(bad ? `${bad} FAILED of ${res.rows.length + 1}` : `ALL PASS (${res.rows.length} lines + scene)`);
   await b.close(); srv.close();

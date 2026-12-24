@@ -16,6 +16,8 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   const url = `http://127.0.0.1:${srv.address().port}/?localparty=1&seed=5`;
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 900, height: 700 } });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   // A hero who has delved before (a new save opens on the opening's title, not the hub). Host and guest share it.
   const hero = fs.readFileSync(path.resolve('tools/heroes/hero-t4.json'), 'utf8');
   await ctx.addInitScript((h) => { if (!localStorage.getItem('horders.hero.v1')) localStorage.setItem('horders.hero.v1', h); }, hero);
@@ -35,7 +37,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   await A.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 4; });
   // Play a little: the guest takes the first card whenever a draft is up.
   for (let k = 0; k < 120; k++) {
-    if (await B.isVisible('#draft') && await B.$('#cards .card')) await B.click('#cards .card');
+    if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) await B.click('#cards .card:not(.gone)');
     const w = await A.evaluate(() => { const w = window.__ember.scene().world; return { tick: w.tick, state: w.state, phase: w.phase }; });
     if (w.tick > 1500 && w.state === 'running' && w.phase === 'fight') break;
     await B.waitForTimeout(400);
@@ -45,7 +47,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
     // On to the boss: the host's bot (?god=1) takes the party there; the guest only picks its Sparks.
     await A.evaluate(() => { window.__ember.scene().warp = 8; });
     for (let k = 0; k < 600; k++) {
-      if (await B.isVisible('#draft') && await B.$('#cards .card')) await B.click('#cards .card');
+      if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) await B.click('#cards .card:not(.gone)');
       const w = await A.evaluate(() => { const w = window.__ember.scene().world; const b = w.bossIndex >= 0 ? w.enemies[w.bossIndex] : null; return { state: w.state, boss: w.bossSpawned && !!b?.alive && b.hp < b.maxHp }; });
       if (w.boss && w.state === 'running') break;
       if (w.state === 'ended') { ok(false, 'the party reaches the boss'); await b.close(); srv.close(); process.exit(1); }
@@ -102,7 +104,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
     await A.evaluate(() => { window.__ember.scene().warp = 4; });
     let endA = false;
     for (let k = 0; k < 600 && !endA; k++) {
-      if (await B.isVisible('#draft') && await B.$('#cards .card')) await B.click('#cards .card');
+      if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) await B.click('#cards .card:not(.gone)');
       endA = await A.evaluate(() => !document.getElementById('end').hidden);
       if (!endA) await A.waitForTimeout(500);
     }
@@ -120,6 +122,13 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
   }
   // The rejoined guest steers hero 1 again.
   await A.evaluate(() => { window.__ember.scene().warp = 1; });
+  // The rejoin can land on an open card screen, where nobody walks: the guest answers it first, as a player would.
+  const running = () => A.evaluate(() => window.__ember.scene().world.state === 'running');
+  for (let k = 0; k < 40 && !(await running()); k++) {
+    if (await B.isVisible('#draft') && await B.$('#cards .card:not(.gone)')) await B.click('#cards .card:not(.gone)');
+    await B.waitForTimeout(300);
+  }
+  ok(await running(), 'no card screen is left stuck after the rejoin');
   const x0 = await A.evaluate(() => window.__ember.scene().world.hero(1).player.x);
   await B.bringToFront(); await B.keyboard.down('d'); await B.waitForTimeout(1500); await B.keyboard.up('d');
   const x1 = await A.evaluate(() => window.__ember.scene().world.hero(1).player.x);

@@ -1,0 +1,262 @@
+/*
+ * The town of Wick and the place chooser in the win screen's hand (batch 17 step 6). Loaded after clay.css, which keeps
+ * the layout; this sets the fonts (drawn for the game, lettering.css), the shaped plates and the sizes.
+ * Owned here: the top bar, the town and its plates, the foot (her line, the delve strip, Delve) and the chooser (the
+ * Delve pane). The other panes, Bags, the Forge and the Journal are in bagshand.css; the halls and Settings in hallshand.css; other sheets keep their old look.
+ *
+ * Plates have pixel corners: four hard ink shadows instead of a border, so nothing is clipped (a clip-path would also cut
+ * the plates' wider tap areas and the bubble's pointer).
+ */
+:is(.hub-top, #town, #townBack, .hub-foot, [data-pane="delve"]) {
+  --sans: 'Wick Text', monospace; --serif: 'Wick Text', monospace;
+  --pixel: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0);
+  font-family: 'Wick Text', monospace; font-weight: 400; font-synthesis: none; letter-spacing: 0;
+  font-feature-settings: 'liga' 0, 'clig' 0;
+}
+:is(.hub-top, #town, #townBack, .hub-foot, [data-pane="delve"]) button { font-family: inherit; }
+.pix { display: block; flex: none; }
+
+/* ---- The top bar. ---- */
+#title .hub-top { position: relative; z-index: 2; }
+#title .hub-top :is(.pill, .round, .snd-toggle), body #title .hub #townBack:not([hidden]) {
+  border: 0; border-radius: 0; margin: 3px; background: var(--ash0); box-shadow: var(--pixel), inset 0 3px 0 var(--ash1), inset 0 -3px 0 #1d1619; color: var(--ash5);
+}
+#title .hub-top :is(.round, .snd-toggle) { width: 40px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+#title .hub-top .snd-toggle.off { opacity: 1; }
+#title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { min-height: 38px; padding: 0 10px 0 7px; gap: 7px; font-size: 21px; line-height: 1; }
+#title .hub-top .pill.ember { color: var(--emb4); }
+#title .hub-top .coin { width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; }
+#title .hub-top .lv { padding: 1px 5px; font-size: 18px; line-height: 1; color: var(--gold4); background: #3d2a10; border-radius: 0; }
+#title .hub-top #heroChip .gtile { border-radius: 0; }
+#title .hub-top h1 { font-size: 40px; letter-spacing: 0.04em; }
+#title .hub-top .tag { font-size: 18px; }
+body #title .hub #townBack:not([hidden]) { gap: 8px; min-height: 38px; padding: 0 12px 0 9px; font-size: 22px; line-height: 1; }
+
+/* ---- The scene fills the screen's width, and its night runs on behind the top bar (hub.ts layoutWings). ---- */
+#townWings { position: absolute; display: block; image-rendering: pixelated; pointer-events: none; }
+.town-scene > #townCanvas { position: relative; }
+@media (orientation: portrait), (min-height: 521px) {
+  body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #town { margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); }
+}
+body.tabs .hub.townmode[data-tab="delve"] #town::before { top: -120px; }
+body.tabs:has(.hub.townmode:is([data-tab="town"], [data-tab="delve"])) #title .backdrop { display: none; }
+body.tabs .hub.townmode #town { overflow-x: clip; }
+.hub.townwide #town { overflow: hidden; }
+
+/* ---- Name signs: a timber board, a light top edge, two nails. ---- */
+#title .town-plate {
+  border: 0; border-radius: 0; min-height: 26px; padding: 2px 12px 3px; gap: 6px; font-size: 19px; line-height: 1; color: #fff1d8; text-shadow: 0 2px 0 #2f1a10;
+  background:
+    linear-gradient(var(--gold4), var(--gold4)) 4px 50% / 3px 3px no-repeat,
+    linear-gradient(var(--gold4), var(--gold4)) calc(100% - 4px) 50% / 3px 3px no-repeat,
+    linear-gradient(#9c6a3f 0 3px, #6e4326 3px calc(100% - 3px), #4a2b18 calc(100% - 3px));
+  box-shadow: var(--pixel);
+}
+#title .town-plate.hearth { background-image: linear-gradient(var(--gold4), var(--gold4)), linear-gradient(var(--gold4), var(--gold4)), linear-gradient(#cf6a3c 0 3px, #9c3f22 3px calc(100% - 3px), #641f14 calc(100% - 3px)); }
+/* A building still shut (hub.ts data-dark): the same board, unlit, with no nails. */
+#title .town-plate.shut { color: #b3a79f; background: linear-gradient(#4a4044 0 3px, #2f282b 3px calc(100% - 3px), #1d1619 calc(100% - 3px)); }
+#title .town-plate.shut .tn small { color: #9b8f8c; }
+#title .town-plate .tn { line-height: 16px; }
+#title .town-plate .tn small { font: 400 15px/14px var(--sans); color: #f0cfa4; text-shadow: none; }
+#title .town-plate .tn small.ready { color: var(--gold4); }
+#title .town-plate .tb { padding: 1px 5px 2px; font: 400 16px/14px var(--sans); border: 0; text-shadow: none; box-shadow: 0 0 0 2px var(--ink0); }
+#title .town-plate .tb.dot { width: 9px; height: 9px; padding: 0; }
+#title .town-plate:active { filter: brightness(1.2); }
+#title .town-plate:focus-visible { outline: 3px solid var(--ash5); outline-offset: 3px; }
+
+/* ---- The foot: her line on paper, the delve strip, one big gold Delve. ---- */
+#title .hub #townSay:not([hidden]) {
+  border: 0; border-radius: 0; margin: 3px 3px 0; padding: 6px 10px 7px; font-size: 19px; line-height: 19px; color: var(--ink1); background: var(--ash5);
+  box-shadow: var(--pixel), inset 0 -3px 0 #d8c7ab;
+}
+#title #townSay .kp-who { font: 400 16px/16px var(--sans); letter-spacing: 0.04em; color: #8a3418; text-transform: none; }
+#title #townSay::after { top: -11px; width: 15px; height: 9px; clip-path: polygon(40% 0, 60% 0, 60% 34%, 80% 34%, 80% 67%, 100% 67%, 100% 100%, 0 100%, 0 67%, 20% 67%, 20% 34%, 40% 34%); }
+body.tabs .hub.townmode[data-tab="town"] #placePill {
+  border: 0; border-radius: 0; margin: 3px 3px 0; padding: 4px 10px 5px; gap: 0 8px; font-size: 20px; line-height: 20px; color: var(--ash4); background: var(--ash0);
+  box-shadow: var(--pixel), inset 0 3px 0 var(--ash1), inset 0 -3px 0 #1d1619;
+}
+#title #placePill .tp-name { font-weight: 400; font-size: 23px; color: var(--gold4); }
+#title #placePill .tp-tier { color: var(--ash5); }
+#title #placePill .tp-omens { padding: 0 6px; font-size: 18px; line-height: 18px; border: 0; color: var(--ash5); background: #6d2a3c; }
+#title #placePill .tp-new { padding: 0 6px; font: 400 18px/18px var(--sans); letter-spacing: 0; text-transform: none; border: 0; }
+#title #placePill .tp-does { color: var(--ash4); font: 400 17px/17px var(--sans); }
+#title #startBtn {
+  display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; justify-content: center; gap: 0 12px; min-height: 58px; padding: 2px 12px 5px; font-size: 24px; line-height: 1; letter-spacing: 0; color: var(--ink1); text-shadow: 0 2px 0 var(--gold4);
+  background: var(--gold3); border: 3px solid var(--ink0); border-radius: 0; box-shadow: inset 0 4px 0 var(--gold4), inset 0 -5px 0 var(--gold2);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+#title #startBtn:active { box-shadow: inset 0 5px 0 var(--gold2); transform: translateY(2px); }
+#title #startBtn:disabled { background: var(--ash1); color: var(--ash5); text-shadow: none; box-shadow: none; filter: none; opacity: 1; }
+#title #startBtn:focus-visible { outline: 3px solid var(--ash5); outline-offset: -7px; }
+#startBtn .go-do { font-size: 36px; letter-spacing: 0.04em; text-transform: uppercase; }
+#startBtn .go-dot { display: none; }
+
+/* ---- The chooser: a door a place, each with its own picture. ---- */
+#title [data-pane="delve"] .sec-h.big { margin: 0 0 8px; font-size: 28px; line-height: 1; color: var(--gold4); text-shadow: 0 3px 0 var(--clay1); }
+#title [data-pane="delve"] .sec-h { font-size: 20px; line-height: 1.1; letter-spacing: 0; text-transform: none; }
+#title [data-pane="delve"] .sec-h .muted { font-size: 17px; }
+#title .dg-row { grid-template-columns: 34px minmax(0, 1fr); gap: 5px; }
+#title .dg-rowh { padding-top: 14px; font: 400 17px/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ash4); }
+#title .dungeons.rows { gap: 10px; }
+#title .dg-cells { gap: 9px; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(88px, calc((100% - 18px) / 3))), 1fr)); }
+@media (orientation: landscape) and (max-height: 520px) { #title .dg-cells { grid-template-columns: repeat(auto-fill, minmax(min(100%, 104px), 1fr)); } }
+#title .dungeons.rows :is(.dg, .dg.locked) {
+  --lit: #4a4044; --body: #2c2427;
+  min-height: 44px; margin: 0; padding: 4px 6px 4px 7px; gap: 0; justify-content: flex-start; border: 0; border-radius: 0; overflow: visible;
+  background: linear-gradient(var(--lit) 0 3px, var(--body) 3px calc(100% - 3px), rgba(12, 9, 11, 0.45) calc(100% - 3px)), var(--body); box-shadow: var(--pixel);
+}
+/* The door's own flat glaze, no smooth light: each place's body and its lit edge. */
+#title .dungeons.rows .dg[data-d="kiln"] { --body: #4f2417; --lit: #a95a36; }
+#title .dungeons.rows .dg[data-d="foundry"] { --body: #1d4a45; --lit: #4a8a70; }
+#title .dungeons.rows .dg[data-d="glarewell"] { --body: #3a3260; --lit: #7a6fb0; }
+#title .dungeons.rows .dg[data-d="coldmarrow"] { --body: #22395c; --lit: #5f86b8; }
+#title .dungeons.rows .dg[data-d="wrackline"] { --body: #1c4358; --lit: #4f8fa8; }
+#title .dungeons.rows .dg[data-d="hammerdeep"] { --body: #3b4048; --lit: #7a848f; }
+#title .dungeons.rows .dg[data-d="ashvents"] { --body: #4a3a34; --lit: #8a6a5a; }
+#title .dungeons.rows .dg[data-d="pressworks"] { --body: #434a2c; --lit: #84904e; }
+#title .dungeons.rows .dg[data-d="crucible"] { --body: #5a2a1a; --lit: #c0582c; }
+#title .dungeons.rows .dg[data-d="hoard"] { --body: #4c3814; --lit: #a8792c; }
+#title .dungeons.rows .dg[data-d="smeltery"] { --body: #4a1f22; --lit: #a3443b; }
+#title .dungeons.rows .dg[data-d="flue"] { --body: #47203a; --lit: #97477a; }
+#title .dungeons.rows .dg b { position: relative; z-index: 1; font: 400 18px/17px var(--sans); letter-spacing: 0; color: var(--ash5); text-shadow: 0 2px 0 var(--ink0); overflow: visible; text-overflow: clip; }
+#title .dungeons.rows .dg .lock { position: relative; z-index: 1; margin-top: 3px; font: 400 16px/15px var(--sans); color: var(--ash4); text-shadow: 1px 0 0 var(--ink0), -1px 0 0 var(--ink0), 0 2px 0 var(--ink0), 0 -1px 0 var(--ink0); }
+#title .dungeons.rows .dg .lock.firstwin { color: var(--gold4); }
+#title .dungeons.rows .dg .door { position: absolute; right: 4px; bottom: 4px; }
+#title .dungeons.rows .dg.on { box-shadow: 0 -3px 0 var(--gold3), 0 3px 0 var(--gold3), -3px 0 0 var(--gold3), 3px 0 0 var(--gold3); }
+#title .dungeons.rows .dg.locked { opacity: 1; filter: none; --body: var(--ash0) !important; --lit: var(--ash1) !important; }
+#title .dungeons.rows .dg.locked b { color: var(--ash4); }
+#title .dungeons.rows .dg.locked .door { filter: grayscale(1) brightness(0.55); }
+#title .dungeons.rows .dg:focus-visible { outline: 3px solid var(--ash5); outline-offset: 3px; }
+
+/* The picked place: its picture, its name, its line. A made plate, one corner cut, one chipped. */
+#title .dg-info, #title .box.homenext {
+  display: block; padding: 6px 10px 6px; border: 3px solid var(--ink0); border-radius: 0; background: #1b1417; box-shadow: inset 0 3px 0 var(--ash0);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+}
+#title .dg-info .door { float: left; margin: 1px 9px 0 0; }
+#title .dg-info b { display: block; font: 400 25px/24px var(--sans); color: var(--gold4); }
+#title .dg-info > span:not(.style) { display: block; clear: left; padding-top: 4px; font-size: 17px; line-height: 16px; color: var(--ash4); }
+#title .dg-info .style { margin-top: 5px; font-size: 17px; line-height: 17px; }
+#title .dg-info.lockwhy > span { font-size: 19px; color: var(--ash5); }
+
+/* Tiers: a sunk rail, the pick a gold key standing in it. */
+#title .hub .tierrow { border: 0; border-radius: 0; margin: 3px; padding: 3px; background: #1b1417; box-shadow: var(--pixel), inset 0 3px 0 var(--k0); }
+#title .tierrow button { font: 400 23px/1 var(--sans); color: var(--ash4); border-radius: 0; }
+#title .tierrow button.on { color: var(--ink1); text-shadow: 0 2px 0 var(--gold4); background: var(--gold3); box-shadow: inset 0 3px 0 var(--gold4), inset 0 -4px 0 var(--gold2); }
+#title .tierrow button.sealed-tier { font-size: 18px; }
+#title .tierbar { grid-template-columns: 34px minmax(0, 1fr) !important; gap: 5px !important; }
+
+#title .tierbar > .dg-rowh { padding-top: 0; }
+
+/* The lines under it, the party's roles and the chips. */
+#title [data-pane="delve"] :is(.hint, .grit, .homenext p, .partyroles .muted) { margin-top: 6px; font-size: 17px; line-height: 16px; color: var(--ash4); }
+[data-pane="delve"] .hint b { font-weight: 400; color: var(--gold4); }
+[data-pane="delve"] .firstwin-hint { color: var(--gold4); }
+[data-pane="delve"] .rolechip { gap: 6px; padding: 3px 9px 3px 5px; font-size: 19px; line-height: 20px; font-weight: 400; border: 0; border-radius: 0; background: var(--ash0); box-shadow: 0 0 0 2px var(--ink0); }
+[data-pane="delve"] .rolechip .gtile { border-radius: 0; }
+[data-pane="delve"] .prep { gap: 5px; margin-top: 8px; }
+#title .hub .prep-chip {
+  gap: 8px; min-height: 44px; margin: 3px; padding: 0 12px 2px 9px; font: 400 20px/1 var(--sans); color: var(--ash5); border: 0; border-radius: 0; background: var(--ash0);
+  box-shadow: var(--pixel), inset 0 3px 0 var(--ash1), inset 0 -3px 0 #1d1619;
+}
+#title .hub .prep-chip.on { box-shadow: var(--pixel), inset 0 3px 0 var(--gold3), inset 0 -3px 0 #1d1619; }
+#title .prep-chip.off { color: var(--ash3); }
+#title .prep-chip b { font-weight: 400; color: var(--gold4); }
+#title .prep-chip .gtile { border-radius: 0; }
+#title .seal-row-btn { font: 400 20px/1 var(--sans); }
+
+/* Wide screens show the Omens, Dares, Board and Key boxes in the pane too: the same hand, at their own sizes. */
+[data-pane="delve"] .prep-full { font-size: 18px; line-height: 1.05; }
+[data-pane="delve"] .prep-full .box { border-radius: 0; font-size: 18px; line-height: 1.05; }
+[data-pane="delve"] .prep-full .box b { font-weight: 400; }
+#title .prep-full .box :is(div, span, b, button, li):not(.key-badge, .key-badge *) { font-size: 18px; line-height: 1.05; letter-spacing: 0; text-transform: none; }
+
+/* ---- Text size Large (Settings). The town's foot keeps its height (clay.css): the plates and her line grow a step. ---- */
+/* Batch 16 step 5zzzza (small phone: "Large" took a sign from 103 to 107 px wide): a real step up. */
+body.text-large #title .town-plate { font-size: 24px; }
+body.text-large #title .town-plate .tn { line-height: 20px; }
+/* The Long Hall's sign stands clear of the Trade Hall's (at x2 the hub lifts it itself: town.ts TIGHT_LIFT). */
+body.text-large #title .town-plates:not(.tight) .town-plate[data-b="long"] { margin-top: -8px; }
+body.text-large #title .town-plate .tn small { font-size: 19px; line-height: 17px; }
+body.text-large #title .town-plate .tb { font-size: 19px; line-height: 17px; }
+/* At x2 the Forge's and the Notice Board's signs share a row with their longest tags ("Upgrade", "pick 3"). */
+body.text-large #title .town-plates.tight .town-plate { padding: 2px 8px 3px; gap: 4px; font-size: 25px; }
+body.text-large #title .town-plates.tight .town-plate .tb { padding: 1px 3px 2px; font-size: 16px; line-height: 14px; }
+body.text-large #title #placePill .tp-name { font-size: 25px; }
+body.text-large #title #placePill .tp-does { font-size: 19px; line-height: 18px; }
+body.text-large #startBtn .go-do { font-size: 42px; }
+body.text-large #title #startBtn { font-size: 28px; }
+body.text-large #title #townSay:not([hidden]) { font-size: 22px; line-height: 21px; }
+body.text-large #title #townSay .kp-who { font-size: 18px; }
+body.text-large #title .hub-top #heroChip { font-size: 22px; }
+body.text-large #title .dungeons.rows .dg b { font-size: 18px; }
+body.text-large #title .dungeons.rows .dg .lock { font-size: 18px; }
+body.text-large #title .dg-info > span:not(.style) { font-size: 20px; line-height: 20px; }
+body.text-large #title [data-pane="delve"] :is(.hint, .grit, .homenext p) { font-size: 20px; line-height: 20px; }
+body.text-large #title .hub .prep-chip { font-size: 22px; }
+
+/* ---- Short phones: the foot gives its height to the scene. ---- */
+@media (max-height: 700px) {
+  body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) { padding: 3px 10px 4px; line-height: 17px; }
+  /* Most of her lines keep to two rows here, so the scene keeps its scale. */
+  #title .hub #townSay:not([hidden]) { font-size: 17px; }
+  body.tabs .hub.townmode[data-tab="town"] #placePill { padding: 1px 8px 2px; line-height: 19px; }
+  #title #placePill .tp-does { line-height: 15px; font-size: 16px; }
+  #title #startBtn { min-height: 48px; }
+  #startBtn .go-do { font-size: 32px; }
+  /* Large text here: her line may take two rows and the scene still keeps its scale (375x667 needs 402 px for x3). */
+  body.text-large #title #townSay:not([hidden]) { font-size: 20px; line-height: 17px; }
+  body.text-large #title #placePill .tp-name { font-size: 23px; }
+  body.text-large #title #placePill .tp-does { font-size: 17px; line-height: 15px; }
+  body.text-large #startBtn .go-do { font-size: 36px; }
+}
+@media (max-width: 399px) {
+  #title .hub-top { gap: 4px; }
+  #title .hub-top .snd-cell { gap: 2px; }
+  #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { padding: 0 7px 0 5px; gap: 5px; }
+}
+/* "Emberwright" shrinks first, then loses its end to five figures of embers; Settings never leaves the screen. */
+@media (max-width: 379px) {
+  #title .hub-top #heroChip:not([hidden]) { font-size: 18px; }
+  #title .hub-top #heroChip .lv { padding: 1px 3px; font-size: 16px; }
+}
+@media (max-width: 559px) {
+  body.tabs .hub.townmode .hub-top { grid-template-columns: auto minmax(0, auto) 1fr auto; }
+  #title .hub-top #heroChip { min-width: 0; }
+  #title .hub-top #heroChip .th-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+}
+@media (max-width: 359px), (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
+  body.tabs .hub.townmode[data-tab="town"] #placePill { gap: 0 6px; padding: 1px 4px 2px; font-size: 18px; }
+  /* The arrow stands in the corner, so a long name never pushes it onto a line of its own. */
+  #title #placePill { position: relative; }
+  #title #placePill .tp-arrow { position: absolute; right: 9px; bottom: 11px; }
+  #title #placePill .tp-name { font-size: 21px; }
+  #title #placePill :is(.tp-omens, .tp-new) { padding: 0 4px; font-size: 17px; line-height: 17px; }
+}
+/* A small phone on its side: the bubble sits in a narrow column beside the scene. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
+  #title .hub #townSay:not([hidden]) { font-size: 16px; }
+  #title #townSay .kp-who { margin-right: 4px; font-size: 15px; letter-spacing: 0; }
+}
+@media (max-width: 359px) {
+  /* Every one of her lines fits two rows at 320 (tools/keeperfit.cjs). */
+  #title .hub #townSay:not([hidden]) { font-size: 16px; }
+  #title #townSay .kp-who { margin-right: 4px; font-size: 15px; letter-spacing: 0; }
+  body.text-large #title #townSay:not([hidden]) { font-size: 17px; line-height: 17px; }
+  /* The scene needs 268 px here to keep its scale (town.ts SKY_CROP), so the foot grows less. */
+  body.text-large #title #placePill .tp-name { font-size: 22px; }
+  body.text-large #title #placePill .tp-does { font-size: 17px; line-height: 16px; }
+  body.text-large #startBtn .go-do { font-size: 35px; }
+  #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { font-size: 20px; }
+  #title #startBtn { font-size: 21px; gap: 0 9px; }
+  body.text-large #title #startBtn { font-size: 23px; }
+}
+/* 320 px with Large text: the pill's first row and Delve's words each keep to one line, so the scene keeps its scale. */
+@media (max-width: 360px) {
+  body.text-large #title #placePill .tp-name { font-size: 20px; }
+  body.text-large #title #placePill .tp-does { font-size: 17px; line-height: 16px; }
+  body.text-large #startBtn .go-do { font-size: 32px; }
+  body.text-large #title #startBtn { font-size: 21px; gap: 0 9px; }
+}
+/* The doors' names on a phone narrower than 390 ("Coldmarrow", "Hammerdeep"). */
+@media (max-width: 389px) { #title .dungeons.rows .dg b, body.text-large #title .dungeons.rows .dg b { font-size: 16.5px; } }

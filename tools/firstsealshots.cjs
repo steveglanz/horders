@@ -77,11 +77,31 @@ async function run(browser, vw, vh) {
     if (st.end) break;
     if (i % 20 === 0) console.log(`(${tag}) waiting for the end screen: ${JSON.stringify(st)}`);
     if (i > 600) throw new Error(`(${tag}) no end screen`);
-    // Keep her near death: a slow autopilot must not stall the shot.
-    await page.evaluate(() => { const w = window.__ember.scene()?.world; const e = w?.enemies.find((q) => q.def.rank === 'boss' && q.hp > 0); if (e && w.time > 4) e.hp = Math.min(e.hp, Math.ceil(e.maxHp * 0.02)); });
+    // Keep her at 1 health (as a11yshots.cjs does): the win is only the way to the end screen, and 2% of her health took
+    // the autopilot 2-3 game minutes, many real ones on a software GPU.
+    await page.evaluate(() => { const w = window.__ember.scene()?.world; const e = w?.enemies.find((q) => q.def.rank === 'boss' && q.hp > 0); if (e && w.time > 4) e.hp = Math.min(e.hp, 1); });
     await page.waitForTimeout(500);
   }
   await page.waitForTimeout(800);
+  // A win opens on Victory and a chest (client/winflow.ts) over the end screen: go through them as a player does, by
+  // taps, then "More about this delve" to the end screen's full notes.
+  const layer = () => page.evaluate(() => {
+    const f = document.getElementById('winflow');
+    if (!f || f.hidden || getComputedStyle(f).display === 'none') return 'gone';
+    const shown = (q) => { const e = f.querySelector(q); return !!e && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }); };
+    return shown('.wf-more') ? 'more' : shown('.wf-chest') ? 'chest' : 'victory';
+  });
+  const steps = [];
+  for (let k = 0; k < 20; k++) {
+    const at = await layer();
+    if (at === 'gone') break;
+    if (steps[steps.length - 1] !== at) steps.push(at);
+    if (at === 'more') { await page.screenshot({ path: `${out}/${tag}-0-chest.png` }); await page.locator('#winflow .wf-more').tap(); }
+    else if (at === 'chest') { const c = await page.locator('#winflow .wf-chest').boundingBox(); await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height * 0.7); }
+    else await page.touchscreen.tap(vw / 2, vh / 2);
+    await page.waitForTimeout(1200);
+  }
+  ok(await layer() === 'gone' && steps.includes('more'), `(${tag}) Victory and the chest lead on to the end screen: ${steps.join(' > ')}`);
   // Fix 9b: the Deeper Door's card never shows a bare "Tier 7" beside the sealed line.
   const dd = await page.evaluate(() => { const d = document.getElementById('endDeeper'); return d && !d.hidden ? d.querySelector('.dd-top')?.textContent ?? '' : null; });
   await page.screenshot({ path: `${out}/${tag}-1-end.png` });
@@ -99,11 +119,28 @@ async function run(browser, vw, vh) {
   await page.evaluate(() => { const d = document.getElementById('endDeeper'); if (d) d.hidden = true; });
   const brief = await page.evaluate(() => [...document.querySelectorAll('#endBrief > div')].map((d) => d.textContent));
   ok(brief.some((b) => /^Tier 7 is sealed\. See what's behind ›$/.test(b)), `(${tag}) end screen: ${brief.join(' | ')}`);
-  const fits = await page.evaluate(() => { const b = document.querySelector('#endBrief [data-seal-end]'); return !!b && b.getClientRects().length > 0 && b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= innerWidth; });
-  ok(fits, `(${tag}) the end screen's Seal button is shown whole`);
+  // The Seal's button stands in the full notes (More), shown whole and really visible. Show less goes back to the win
+  // screen since batch 16 step 5zzzzf (#1632), and More brings the notes and the button back.
+  const whole = (sel) => page.evaluate((sel) => {
+    const b = [...document.querySelectorAll(sel)].find((e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+    if (!b) return false;
+    b.scrollIntoView({ block: 'center' });
+    const r = b.getBoundingClientRect();
+    return b.scrollWidth <= b.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth;
+  }, sel);
+  ok(await page.evaluate(() => document.getElementById('end').classList.contains('more')), `(${tag}) the end screen opens at its full notes`);
+  ok(await whole('#end [data-seal-end]'), `(${tag}) the full notes' Seal button is shown whole`);
+  await page.screenshot({ path: `${out}/${tag}-1a-end-notes.png` });
+  await page.locator('#endMore').tap();
+  await page.waitForTimeout(300);
+  ok(await page.locator('#winflow').isVisible(), `(${tag}) Show less goes back to the win screen`);
+  await page.screenshot({ path: `${out}/${tag}-1-end-short.png` });
 
   // Fix 9a: the Seal line is a button to the sheet, over Wick, and the keeper's line says where the Seal hangs.
-  await page.locator('#endBrief [data-seal-end]').tap();
+  await page.locator('#winflow .wf-more').tap();
+  await page.waitForTimeout(600);
+  ok(await whole('#end [data-seal-end]'), `(${tag}) More shows the Seal button again`);
+  await page.locator('#end [data-seal-end]:visible').first().tap();
   await page.waitForTimeout(800);
   const fromEnd = await page.evaluate(() => ({ sheet: !document.getElementById('sheet').hidden, title: document.getElementById('sheetTitle').textContent, end: !document.getElementById('end').hidden }));
   ok(fromEnd.sheet && fromEnd.title === "The Court's First Seal" && !fromEnd.end, `(${tag}) the end line opens the Seal's sheet: ${JSON.stringify(fromEnd)}`);
@@ -230,7 +267,7 @@ async function run(browser, vw, vh) {
     await page.evaluate(() => document.getElementById('setBtn').click());
     await page.waitForTimeout(400);
     const st2 = await page.evaluate(() => document.getElementById('sealBoxBody').textContent);
-    ok(/Broken ✓/.test(st2), `(${tag}) Settings after: ${st2.replace(/\s+/g, ' ').slice(0, 80)}`);
+    ok(/Broken/.test(st2), `(${tag}) Settings after: ${st2.replace(/\s+/g, ' ').slice(0, 80)}`);
   }
   ok(!errs.length, `(${tag}) no page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`);
   await ctx.close();

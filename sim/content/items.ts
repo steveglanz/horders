@@ -468,7 +468,7 @@ export const MYTHICS: Record<MythicId, { name: string; text: string; cls?: Class
   giantsBane: { name: "Giant's Bane", text: '+30% damage to elites and bosses.' },
   gluttonsGem: { name: "Glutton's Gem", text: '+25% experience in runs.' },
   splittingCinders: { name: 'Splitting Cinders', text: 'Your attacks deal 15% extra damage to a nearby foe.' },
-  wanderersWake: { cls: 'emberwright', name: "Wanderer's Wake", text: 'Blink recovers twice as fast and burns its whole path, but Flame Wave no longer knocks back.' },
+  wanderersWake: { cls: 'emberwright', name: "Wanderer's Wake", text: 'Blink recovers 50% sooner and burns its whole path, but Flame Wave no longer knocks back.' },
   bankedHeart: { cls: 'emberwright', name: 'Banked Heart', text: 'Combustion bursts around you, wider (except on a healer), and each kill gives back 15 Heat.' },
   mirrorstep: { cls: 'duskblade', name: 'Mirrorstep', text: 'Sidestep recovers 2s sooner and leaves an afterimage for 2s that strikes with your swings at half damage.' },
   redLedger: { cls: 'duskblade', name: 'Red Ledger', text: 'Execution doubles below 50% health instead of 35%, and an Execution kill brings Rending Dash back.' },
@@ -550,7 +550,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   kilnMothersMitts: {
     id: 'kilnMothersMitts', place: 'kiln', slot: 'hands', rule: { set: 'kilnbreaker' }, name: "The Kiln Mother's Mitts",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   urnWardensLid: {
     id: 'urnWardensLid', place: 'kiln', slot: 'head', cls: 'bulwark', rule: { mythic: 'tetheredShield' }, name: "The Urn Warden's Lid",
@@ -575,11 +575,11 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   floodgateKey: {
     id: 'floodgateKey', place: 'foundry', slot: 'trinket', rule: { set: 'tidewalker' }, name: 'The Floodgate Key',
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   dowagersShawl: {
     id: 'dowagersShawl', place: 'foundry', slot: 'chest', cls: 'emberwright', rule: { mythic: 'wanderersWake' }, name: "The Dowager's Shawl",
-    ranks: [0.5, 0.45, 0.4], rankText: ['Blink recovery x0.5', 'Blink recovery x0.45', 'Blink recovery x0.4'],
+    ranks: [0.5, 0.45, 0.4], rankText: ['Blink recovers 50% sooner', 'Blink recovers 55% sooner', 'Blink recovers 60% sooner'],
   },
   diversHelm: {
     id: 'diversHelm', place: 'foundry', slot: 'head', cls: 'slagbinder', rule: { mythic: 'moltenCore' }, name: "The Diver's Helm",
@@ -600,7 +600,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   lensGrindersCoat: {
     id: 'lensGrindersCoat', place: 'glarewell', slot: 'chest', rule: { set: 'glarewarden' }, name: "The Lens-Grinder's Coat",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   mirrorGloves: {
     id: 'mirrorGloves', place: 'glarewell', slot: 'hands', cls: 'duskblade', rule: { mythic: 'mirrorstep' }, name: 'The Mirror Gloves',
@@ -625,7 +625,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   tinderbox: {
     id: 'tinderbox', place: 'coldmarrow', slot: 'trinket', rule: { set: 'hearthkeeper' }, name: "The Hearthkeeper's Tinderbox",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   queensQuilt: {
     id: 'queensQuilt', place: 'coldmarrow', slot: 'chest', cls: 'emberwright', rule: { mythic: 'bankedHeart' }, name: "The Banked Queen's Quilt",
@@ -646,7 +646,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   // The Wrackline (no shared Mythic: the four went to the other solo places, treasures.md).
   bargeesGloves: {
     id: 'bargeesGloves', place: 'wrackline', slot: 'hands', rule: { set: 'wrackrider' }, name: "The Bargee's Gloves",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   tallymansCap: {
     id: 'tallymansCap', place: 'wrackline', slot: 'head', cls: 'duskblade', rule: { mythic: 'redLedger' }, name: "The Tallyman's Cap",
@@ -668,17 +668,17 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   // (GROUP_HOARD below, group-items.md).
   ironUnclesMail: {
     id: 'ironUnclesMail', place: 'hammerdeep', slot: 'chest', rule: { set: 'deepguard' }, name: "The Iron Uncle's Mail",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   glutsToothpick: {
     id: 'glutsToothpick', place: 'hoard', slot: 'trinket', rule: { set: 'crawsplitter' }, name: "Uncle Glut's Toothpick",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   // The later places (batch 7 step 1, docs/design/later-places-items.md): each has its set Treasure and one more whose
   // rule (a court Mythic, MYTHICS) answers its must-do; the Hammerdeep and the Strongroom get one more each.
   forksHood: {
     id: 'forksHood', place: 'ashvents', slot: 'head', rule: { set: 'ventwalker' }, name: "Cousin Fork's Hood",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   ventKeepersRing: {
     id: 'ventKeepersRing', place: 'ashvents', slot: 'ring', rule: { mythic: 'ventWard' }, name: "The Vent-Keeper's Ring",
@@ -686,7 +686,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   stampsGloves: {
     id: 'stampsGloves', place: 'pressworks', slot: 'hands', rule: { set: 'relay' }, name: "Cousin Stamp's Gloves",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   pressmansApron: {
     id: 'pressmansApron', place: 'pressworks', slot: 'chest', rule: { mythic: 'pressTurn' }, name: "The Pressman's Apron",
@@ -694,7 +694,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   slagsWeddingRing: {
     id: 'slagsWeddingRing', place: 'crucible', slot: 'ring', rule: { set: 'kinbound' }, name: "Grandmother Slag's Wedding Ring",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   ladleRag: {
     id: 'ladleRag', place: 'crucible', slot: 'hands', rule: { mythic: 'ladleCool' }, name: 'The Ladle Rag',
@@ -702,7 +702,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   spareBackPlate: {
     id: 'spareBackPlate', place: 'smeltery', slot: 'chest', rule: { set: 'platewalker' }, name: 'The Spare Back Plate',
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   pourersVisor: {
     id: 'pourersVisor', place: 'smeltery', slot: 'head', rule: { mythic: 'frontGuard' }, name: "The Pourer's Visor",
@@ -710,7 +710,7 @@ export const TREASURES: Record<TreasureId, TreasureDef> = {
   },
   regentsSeal: {
     id: 'regentsSeal', place: 'flue', slot: 'trinket', rule: { set: 'handover' }, name: "The Regent's Seal",
-    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, x1.25'],
+    ranks: [1, 1, 1.25], rankText: ['the 2-piece bonus', 'both bonuses', 'both bonuses, 25% stronger'],
   },
   sweepsRing: {
     id: 'sweepsRing', place: 'flue', slot: 'ring', rule: { mythic: 'decreeRelief' }, name: "The Sweep's Ring",
@@ -808,6 +808,8 @@ export interface Item {
   forged?: number;
   /** Batch L step L3: a named ring effect (RING_FX), on every Epic-or-better ring that is not a Treasure. */
   ringFx?: RingFxId;
+  /** Batch 16 step 5zzp: an effect a won Key put on this piece (sim/keyfx.ts); it moves with the slot. */
+  keyFx?: KeyFx;
   /** Batch L step L3: rolled with RING.stats times the stats (an Epic+ ring, from a chest); the Forge keeps the share. */
   strong?: true;
   /**
@@ -851,11 +853,11 @@ export const RING_FX_IDS: RingFxId[] = ['secondFiring', 'thickGlaze', 'firstScor
  * in words. secondFiring: share of max health healed per kill; thickGlaze: damage taken cut below RING.lowAt health;
  * firstScore: damage added on a foe at or above RING.freshAt health; hotRim: added to the crit multiplier (2 = +100%).
  */
-export const RING_FX: Record<RingFxId, { name: string; by: [number, number, number]; text: (v: number) => string }> = {
-  secondFiring: { name: 'Second Firing', by: [0.01, 0.015, 0.02], text: (v) => `Each kill heals you ${pc(v)} of your health.` },
-  thickGlaze: { name: 'Thick Glaze', by: [0.1, 0.13, 0.16], text: (v) => `Below ${pc(RING.lowAt)} health you take ${pc(v)} less damage.` },
-  firstScore: { name: 'First Score', by: [0.1, 0.13, 0.16], text: (v) => `You hit foes above ${pc(RING.freshAt)} health ${pc(v)} harder.` },
-  hotRim: { name: 'Hot Rim', by: [0.3, 0.4, 0.5], text: (v) => `Your crits hit ${pc(v / 2)} harder.` },
+export const RING_FX: Record<RingFxId, { name: string; by: [number, number, number]; text: (v: number) => string; short: string }> = {
+  secondFiring: { name: 'Second Firing', by: [0.01, 0.015, 0.02], text: (v) => `Each kill heals you ${pc(v)} of your health.`, short: 'Heal on each kill' },
+  thickGlaze: { name: 'Thick Glaze', by: [0.1, 0.13, 0.16], text: (v) => `Below ${pc(RING.lowAt)} health you take ${pc(v)} less damage.`, short: 'Take less when low' },
+  firstScore: { name: 'First Score', by: [0.1, 0.13, 0.16], text: (v) => `You hit foes above ${pc(RING.freshAt)} health ${pc(v)} harder.`, short: 'Hit fresh foes harder' },
+  hotRim: { name: 'Hot Rim', by: [0.3, 0.4, 0.5], text: (v) => `Your crits hit ${pc(v / 2)} harder.`, short: 'Crits hit harder' },
 };
 
 function pc(v: number): string {
@@ -866,6 +868,26 @@ function pc(v: number): string {
 export function ringFxValue(id: RingFxId, rarity: Rarity): number {
   const k = Math.max(0, RARITIES.indexOf(rarity) - RARITIES.indexOf('epic'));
   return RING_FX[id].by[Math.min(2, k)];
+}
+
+/** Batch 16 step 5zzp: an effect a won Key put on a worn piece, and its rank (sim/keyfx.ts). */
+export interface KeyFx { id: RingFxId; rank: number }
+export const KEY_FX_RANKS = 3;
+
+/** Its number: a ring's Epic, Legendary and Mythic one for rank 1, 2 and 3. */
+export function keyFxValue(fx: KeyFx): number {
+  return RING_FX[fx.id].by[Math.max(1, Math.min(KEY_FX_RANKS, Math.floor(fx.rank))) - 1];
+}
+
+/** "First Score, rank 1 of 3: You hit foes above 80% health 10% harder." */
+export function keyFxLine(fx: KeyFx): string {
+  return `${RING_FX[fx.id].name}, rank ${fx.rank} of ${KEY_FX_RANKS}: ${RING_FX[fx.id].text(keyFxValue(fx))}`;
+}
+
+/** Batch 16 step 5zzzzl: what a rank changes, in short: "Heal on each kill" and "1% to 1.5%" (`from` 0 = "1%"). */
+export function fxShort(id: RingFxId, from: number, to: number): { what: string; num: string } {
+  const n = (v: number) => pc(id === 'hotRim' ? v / 2 : v);
+  return { what: RING_FX[id].short, num: from > 0 ? `${n(from)} to ${n(to)}` : n(to) };
 }
 
 /** The tooltip line of a ring's effect: "Second Firing: Each kill heals you 1.5% of your health." */
@@ -920,9 +942,12 @@ export function amuletTemper(it: Pick<Item, 'slot' | 'rarity'>): boolean {
   return it.slot === 'trinket' && !!AMULET.pct[it.rarity];
 }
 
-/** The buff in words: "Rim Smash (Q) is ready 8% sooner." `skill` is the hero's ability in that slot, if known. */
-export function amuletLine(b: AmuletBuff, skill?: string): string {
-  const who = skill ? `${skill} (${AMULET_KEYS[b.slot]})` : `Your ${AMULET_KEYS[b.slot]} skill`;
+/**
+ * The buff in words: "Rim Smash (Q) is ready 8% sooner." `skill` is the hero's ability in that slot, if known. `touch`: a
+ * phone has no keys, so the letter goes (batch 16 step 5zzzzs, 5zzzzm panel: "Charge (E)" on a phone).
+ */
+export function amuletLine(b: AmuletBuff, skill?: string, touch = false): string {
+  const who = skill ? (touch ? skill : `${skill} (${AMULET_KEYS[b.slot]})`) : `Your ${touch ? ['first', 'second', 'third', 'fourth'][b.slot] : AMULET_KEYS[b.slot]} skill`;
   return b.kind === 'cd' ? `${who} is ready ${b.pct}% sooner.` : `${who} costs ${b.pct}% less.`;
 }
 

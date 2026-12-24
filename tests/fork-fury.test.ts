@@ -45,10 +45,11 @@ function fight(cls: Cls, seed: number) {
 }
 
 describe('FORK_FURY on Cousin Fork', () => {
-  // Seed 6 (was 4, before that 3): step 5zw's nearer start and batch F step F7's two-fight map each moved every seeded
+  // Seed 3 (batch 16 step 5zzzk, 23 Dec 2026: two Sparks from one screen, so seeded runs moved; this party wins 13 of seeds
+  // 1-20 before and after). Was 2 (batch 17 step 11g, 23 Dec 2026: Named Hunt keeps its promise, so seeded runs moved; this party wins 5 of seeds
+  // 1-10 before and after). Was 6 (was 4, before that 3): step 5zw's nearer start and batch F step F7's two-fight map each moved every seeded
   // run; seed 4's party now loses before her last Fury (seeds 5, 7, 8 too: this hero-t6 party is under the door's level).
-  // Seed 1 (was 6) since EMBER_REACH 340 (21 Dec): the Emberwright bot's shorter reach lost seed 6.
-  const r = fight('bulwark', 1);
+  const r = fight('bulwark', 3);
   it('four Cracks over her whole health (both flames), and her four Fury names', () => {
     expect(r.w.summary().victory).toBe(true);
     expect(r.furies).toEqual(FORK_FURY.names);

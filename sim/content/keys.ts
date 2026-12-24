@@ -8,6 +8,7 @@
 import { OMEN_IDS, OmenId, omenCount, omenOrder } from './omens';
 import { MAX_TIER } from './scaling';
 import type { DungeonId } from './dungeon';
+import type { ClassId } from './emberwright';
 
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
@@ -37,9 +38,15 @@ export const KEYS = {
    * 66%; 0.185 74% / 70%, top Key +89 / +50, 0 fails; 0.20 63% / 48% (12 / 3 dry stretches: lower Keys pay fewer embers
    * for the Forge); 0.26 about 40% by hour 16. One seed swings ~10 points: judge on both. docs/design/loot-chase.md
    * section 20.
+   * Batch 16 step 5zzp (23 Dec 2026): 0.215/0.1075, for the effects won Keys add (now fxWins below) and move speed's item
+   * score (#1558). Same runs, Key wins hours 14-20: 0.185 78% / 78%; 0.205 76% (one seed); 0.215 73% / 71% / 74% (seeds
+   * 7, 8, 10), top Key +76 / +88 / +99, 5 / 1 / 0 dry stretches; 0.23 58% / 71% (7 / 2 dry); 0.255 67% / 61% (3 / 18 dry).
+   * docs/design/loot-chase.md section 29.
+   * Batch 16 step 5zzzz (23 Dec 2026): 0.22/0.11, set together with longer Key bosses (bossFull below), par +60 s and the
+   * Mirror Ward cap (#1633), which made Keys easier. 20-hour runs, Key wins hours 14-20: 69% / 77% / 64% (seeds 7, 8, 1007). Runs: docs/design/loot-chase.md section 40.
    */
-  hpPerLevel: 0.185,
-  dmgPerLevel: 0.0925,
+  hpPerLevel: 0.22,
+  dmgPerLevel: 0.11,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
    * two (climbing back), inside par one, slower holds.
@@ -52,8 +59,10 @@ export const KEYS = {
    * the shipped Key numbers (key-ladder-5e runD, batch8-fix9b run1 and run3): Kiln 159-182 s, Foundry 124-165,
    * Glarewell 133-140, Coldmarrow 139-164, Wrackline 171-198. So about one win in eight is over par (Key stays) and
    * about half of the climb-back wins are fast (+2).
+   * Batch 16 step 5zzzz (23 Dec 2026): 60 s more in every place (was 225/180/180/195/240), the time the longer boss fight
+   * takes. At the old par 13% of Wrackline wins ran over (0-4% anywhere before) and the Keys climbed too slowly.
    */
-  parBy: { kiln: 225, foundry: 180, glarewell: 180, coldmarrow: 195, wrackline: 240 } as Partial<Record<DungeonId, number>>,
+  parBy: { kiln: 285, foundry: 240, glarewell: 240, coldmarrow: 255, wrackline: 300 } as Partial<Record<DungeonId, number>>,
   fast: 0.8,
   /** One more Omen every this many key levels, up to all five. */
   levelsPerOmen: 2,
@@ -65,7 +74,7 @@ export const KEYS = {
    */
   lossEmberShare: 0.5,
   /**
-   * Batch 9 fix 2b (17 Dec 2026): past the caps (refireOpen) a plain win at the best beaten tier in a solo place pays
+   * Batch 9 fix 2b (17 Dec 2026): past the caps (pastCaps) a plain win at the best beaten tier in a solo place pays
    * this share of a Key win at that place's Key level (keyLevelOf, with its floor), toward the Forge. The seed 8 20-hour
    * run went dry three times in hour 17 on the same loop: a plain Wrackline t15 win paid 30-60 embers against a Refire of
    * ~600-670. At 0.5 a plain win pays what a lost Key pays, so two plain wins and a lost Key fund a Refire, and a Key is
@@ -109,13 +118,36 @@ export const KEYS = {
    */
   floorGap: 3,
   /**
-   * Batch L step L7b (21 Dec 2026): past the caps (refireOpen) a Refire lifts worn pieces over every drop (hour-15 save:
+   * Batch L step L7b (21 Dec 2026): past the caps (pastCaps) a Refire lifts worn pieces over every drop (hour-15 save:
    * worn iLvl 76-77, Key +43 drops 54-56), so every Key win read "none better". A won Key run's first chest piece now
    * arrives this many item levels over the piece worn in the slot it lands in (when its own roll is lower), so it
    * competes: a Legendary or plain piece can beat a Refired Mythic Treasure, and a Treasure copy raises the held one
    * (takeCopy). -1 = off (main before L7b). Design call, open to Steve's veto: see docs/design/loot-chase.md section 16.
    */
   lootOver: 1,
+  /**
+   * Batch 16 step 5zzzzl (Steve's pick, 23 Dec 2026: "Steer the effects"): past the caps every won own Key offers two
+   * effects (sim/keyfx.ts), and this many wins spent on one add it or raise it a rank. The same pace as the 1 win in 5 at
+   * random it replaces (step 5zzp). On a lower picked Key fewer wins offer it (keyPieceShare), as the piece above does.
+   * 0 = off.
+   */
+  fxWins: 5,
+  /**
+   * Batch 16 step 5zzzz (23 Dec 2026): a Key boss past the tier cap is as big as the same place's tier-15 boss (TIER_BOSS
+   * and SOLO_TIER_SHARE in sim/world.ts), and grows from there by `hpPerLevel`. Since #1374 (18 Dec) she had none of that
+   * share, and Emberwrights with Key gear killed most of them in 4-25 s, less than one room (10-26 s). The share comes
+   * in over the first `bossFull` Key levels, so a hero's first Keys stay near what they were; below tier 15 nothing changed
+   * (a hero there has tier gear, and the first Keys' bosses already run 21-66 s). `bossHit` softens her hits further, so the
+   * longer fight does not cost the Key, and `bossBy` is a class's own share, fitted on Key saves (tools/keyfights.ts).
+   * Design call, open to Steve's veto. Table: docs/design/loot-chase.md section 40. bossFull 0 = off (main before).
+   */
+  bossFull: 20,
+  bossHit: 0.65,
+  bossBy: {
+    emberwright: { kiln: 1.3, foundry: 1.6, glarewell: 1.42, coldmarrow: 1.28, wrackline: 1.25 },
+    lumen: { foundry: 1.7, glarewell: 1.4, coldmarrow: 1.8, wrackline: 1.8 },
+    slagbinder: { kiln: 0.85, glarewell: 0.75, coldmarrow: 0.65, wrackline: 0.8 },
+  } as Partial<Record<ClassId, Partial<Record<DungeonId, number>>>>,
 };
 
 /** Extra item levels on a key run's loot. */
@@ -138,6 +170,17 @@ export function keyOmens(tier: number, week: number, level: number): OmenId[] {
 export function keyScale(level: number): { hp: number; dmg: number } {
   const k = Math.max(0, level);
   return { hp: 1 + KEYS.hpPerLevel * k, dmg: 1 + KEYS.dmgPerLevel * k };
+}
+
+/**
+ * Batch 16 step 5zzzz: a Key boss's health and hit share, from the plain boss's share at that tier (`row`: TIER_BOSS with
+ * the class's SOLO_TIER_SHARE). Undefined below the tier cap, where a Key boss takes none of it.
+ */
+export function keyBoss(level: number, tier: number, d: DungeonId, cls: ClassId, row: { hp: number; hit: number }): { hp: number; hit: number } | undefined {
+  if (!(KEYS.bossFull > 0) || level <= 0 || tier < MAX_TIER) return undefined;
+  const k = Math.min(1, level / KEYS.bossFull);
+  const hp = row.hp * (KEYS.bossBy[cls]?.[d] ?? 1), hit = row.hit * KEYS.bossHit;
+  return { hp: 1 + (hp - 1) * k, hit: 1 + (hit - 1) * k };
 }
 
 /** A place's Key par in seconds (batch 12 fix 9b). */

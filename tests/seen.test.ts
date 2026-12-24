@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, NEW_FOES, ARENA_EVENT_ORDER, ARENA_EVENT_POOLS, ARENA_EVENTS, WAVE_BIT, WAVES, STIR, STIR_BIT } from '../sim/world';
-import { DUNGEONS } from '../sim/content/dungeon';
+import { World, NEW_FOES, ARENA_EVENT_ORDER, ARENA_EVENT_POOLS, ARENA_EVENTS, WAVE_BIT, WAVES, STIR_BIT, YSMERETV2, GROUP_ECHO } from '../sim/world';
 import { runShape } from '../sim/runshape';
 import { DUNGEON_IDS } from '../sim/content/dungeon';
 import { HEAT_POOLS } from '../sim/content/heat';
@@ -8,7 +7,7 @@ import { AFFIXES, NAMED } from '../sim/content/named';
 import { botChoose, botInput } from '../sim/bot';
 import { newHero } from '../sim/hero';
 import { BOSS_VERSION_NAME } from '../sim/runshape';
-import { BOSS_VERSIONS, echoesPossible, foesPossible, metIn, recordSeen, seenIn, seenKey, seenPool, stirsPossible, wavesPossible } from '../sim/seen';
+import { BOSS_VERSIONS, echoesPossible, foesPossible, metIn, recordSeen, seenIn, seenKey, seenPool } from '../sim/seen';
 import { applySnapshot, snapshot } from '../sim/netsync';
 
 type Q = { encounter: number; rollLayout(id: string): void; rollArenaEvent(id: string): void; arenaEventClock(dt: number): void };
@@ -22,14 +21,15 @@ function play(w: World, done: () => boolean, maxSeconds = 700): void {
 }
 
 describe('Phase 15 Y4: the Seen log', () => {
-  it('lists, for every dungeon, its boss versions, the named-foe traits, its events and its Heats, each named', () => {
+  it('lists, for every dungeon, its boss versions, late moves, new foes, the named-foe traits and its Heats, each named', () => {
     for (const d of DUNGEON_IDS) {
       const pool = seenPool(d);
       expect(pool.filter((e) => e.kind === 'boss').map((e) => e.id), d).toEqual([...BOSS_VERSIONS[d]]);
       expect(pool.filter((e) => e.kind === 'echo').map((e) => e.id), d).toEqual([...echoesPossible(d)]);
       expect(pool.filter((e) => e.kind === 'foe').map((e) => e.id), d).toEqual([...foesPossible(d)]);
       expect(pool.filter((e) => e.kind === 'mark').map((e) => e.id), d).toEqual([...AFFIXES]);
-      expect(pool.filter((e) => e.kind === 'event').map((e) => e.id), d).toEqual(ARENA_EVENT_POOLS[d] ?? []);
+      // Step 11i: a map never starts these, so no place asks for them.
+      expect(pool.filter((e) => ['event', 'wave', 'stir'].includes(e.kind)), d).toEqual([]);
       expect(pool.filter((e) => e.kind === 'heat').map((e) => e.id), d).toEqual(HEAT_POOLS[d] ?? []);
       for (const e of pool) {
         expect(e.name, `${d} ${e.id}`).toBeTruthy();
@@ -37,8 +37,8 @@ describe('Phase 15 Y4: the Seen log', () => {
       }
       for (const v of BOSS_VERSIONS[d]) expect(BOSS_VERSION_NAME[v], v).toBeTruthy();
     }
-    // The Kiln: 3 boss versions (Turning Fire since Y3), 3 echoes, 3 wave shapes (the Ashwall moved to the Foundry in CP3), 5 traits, 2 events, 4 stirs, 4 Heats.
-    expect(seenPool('kiln')).toHaveLength(24);
+    // The Kiln: 3 boss versions (Turning Fire since Y3), 3 echoes (the Ashwall moved to the Foundry in CP3), 5 traits, 4 Heats.
+    expect(seenPool('kiln')).toHaveLength(15);
     expect(foesPossible('kiln')).toEqual([]);
     expect(foesPossible('foundry')).toContain('ashwall');
     // Every new foe turns up in some dungeon's pool.
@@ -103,7 +103,7 @@ describe('Phase 15 Y4: the Seen log', () => {
     expect(h.seen).toEqual(['kiln:boss:draw', 'kiln:heat:richHaul', 'kiln:mark:Swift']);
     const kiln = seenIn(h, 'kiln');
     expect(kiln.seen).toBe(3);
-    expect(kiln.total).toBe(24);
+    expect(kiln.total).toBe(15);
     expect(kiln.entries.find((e) => e.id === 'draw')?.seen).toBe(true);
     expect(kiln.entries.find((e) => e.id === 'cataclysm')?.seen).toBe(false);
     expect(seenIn(h, 'foundry').seen).toBe(0);
@@ -122,18 +122,7 @@ describe('Phase 15 Y4: the Seen log', () => {
     expect(metIn(g)).toEqual(expect.arrayContaining(['kiln:boss:cataclysm', 'kiln:mark:Smoldering', 'kiln:event:caveIn']));
   });
 
-  it('wave shapes: none in raids; every shape a dungeon lists can roll there, and a run counts what it met', () => {
-    for (const d of DUNGEON_IDS) {
-      const can = wavesPossible(d);
-      if (DUNGEONS[d].raid) { expect(can, d).toEqual([]); continue; }
-      // Every listed shape turns up on some seed (a pincer or ring on any trash fight, reinforcements where packs can be held).
-      const rolled = new Set<string>();
-      for (let seed = 1; seed <= 400 && rolled.size < can.length; seed++) {
-        const w = new World({ seed, dungeon: d, tier: Math.max(DUNGEONS[d].unlockTier, 2), omens: [], cls: 'emberwright' });
-        w.route.forEach((id, k) => { const v = w.waveShapeAt(k, id); if (v !== 'arc') rolled.add(v); });
-      }
-      expect([...rolled].sort(), d).toEqual([...can].sort());
-    }
+  it('wave shapes: a run counts what it met', () => {
     const w = new World({ seed: 4, dungeon: 'kiln', tier: 3, omens: [], cls: 'emberwright' });
     expect(metIn(w).some((k) => k.includes(':wave:'))).toBe(false);
     w.wavesMet = WAVE_BIT.ring | WAVE_BIT.reinforce;
@@ -141,41 +130,37 @@ describe('Phase 15 Y4: the Seen log', () => {
     expect(metIn(w)).not.toContain('kiln:wave:pincer');
   });
 
-  it('the end screen\'s run shape lists the route\'s wave shapes', () => {
+  it('the end screen\'s run shape lists the wave shapes the run met, never ones it only rolled', () => {
     WAVES.force = 'pincer';
     try {
       const w = new World({ seed: 6, dungeon: 'kiln', tier: 3, omens: [], cls: 'emberwright' });
-      const chip = runShape(w).find((c) => c.kind === 'wave');
-      expect(chip?.label).toMatch(/^Foes came: from both sides( x\d)?$/);
+      expect(runShape(w).some((c) => c.kind === 'wave')).toBe(false);
+      w.wavesMet = WAVE_BIT.pincer;
+      expect(runShape(w).find((c) => c.kind === 'wave')?.label).toBe('Foes came: from both sides');
     } finally {
       WAVES.force = '';
     }
   });
 
-  it('stirs: none in raids; each listed reaction stirs in its dungeon; a run counts and shows what stirred', () => {
-    for (const d of DUNGEON_IDS) {
-      const can = stirsPossible(d);
-      if (DUNGEONS[d].raid) { expect(can, d).toEqual([]); continue; }
-      // Each fight of the route on a few seeds, stirred straight away (rollStir as a fight starts), so this stays quick.
-      for (const v of can) {
-        STIR.force = v;
-        let hit = false;
-        try {
-          for (let seed = 1; seed <= 20 && !hit; seed++) {
-            const w = new World({ seed, dungeon: d, tier: 6, omens: [], rules: [], cls: 'emberwright' });
-            const q = w as unknown as { encounter: number; rollStir(id: string): void };
-            for (let k = 1; k < w.route.length - 1 && !hit; k++) {
-              q.encounter = k;
-              q.rollStir(w.route[k]);
-              hit = (w.stirsMet & STIR_BIT[v]) !== 0;
-            }
-          }
-        } finally {
-          STIR.force = '';
-        }
-        expect(hit, `${d} ${v}`).toBe(true);
-      }
-    }
+  it('step 11i: a save that met an entry now off the list keeps it, met and counted; nobody else sees it', () => {
+    const h = newHero();
+    h.seen = ['ashvents:echo:roll', 'kiln:boss:draw', 'kiln:event:caveIn', 'kiln:stir:elite', 'kiln:wave:ring', 'kiln:wave:nonsense', 'kiln:nokind:x'];
+    const kept = [...h.seen];
+    const kiln = seenIn(h, 'kiln');
+    expect([kiln.seen, kiln.total]).toEqual([4, 18]);
+    expect(kiln.entries.filter((e) => ['event', 'stir', 'wave'].includes(e.kind)).map((e) => [e.name, e.seen]))
+      .toEqual([['Cave-in', true], ['Another joins', true], ['Surrounded', true]]);
+    expect(seenIn(h, 'ashvents').entries.filter((e) => e.kind === 'echo').map((e) => [e.id, e.seen])).toEqual([['roll', true]]);
+    expect(h.seen).toEqual(kept);
+    expect(seenIn(newHero(), 'kiln').entries.some((e) => ['event', 'stir', 'wave'].includes(e.kind))).toBe(false);
+  });
+
+  it('step 11i: Ysmeret lists no late move while she splits before it could come', () => {
+    expect(YSMERETV2.split).toBeGreaterThan(GROUP_ECHO.below);
+    expect(echoesPossible('ashvents')).toEqual([]);
+  });
+
+  it('stirs: a run counts and shows what stirred', () => {
     const w = new World({ seed: 4, dungeon: 'kiln', tier: 6, omens: [], cls: 'emberwright' });
     w.stirsMet = STIR_BIT.elite | STIR_BIT.wave;
     expect(metIn(w)).toEqual(expect.arrayContaining(['kiln:stir:elite', 'kiln:stir:wave']));

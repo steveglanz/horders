@@ -55,7 +55,11 @@ const textCheck = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }
       const cs = getComputedStyle(e), r = e.getBoundingClientRect(), t = e.textContent.trim().slice(0, 40);
       // A scroll box (the sheets) is meant to hold more than shows: only the screen's sides count there.
       let scroller = false; for (let q = e.parentElement; q; q = q.parentElement) { const s = getComputedStyle(q); if (/auto|scroll/.test(s.overflowY) && q.scrollHeight > q.clientHeight + 1) { scroller = true; break; } }
-      if (cs.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) probs.push(`cut (${cs.textOverflow === 'ellipsis' ? 'ellipsis' : 'clipped'}) ${name(e)} "${t}"`);
+      // The words themselves must run past the box: a chip's enlarged tap area (::before, inset -2px) also widens
+      // scrollWidth, which read a chip wrapped whole on two lines ("Kiln Brand: stand in the gold circle!") as cut.
+      const words = document.createRange(); words.selectNodeContents(e); const wr = words.getBoundingClientRect();
+      const past = wr.right > r.right + 1 || wr.left < r.left - 1;
+      if (cs.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1 && past) probs.push(`cut (${cs.textOverflow === 'ellipsis' ? 'ellipsis' : 'clipped'}) ${name(e)} "${t}"`);
       if (r.right > vw + 1 || r.left < -1) probs.push(`off the side ${name(e)} "${t}" (${Math.round(r.left)}-${Math.round(r.right)} of ${vw})`);
       if (!scroller && (r.bottom > vh + 1 || r.top < -1)) probs.push(`off the top/bottom ${name(e)} "${t}" (${Math.round(r.top)}-${Math.round(r.bottom)} of ${vh})`);
     }
@@ -183,8 +187,11 @@ async function run(browser, vw, vh) {
       fr.classList.add('flash'); anims.push(getComputedStyle(fr, '::after').animationName); fr.classList.remove('flash');
       let shake = 0, wash = 0, zoom = 0;
       const z0 = s.cameras.main.zoom;
-      for (let i = 0; i < 12; i++) {
-        await new Promise((ok) => setTimeout(ok, 50));
+      // Sample after each drawn frame, at least 12 frames and 600 ms: a slow machine (a 2-core CI runner on
+      // SwiftShader) can draw no frame at all in 600 ms of wall time, so a fixed 12 x 50 ms read nothing move.
+      const t0 = performance.now();
+      for (let i = 0; i < 12 || performance.now() - t0 < 600; i++) {
+        await new Promise((ok) => { requestAnimationFrame(() => setTimeout(ok, 0)); setTimeout(ok, 2000); });
         shake = Math.max(shake, Math.abs(s.shakeX), Math.abs(s.shakeY));
         wash = Math.max(wash, +getComputedStyle(document.getElementById('flashFx')).opacity);
         zoom = Math.max(zoom, Math.abs(s.cameras.main.zoom / z0 - 1));

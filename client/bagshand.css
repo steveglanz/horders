@@ -1,0 +1,281 @@
+/*
+ * Bags, the Forge and the Journal in the win screen's hand (batch 17 step 6b). Loaded after clay.css and townhand.css;
+ * the pixel fonts' @font-face rules are in winflow.css. Owned here: the Bags screen (what you wear on a rack, the Forge's
+ * anvil, Delver's Craft, the bag, the Blueprints) and the sheets hub.ts opens with a hand: 'item', 'salvage', 'journal'.
+ * The halls, Settings and the 'reset' sheet's extras are in hallshand.css. Every other sheet keeps its look.
+ *
+ * Sizes are in --z steps so Large text (Settings) grows them together. Plates have pixel corners (--pixel, four hard ink
+ * shadows), as in the town. No smooth gradient, glow or round corner.
+ */
+:is(#bag, #sheet[data-hand]) {
+  --z: 1px;
+  --sans: 'Wick Text', monospace; --serif: 'Wick Text', monospace;
+  --pixel: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0);
+  --iron: inset 0 3px 0 var(--ash1), inset 0 -3px 0 #1d1619;
+  --good: #84c2a0;
+  font-family: 'Wick Text', monospace; font-weight: 400; font-synthesis: none; letter-spacing: 0; font-size: calc(18 * var(--z)); line-height: 1.05;
+  font-feature-settings: 'liga' 0, 'clig' 0;
+}
+body.text-large :is(#bag, #sheet[data-hand]) { --z: 1.14px; }
+:is(#bag, #sheet[data-hand]) :is(b, strong, em, i, button, summary) { font-family: inherit; font-weight: 400; font-style: normal; }
+body :is(#bag, #sheet[data-hand]) :is(.small, .hint, .muted.small, p, .bag-help) { font-size: calc(17 * var(--z)); line-height: 1.02; color: var(--ash4); }
+
+/* ---- Titles, and a rule under each part's name with a stud at its end. ---- */
+body #bag .bag-top { margin: 3px 0 4px; }
+body #bag .bag-top h2, #sheet[data-hand] .sheet-head #sheetTitle { font: 400 calc(30 * var(--z))/1 var(--sans); color: var(--gold4); text-shadow: 0 3px 0 var(--clay1); }
+body #bag .bag-top .small { margin-top: 1px; }
+body #bag .bag-top :is(.round, .pill.ember), body #sheet[data-hand] .sheet-x {
+  border: 0; border-radius: 0; margin: 3px; background: var(--ash0); box-shadow: var(--pixel), var(--iron); color: var(--ash5);
+}
+body #bag .bag-top .round, body #sheet[data-hand] .sheet-x { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+body #bag .bag-top .pill.ember { display: inline-flex; align-items: center; min-height: 38px; padding: 0 10px 0 7px; gap: 7px; font-size: calc(23 * var(--z)); line-height: 1; color: var(--emb4); }
+body #bag .bag-top .coin { width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; }
+body :is(#bag, #sheet[data-hand]) .sec-h {
+  align-items: baseline; margin: 16px 0 9px; padding-bottom: 5px; font: 400 calc(23 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ash5);
+  background: linear-gradient(var(--ash1), var(--ash1)) 0 100% / 100% 3px no-repeat;
+}
+body :is(#bag, #sheet[data-hand]) .sec-h :is(.muted, .gold) { font: 400 calc(17 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; text-align: right; color: var(--ash4); }
+body :is(#bag, #sheet[data-hand]) .sec-h .gold { font-size: calc(21 * var(--z)); color: var(--gold3); }
+body #bag #bagList.grid > .sec-h:first-child { margin-top: 8px; }
+body #bag #bagList .hint.firstSight, body #sheet[data-hand] #sheetBody .hint.firstSight { margin: 12px 0; padding: 7px 10px 8px; font-size: calc(18 * var(--z)); line-height: 1; font-weight: 400; color: var(--ink1); background: var(--ash5); box-shadow: inset 0 -3px 0 #d8c7ab; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px)); }
+
+/* ---- Buttons: iron plates; green puts a piece on, gold is the Forge's one big action, red breaks things. ---- */
+body :is(#bag, #sheet[data-hand]) .sbtn, body #sheet[data-hand] .sheet-acts .sbtn.eq {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px 9px; min-height: 44px; margin: 3px; padding: 2px 12px 4px; font: 400 calc(21 * var(--z))/1 var(--sans); letter-spacing: 0;
+  color: var(--ash5); border: 0; border-radius: 0; background: var(--ash0); box-shadow: var(--pixel), var(--iron); text-shadow: 0 2px 0 rgba(12, 9, 11, 0.6);
+}
+body :is(#bag, #sheet[data-hand]) :is(.sbtn.eq, .sbtn.ebest, .sheet-acts .sbtn.eq, .item .acts .sbtn.eq) { color: #fffbea; background: #356b54; box-shadow: var(--pixel), inset 0 3px 0 #7fbf9f, inset 0 -4px 0 #234a3a; }
+body :is(#bag, #sheet[data-hand]) :is(.sbtn.danger, .sheet-acts .sbtn.eq.sa-go) { color: #ffe3d6; background: #5e2420; box-shadow: var(--pixel), inset 0 3px 0 #a3443b, inset 0 -4px 0 #3d1614; }
+body #bag :is(.sbtn.forge-go, .craft-next .sbtn:not(:disabled)) { color: var(--ink1); text-shadow: 0 2px 0 var(--gold4); background: var(--gold3); box-shadow: var(--pixel), inset 0 3px 0 var(--gold4), inset 0 -4px 0 var(--gold2); }
+body :is(#bag, #sheet[data-hand]) .sbtn:active:not(:disabled) { filter: brightness(1.15); translate: 0 2px; }
+body :is(#bag, #sheet[data-hand]) .sbtn:disabled { opacity: 0.8; color: var(--ash3); text-shadow: none; background: #1d1619; box-shadow: var(--pixel); }
+body :is(#bag, #sheet[data-hand]) .sbtn:disabled .cost { color: var(--ash3); }
+body :is(#bag, #sheet[data-hand]) .sbtn:disabled .pix { filter: grayscale(1) brightness(0.7); }
+body :is(#bag, #sheet[data-hand]) :is(button, summary):focus-visible { outline: 3px solid var(--ash5); outline-offset: 3px; }
+body :is(#bag, #sheet[data-hand]) .sbtn .cost { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: 400; color: var(--emb4); }
+body :is(#bag, #sheet[data-hand]) .cost::before { content: none; }
+body #bag :is(.sbtn.forge-go, .craft-next .sbtn:not(:disabled)) .cost { color: #6b2410; text-shadow: none; }
+body #bag .sbtn.ebest { display: flex; width: calc(100% - 6px); margin: 12px 3px 3px; font-size: calc(26 * var(--z)); }
+body #bag .sbtn.ebest .gain { margin: 0; font-size: calc(19 * var(--z)); font-weight: 400; color: #cbeccd; }
+body #bag .sbtn.sall { min-height: 44px; margin: 0 3px 3px; font-size: calc(19 * var(--z)); }
+
+/* ---- The rack: a timber rail with six pegs, one a slot, always in the same order. ---- */
+body #bag .rack {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin: 3px; padding: 12px 11px 13px; box-shadow: var(--pixel);
+  background:
+    linear-gradient(var(--gold4), var(--gold4)) 4px 5px / 3px 3px no-repeat, linear-gradient(var(--gold4), var(--gold4)) calc(100% - 4px) 5px / 3px 3px no-repeat,
+    linear-gradient(var(--gold4), var(--gold4)) 4px calc(100% - 6px) / 3px 3px no-repeat, linear-gradient(var(--gold4), var(--gold4)) calc(100% - 4px) calc(100% - 6px) / 3px 3px no-repeat,
+    linear-gradient(#9c6a3f 0 3px, #6e4326 3px 34%, #5c3720 34% calc(34% + 3px), #6e4326 calc(34% + 3px) 70%, #5c3720 70% calc(70% + 3px), #6e4326 calc(70% + 3px) calc(100% - 3px), #4a2b18 calc(100% - 3px));
+}
+/* Taller than wide, so a Treasure's pips, the piece and its iLvl each have their own row. */
+body #bag .rack .itile { min-height: 44px; aspect-ratio: 4 / 5; }
+body #bag .rack .itile .ie { display: none; }
+body #bag .itile.peg { background: #3b2416; box-shadow: 0 0 0 3px #3b2416, inset 0 4px 0 #2a180e; }
+body #bag .itile.peg .ig { filter: brightness(0) opacity(0.45); }
+
+/* ---- A piece's tile: the rarity as a flat plate with a lit top edge. ---- */
+body #bag #bagList .igrid { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 11px; margin: 3px; }
+body :is(#bag, #sheet[data-hand]) .itile {
+  min-height: 0; border: 0; border-radius: 0; overflow: visible;
+  background: linear-gradient(color-mix(in srgb, var(--rc) 80%, #140f12) 0 3px, color-mix(in srgb, var(--rc) 26%, #1d1619) 3px calc(100% - 3px), color-mix(in srgb, var(--rc) 12%, #140f12) calc(100% - 3px));
+  box-shadow: var(--pixel);
+}
+body :is(#bag, #sheet[data-hand]) .itile.tr { box-shadow: 0 -3px 0 var(--gold3), 0 3px 0 var(--gold2), -3px 0 0 var(--gold3), 3px 0 0 var(--gold2); }
+body :is(#bag, #sheet[data-hand]) .itile .il { right: 3px; bottom: 1px; font: 400 calc(19 * var(--z))/1 var(--sans); color: #fffbea; text-shadow: 1px 0 0 var(--ink0), -1px 0 0 var(--ink0), 0 2px 0 var(--ink0), 0 -1px 0 var(--ink0); }
+body :is(#bag, #sheet[data-hand]) .itile .ie { left: 4px; top: 5px; font: 400 calc(16 * var(--z))/1 var(--sans); color: var(--good); }
+body :is(#bag, #sheet[data-hand]) .itile .is { left: 1px; bottom: 1px; }
+body :is(#bag, #sheet[data-hand]) .itile .itr { top: 5px; gap: 2px; }
+body :is(#bag, #sheet[data-hand]) .itile .itr i { width: 6px; height: 6px; border: 0; background: var(--ink0); }
+body :is(#bag, #sheet[data-hand]) .itile .itr i.on { background: var(--gold4); box-shadow: inset 0 -2px 0 var(--gold2); }
+body #bag .itile .inew { right: -5px; top: -5px; width: 12px; height: 12px; background: var(--gold4); box-shadow: 0 0 0 3px var(--ink0), inset 0 -3px 0 var(--gold3); }
+body #bag .bag-new { margin: 0 0 9px; color: var(--gold3); }
+
+/* ---- The Forge: its anvil, and the next raise as the one gold button. ---- */
+body #bag .fg-plate, body #bag .craft-next {
+  display: flex; align-items: center; gap: 12px; padding: 9px 10px 9px 9px; border: 3px solid var(--ink0); background: #1b1417; box-shadow: inset 0 3px 0 var(--ash0);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+}
+body #bag .fg-main { flex: 1; min-width: 0; }
+body #bag .sbtn.forge-go { display: flex; flex-wrap: wrap; width: calc(100% - 6px); min-height: 54px; font-size: calc(22 * var(--z)); }
+body #bag .sbtn .fcost { font-size: calc(22 * var(--z)); }
+body #bag .craft-held { gap: 5px 14px; margin: 0 0 8px; }
+body #bag .craft-chip { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; font-size: calc(19 * var(--z)); color: var(--good); }
+body #bag .craft-next b { font-size: calc(21 * var(--z)); color: var(--gold4); }
+body #bag .craft-next .small { margin-top: 3px; }
+
+/* ---- Blueprints: the plans are slip-blue paper, pinned by a corner; a plan not found is its bare outline. ---- */
+body #bag .bp { gap: 12px; }
+body #bag .bp-k { margin-bottom: 6px; font: 400 calc(19 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ash4); }
+body #bag .bp-c.none .bp-k { opacity: 1; color: var(--ash3); }
+body #bag .bp-row { gap: 9px; margin: 0 3px; }
+body #bag .bp-e { min-height: 40px; padding: 4px 6px; border: 0; border-radius: 0; font: 400 calc(18 * var(--z))/0.95 var(--sans); color: var(--ash3); background: #1b1417; box-shadow: inset 0 0 0 2px var(--ash0); }
+body #bag .bp-e.held {
+  color: #e6f3fb; background: linear-gradient(#7ba7cc, #7ba7cc) calc(100% - 4px) 4px / 4px 4px no-repeat, repeating-linear-gradient(90deg, transparent 0 9px, rgba(180, 220, 242, 0.09) 9px 10px), repeating-linear-gradient(transparent 0 9px, rgba(180, 220, 242, 0.09) 9px 10px), #27496b;
+  box-shadow: 0 0 0 2px var(--ink0), inset 0 2px 0 #4f86b8;
+}
+body #bag .bp-e.held.change { color: var(--gold4); }
+
+/* ---- An item's card: its picture on a plate of its rarity, its name, its numbers as a ledger. ---- */
+body :is(#bag, #sheet[data-hand]) .item {
+  display: flow-root; padding: 11px 11px 10px; border: 3px solid var(--ink0); border-radius: 0; background: #1b1417; box-shadow: inset 0 3px 0 color-mix(in srgb, var(--rc) 70%, #1b1417);
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px)); font-size: calc(18 * var(--z));
+}
+body #bag .item .acts { clear: left; }
+/* The words run beside the picture, then the numbers take the card's whole width in two columns. */
+.it-pic {
+  float: left; display: grid; place-items: center; width: 60px; height: 60px; margin: 3px 14px 0 3px; line-height: 0;
+  background: linear-gradient(color-mix(in srgb, var(--rc) 80%, #140f12) 0 3px, color-mix(in srgb, var(--rc) 26%, #1d1619) 3px calc(100% - 3px), color-mix(in srgb, var(--rc) 12%, #140f12) calc(100% - 3px));
+  box-shadow: 0 -3px 0 #140f12, 0 3px 0 #140f12, -3px 0 0 #140f12, 3px 0 0 #140f12;
+}
+body :is(#bag, #sheet[data-hand]) .item .nm { display: inline-block; font: 400 calc(26 * var(--z))/0.95 var(--sans); color: var(--rc); text-shadow: 0 2px 0 var(--ink0); }
+body :is(#bag, #sheet[data-hand]) .item .st { margin-top: 5px; font-size: calc(18 * var(--z)); line-height: 1; color: var(--ash4); }
+body :is(#bag, #sheet[data-hand]) .item .stats { clear: left; display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(126 * var(--z)), 1fr)); gap: 3px 12px; margin: 8px 0; color: var(--ash5); }
+body :is(#bag, #sheet[data-hand]) .item .stats .sep { display: none; }
+body :is(#bag, #sheet[data-hand]) .item .stats .sv { padding-bottom: 3px; background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; }
+body :is(#bag, #sheet[data-hand]) .tagE { display: inline-block; margin-left: 7px; padding: 0 6px 1px; font: 400 calc(17 * var(--z))/1.05 var(--sans); vertical-align: 3px; color: #cbeccd; border: 0; border-radius: 0; background: #2f5c49; }
+body #sheet[data-hand] .sheet-item { margin-top: 6px; }
+body #sheet[data-hand] .sheet-item.cur { opacity: 1; margin-top: 0; }
+body #sheet[data-hand] .sheet-item.cur .it-pic { width: 44px; height: 44px; }
+body #sheet[data-hand] .sheet-item.cur .it-pic svg { width: 32px; height: 32px; }
+body :is(#bag, #sheet[data-hand]) .setb { padding: 7px 8px; border: 0; border-radius: 0; background: #1d3a32; box-shadow: inset 0 2px 0 var(--cel2); }
+body :is(#bag, #sheet[data-hand]) .setb .verb { font-size: calc(16 * var(--z)); letter-spacing: 0; text-transform: none; color: var(--cel3); }
+body :is(#bag, #sheet[data-hand]) .setb .gtile { border-radius: 0; }
+body :is(#bag, #sheet[data-hand]) .setb .pips i { width: 8px; height: 8px; border-radius: 0; border: 0; background: var(--ink0); }
+body :is(#bag, #sheet[data-hand]) .setb .pips i.on { background: var(--cel3); box-shadow: none; }
+body :is(#bag, #sheet[data-hand]) .setb .sb { color: #a9c7b8; }
+body :is(#bag, #sheet[data-hand]) .setb .sb.on { color: var(--cel4); }
+body :is(#bag, #sheet[data-hand]) .setb .sb em { width: 18px; height: 18px; border: 0; border-radius: 0; font: 400 calc(17 * var(--z))/1 var(--sans); color: var(--cel3); background: var(--ink0); }
+body :is(#bag, #sheet[data-hand]) .setb .sb.on em { color: var(--ink0); background: var(--cel3); }
+body #sheet[data-hand] .sheet-acts { gap: 6px; margin: 14px 0 12px; }
+/* The buttons stay in reach under a long card: they stand at the sheet's foot until you scroll to their place. */
+body #sheet[data-hand="item"] .sheet-acts { position: sticky; bottom: calc(-1 * max(18px, env(safe-area-inset-bottom))); z-index: 2; margin: 12px 0 10px; padding: 9px 0 12px; background: linear-gradient(var(--ink0), var(--ink0)) 0 0 / 100% 3px no-repeat, var(--ink1); }
+body #sheet[data-hand="item"] .sheet-acts:has(.eq) .sbtn:not(.eq) { flex: 1 1 26%; flex-direction: column; gap: 1px; min-height: 48px; padding: 4px 4px 6px; font-size: calc(20 * var(--z)); }
+body #sheet[data-hand] .sheet-acts .sbtn { min-height: 50px; font-size: calc(23 * var(--z)); }
+body #sheet[data-hand] .sheet-acts .sbtn.eq:not(.sa-go) { flex-basis: calc(100% - 6px); min-height: 52px; font-size: calc(30 * var(--z)); }
+body #sheet[data-hand] .sheet-acts .sbtn.sa-go { flex-basis: auto; }
+body #sheet[data-hand] .swap-stats { margin: 10px 0 0; font-size: calc(19 * var(--z)); color: var(--ash5); }
+body #sheet[data-hand] .up { color: var(--good); }
+body #sheet[data-hand] .down { color: #ff9a7c; }
+/* The Forge's hammer: hard sparks, no glow. */
+body :is(#bag, #sheet[data-hand]) .item .sparks b { border-radius: 0; box-shadow: none; background: var(--emb4); }
+body :is(#bag, #sheet[data-hand]) .item.forged :is(.il.lit, .sv.lit) { text-shadow: none; }
+
+/* ---- The sheets themselves. ---- */
+body #sheet[data-hand] .sheet-panel { border: 3px solid var(--ink0); border-bottom: 0; border-radius: 0; background: var(--ink1); box-shadow: inset 0 3px 0 var(--ash1); }
+body #sheet[data-hand] .sheet-panel::before { height: 5px; }
+body #sheet[data-hand] .sheet-head { background: var(--ink1); }
+
+/* ---- Salvage all. ---- */
+body #sheet[data-hand="salvage"] .sa-sum { font-size: calc(24 * var(--z)); }
+body #sheet[data-hand="salvage"] .sa-pay { font-weight: 400; font-size: calc(26 * var(--z)); color: var(--emb4); }
+body #sheet[data-hand="salvage"] .sa-grid { gap: 10px; padding: 3px; }
+body #sheet[data-hand="salvage"] .sa-grid .itile { border-radius: 0; }
+
+/* ---- The Journal: a leather book. The pages are its ribbons, the open one is paper, and what you met is in ink. ---- */
+body #sheet[data-hand="journal"] { --rule: #cdb994; --pen: #241b1f; --pencil: #5d4a40; --red: #8a3418; }
+body #sheet[data-hand="journal"] .sheet-panel { background: #5a2e1c; box-shadow: inset 0 3px 0 #9c5a38, inset 3px 0 0 #7c4228, inset -3px 0 0 #3d1d12; }
+body #sheet[data-hand="journal"] .sheet-panel::before { background: #3d1d12; box-shadow: 0 2px 0 #9c5a38; }
+body #sheet[data-hand="journal"] .sheet-head { background: #5a2e1c; }
+body #sheet[data-hand="journal"] .jr-tabs { gap: 6px; margin: 6px 0 0; padding: 0 10px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+body #sheet[data-hand="journal"] .jr-tabs button { min-width: 0; min-height: 44px; padding: 0 4px; border-radius: 0; font: 400 calc(22 * var(--z))/1 var(--sans); color: #f0d9bd; background: #3d1d12; box-shadow: inset 0 3px 0 #7c4228; }
+body #sheet[data-hand="journal"] .jr-tabs button.on { color: var(--pen); background: #efe5d6; box-shadow: inset 0 3px 0 #fffbea; }
+.jr-page {
+  padding: 12px 12px 16px; color: #241b1f; background: linear-gradient(90deg, #d8c7ab 0 3px, transparent 3px), #efe5d6; box-shadow: 0 3px 0 #cdb994, 0 6px 0 #a38d6c, 0 9px 0 #3d1d12;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 2px), calc(100% - 9px) calc(100% + 9px), 0 calc(100% + 9px));
+}
+body #sheet[data-hand="journal"] .jr-page { --ink: var(--pen); --text: var(--pen); --muted: var(--pencil); --gold: var(--red); --ember: var(--red); --xp: var(--red); }
+body #sheet[data-hand="journal"] .jr-page :is(.hint, p, .muted) { color: var(--pencil); }
+body #sheet[data-hand="journal"] .jr-page .jr-keeper { margin: 0 0 12px; font-size: calc(20 * var(--z)); color: var(--red); }
+body #sheet[data-hand="journal"] .jr-page .box { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+body #sheet[data-hand="journal"] .jr-page .sec-h { color: var(--pen); background-image: linear-gradient(var(--rule), var(--rule)); }
+body #sheet[data-hand="journal"] .jr-page .sec-h.jr-here { justify-content: flex-start; align-items: flex-end; gap: 10px; font-size: calc(28 * var(--z)); }
+body #sheet[data-hand="journal"] .jr-page :is(.lbl, .seen-k) { font: 400 calc(22 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--red); }
+body #sheet[data-hand="journal"] .jr-page .wq-count { padding: 0; font: 400 calc(20 * var(--z))/1 var(--sans); color: var(--pencil); border: 0; background: none; }
+
+/* Places. */
+body #sheet[data-hand="journal"] .jr-soon { margin-bottom: 14px; }
+body #sheet[data-hand="journal"] .jr-soon ul { gap: 0; margin-top: 4px; }
+body #sheet[data-hand="journal"] .jr-soon li { padding: 4px 0 5px; font-size: calc(18 * var(--z)); background: linear-gradient(var(--rule), var(--rule)) 0 100% / 100% 2px no-repeat; }
+body #sheet[data-hand="journal"] .jr-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(92 * var(--z)), 1fr)); gap: 9px; margin: 3px 3px 0; }
+body #sheet[data-hand="journal"] .jr-places button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 52px; padding: 5px 3px 6px; border: 0; border-radius: 0; font: 400 calc(18 * var(--z))/1 var(--sans); color: var(--ash5); background: #3a2d2c; box-shadow: var(--pixel), inset 0 3px 0 #6f5a52; }
+body #sheet[data-hand="journal"] .jr-places button.on { color: var(--gold4); background: #5a2e1c; box-shadow: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0), inset 0 0 0 3px var(--gold3); }
+body #sheet[data-hand="journal"] .jr-link { margin: 0 0 14px; padding: 0 12px; border: 0; border-radius: 0; font: 400 calc(21 * var(--z))/1 var(--sans); color: var(--ash5); background: #3a2d2c; box-shadow: inset 0 3px 0 #6f5a52, inset 0 -3px 0 #241b1f; clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px); }
+body #sheet[data-hand="journal"] .jr-link b { color: var(--gold4); }
+/* A stepped arrow in place of the thin chevron. */
+body #sheet[data-hand="journal"] .chev { width: 8px; height: 14px; margin: 0; border: 0; background: currentColor; transform: none; clip-path: polygon(0 0, 25% 0, 25% 14%, 50% 14%, 50% 28%, 75% 28%, 75% 43%, 100% 43%, 100% 57%, 75% 57%, 75% 72%, 50% 72%, 50% 86%, 25% 86%, 25% 100%, 0 100%); transition: none; }
+body #sheet[data-hand="journal"] .tr-row[open] > summary .chev { transform: rotate(90deg); }
+body #sheet[data-hand="journal"] .seen { gap: 0; }
+body #sheet[data-hand="journal"] .seen-k { margin: 6px 0 7px; }
+body #sheet[data-hand="journal"] .seen-row { gap: 6px 7px; margin-bottom: 10px; }
+body #sheet[data-hand="journal"] .seen-e { gap: 6px; padding: 3px 7px 4px 5px; border: 0; border-radius: 0; font: 400 calc(19 * var(--z))/1 var(--sans); color: var(--pencil); background: none; box-shadow: inset 0 -2px 0 var(--rule); }
+body #sheet[data-hand="journal"] .seen-e.met { color: var(--ash5); background: #3a2d2c; box-shadow: inset 0 2px 0 #6f5a52; }
+body #sheet[data-hand="journal"] .seen-e i { color: var(--red); }
+
+/* Treasures: a found one keeps its picture on a dark plate, one not found is a pencilled blank. */
+body #sheet[data-hand="journal"] .tr-head { margin-bottom: 4px; font-size: calc(22 * var(--z)); color: var(--pen); }
+body #sheet[data-hand="journal"] .tr-head b { font: 400 calc(34 * var(--z))/0.9 var(--sans); color: var(--red); }
+body #sheet[data-hand="journal"] .tr-place .lbl { margin: 20px 0 4px; font-size: calc(25 * var(--z)); color: var(--pen); }
+body #sheet[data-hand="journal"] .tr-row { margin: 0; border: 0; border-radius: 0; font-size: calc(18 * var(--z)); background: linear-gradient(var(--rule), var(--rule)) 0 100% / 100% 2px no-repeat; color: var(--pencil); }
+body #sheet[data-hand="journal"] :is(div.tr-row, .tr-row > summary) { gap: 11px; min-height: 52px; padding: 6px 4px 8px 5px; }
+body #sheet[data-hand="journal"] .tr-row .gtile { width: 36px; height: 36px; border-radius: 0; background: color-mix(in srgb, var(--gc) 22%, #241b1f); box-shadow: 0 0 0 2px var(--ink0), inset 0 2px 0 color-mix(in srgb, var(--gc) 65%, #241b1f); }
+body #sheet[data-hand="journal"] div.tr-row .gtile { opacity: 1; color: var(--ash3); background: #d8c7ab; box-shadow: inset 0 0 0 2px var(--rule); }
+body #sheet[data-hand="journal"] div.tr-row .gtile .px { filter: grayscale(1); opacity: 0.45; }
+body #sheet[data-hand="journal"] .tr-txt b { font-size: calc(22 * var(--z)); line-height: 0.95; }
+body #sheet[data-hand="journal"] .tr-row.on .tr-txt b { color: var(--pen); }
+body #sheet[data-hand="journal"] .tr-txt .muted { margin-top: 2px; font-size: calc(17 * var(--z)); line-height: 0.95; }
+body #sheet[data-hand="journal"] .tr-rank i { width: 9px; height: 9px; border: 0; border-radius: 0; background: #cdb994; }
+body #sheet[data-hand="journal"] .tr-rank i.on { background: var(--gold2); box-shadow: 0 0 0 2px var(--ink0), inset 0 3px 0 var(--gold4); }
+body #sheet[data-hand="journal"] .tr-rank { gap: 5px; margin-right: 3px; }
+body #sheet[data-hand="journal"] .tr-more { padding: 2px 8px 12px 52px; font-size: calc(18 * var(--z)); color: var(--pencil); }
+body #sheet[data-hand="journal"] .tr-more .tr-line { color: var(--red); }
+body #sheet[data-hand="journal"] .tr-ladder li b { color: var(--pencil); }
+body #sheet[data-hand="journal"] .tr-ladder li.on, body #sheet[data-hand="journal"] .tr-ladder li.on b { color: #2f5c49; }
+
+/* Deeds and rewards: a ledger, the medal on the left. */
+body #sheet[data-hand="journal"] .wq { gap: 11px; margin: 0; padding: 9px 2px 10px; background: linear-gradient(var(--rule), var(--rule)) 0 100% / 100% 2px no-repeat; }
+body #sheet[data-hand="journal"] .wq .pip { width: 30px; height: 30px; border: 0; border-radius: 0; background: #3a2d2c; }
+body #sheet[data-hand="journal"] .wq :is(.wq-top, .wq-txt) { opacity: 1; }
+body #sheet[data-hand="journal"] .wq-top { font-size: calc(22 * var(--z)); line-height: 1; }
+body #sheet[data-hand="journal"] .wq-top :is(.pay, .got) { font: 400 calc(20 * var(--z))/1 var(--sans); letter-spacing: 0; color: var(--red); }
+body #sheet[data-hand="journal"] .wq-top .got { color: #2f5c49; }
+body #sheet[data-hand="journal"] .wq-txt { font-size: calc(18 * var(--z)); line-height: 1; }
+body #sheet[data-hand="journal"] .wq-bar { height: 9px; border-radius: 0; background: #3a2d2c; box-shadow: 0 0 0 2px var(--ink0); }
+body #sheet[data-hand="journal"] .wq-bar i { border-radius: 0; background: linear-gradient(var(--gold4) 0 3px, var(--gold3) 3px 6px, var(--gold2) 6px); }
+body #sheet[data-hand="journal"] .wq-n { font-size: calc(18 * var(--z)); }
+body #sheet[data-hand="journal"] .dtitle { margin-top: 3px; padding: 0; border: 0; background: none; font-size: calc(18 * var(--z)); }
+body #sheet[data-hand="journal"] .dtitle b { font-family: inherit; color: var(--red); }
+body #sheet[data-hand="journal"] .medal { border-radius: 0; border: 0; background: #d8c7ab; box-shadow: inset 0 0 0 2px var(--rule); }
+body #sheet[data-hand="journal"] .medal:not(.won) .px { filter: grayscale(1); opacity: 0.5; }
+body #sheet[data-hand="journal"] .medal.won { background: color-mix(in srgb, var(--gc) 24%, #241b1f); box-shadow: 0 0 0 2px var(--ink0), inset 0 2px 0 var(--gold3); }
+body #sheet[data-hand="journal"] .medal.won svg { filter: none; }
+body #sheet[data-hand="journal"] .medal .tick { display: none; }
+body #sheet[data-hand="journal"] .deed-strip { grid-template-columns: repeat(auto-fill, 24px); gap: 9px; margin: 10px 2px 4px; }
+body #sheet[data-hand="journal"] .wears { gap: 9px; margin: 3px; }
+body #sheet[data-hand="journal"] .wears .wear { min-height: 44px; padding: 2px 11px 4px; border: 0; border-radius: 0; font: 400 calc(20 * var(--z))/1 var(--sans); color: var(--ash5); background: #3a2d2c; box-shadow: var(--pixel), inset 0 3px 0 #6f5a52; }
+body #sheet[data-hand="journal"] .wears .wear.on { color: var(--ink1); background: var(--gold3); box-shadow: var(--pixel), inset 0 3px 0 var(--gold4), inset 0 -3px 0 var(--gold2); }
+
+/* The wide screen's Done, as the town's Delve. */
+body #bag .bag-foot .primary { min-height: 50px; font: 400 calc(28 * var(--z))/1 var(--sans); letter-spacing: 0; color: var(--ink1); text-shadow: 0 2px 0 var(--gold4); border: 0; border-radius: 0; background: var(--gold3); box-shadow: var(--pixel), inset 0 4px 0 var(--gold4), inset 0 -5px 0 var(--gold2); }
+
+/* ---- Phones on their side: an item's buttons share one row, so its card has the rest. ---- */
+@media (max-height: 520px) {
+  body #sheet[data-hand="item"] .sheet-acts { flex-wrap: nowrap; padding: 6px 0 9px; }
+  body #sheet[data-hand="item"] .sheet-acts .sbtn.eq { flex: 1.6 1 0; min-height: 48px; }
+  body #sheet[data-hand="item"] .sheet-head { padding: 0 4px; }
+}
+
+/* ---- Small phones. ---- */
+@media (max-width: 374px) {
+  body #bag .bag-top { gap: 5px; }
+  body #bag .bag-top h2 { font-size: calc(21 * var(--z)); }
+  body #bag .rack { gap: 6px; padding: 10px 6px 11px; }
+  body #sheet[data-hand="journal"] .jr-tabs { gap: 3px; padding: 0; }
+  body #sheet[data-hand="journal"] .jr-tabs button { font-size: calc(17 * var(--z)); }
+  body #bag .rack .itile { min-height: 40px; }
+  body #sheet[data-hand="item"] .it-pic { width: 44px; height: 44px; }
+  body #sheet[data-hand="item"] .it-pic svg { width: 32px; height: 32px; }
+}
+
+/* Batch 16 step 5zzzs: a worn piece's sheet says your gear score on one line. */
+body #sheet[data-hand] .gs-row { font-size: calc(19 * var(--z)); line-height: 1; color: var(--ash4); }
+body #sheet[data-hand] .gs-row .gold { font-size: calc(21 * var(--z)); color: var(--gold3); }

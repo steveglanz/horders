@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, YSMERET, YSMERETV2 } from '../sim/world';
+import { BOSS_FURY, FORK_FURY, World, YSMERET, YSMERETV2 } from '../sim/world';
 import { applySnapshot, snapshot } from '../sim/netsync';
 import { botInput } from '../sim/bot';
 
@@ -40,7 +40,7 @@ describe('YSMERETV2: the Twofold Flame', () => {
     expect(b.castId).toBe('');
     for (const t of w.telegraphs) if (t.owner === -2) t.alive = false;
     q.twinVentT = 99; q.rollLeft = 0; // (a Rolling Vents run would open its next one)
-    q.ysmeretClock(0.05);
+    for (let t = 0; t < FORK_FURY.breath + 0.1 && !b.castId; t += 0.05) q.ysmeretClock(0.05); // a breath between her moves
     expect(b.castId).toBe('bellowSlam');
   });
 
@@ -169,6 +169,36 @@ describe('YSMERETV2: the Twofold Flame', () => {
     w.use(0);
     expect(tank.x).toBeLessThan(-0.3);
     expect(heal.x).toBeGreaterThan(0.3);
+  });
+
+  // Batch 16 step 5zzzj (casual, 5zzzb panel): 59%, then a new full bar at 81%, read as "she healed".
+  for (const at of [0.5, 0.47, 0.4, 0.33]) {
+    it(`split at ${at * 100}%: her bar carries on down from there and meets each Fury step on its notch`, () => {
+      const { w, q } = fight();
+      const b = w.enemies[q.bossIndex];
+      b.hp = b.maxHp * at;
+      const before = w.bossShare(b);
+      expect(before).toBeCloseTo(at, 6);
+      q.ysmeretClock(0.05);
+      expect(w.ysStage).toBe(2);
+      expect(w.bossShare(b)).toBeCloseTo(before, 6);
+      for (const step of BOSS_FURY.at) if (step < at) expect(w.bossShare(b, (b.maxHp * step) / YSMERETV2.split)).toBeCloseTo(step, 6);
+      let last = before;
+      for (let k = 1; k <= 200; k++) { const s = w.bossShare(b, b.maxHp * (1 - k / 200)); expect(s).toBeLessThan(last); last = s; }
+      expect(last).toBe(0);
+    });
+  }
+
+  it('a run lost to her flames keeps the share her bar showed, for a co-op guest too', () => {
+    const { w, q } = fight();
+    const b = w.enemies[q.bossIndex];
+    b.hp = b.maxHp * 0.5;
+    q.ysmeretClock(0.05);
+    for (const f of flames(w)) f.hp = f.maxHp * 0.6;
+    expect(w.summary().bossLeft).toBeCloseTo(0.3, 6);
+    const g = new World({ seed: 4, dungeon: 'ashvents', tier: 7, omens: [], cls: 'bulwark', party });
+    applySnapshot(g, JSON.parse(JSON.stringify(snapshot(w))), 1);
+    expect(g.bossShare(g.enemies[q.bossIndex])).toBeCloseTo(0.3, 3);
   });
 
   it('a co-op guest gets the stage and both flames', () => {

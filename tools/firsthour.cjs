@@ -113,7 +113,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     const h = window.__ember.hero();
     const worn = Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)).filter(Boolean);
     return { level: h.level, embers: h.embers, items: h.inventory.length, nextItemId: h.nextItemId, blueprints: (h.blueprints ?? []).length,
-      treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), tRanks: h.inventory.filter((i) => i.treasure).reduce((a, i) => a + (i.rank ?? 1), 0),
+      treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), tRanks: h.inventory.filter((i) => i.treasure).reduce((a, i) => a + (i.rank ?? 1), 0), fx: h.inventory.reduce((a, i) => a + (i.keyFx?.rank ?? 0), 0),
       gear: worn.length ? Math.round((worn.reduce((a, i) => a + i.ilvl, 0) / worn.length) * 10) / 10 : 0, // as the hub shows it (one decimal)
       rarities: [...new Set(h.inventory.map((i) => i.rarity))], maxTier: h.maxTier, runs: h.runs, rushBest: JSON.stringify(h.rushBest ?? {}),
       keys: { ...(h.keys ?? {}) }, keyTop: Math.max(0, ...Object.values(h.keys ?? {})), keyBest: Math.max(0, ...Object.values(h.keyBest ?? {})) };
@@ -374,6 +374,8 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     // (#end.flowing), so the driver read no "Equip upgrade" on any win. A player taps through it ("Wear it" presses the
     // same .eqUp); lift the layer as its own close() does (without opening More) and read the end screen as before.
     if (await page.evaluate(() => { const f = document.getElementById('winflow'); if (!f || f.hidden) return false; f.hidden = true; document.getElementById('end')?.classList.remove('flowing'); document.body.classList.remove('wf-on'); return true; })) await page.waitForTimeout(150);
+    // Batch 17 step 4: a loss has its own layer too (#lossflow); lift it the same way.
+    if (await page.evaluate(() => { const f = document.getElementById('lossflow'); if (!f || f.hidden) return false; f.hidden = true; document.getElementById('end')?.classList.remove('flowing'); document.body.classList.remove('lf-on'); return true; })) await page.waitForTimeout(150);
     const e = await endSnap();
     const eNew = endNew(e, before, after);
     clock += TIME.end;
@@ -405,7 +407,12 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (e.eqUp) ups.push('gear');
     if (e.notes.some((n) => /New ability/.test(n.t))) ups.push('ability');
     if (after.tRanks > before.tRanks) ups.push('Treasure');
+    // Batch 16 step 5zzp: an effect a won Key added or raised.
+    if (after.fx > before.fx) { ups.push('effect'); earned.push('effect'); }
     if (after.blueprints > before.blueprints) ups.push('Blueprint');
+    // Batch 17 step 12i: a copy that raised a WORN Treasure ("Your Dowager's Shawl: iLvl 68 to 69", most late Key wins).
+    // The line says "(Bags)" instead of "Your" for one that is not worn (client/ui.ts bi.treasures).
+    if (run.victory && e.brief.some((l) => /^Your .+: iLvl \d+ to \d+/.test(l))) { ups.push('worn Treasure raised'); earned.push('worn Treasure raised'); }
     // Batch 4 step 6b (roadmap: "no 3-delve stretch without a visible upgrade or a new best"): a new best time or best try.
     const briefNew = e.brief.some((l) => /^(New best time|Your closest try here yet)/.test(l));
     if (e.bestNew || briefNew) ups.push(run.victory ? 'new best time' : 'new best try');
@@ -454,9 +461,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     await screen('end', eNew, i);
     if (!earned.length) fail(`delve ${i} (${run.dungeon} t${run.tier}, ${run.victory ? 'won' : 'lost'}) sent you home with nothing earned`);
     // The opening lost: its card's button goes back to her door (the rematch), not home.
-    if (e.openloss) { row.next = 'rematch'; report.delves.push(row); await page.click('#againBtn'); continue; }
-    // Home: the opening's card has one button ("Home to the Forge"); later delves go home with Main menu.
-    if (e.home) await page.click('#againBtn'); else await page.evaluate(() => document.getElementById('menuBtn').click());
+    if (e.openloss) { row.next = 'rematch'; report.delves.push(row); await page.evaluate(() => document.getElementById('againBtn').click()); continue; }
+    // Home: the opening's card has one button ("Back to Wick"), then the class pick; later delves go home with Main menu.
+    if (e.home) { await page.click('#againBtn'); await page.click('#classPick [data-pick="emberwright"]'); } else await page.evaluate(() => document.getElementById('menuBtn').click());
     await page.waitForFunction(() => !!window.__ember.hub() && !document.querySelector('#title').hidden, null, { timeout: 30000 });
     // Batch 11 step 6: the store rating ask that came due on this way home (the web build logs it, never calls the sheet).
     const asks = await page.evaluate(() => window.__ember.rateAsks?.().length ?? 0);
@@ -538,7 +545,11 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       const r = await page.evaluate(() => {
         const e0 = window.__ember.hero().embers;
         document.querySelector('#townPlates [data-b="forge"]')?.click();
-        const shown = () => (/Gear score ([\d.]+)/.exec((document.querySelector('#sheet:not([hidden]) #sheetBody [data-gs]') ?? document.querySelector('#bagList .sec-h .gold'))?.textContent ?? '') ?? [])[1] ?? '';
+        // Batch 16 step 5zzzzs: after the first buy the plate opens the bags; their gold button opens the piece.
+        if (document.getElementById('sheet').hidden) document.querySelector('#bagList [data-fgo]')?.click();
+        // Batch 17 step 12: since batch 16 step 5zzzs (#1615) a worn piece's sheet has the bare number in [data-gs]
+        // ("Your gear score" is its own span), so read the number there with or without the words.
+        const shown = () => (/^(?:Gear score )?([\d.]+)$/.exec((document.querySelector('#sheet:not([hidden]) #sheetBody [data-gs]') ?? document.querySelector('#bagList .sec-h .gold'))?.textContent.trim() ?? '') ?? [])[1] ?? '';
         const s0 = shown();
         let n = 0;
         for (let k = 0; k < 5; k++) {

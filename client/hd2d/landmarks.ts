@@ -9,17 +9,18 @@
  * - the Crucible: a spill of black slag under Grandmother Slag's pot, which stands on it (SOLID, fix 7j);
  * - the Smeltery: the sand mould the Colossus's cast-iron foot stands in (SOLID, fix 7i), molten iron in the runner;
  * - the Flue: a round firebrick flue mouth, soot heaped in it, a dim smoke column rising into the stack (fix 7f, 7p);
- * - the Strongroom: an open coffer spilling gold between two heaps of banked coal;
- * - the Hammerdeep: a great anvil on an iron-banded stump, a hammer by it, a chain coiled round.
+ * - the Strongroom: an open coffer spilling gold between two heaps of banked coal (standing.ts, at the wall), on coal dust;
+ * - the Hammerdeep: a great anvil on an iron-banded stump, a hammer, a chain round it (standing.ts, at the wall), on hammer scale.
  * One instanced mesh for the whole map: one draw, whatever the room count.
  */
 import * as THREE from 'three';
 import { seeThrough } from './seethrough';
+import { SolidPart, lathe, rng, solidGeo, withGrain } from './solidgeo';
+import { anvilSolid, chestSolid, pressSolid } from './standing';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLOW, PLACE_RAMP, Placed, Shaft, WORLD_RAMP, kilnDressing, nearestTex } from './kilnroom';
 
 const R = PLACE_RAMP, W = WORLD_RAMP;
-const rng = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
 /** A material: its ramp, the step it sits on, how much the top-left light and the noise move it, and an optional glow. */
@@ -107,9 +108,10 @@ function ashvents(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
 /**
  * The Crucible (batch 6 fix 7g, redrawn for 7j): the floor piece under Grandmother Slag's pot (SOLID.crucible stands on
  * it). A spill of cooled black slag round the pot's feet, a molten pool where the spout runs over (front right), and
- * spatter. No swirl: from the top camera a swirling disc read as a vent or Kiln heat.
+ * spatter. `pool` false (the boss room, batch 17 step 11k: its pot stands at the wall): no molten pool, which alone on the
+ * floor of a fight would read as a danger. No swirl: from the top camera a swirling disc read as a vent or Kiln heat.
  */
-function crucible(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
+function crucible(pool = true): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, MOLTEN = '#d86008', F = new Field(N, [
     { ramp: R.slag, base: 1.4, nz: 0.6, k: 3 },              // 0 spatter, the spill's thin edge
     { ramp: R.slag, base: 3.0, nz: 1.2, k: 7 },              // 1 cooled slag crust, ropy
@@ -122,53 +124,54 @@ function crucible(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
   F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c) / (100 * ro(Math.atan2(y - c, x - c))); return d < 1.08 && r() < 0.45 + (1.08 - d) * 3 ? 0 : null; });
   F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c) / (92 * ro(Math.atan2(y - c, x - c))); return d < 1 ? (1 - d) * 1.2 + Math.sin(x * 0.4 + y * 0.25) * 0.25 : null; });
   // The pool under the spout and its trickle on toward the edge.
-  F.paint(2, (x, y) => (Math.hypot(x - px, y - py) < 15 * (1 + 0.2 * Math.sin(Math.atan2(y - py, x - px) * 4)) ? 0 : null), true);
-  F.paint(3, (x, y) => (Math.hypot(x - px, y - py) < 14 && r() < 0.18 ? 0.4 : null));
+  if (pool) F.paint(2, (x, y) => (Math.hypot(x - px, y - py) < 15 * (1 + 0.2 * Math.sin(Math.atan2(y - py, x - px) * 4)) ? 0 : null), true);
+  if (pool) F.paint(3, (x, y) => (Math.hypot(x - px, y - py) < 14 && r() < 0.18 ? 0.4 : null));
   const { map, glow } = F.draw(9);
   return { map, glow, vents: [[0, 0]] };
 }
 
+/** Molten iron on a solid, the colour the floor piece's river comes out at. */
+const MOLTEN = ['#a02c06', '#cc4e10', '#dc5c16'];
+/** Where the Smeltery's river starts and ends, and its moulds (shares of the side, from the middle): the floor piece and smelteryWorks both read them. */
+const SMELT_TAP = { z: -0.36 }, SMELT_PITS: [[number, number], [number, number]] = [[-0.3, 0.24], [0.3, 0.22]], SMELT_PIT_R = 0.065;
+const SMELT_MOULDS = { z: -0.27, x: [-0.31, -0.22, -0.13] };
+
 /**
  * The Smeltery (batch 6 fix 7e, redrawn for 7i, and for batch 9 step 1): the sand floor the Colossus's legs stand in
- * (SOLID.smeltery), and a river of molten iron tapped from the furnace running between his feet. Packed moulding sand,
- * the river in a black-crusted bed coming in from the back, out between the boots and bending away to the right, a spur
- * off it feeding a row of cast-iron ingot moulds (two full and glowing, two cooled dark). Iron, not clay: the town-made
- * metal rule. (The old single boot on a round mould read as "a big dark furnace" and the Kiln: rerun5.)
+ * (SOLID.smeltery), and a river of molten iron running between his feet. Packed moulding sand, the river in a
+ * black-crusted bed, a spur off it feeding a row of cast-iron ingot moulds. Iron, not clay: the town-made metal rule.
+ * Batch 18 step 2: the river ran off the piece's edges and stopped there, cut straight. Now it comes out of a tap block
+ * (map rooms) or the back wall's furnace (`boss`: it comes in at the back edge) and ends in two round casting pits, all
+ * of it on the sand. The tap, the pits' rims, the moulds and the sprues are solids (smelteryWorks). (The old single boot on a round mould read as "a big dark furnace" and the Kiln: rerun5.)
  */
-function smeltery(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
+function smeltery(boss = false): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, MOLTEN = '#d86008', F = new Field(N, [
     { ramp: W.sand, base: 1.6, nz: 0.6, k: 4 },              // 0 the sand floor's sunk edge (shadowed)
     { ramp: W.sand, base: 3.0, k: 5, nz: 0.7 },              // 1 packed moulding sand
     { ramp: W.ink, base: 0.8, nz: 0.8 },                     // 2 scorch, the river's crusted bed
     { ramp: R.amber, base: 2.4, nz: 0.5, k: 2, glow: MOLTEN }, // 3 molten iron (low steps: brighter ones wash to salmon pink under the lamps)
-    { ramp: R.rust, base: 2.4, k: 8, nz: 0.5 },              // 4 cast-off sprues
-    { ramp: R.iron, base: 2.4, k: 8, nz: 0.4 },              // 5 the moulds' cast-iron frames
-    { ramp: R.castiron, base: 2.6, k: 6, nz: 0.6 },          // 6 cooled iron in a mould
   ]);
-  const ro = wobble(13, 0.08), r = rng(61);
+  const ro = wobble(13, 0.08), r = rng(61), u = (v: number) => c + v * N;
   F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c) / (110 * ro(Math.atan2(y - c, x - c))); return d < 1 ? 0.2 : null; });
   F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c) / (104 * ro(Math.atan2(y - c, x - c))); return d < 1 ? (d > 0.92 ? -0.4 : 0) : null; });
   // Scorch round the boots (the middle), ragged.
   F.paint(2, (x, y) => { const d = Math.hypot(x - c, (y - c - 10) * 0.8); return d < 50 && r() < 1.1 - d / 50 ? 0 : null; });
-  // The river: in from the back edge, between the boots, out to the right. Bed (crust) first, then the iron.
-  // Fix 1b: then it splits and crosses the whole front of the piece, left to right, the first thing the camera sees.
-  const RIVS: [number, number][][] = [[[c, -4], [c, c + 30], [c + 36, c + 54], [c + 76, c + 58], [N + 4, c + 60]], [[c, c + 30], [c - 36, c + 56], [c - 76, c + 60], [-4, c + 63]]];
+  // The river, between the boots, then split to a pit either side. Bed (crust) first, then the iron.
+  const T = SMELT_TAP, [[lx, lz], [rx, rz]] = SMELT_PITS, mid = 0.13;
+  const top: [number, number] = boss ? [c, -4] : [c, u(T.z + 0.05)];
+  const RIVS: [number, number][][] = [[top, [c, u(mid)], [u(rx * 0.55), u(rz - 0.02)], [u(rx), u(rz)]], [[c, u(mid)], [u(lx * 0.55), u(lz - 0.02)], [u(lx), u(lz)]]];
   const rd = (x: number, y: number) => { let d = 1e9; for (const RIV of RIVS) for (let k = 0; k + 1 < RIV.length; k++) d = Math.min(d, seg(x, y, RIV[k][0], RIV[k][1], RIV[k + 1][0], RIV[k + 1][1])); return d; };
   const rw = wobble(29, 0.25);
   F.paint(2, (x, y) => (rd(x, y) < 17 * rw(y * 0.05) ? -0.3 : null));
   F.paint(3, (x, y) => { const d = rd(x, y), w = 11 * rw(y * 0.05 + 1); return d < w ? (1 - d / w) * 0.6 : null; }, true);
-  // A spur off the river feeding the moulds along the back left.
-  const SP: [number, number, number, number] = [c - 2, c - 50, 30, c - 70];
+  for (const [px, pz] of SMELT_PITS) {
+    F.paint(2, (x, y) => (Math.hypot(x - u(px), y - u(pz)) < SMELT_PIT_R * N + 5 ? -0.3 : null));
+    F.paint(3, (x, y) => (Math.hypot(x - u(px), y - u(pz)) < SMELT_PIT_R * N ? 0 : null), true);
+  }
+  // A spur off the river, running in front of the moulds it feeds.
+  const SP: [number, number, number, number] = [c - 2, u(SMELT_MOULDS.z + 0.075), u(SMELT_MOULDS.x[0]), u(SMELT_MOULDS.z + 0.06)];
   F.paint(2, (x, y) => (seg(x, y, ...SP) < 6.5 ? -0.3 : null));
   F.paint(3, (x, y) => (seg(x, y, ...SP) < 3.2 ? 0 : null), true);
-  // Four ingot moulds under the spur: iron frames, two full of glowing iron, two cooled dark.
-  for (let k = 0; k < 4; k++) {
-    const mx = 22 + k * 22, my = c - 84 + k * 4;
-    F.paint(5, (x, y) => (rbox(x, y, mx, my, 10, 7, 2) < 0 ? 0.6 + (rbox(x, y, mx, my, 10, 7, 2) > -2.5 ? 0.6 : 0) : null));
-    F.paint(k < 2 ? 3 : 6, (x, y) => (rbox(x, y, mx, my, 7, 4, 1.5) < 0 ? 0.1 : null), k < 2);
-  }
-  // Sprues: short rusted bars broken off the casting, lying about.
-  for (const [ax, ay, bx, by] of [[150, 56, 172, 70], [44, 70, 60, 88], [168, 150, 176, 170]]) F.paint(4, (x, y) => (seg(x, y, ax, ay, bx, by) < 4 ? 1 - seg(x, y, ax, ay, bx, by) * 0.15 : null));
   const { map, glow } = F.draw(17);
   return { map, glow, vents: [] };
 }
@@ -178,14 +181,13 @@ function smeltery(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; v
  * floor read as a pit, a vent or a steaming basin (rerun7: Flue 6 of 12 twice, wrong answers the Foundry and the
  * Ashvents), so the chimney itself is the subject now: SOLID.flue stands its square firebrick foot at the back of the
  * room and flueStack runs the stack up out of the picture. This floor piece is only the soot that falls out of it: a
- * black fan of soot spilled forward from the clean-out, a few fallen sooted bricks, flakes. No ring, no pit.
+ * black fan of soot spilled forward from the clean-out, and flakes (its fallen bricks are flueChimney's, batch 18 step 2). No ring, no pit.
  */
 function flue(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
   const N = 224, c = N / 2, F = new Field(N, [
     { ramp: R.soot, base: 1.2, nz: 0.6, k: 4 },              // 0 soot, the fan's thin edge
     { ramp: R.soot, base: 2.6, nz: 0.9, k: 6 },              // 1 soot heaped
-    { ramp: W.ash, base: 1.6, k: 8, nz: 0.5 },               // 2 fallen firebrick, sooted
-    { ramp: W.ash, base: 3.0, nz: 0.4 },                     // 3 grey flakes
+    { ramp: W.ash, base: 3.0, nz: 0.4 },                     // 2 grey flakes
   ]);
   const r = rng(37), speck = Array.from({ length: N * N }, () => r()), fan = wobble(53, 0.18);
   // The fan: from under the chimney's clean-out (middle front, y ~ c + 40) spreading toward the camera and sideways.
@@ -193,135 +195,30 @@ function flue(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents
   const fd = (x: number, y: number) => { const dx = x - ox, dy = (y - oy) * 1.25; return Math.hypot(dx, Math.max(dy, -10) * (dy < 0 ? 3 : 1)) / (70 * fan(Math.atan2(dy, dx))); };
   F.paint(0, (x, y) => { const d = fd(x, y); return d < 1 && speck[(y | 0) * N + (x | 0)] > d * d * 0.9 ? 0 : null; });
   F.paint(1, (x, y) => { const d = fd(x, y); return d < 0.62 ? (1 - d / 0.62) * 1.6 : null; });
-  // Fallen bricks, sooted, lying about the fan.
-  for (const [bx, by, an] of [[c - 50, c + 62, 0.4], [c + 44, c + 70, -0.3], [c + 10, c + 92, 1.2], [c - 22, c + 84, -0.9], [c + 62, c + 40, 0.2]]) {
-    const ca = Math.cos(an), sa = Math.sin(an);
-    F.paint(2, (x, y) => { const u = (x - bx) * ca + (y - by) * sa, v = -(x - bx) * sa + (y - by) * ca; return Math.abs(u) < 8 && Math.abs(v) < 4 ? 1 - Math.abs(v) * 0.15 : null; });
-  }
-  F.paint(3, (x, y) => (fd(x, y) < 0.9 && speck[(y | 0) * N + (x | 0)] < 0.025 ? 0 : null));
+  F.paint(2, (x, y) => (fd(x, y) < 0.9 && speck[(y | 0) * N + (x | 0)] < 0.025 ? 0 : null));
   const { map, glow } = F.draw(43);
   return { map, glow, vents: [] };
 }
 
-/** The Strongroom: an open coffer of brass-banded clay spilling the hoard's gold, between two heaps of banked coal. */
-function hoard(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
-  const N = 224, c = N / 2, F = new Field(N, [
-    { ramp: W.ash, base: 0.9, nz: 0.8, k: 8 },               // 0 coal lumps
-    { ramp: W.ash, base: 2.4, k: 7, nz: 0.6 },               // 1 coal faces catching the light
-    { ramp: W.clay, base: 2.6, k: 6, nz: 0.5 },              // 2 the coffer's fired clay
-    { ramp: R.gold, base: 2.3, k: 8, nz: 0.4 },              // 3 brass bands and studs
-    { ramp: R.gold, base: 2.9, k: 9, nz: 0.9 },              // 4 coins
-    { ramp: W.ink, base: 0.4, nz: 0.3 },                     // 5 the coffer's dark inside
-  ]);
-  const r = rng(53);
-  // Coal heaps as piles of round lumps (each lump a little dome), two of them either side.
-  const lumps: [number, number, number][] = [];
-  for (const [px, py, pr] of [[c - 62, c - 40, 40], [c + 60, c + 44, 36]] as [number, number, number][]) {
-    for (let k = 0; k < 90; k++) { const a = r() * 6.28, d = Math.pow(r(), 0.75) * pr * 0.85; lumps.push([px + Math.cos(a) * d, py + Math.sin(a) * d, 5 + r() * 5 + (1 - d / pr) * 3]); }
-  }
-  const lumpH = (x: number, y: number) => { let best: number | null = null; for (const [lx, ly, lr] of lumps) { const d = Math.hypot(x - lx, y - ly); if (d < lr) { const h = Math.sqrt(1 - (d / lr) ** 2) * lr * 0.12 + (lr - 5) * 0.08; if (best === null || h > best) best = h; } } return best; };
-  F.paint(0, lumpH);
-  F.paint(1, (x, y) => { const h = lumpH(x, y); return h !== null && r() < 0.3 ? h : null; });
-  // Coins spilled in a fan from the coffer's open mouth across the floor (each coin a small disc), under the coffer.
-  const coins: [number, number, number][] = [];
-  for (let k = 0; k < 150; k++) { const a = -0.5 + (r() - 0.5) * 1.6, d = 20 + Math.pow(r(), 0.7) * 70; coins.push([c + Math.cos(a + Math.PI / 2) * d * 0.9 - 4, c + Math.sin(a + Math.PI / 2) * d * 0.7 + 10, 3.5 + r() * 2]); }
-  F.paint(4, (x, y) => { for (const [cx, cy, cr] of coins) { const d = Math.hypot(x - cx, y - cy); if (d < cr) return 0.4 + (d < cr - 1.5 ? 0.25 : 0); } return null; });
-  // The coffer: a rounded box seen from above, lid thrown back (top), dark inside heaped with gold.
-  const box = (x: number, y: number, cx: number, cy: number, hw: number, hh: number, rr: number) => { const qx = Math.max(Math.abs(x - cx) - hw + rr, 0), qy = Math.max(Math.abs(y - cy) - hh + rr, 0); return Math.hypot(qx, qy) - rr; };
-  const bx = c - 4, by = c - 6;
-  F.paint(2, (x, y) => (box(x, y, bx, by - 34, 40, 10, 4) < 0 ? 0.6 : null));                 // the lid, thrown back
-  F.paint(3, (x, y) => (box(x, y, bx, by - 34, 40, 10, 4) < 0 && (Math.abs(x - bx - 22) < 4 || Math.abs(x - bx + 22) < 4) ? 1 : null));
-  F.paint(2, (x, y) => { const d = box(x, y, bx, by, 44, 26, 6); return d < 0 ? 1.2 - Math.max(0, d + 6) * 0.08 : null; });
-  F.paint(5, (x, y) => (box(x, y, bx, by, 36, 18, 4) < 0 ? -1 : null));
-  F.paint(4, (x, y) => (box(x, y, bx, by + 3, 34, 15, 4) < 0 && r() < 0.75 ? -0.2 + r() * 0.5 : null));  // gold heaped inside
-  F.paint(3, (x, y) => { const d = box(x, y, bx, by, 44, 26, 6); return d < 0 && d >= -8 && (Math.abs(x - bx - 22) < 4 || Math.abs(x - bx + 22) < 4) ? 1.4 : null; });
-  F.paint(3, (x, y) => (Math.hypot(x - bx, y - by - 24) < 5 ? 1.6 : null));                    // the lock plate
-  const { map, glow } = F.draw(59);
+/**
+ * The ground under a prop that stands (batch 18 step 2): a ragged patch of what falls off it, dark in the middle and
+ * thinning out to loose specks. The prop itself is a solid (standing.ts); nothing with height is painted here.
+ */
+function litter(ramp: string[], seed: number, base: number, rx: number, ry: number): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
+  const N = 224, c = N / 2, F = new Field(N, [{ ramp, base, nz: 0.9 }, { ramp, base: base + 1.2, nz: 0.8 }]);
+  const r = rng(seed), ro = wobble(seed + 2, 0.2);
+  const d = (x: number, y: number) => { const u = (x - c) / rx, v = (y - c) / ry; return Math.hypot(u, v) / ro(Math.atan2(v, u)); };
+  F.paint(0, (x, y) => { const q = d(x, y); return q < 1 && r() > Math.max(0, q - 0.45) * 1.7 ? 0 : null; });
+  F.paint(1, (x, y) => (d(x, y) < 0.95 && r() < 0.07 ? 0 : null));
+  const { map, glow } = F.draw(seed + 6);
   return { map, glow, vents: [] };
 }
-
-/** The Hammerdeep: a great anvil on its iron-banded block, with a hammer laid by and a heavy chain coiled round. */
-function hammerdeep(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
-  const N = 224, c = N / 2, F = new Field(N, [
-    { ramp: W.sand, base: 2.4, k: 5, nz: 0.7 },              // 0 the oak block
-    { ramp: R.rust, base: 2.6, k: 6, nz: 0.5 },              // 1 its rusted iron bands
-    { ramp: R.iron, base: 2.6, k: 9, nz: 0.4 },              // 2 the anvil
-    { ramp: R.iron, base: 4.3, k: 6, nz: 0.4 },              // 3 the anvil's worn bright face
-    { ramp: R.steel, base: 2.4, k: 10, nz: 0.3 },            // 4 chain links
-    { ramp: W.sand, base: 3.1, k: 6, nz: 0.5 },              // 5 hammer haft
-  ]);
-  // The chain: oval links along a wide loop round everything (painted first, so the block lies over it).
-  const links = 30, LR = 96;
-  F.paint(4, (x, y) => {
-    for (let k = 0; k < links; k++) {
-      const a = (k / links) * 6.28, lx = c + Math.cos(a) * LR, ly = c + Math.sin(a) * LR * 0.86;
-      const t = a + Math.PI / 2, ux = Math.cos(t), uy = Math.sin(t), dx = x - lx, dy = y - ly;
-      // Every other link stands on edge (a bar), the rest lie flat (an oval ring).
-      const along = dx * ux + dy * uy, across = -dx * uy + dy * ux;
-      if (k % 2) { if (Math.abs(along) < 7 && Math.abs(across) < 2.2) return 0.8; }
-      else { const e = Math.hypot(along / 9, across / 6); if (e < 1 && e > 0.5) return 0.4 + Math.sin(((e - 0.5) / 0.5) * Math.PI) * 0.6; }
-    }
-    return null;
-  });
-  // The block: a round oak stump with two iron bands.
-  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c); return d < 62 ? 0.8 + Math.sqrt(1 - (d / 62) ** 2) * 0.4 : null; });
-  F.paint(1, (x, y) => { const d = Math.hypot(x - c, y - c); return (d >= 55 && d < 62) || (d >= 40 && d < 44) ? 1.1 : null; });
-  // Growth rings on the stump's top.
-  F.paint(0, (x, y) => { const d = Math.hypot(x - c, y - c); return d < 38 && Math.abs((d % 9) - 4.5) < 0.6 ? 0.5 : null; });
-  // The anvil from above: a waisted body, a long tapering horn to the left, a square heel to the right.
-  const ax = c + 6, ay = c;
-  const anvil = (x: number, y: number) => {
-    const dx = x - ax, dy = y - ay;
-    if (dx >= -30 && dx <= 46 && Math.abs(dy) < 20 - (dx > -6 && dx < 22 ? 4 * Math.sin(((dx + 6) / 28) * Math.PI) : 0)) return true;   // the face, waisted
-    if (dx < -30 && dx > -82) { const w = 18 * ((dx + 82) / 52) ** 0.8; return Math.abs(dy) < w; }                                   // the horn
-    return false;
-  };
-  // Its shadow on the block first (down-right), then the body, then the face.
-  F.paint(1, (x, y) => (anvil(x - 5, y - 5) && Math.hypot(x - c, y - c) < 62 ? -0.6 : null));
-  F.paint(2, (x, y) => (anvil(x, y) ? 1.6 : null));
-  F.paint(3, (x, y) => { const dx = x - ax, dy = y - ay; return anvil(x, y) && dx > -26 && dx < 42 && Math.abs(dy) < 13 ? 1.9 : null; });
-  F.paint(2, (x, y) => { const dx = x - ax - 34, dy = y - ay; return (Math.abs(dx) < 3.5 && Math.abs(dy) < 3.5) || Math.hypot(dx - 7, dy) < 2.5 ? 1.2 : null; });  // hardy + pritchel holes
-  // The hammer laid across the block's lower right: haft, then the iron head.
-  F.paint(5, (x, y) => (seg(x, y, c + 20, c + 34, c + 84, c + 70) < 4.5 ? 1.2 : null));
-  F.paint(2, (x, y) => (seg(x, y, c + 8, c + 46, c + 30, c + 22) < 9 ? 1.6 + (1 - seg(x, y, c + 8, c + 46, c + 30, c + 22) / 9) * 0.6 : null));
-  const { map, glow } = F.draw(67);
-  return { map, glow, vents: [] };
-}
-
-/** The Pressworks (boss rooms only, batch 6 fix 7b): a press bed from above, a bolted iron bolster with T-slots, a rusted die
- * sunk in it, and a pale clay blank in the die stamped with the Court's seal. */
-function pressworks(): { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] } {
-  const N = 224, c = N / 2, F = new Field(N, [
-    { ramp: R.iron, base: 1.6, k: 6, nz: 0.5 },              // 0 the bolster plate
-    { ramp: R.iron, base: 0.4, k: 4, nz: 0.3 },              // 1 T-slots and the die's gap
-    { ramp: R.iron, base: 3.4, k: 8, nz: 0.3 },              // 2 bolt heads
-    { ramp: R.rust, base: 2.6, k: 6, nz: 0.6 },              // 3 the die
-    { ramp: W.clay, base: 3.6, k: 5, nz: 0.5 },              // 4 the clay blank
-    { ramp: R.rust, base: 1.4, k: 7, nz: 0.3 },              // 5 the seal stamped into it
-  ]);
-  const H = 92;
-  // The bolster: a square plate with chamfered corners.
-  F.paint(0, (x, y) => { const dx = Math.abs(x - c), dy = Math.abs(y - c); return dx < H && dy < H && dx + dy < H * 1.75 ? 1 - Math.max(dx, dy) / H * 0.3 : null; });
-  // Two T-slots across it, left and right of the die.
-  F.paint(1, (x, y) => { const dx = Math.abs(x - c), dy = Math.abs(y - c); return dy < H - 8 && Math.abs(dx - 70) < 4 ? 0.2 : null; });
-  // Bolt heads: four corners and along the slots.
-  const bolts: [number, number][] = [[-78, -78], [78, -78], [-78, 78], [78, 78], [-70, -40], [70, -40], [-70, 40], [70, 40]];
-  F.paint(2, (x, y) => { for (const [bx, by] of bolts) { const d = Math.hypot(x - c - bx, y - c - by); if (d < 6) return 1 + Math.sqrt(1 - (d / 6) ** 2) * 0.8; } return null; });
-  // The die: a round rusted iron block sunk in the plate, with a dark gap round it.
-  F.paint(1, (x, y) => (Math.hypot(x - c, y - c) < 54 ? 0.1 : null));
-  F.paint(3, (x, y) => { const d = Math.hypot(x - c, y - c); return d < 50 ? 0.9 + (d > 42 ? 0.4 : 0) : null; });
-  // The blank: a pale clay disc, domed, and the seal pressed into it (a ring with a crowned bar).
-  F.paint(4, (x, y) => { const d = Math.hypot(x - c, y - c); return d < 36 ? 0.8 + Math.sqrt(1 - (d / 36) ** 2) * 0.5 : null; });
-  F.paint(5, (x, y) => {
-    const dx = x - c, dy = y - c, d = Math.hypot(dx, dy);
-    if (d > 20 && d < 25) return 0.2;
-    if (Math.abs(dy - 4) < 3 && Math.abs(dx) < 13) return 0.2;
-    if (dy < 2 && dy > -14 && Math.abs(dx) < 13 && Math.abs(Math.abs(dx) - (dy + 14) * 0.5 - 2) < 2.5) return 0.2;
-    return null;
-  });
-  const { map, glow } = F.draw(83);
-  return { map, glow, vents: [] };
-}
+/** The Strongroom: coal dust under the coffer and its two heaps. */
+const hoard = () => litter(W.ash, 53, 0.6, 108, 66);
+/** The Hammerdeep: hammer scale, the black flakes beaten off hot iron, round the anvil's block. */
+const hammerdeep = () => litter(R.iron, 67, 0.4, 100, 84);
+/** The Pressworks (boss room only): oil under the press bed. */
+const pressworks = () => litter(R.iron, 83, 0.2, 104, 78);
 
 /** Each landmark: its painter, and its size as a share of its room's radius (diameter = 2 x share x radius). */
 export const LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] }; share: number }>> = {
@@ -334,7 +231,7 @@ export const LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasEle
 };
 /** Landmarks drawn only in the boss room (batch 6 fix 7b): the Pressworks' map rooms already read (the press frames). */
 export const BOSS_LANDMARK: Partial<Record<string, { draw: () => { map: HTMLCanvasElement; glow: HTMLCanvasElement | null; vents: [number, number][] }; share: number }>> = {
-  ...LANDMARK, pressworks: { draw: pressworks, share: 0.5 },
+  ...LANDMARK, pressworks: { draw: pressworks, share: 0.5 }, crucible: { draw: () => crucible(false), share: 0.55 }, smeltery: { draw: () => smeltery(true), share: 0.55 },
 };
 
 /** One placed landmark: middle (3D units), floor height, turn about y, and its side in 3D units. */
@@ -344,8 +241,8 @@ export type LandmarkAt = { x: number; z: number; y: number; yaw: number; size: n
  * The map's landmarks as one instanced mesh (one draw), flat on the floor, lit (so the room lights fall on it), with the
  * glow pixels in the emissive map. `smoke` returns each vent's floor point, for the steam batch the map already draws.
  */
-export function landmarkMesh(place: string, at: LandmarkAt[]): { mesh: THREE.InstancedMesh; smoke: THREE.Vector3[] } | null {
-  const lm = BOSS_LANDMARK[place]; if (!lm || !at.length) return null;
+export function landmarkMesh(place: string, at: LandmarkAt[], boss = false): { mesh: THREE.InstancedMesh; smoke: THREE.Vector3[] } | null {
+  const lm = (boss ? BOSS_LANDMARK : LANDMARK)[place]; if (!lm || !at.length) return null;
   const art = lm.draw();
   const map = nearestTex(art.map);
   const mat = new THREE.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0.02, alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -369,8 +266,8 @@ export function landmarkMesh(place: string, at: LandmarkAt[]): { mesh: THREE.Ins
  * shadow). `smoke` is landmarkMesh's vent points, in order. The Flue has its own dressing (fix 7p, flueStack below).
  * `standing` says which pieces have their SOLID up (the boss room's near piece stays flat). Null where the place has neither.
  */
-export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } | null {
-  if (place === 'flue') return flueStack(at.filter((_, k) => standing(k)), saver);
+export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.Vector3[], saver: boolean, floorY: number, standing: (piece: number) => boolean = () => true, lean?: number): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number, near?: readonly { x: number; z: number }[]) => void } | null {
+  if (place === 'flue') return flueStack(at.filter((_, k) => standing(k)), saver, lean);
   const glow: Placed[] = [], shafts: Shaft[] = [];
   if (place === 'ashvents') {
     // Fix 1c: on a piece with its vent stacks standing, the jets leap from their mouths (the second stack is 0.9 as tall).
@@ -385,11 +282,12 @@ export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.V
   const last: number[] = at.map(() => 1), n = glow.length / at.length;
   return {
     group: d.group,
-    tick: (t, hx, hz) => {
+    tick: (t, hx, hz, near) => {
       d.tick(t);
       if (hx === undefined || hz === undefined) return;
       at.forEach((p, j) => {
-        const k = ventFade(p, hx, hz);
+        // Step 5zzzzk: they die down beside a boss too (`near`): the light washed Cousin Fork out.
+        const k = Math.min(ventFade(p, hx, hz), ...(near ?? []).map((q) => ventFade(p, q.x, q.z)));
         if (Math.abs(k - last[j]) < 0.01) return;
         last[j] = k;
         for (let i = j * n; i < (j + 1) * n; i++) d.setGain(i, k);
@@ -402,9 +300,9 @@ export function landmarkDressing(place: string, at: LandmarkAt[], smoke: THREE.V
  * Batch 16 step 5zzk (hero-visibility check, 22 Dec 2026): the Ashvents' party starts beside the entrance vents, and the
  * jets' and fume's light washed all four heroes out in 3D. The fire and fume die down to `low` while your hero is within
  * `near` sides of the pair and come back by `far`; the stacks themselves stay, shaded
- * to `stack`, so the place still reads.
+ * to `stack`, so the place still reads (0.3 until batch 16 step 5zzzzs: "black blobs", impatient casual).
  */
-export const VENT_FADE = { near: 0.9, far: 1.5, low: 0.12, stack: 0.3 };
+export const VENT_FADE = { near: 0.9, far: 1.5, low: 0.12, stack: 0.55 };
 export function ventFade(p: { x: number; z: number; size: number }, hx: number, hz: number, low = VENT_FADE.low): number {
   const u = Math.min(1, Math.max(0, (Math.hypot(hx - p.x, hz - p.z) / p.size - VENT_FADE.near) / (VENT_FADE.far - VENT_FADE.near)));
   return low + (1 - low) * u * u * (3 - 2 * u);
@@ -453,9 +351,10 @@ function stackCanvas(): HTMLCanvasElement {
   for (let i = 0; i < 10; i++) { const x = r() * 64, w = 2 + r() * 5; const g = k.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(8,6,6,0.7)'); g.addColorStop(1, 'rgba(8,6,6,0)'); k.fillStyle = g; k.fillRect(x, 0, w, 50 + r() * 50); }
   return c;
 }
-function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } {
+/** `lean`: 0 in the boss room, whose chimney stands at the back wall (batch 17 step 11q: leaning, it ran through the wall). */
+function flueStack(at: LandmarkAt[], saver: boolean, lean: number = FLUE_STACK.lean): { group: THREE.Group; tick: (t: number, hx?: number, hz?: number) => void } {
   const S = FLUE_STACK, group = new THREE.Group();
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-S.lean, 0, 0, 'YXZ'));
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-lean, 0, 0, 'YXZ'));
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(q); // up the stack: up and back from the camera
   // The stacks: round shafts standing on the foot's top, one merged mesh (open at the top, out of the picture).
   const geos = at.map((p) => {
@@ -471,7 +370,7 @@ function flueStack(at: LandmarkAt[], saver: boolean): { group: THREE.Group; tick
   const stackGeo = mergeGeometries(geos)!;
   const stackPos = stackGeo.attributes.position as THREE.BufferAttribute, stackHome = Float32Array.from(stackPos.array as Float32Array);
   const down = at.map(() => false);
-  const stack = new THREE.Mesh(stackGeo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide }));
+  const stack = new THREE.Mesh(stackGeo, seeThrough(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, side: THREE.DoubleSide })));
   for (const g of geos) g.dispose();
   stack.castShadow = false; stack.receiveShadow = !saver; stack.frustumCulled = false; group.add(stack);
   // The soot: flakes falling from high in front of the stack down onto the fan, drifting, fading in and out.
@@ -567,6 +466,8 @@ function flueChimney(): THREE.BufferGeometry {
   P.push({ g: new THREE.BoxGeometry(0.2, 0.14, 0.04).translate(0, 0.07, D / 2 + 0.001), ramp: W.ink, base: 0, jit: 0 });
   P.push({ g: new THREE.CylinderGeometry(0.1, 0.1, 0.04, 10, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0.14, D / 2 + 0.001), ramp: W.ink, base: 0, jit: 0 });
   P.push({ g: new THREE.SphereGeometry(0.16, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.2, 0.35, 0.8).translate(0, 0, D / 2 + 0.06), ramp: R.soot, base: 2.4, jit: 1 });
+  // Batch 18 step 2: bricks fallen off it, lying on the soot (they were painted on the floor).
+  for (const [x, z, a] of [[-0.24, 0.28, 0.4], [0.2, 0.31, -0.3], [0.05, 0.4, 1.2], [-0.1, 0.37, -0.9], [0.3, 0.22, 0.2]]) P.push({ g: new THREE.BoxGeometry(0.075, 0.034, 0.04).rotateY(-a).translate(x, 0.017, z + FLUE_STACK.back), ramp: B, base: 1.6, jit: 0.8, grain: 1 });
   return solidGeo(P, 71).translate(0, 0, -FLUE_STACK.back);
 }
 
@@ -577,28 +478,6 @@ function flueChimney(): THREE.BufferGeometry {
  * ramps (each face picks a ramp step, lit from the top left like the pixel kit), standing on their floor piece.
  * Units: 1 = the floor piece's side. Glowing faces carry `glow` (their colour added as emission). One instanced draw.
  */
-type SolidPart = { g: THREE.BufferGeometry; ramp: string[]; base: number; jit?: number; glow?: number };
-function solidGeo(parts: SolidPart[], seed: number): THREE.BufferGeometry {
-  const r = rng(seed), out: THREE.BufferGeometry[] = [];
-  const L = new THREE.Vector3(-0.5, 1, -0.4).normalize(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
-  for (const p of parts) {
-    const g = (p.g.index ? p.g.toNonIndexed() : p.g.clone());
-    g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.computeVertexNormals();
-    const pos = g.getAttribute('position'), cnt = pos.count, col = new Float32Array(cnt * 3), glw = new Float32Array(cnt);
-    for (let i = 0; i < cnt; i += 3) {
-      a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
-      n.copy(c).sub(b).cross(a.clone().sub(b)).normalize();
-      // Flat faces lit from the top left, a little noise, snapped to a ramp step (the kit's look, not smooth plastic).
-      const s = p.base + (p.glow ? 0 : n.dot(L) * 1.2) + (r() - 0.5) * (p.jit ?? 0.8);
-      const k = new THREE.Color(p.ramp[Math.max(0, Math.min(p.ramp.length - 1, Math.round(s)))]);
-      for (let v = 0; v < 3; v++) { col.set([k.r, k.g, k.b], (i + v) * 3); glw[i + v] = p.glow ?? 0; }
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('glow', new THREE.BufferAttribute(glw, 1));
-    out.push(g);
-  }
-  return mergeGeometries(out, false)!;
-}
-const lathe = (pts: [number, number][], seg: number) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
 
 /**
  * Batch 8 fix 1a (16 Dec 2026): Grandmother Slag's great pot for the Crucible boss room, one of it, standing at the back.
@@ -701,15 +580,47 @@ function crucibleMapSolid(): THREE.BufferGeometry {
 }
 
 /**
+ * Batch 18 step 2 (23 Dec 2026): what the Smeltery's river runs from and to, standing on its floor piece: the tap block (a
+ * squat firebrick block, an iron plate round its glowing mouth, a lip; `tap` false in the boss room, whose river comes
+ * from the wall's furnace), the casting pits' iron rims, three ingot moulds (one still hot) and broken sprues.
+ */
+function smelteryWorks(tap: boolean): SolidPart[] {
+  const I = R.iron, U = R.rust, B = W.ash, P: SolidPart[] = [];
+  if (tap) {
+    const z = SMELT_TAP.z;
+    for (let k = 0; k < 4; k++) for (const [x, w] of k % 2 ? [[-0.09, 0.07], [0, 0.1], [0.09, 0.07]] : [[-0.0625, 0.12], [0.0625, 0.12]]) P.push({ g: new THREE.BoxGeometry(w - 0.005, 0.043, 0.13 - k * 0.01).translate(x, 0.024 + k * 0.047, z - 0.03), ramp: B, base: 1.8 + (k % 2) * 0.5, jit: 0.7, grain: 1 });
+    P.push({ g: new THREE.BoxGeometry(0.27, 0.025, 0.14).translate(0, 0.2, z - 0.035), ramp: I, base: 2.2, jit: 0.4, grain: 1 });
+    P.push({ g: new THREE.BoxGeometry(0.13, 0.12, 0.02).translate(0, 0.06, z + 0.04), ramp: I, base: 1.8, jit: 0.3, grain: 1 });
+    P.push({ g: new THREE.BoxGeometry(0.08, 0.08, 0.02).translate(0, 0.045, z + 0.045), ramp: MOLTEN, base: 0, jit: 0, glow: 0.3 });
+    for (const sx of [-1, 1]) P.push({ g: new THREE.BoxGeometry(0.02, 0.035, 0.1).translate(sx * 0.055, 0.017, z + 0.09), ramp: I, base: 2.4, jit: 0.4, grain: 1 });
+  }
+  for (const [x, z] of SMELT_PITS) P.push({ g: new THREE.TorusGeometry(SMELT_PIT_R + 0.012, 0.016, 4, 14).rotateX(Math.PI / 2).translate(x, 0.01, z), ramp: I, base: 2.2, jit: 0.6, grain: 1 });
+  SMELT_MOULDS.x.forEach((x, k) => {
+    const z = SMELT_MOULDS.z - k * 0.006, hot = k === 2;
+    for (const sz of [-1, 1]) P.push({ g: new THREE.BoxGeometry(0.08, 0.035, 0.012).translate(x, 0.0175, z + sz * 0.026), ramp: I, base: 2.4, jit: 0.4, grain: 1 });
+    for (const sx of [-1, 1]) P.push({ g: new THREE.BoxGeometry(0.012, 0.035, 0.052).translate(x + sx * 0.034, 0.0175, z), ramp: I, base: 2.4, jit: 0.4, grain: 1 });
+    P.push({ g: new THREE.BoxGeometry(0.06, 0.02, 0.042).translate(x, 0.012, z), ramp: hot ? MOLTEN : R.castiron, base: hot ? 1 : 2.8, jit: 0.4, ...(hot ? { glow: 0.45 } : { grain: 1 }) });
+  });
+  for (const [x, z, a] of [[0.23, -0.2, 0.6], [0.31, -0.1, 0.9], [0.05, 0.4, 0.2]]) P.push({ g: new THREE.BoxGeometry(0.11, 0.025, 0.025).rotateY(-a).translate(x, 0.0125, z), ramp: U, base: 2.4, jit: 0.6, grain: 1 });
+  return P;
+}
+
+/**
+ * Batch 17 step 11k (23 Dec 2026): how far behind their floor piece the Colossus's legs stand in the boss room (share of its
+ * side): 4.3 room units, so off the floor. They stood on the piece, in the fight, and hid the boss and the red marks.
+ */
+const BOSS_LEGS_BACK = 0.77;
+/**
  * The Smeltery's Colossus (batch 9 step 1, 16 Dec 2026; was one boot, fix 7i). Where the Colossus was fired and still
  * stands: his two cast-iron legs and the armoured girdle of his lower body, broken off at the waist like a fallen
  * statue's, standing astride the molten iron river (the floor piece). Boots toe-forward to the camera, riveted rust bands
  * at ankle and knee, greaves down the shins, knee cops, thighs splayed a little, the girdle's plates on top. Two legs
  * with a gap and knees between read as legs; one boot alone read as a furnace (rerun5: "big dark furnace thing").
- * Built facing +z (the camera). `boss` adds the river back to the furnace in the boss room's back wall and away east.
+ * Built facing +z (the camera). `boss` adds the river back to the furnace in the boss room's back wall;
+ * there the legs stand BOSS_LEGS_BACK behind the floor piece, astride the furnace's mouth.
  */
 function colossusLegs(boss: boolean): THREE.BufferGeometry {
-  const I = R.castiron, U = R.rust, A = R.amber, P: SolidPart[] = [];
+  const I = R.castiron, U = R.rust, P: SolidPart[] = [];
   // Batch 9 fix 1b (17 Dec 2026): from the map camera two straight legs under a flat plated girdle read as a press frame
   // (rerun7 Smeltery trash 6 of 12, Pressworks x3). So the stance is wide and the legs lean in to the hips like a
   // giant's (an A, not two columns), the thighs are longer, and the girdle is a rounded pelvis with the broken stump of
@@ -739,18 +650,16 @@ function colossusLegs(boss: boolean): THREE.BufferGeometry {
   const rr = rng(47);
   for (let k = 0; k < 6; k++) { const an = (k / 6) * 6.28 + rr() * 0.5; P.push({ g: new THREE.BoxGeometry(0.05 + rr() * 0.04, 0.03 + rr() * 0.07, 0.05 + rr() * 0.03).rotateZ((rr() - 0.5) * 0.6).translate(Math.cos(an) * 0.1, 0.86, -0.03 + Math.sin(an) * 0.08), ramp: I, base: 2.0, jit: 1.4 }); }
   if (boss) {
-    // The river beyond the floor piece: back to the tapped furnace in the boss room's back wall, and away to the east.
-    const run = (pts: [number, number][], w: number) => {
-      for (let k = 0; k + 1 < pts.length; k++) {
-        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], len = Math.hypot(bx - ax, bz - az), an = Math.atan2(bz - az, bx - ax);
-        P.push({ g: new THREE.BoxGeometry(len + 0.03, 0.003, w + 0.04).rotateY(-an).translate((ax + bx) / 2, 0.002, (az + bz) / 2), ramp: W.ink, base: 0.8, jit: 0.5 });
-        P.push({ g: new THREE.BoxGeometry(len + 0.02, 0.005, w).rotateY(-an).translate((ax + bx) / 2, 0.005, (az + bz) / 2), ramp: A, base: 2.4, jit: 0.4, glow: 0.3 });
-      }
-    };
-    run([[0, -0.8], [0.02, -0.65], [0, -0.48]], 0.09);
-    run([[0.5, 0.27], [0.7, 0.26], [0.9, 0.2], [1.1, 0.1]], 0.08);
-    run([[-0.5, 0.28], [-0.7, 0.25], [-0.9, 0.18]], 0.07);
+    for (const p of P) p.g.translate(0, 0, -BOSS_LEGS_BACK);
+    // The river back from the floor piece to the tapped furnace in the boss room's back wall.
+    const pts: [number, number][] = [[0, -0.8], [0.02, -0.65], [0, -0.48]], w = 0.09;
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const [ax, az] = pts[k], [bx, bz] = pts[k + 1], len = Math.hypot(bx - ax, bz - az), an = Math.atan2(bz - az, bx - ax);
+      P.push({ g: new THREE.BoxGeometry(len + 0.03, 0.003, w + 0.04).rotateY(-an).translate((ax + bx) / 2, 0.002, (az + bz) / 2), ramp: W.ink, base: 0.8, jit: 0.5 });
+      P.push({ g: new THREE.BoxGeometry(len + 0.02, 0.005, w).rotateY(-an).translate((ax + bx) / 2, 0.005, (az + bz) / 2), ramp: MOLTEN, base: 1, jit: 0.3, glow: 0.45 });
+    }
   }
+  P.push(...smelteryWorks(!boss));
   return solidGeo(P, 37);
 }
 
@@ -767,7 +676,7 @@ function ventStacks(): THREE.BufferGeometry {
   ASH_STACKS.at.forEach(([x, z], k) => {
     const h = H * (k ? 0.9 : 1);
     // The cone: a wide clinker foot humped on the floor, narrowing to a throat, a flared lip.
-    P.push({ g: lathe([[RB * 1.25, 0], [RB * 1.1, h * 0.12], [RB * 0.78, h * 0.4], [RB * 0.55, h * 0.75], [RB * 0.46, h * 0.95], [RB * 0.52, h]], 12).translate(x, 0, z), ramp: C, base: 3.0, jit: 1.6 });
+    P.push({ g: lathe([[RB * 1.25, 0], [RB * 1.1, h * 0.12], [RB * 0.78, h * 0.4], [RB * 0.55, h * 0.75], [RB * 0.46, h * 0.95], [RB * 0.52, h]], 12).translate(x, 0, z), ramp: C, base: 5.4, jit: 1.6 }); // (3.0 until batch 16 step 5zzzzs: black on a phone)
     // Sulphur: a thick yellow crust round the lip, lumps on the shoulders, streaks run down the front.
     P.push({ g: new THREE.TorusGeometry(RB * 0.5, RB * 0.13, 5, 12).rotateX(Math.PI / 2).translate(x, h, z), ramp: Y, base: 4.6, jit: 0.8 });
     for (let j = 0; j < 5; j++) { const a = rr() * 6.28, y = h * (0.55 + rr() * 0.35), rad = RB * (0.85 - (y / h) * 0.4); P.push({ g: new THREE.SphereGeometry(RB * (0.12 + rr() * 0.08), 5, 3).translate(x + Math.cos(a) * rad, y, z + Math.sin(a) * rad), ramp: Y, base: 4.2, jit: 0.8 }); }
@@ -781,8 +690,8 @@ function ventStacks(): THREE.BufferGeometry {
   return solidGeo(P, 61);
 }
 
-/** The landmarks that stand up off their floor piece (fixes 7i/7j), and where their fume rises (share of the side). */
-export const SOLID: Partial<Record<string, { geo: () => THREE.BufferGeometry; ventH: number }>> = {
+/** The landmarks that stand up off their floor piece (fixes 7i/7j), and where their fume rises (share of the side). `wall`: it stands against the room's far wall (landmarkplace.ts), not part-way in. */
+export const SOLID: Partial<Record<string, { geo: () => THREE.BufferGeometry; ventH: number; wall?: boolean }>> = {
   // Batch 9 step 1: the map rooms' pot is the boss room's brimming one too (the 7j crusted pot's cracks read as spoons
   // in a Kiln cooking pot, rerun5 trash 4 of 6), its channel short so it stays in the room.
   // Batch 9 fix 1e: the map rooms get their own black iron pot crusted with grey slag (crucibleMapSolid).
@@ -792,6 +701,10 @@ export const SOLID: Partial<Record<string, { geo: () => THREE.BufferGeometry; ve
   smelteryBoss: { geo: () => colossusLegs(true), ventH: 0.75 },
   ashvents: { geo: ventStacks, ventH: ASH_STACKS.h },
   flue: { geo: flueChimney, ventH: 0 },
+  // Batch 18 step 2: these were painted flat on the floor in the middle of the fight.
+  hoard: { geo: chestSolid, ventH: 0, wall: true },
+  hammerdeep: { geo: anvilSolid, ventH: 0, wall: true },
+  pressworks: { geo: pressSolid, ventH: 0, wall: true },
 };
 
 /** The standing landmarks as one instanced mesh (one draw, plus its shadow pass when `shadow`). */
@@ -799,6 +712,7 @@ export function solidMesh(place: string, at: LandmarkAt[], shadow: boolean): THR
   const sd = SOLID[place]; if (!sd || !at.length) return null;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.15, flatShading: true });
   mat.onBeforeCompile = (sh) => {
+    withGrain(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * vGlow * 2.0;');
   };

@@ -45,7 +45,7 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     const ease = inFight({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'duskblade', runsDone: 1 }).w;
     expect(ease.easeIn).toBeGreaterThan(0);
     expect(ease.harderHit).toBeCloseTo(1 + (HARDER.hit.duskblade - 1) * HARDER.easeIn);
-    const wrack = inFight({ seed: 1, dungeon: 'wrackline', tier: 13, cls: 'duskblade' }).w;
+    const wrack = inFight({ seed: 1, dungeon: 'wrackline', tier: 10, cls: 'duskblade' }).w; // tier 10: no HARDER.early row
     expect(wrack.harderHit).toBeCloseTo(1 + (HARDER.hit.duskblade - 1) * (HARDER.place.wrackline ?? 1));
   });
 
@@ -53,9 +53,29 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     const w = (dungeon: 'coldmarrow' | 'wrackline' | 'foundry', cls: ClassId, tier: number) => inFight({ seed: 1, dungeon, tier, cls }).w;
     expect(w('coldmarrow', 'emberwright', 8).harderHit).toBeCloseTo(HARDER.hit.emberwright * (HARDER.byClass.coldmarrow?.emberwright ?? 1));
     expect(HARDER.byClass.coldmarrow?.emberwright).toBeLessThan(1);
-    const slag = w('wrackline', 'slagbinder', 13);
+    const slag = w('wrackline', 'slagbinder', 10);
     expect(slag.harderHit).toBeCloseTo((1 + (HARDER.hit.slagbinder - 1) * (HARDER.place.wrackline ?? 1)) * (HARDER.byClass.wrackline?.slagbinder ?? 1));
     expect(w('foundry', 'emberwright', 6).harderHit).toBe(HARDER.hit.emberwright);
+  });
+
+  it('batch 17 step 12b: Wrackline tiers 11-14 hit every class but the Emberwright softer; tiers 10 and 15 do not', () => {
+    const hit = (cls: ClassId, tier: number) => inFight({ seed: 1, dungeon: 'wrackline', tier, cls }).w.harderHit;
+    for (const cls of ['duskblade', 'bulwark', 'lumen', 'slagbinder'] as ClassId[]) for (const t of [11, 12, 13, 14]) {
+      expect(HARDER.early.wrackline![t].cls![cls]).toBeLessThan(1);
+      expect(hit(cls, t)).toBeCloseTo(hit(cls, 10) * HARDER.early.wrackline![t].cls![cls]!);
+    }
+    expect(hit('emberwright', 13)).toBeCloseTo(hit('emberwright', 10));
+    expect(hit('lumen', 15)).toBeCloseTo(hit('lumen', 10));
+  });
+
+  it('batch 17 step 12d: the Kiln, Glarewell and Coldmarrow ease tiers 11-14 the same way, not 10 or 15', () => {
+    const hit = (dungeon: 'kiln' | 'glarewell' | 'coldmarrow', cls: ClassId, tier: number) => inFight({ seed: 1, dungeon, tier, cls }).w.harderHit;
+    for (const d of ['kiln', 'glarewell', 'coldmarrow'] as const) for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as ClassId[]) {
+      const base = hit(d, cls, 10);
+      expect(hit(d, cls, 15)).toBeCloseTo(base);
+      for (const t of [11, 14]) expect(hit(d, cls, t)).toBeCloseTo(base * (HARDER.early[d]![t].cls![cls] ?? 1));
+    }
+    expect(hit('kiln', 'emberwright', 13)).toBeLessThan(hit('kiln', 'emberwright', 10));
   });
 
   it('Kiln foes have more health past the opening, not in it', () => {
@@ -96,15 +116,19 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     const table = HARDER.early.foundry!;
     const e = table[2];
     const on = hp('foundry', 2);
-    expect(on.w.harderHit).toBeCloseTo(HARDER.hit.bulwark * e.hit);
+    expect(on.w.harderHit).toBeCloseTo(HARDER.hit.bulwark * e.hit * (e.cls?.bulwark ?? 1));
+    // Batch 17 step 1: a class with its own share takes it on top of `hit`, one without takes `hit` alone.
+    expect(e.cls?.bulwark).toBeLessThan(1);
+    expect(e.cls?.lumen).toBeUndefined();
+    expect(inFight({ seed: 2, dungeon: 'foundry', tier: 2, cls: 'lumen', runsDone: 5 }).w.harderHit).toBeCloseTo(HARDER.hit.lumen * e.hit);
     delete HARDER.early.foundry;
     const off = hp('foundry', 2);
     expect(off.w.harderHit).toBe(HARDER.hit.bulwark);
     HARDER.early.foundry = table;
     expect(on.foe / off.foe).toBeCloseTo(e.foes);
     // A tier not in the table, the ease-in and a party take none of it.
-    expect(table[4]).toBeUndefined();
-    expect(hp('foundry', 4).w.harderHit).toBe(HARDER.hit.bulwark);
+    expect(table[5]).toBeUndefined();
+    expect(hp('foundry', 5).w.harderHit).toBe(HARDER.hit.bulwark);
     expect(inFight({ seed: 1, dungeon: 'coldmarrow', tier: 4, cls: 'bulwark', party: [{ cls: 'lumen', name: 'b' }] }).w.harderEarly).toBeUndefined();
   });
 });

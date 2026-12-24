@@ -15,6 +15,7 @@
  * Mockups and research: /mnt/project-files/horders/visuals/octopath-compare/README.md (rounds 2 and 4).
  */
 import * as THREE from 'three';
+import { FLOOR_PX, paintPattern, type FloorPattern } from './floors';
 
 /** World units per texel: the heroes' 48 px grid. */
 export const TEXEL = 0.024;
@@ -112,14 +113,15 @@ export const FLOOR_REPEAT = 8 * 0.62;
  * chipped corners, pits, hairline cracks and soot. `cracked` adds long cracks across stones (the Slag channel, the
  * Cooling yard). Tiles seamlessly (208 px, one FLOOR_REPEAT). `ramps` (the other places, PLACE_LOOK) replaces the Kiln's
  * ash, sand and clay with the place's own; `shift` moves the stones' middle step (darker below 0).
+ * `pattern` (batch 18 step 4) lays the floor the place's own way (floors.ts) instead of in flagstones.
  */
-export function pixelFloorCanvas(color: string, cracked = false, ramps?: string[][], shift = 0): HTMLCanvasElement {
+export function pixelFloorCanvas(color: string, cracked = false, ramps?: string[][], shift = 0, pattern?: FloorPattern): HTMLCanvasElement {
   // Cold start fix 3b: the same floor paints the same pixels (a fixed seed), and the 3D warm-up behind the wake screen
   // has already painted the run's floors once: keep each painted floor and hand out a copy (callers draw on theirs:
   // Heat marks, theme cracks). ~190 ms of the go tap's 1.6 s at 4x CPU. A handful of 208 px canvases, one per floor look.
-  const key = `${color}|${cracked ? 1 : 0}|${shift}|${ramps ? ramps.map((r) => r.join()).join('/') : ''}`;
+  const key = `${color}|${cracked ? 1 : 0}|${shift}|${pattern ?? ''}|${ramps ? ramps.map((r) => r.join()).join('/') : ''}`;
   let src = FLOOR_PAINTED.get(key);
-  if (!src) FLOOR_PAINTED.set(key, (src = paintFloor(color, cracked, ramps, shift)));
+  if (!src) FLOOR_PAINTED.set(key, (src = paintFloor(color, cracked, ramps, shift, pattern)));
   const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
   c.getContext('2d')!.drawImage(src, 0, 0);
   c.dataset.cracked = src.dataset.cracked;
@@ -133,7 +135,7 @@ const FLOOR_PAINTED = new Map<string, HTMLCanvasElement>();
  * Kiln run (~60-130 ms each at 4x CPU, most of it this noise); work each texel's terms out once, by the same sums, and
  * read them back (same values, so the same pixels). Stones start up to one tile out, so x runs to 2S; y stays in S.
  */
-const FLOOR_S = 208, FLOOR_TERMS = new Float64Array(FLOOR_S * 2 * FLOOR_S * 3).fill(NaN);
+const FLOOR_S = FLOOR_PX, FLOOR_TERMS = new Float64Array(FLOOR_S * 2 * FLOOR_S * 3).fill(NaN);
 let floorNoise: [(x: number, y: number) => number, (x: number, y: number) => number, (x: number, y: number) => number] | undefined;
 /** The texel's offset in FLOOR_TERMS (wear x 1.1, grit x 0.5, soot's dark part x 2.2), worked out on first ask. */
 function floorTerms(): (x: number, y: number) => number {
@@ -145,12 +147,13 @@ function floorTerms(): (x: number, y: number) => number {
   };
 }
 
-function paintFloor(color: string, cracked: boolean, ramps: string[][] | undefined, shift: number): HTMLCanvasElement {
+function paintFloor(color: string, cracked: boolean, ramps: string[][] | undefined, shift: number, pattern?: FloorPattern): HTMLCanvasElement {
   const S = 208, ramp = nearestRamp(color, ramps), base = Math.max(shift < 0 ? 1 : 2, Math.min(4, stepOf(ramp, color) + shift)), r = rng(11);
   const P = rampPainter(S, S, ramp), terms = floorTerms();
   const rows = [24, 30, 22, 28, 26, 32, 20, 26];
   let y0 = 0;
-  for (const rh of rows) {
+  if (pattern) paintPattern(pattern, base, { set: P.set, dith, wear: (x, y) => { const t = terms(x, y); return FLOOR_TERMS[t] + FLOOR_TERMS[t + 1] + FLOOR_TERMS[t + 2]; }, broad: (x, y) => FLOOR_TERMS[terms(x, y)] });
+  else for (const rh of rows) {
     const off = (r() * S) | 0; let x0 = 0;
     while (x0 < S) {
       let sw = 18 + ((r() * 28) | 0); if (S - x0 - sw < 16) sw = S - x0;
@@ -330,6 +333,8 @@ export interface PlaceLook {
   floor: string[][];
   /** Steps the floor sits darker (negative) or lighter than the room colour's own step. */
   shift?: number;
+  /** How the floor is laid (floors.ts); every place but the Kiln has its own. */
+  pattern: FloorPattern;
   /** Wall and cap textures (64 px, BRICK_REPEAT), drawn in the place's ramps; room wall colours only tint them. */
   wall: () => HTMLCanvasElement;
   cap: () => HTMLCanvasElement;
@@ -344,34 +349,34 @@ const R = PLACE_RAMP, W = WORLD_RAMP;
 const AGED_BRASS = [R.gold[0], R.gold[1], R.gold[1], R.gold[2], R.gold[2], R.gold[3]];
 export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   // The Drowned Foundry: dark wet slate flags, slate block walls weeping verdigris at the joints, rusted iron plate on top.
-  foundry: { floor: [R.slate, R.iron], shift: -1, wall: () => ashlarPattern(R.slate, R.verdigris, 23), cap: () => platePattern(R.rust, null, 29) },
+  foundry: { pattern: 'gutter', floor: [R.slate, R.iron], shift: -1, wall: () => ashlarPattern(R.slate, R.verdigris, 23), cap: () => platePattern(R.rust, null, 29) },
   // The Glarewell, a sunken observatory: grey-violet steel flags, pale dressed stone walls, polished brass coping.
-  glarewell: { floor: [R.steel, W.ash], shift: -1, wall: () => ashlarPattern(W.ash, null, 31), cap: () => blockPattern(AGED_BRASS, 32, 16, 37) },
+  glarewell: { pattern: 'octagon', floor: [R.steel, W.ash], shift: -1, wall: () => ashlarPattern(W.ash, null, 31), cap: () => blockPattern(AGED_BRASS, 32, 16, 37) },
   // The Coldmarrow: frozen slate flags, rime-pale frost stone walls and caps (no warm colour: the Hearthcoals bring it).
-  coldmarrow: { floor: [R.frost, R.steel], shift: -1, wall: () => ashlarPattern(R.frost, null, 41), cap: () => blockPattern(R.frost, 32, 16, 43) },
-  // The Wrackline: sand-stone jetty flags, sea-slate harbour walls with weed weeping from the joints, sand coping.
-  wrackline: { floor: [W.sand, R.slate], wall: () => ashlarPattern(R.slate, R.verdigris, 47), cap: () => blockPattern(W.sand, 32, 16, 53) },
+  coldmarrow: { pattern: 'frost', floor: [R.frost, R.steel], shift: -1, wall: () => ashlarPattern(R.frost, null, 41), cap: () => blockPattern(R.frost, 32, 16, 43) },
+  // The Wrackline: weathered jetty planks (a step darker than the rafts, which you must find to stand on), sea-slate harbour walls with weed weeping from the joints, sand coping.
+  wrackline: { pattern: 'planks', floor: [W.sand, R.slate], shift: -1, wall: () => ashlarPattern(R.slate, R.verdigris, 47), cap: () => blockPattern(W.sand, 32, 16, 53) },
   // The Hammerdeep, a dwarf-scale armoury: iron flags, blued steel plate walls bleeding rust, whetstone coping.
-  hammerdeep: { floor: [R.iron, W.ash], shift: -1, wall: () => platePattern(R.steel, R.rust, 59), cap: () => blockPattern(W.ash, 32, 16, 61) },
+  hammerdeep: { pattern: 'diamond', floor: [R.iron, W.ash], shift: -1, wall: () => platePattern(R.steel, R.rust, 59), cap: () => blockPattern(W.ash, 32, 16, 61) },
   // Batch 5 step 4 (15 Dec 2026): the six later places, all Court-made, so clay, ash and sand first and one accent each.
   // The Ashvents, Cousin Fork's vents: ash flags, ash ashlar with sulphur weeping from the joints, sand coping.
   // Batch 6 fix 7d: sulphur-yellow ash floors (they were the shared brown flags); fix 7l: grey-green vent ash (yellow read gold).
-  ashvents: { floor: [R.vent], shift: -1, wall: () => ashlarPattern(W.ash, R.amber, 67), cap: () => blockPattern(W.sand, 32, 16, 71) },
+  ashvents: { pattern: 'columns', floor: [R.vent], shift: -1, wall: () => ashlarPattern(W.ash, R.amber, 67), cap: () => blockPattern(W.sand, 32, 16, 71) },
   // The Pressworks, Cousin Stamp's presses: iron flags, sand ashlar with rust weeping from the presses, riveted iron plate.
-  pressworks: { floor: [R.iron, W.ash], shift: -1, wall: () => ashlarPattern(W.sand, R.rust, 73), cap: () => platePattern(R.iron, R.rust, 79) },
+  pressworks: { pattern: 'stamped', floor: [R.iron, W.ash], shift: -1, wall: () => ashlarPattern(W.sand, R.rust, 73), cap: () => platePattern(R.iron, R.rust, 79) },
   // The Crucible, Grandmother Slag's own pot: clay flags, burnt rust brick, ash coping.
   // Batch 6 fix 7d: black-red slag floors.
-  crucible: { floor: [R.slag], shift: -2, wall: () => brickPattern(R.rust, 83), cap: () => blockPattern(W.ash, 32, 16, 89), bossFloor: { canvas: () => slagBrickCanvas(), texels: 128 } },
+  crucible: { pattern: 'herringbone', floor: [R.slag], shift: -2, wall: () => brickPattern(R.rust, 83), cap: () => blockPattern(W.ash, 32, 16, 89), bossFloor: { canvas: () => slagBrickCanvas(), texels: 128 } },
   // The Strongroom, Uncle Glut's vault: sand flags, fired clay ashlar, aged brass coping (the vault's only gold but the hoard).
-  hoard: { floor: [W.sand, W.clay], shift: -1, wall: () => ashlarPattern(W.clay, null, 97), cap: () => blockPattern(AGED_BRASS, 32, 16, 101) },
+  hoard: { pattern: 'vault', floor: [W.sand, W.clay], shift: -1, wall: () => ashlarPattern(W.clay, null, 97), cap: () => blockPattern(AGED_BRASS, 32, 16, 101) },
   // The Smeltery, where the Colossus was fired: cooled iron flags, iron ashlar bleeding rust, blued steel plate.
   // Batch 6 fix 7d: cold blued iron floors (steel first, so they sit apart from the Pressworks' grey iron).
   // Batch 6 fix 7i: warm dark cast iron instead (the blue-grey read as the Hammerdeep).
   // Batch 6 fix 7m: its boss room floor is cast-iron plates, not flags (the flags read as the Crucible's and the Kiln's).
-  smeltery: { floor: [R.castiron], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109), bossFloor: { canvas: () => platePattern(R.castiron, R.rust, 131), texels: 64 } },
+  smeltery: { pattern: 'tread', floor: [R.castiron], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109), bossFloor: { canvas: () => platePattern(R.castiron, R.rust, 131), texels: 64 } },
   // The Flue, the great chimney: sooted ash flags, ash firebrick, sand coping.
   // Batch 6 fix 7d: soot-black floors and sooted firebrick.
-  flue: { floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
+  flue: { pattern: 'setts', floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
 };
 
 /**

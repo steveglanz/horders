@@ -5,6 +5,8 @@ const path = require('path');
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const vp = process.argv[2] === 'phone' ? { width: 390, height: 844 } : { width: 1280, height: 720 };
   const page = await browser.newPage({ viewport: vp, deviceScaleFactor: 1, hasTouch: process.argv[2] === 'phone' });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await page.route('https://*.supabase.co/**', (r) => r.abort());
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });

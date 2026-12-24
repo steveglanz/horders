@@ -1,5 +1,5 @@
 // Batch 16 step 5zp (5zl panel, 20 Dec 2026): the small things, shot and checked at 320x568 with Large text.
-//   names  "Hound!" then "Hound ×2!" 0.8 s later: one float, retold in place; another name then floats clear above it
+//   names  "Hound!" then "Hound ×2!" 0.8 s later: one float, retold in place; another name then takes its place (one name at a time, step 5zzzh)
 //   fit    a long boss call-out ("The Banked Queen grows restless!") near the view's edge stays whole inside the view
 //   maxhp  max health falls with a Relic pick (Spare Wick): "Max health A → B: Spare Wick" floats over the hero
 //   heat   the first "Needs N Heat" tap also shows the line on what fills Heat (coach heatHow)
@@ -9,6 +9,7 @@
 // Fails on a page error or a check below. Usage: npx vite build && node tools/smallthings5zp.cjs <outDir>
 //   (KINDS=names,fit,...  SIZE=320x568  TEXT=large|normal)
 const { chromium } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/smallthings5zp');
 fs.mkdirSync(out, { recursive: true });
@@ -42,7 +43,7 @@ const TEXT = process.env.TEXT || 'large';
     const shot = (n = '') => page.screenshot({ path: path.join(out, `${tag}${n}.png`) });
     const startRun = async () => {
       await page.evaluate(() => { const hb = window.__ember.hub(); hb.dungeon = 'kiln'; hb.tier = 15; hb.render(); document.getElementById('startBtn').click(); });
-      await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 20, null, { timeout: 30000 });
+      await runStarted(page);
       // Events pushed here land on the next step, as the sim's own do.
       await page.evaluate(() => {
         const w = window.__ember.scene().world; const step = w.step.bind(w); window.__inj = [];
@@ -67,18 +68,16 @@ const TEXT = process.env.TEXT || 'large';
       const hound = a.filter((f) => /^Hound/.test(f.t));
       ok(hound.length === 1 && hound[0].t === 'Hound ×2!', `(${tag}) one Hound name, retold: ${JSON.stringify(hound)}`);
       const h2 = c.find((f) => f.t === 'Hound ×2!'), gp = c.find((f) => f.t === 'Ground Pound!');
-      // Step 5zt: a name that would sit on the Halls way-on arrow or door guard chevron steps past it, so the second
-      // name can end up under the first (at 320 the run's first arrow is right over the hero): clear of it is the check.
-      ok(!!h2 && !!gp && (gp.y + gp.h / 2 <= h2.y - h2.h / 2 + 2 || gp.y - gp.h / 2 >= h2.y + h2.h / 2 - 2), `(${tag}) Ground Pound clear of Hound ×2 ${JSON.stringify({ h2, gp })}`);
+      ok(!h2 && !!gp, `(${tag}) Ground Pound takes the place of Hound ×2 ${JSON.stringify({ h2, gp })}`);
     } else if (kind === 'fit') {
       await startRun();
-      const r = await page.evaluate(() => {
+      await page.evaluate(() => {
         const s = window.__ember.scene(); const v = s.cameras.main.worldView; const p = s.world.player;
         s.floatText(v.x + 20, p.y - 60, 'The Banked Queen grows restless!', '#ff6a5a', 18);
-        return { vx: Math.round(v.x), vr: Math.round(v.right) };
       });
       await gameWait(0.3);
-      await page.evaluate(() => window.__ember.scene().scene.pause());
+      // The view as it is on the paused frame: read before the wait, the camera's drift failed this by a pixel, 2 of 6 runs.
+      const r = await page.evaluate(() => { const s = window.__ember.scene(); s.scene.pause(); const v = s.cameras.main.worldView; return { vx: Math.floor(v.x), vr: Math.ceil(v.right) }; });
       const f = (await floats()).find((q) => /restless/.test(q.t));
       await shot();
       ok(!!f && f.x - f.w / 2 >= r.vx && f.x + f.w / 2 <= r.vr, `(${tag}) call-out inside the view ${JSON.stringify({ f, ...r })}`);
@@ -101,14 +100,14 @@ const TEXT = process.env.TEXT || 'large';
       ok(/^Needs \d+ Heat$/.test(r.note) && /Heat fills on its own/.test(r.coach), `(${tag}) ${JSON.stringify(r)}`);
     } else if (kind === 'toast') {
       await startRun();
-      const r = await page.evaluate((name) => {
+      const r = await page.evaluate(([name, loss]) => {
         const s = window.__ember.scene(); s.scene.pause();
         const it = { ...window.__ember.hero().inventory[0], name, rarity: 'common' };
-        s.hud.toast(it, false, 0);
+        if (loss) s.hud.toast(it, true, 124, loss); else s.hud.toast(it, false, 0);
         const t = document.querySelector('#toasts .toast'); const nm = t.querySelector('b'); const ts = t.querySelector('.ts');
         const box = t.getBoundingClientRect(), tr = ts.getBoundingClientRect();
-        const lh = parseFloat(getComputedStyle(nm).fontSize) * 1.15; return { whole: nm.scrollWidth <= nm.clientWidth + 1 && nm.scrollHeight <= nm.clientHeight + 1, lines: Math.round(nm.getBoundingClientRect().height / lh), tsShows: tr.width > 0 && tr.right <= box.right + 1, h: Math.round(box.height) };
-      }, process.env.TOAST_NAME || 'Furnace-Kept Greatshield');
+        const lh = parseFloat(getComputedStyle(nm).fontSize) * 1.15; return { whole: nm.scrollWidth <= nm.clientWidth + 1 && nm.scrollHeight <= nm.clientHeight + 1, lines: Math.round(nm.getBoundingClientRect().height / lh), tsShows: tr.width > 0 && tr.right <= box.right + 1 && (!ts.querySelector('.cost') || ts.querySelector('.cost').getBoundingClientRect().right <= box.right + 1), h: Math.round(box.height) };
+      }, [process.env.TOAST_NAME || 'Furnace-Kept Greatshield', Number(process.env.TOAST_LOSS || 0)]); // TOAST_LOSS=154: worn, and it cost that much max health (step 5zzzzj)
       await shot();
       ok(r.whole && r.tsShows && r.lines <= 3, `(${tag}) toast ${JSON.stringify(r)}`);
     } else if (kind === 'end') {

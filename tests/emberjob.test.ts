@@ -47,6 +47,41 @@ describe('Carry the ember (top ten step 4)', () => {
     expect(w.moveSpeed).toBeCloseTo(before * EMBER_JOB.speed, 5);
   });
 
+  it('batch 16 step 5zzzzo: with a fight on, crossing an ember takes nothing; staying on it does, and so does crossing it in a lull', () => {
+    const room = (foes: number) => {
+      const w = kiln(2);
+      const k = w.halls!.packs.findIndex((p) => p.job), rm = w.halls!.rooms[w.halls!.packs[k].room];
+      w.player.hp = w.player.maxHp = 1e6;
+      w.player.x = rm.x; w.player.y = rm.y + 60;
+      for (let i = 0; i < 300 && !w.emberJob; i++) w.step({ x: 0, y: 0 });
+      const job = w.emberJob!;
+      job.huntT = 999;
+      // `foes` of the pack stay, unable to die or hurt.
+      let kept = 0;
+      for (const e of w.enemies) if (e.alive && e.pack === k) { if (kept < foes) { kept++; e.hp = e.maxHp = 1e9; } else e.alive = false; }
+      const at = job.embers[0];
+      const stand = (dx: number, s: number) => {
+        for (let t = 0; t < s && !w.carrying(0); t += 1 / 30) {
+          w.player.x = at.x + dx; w.player.y = at.y;
+          let j = 0;
+          for (const e of w.enemies) if (e.alive && e.pack === k) { e.x = at.x + 150; e.y = at.y + 40 * j++; }
+          w.step({ x: 0, y: 0 });
+        }
+        return w.carrying(0);
+      };
+      return { w, at, stand };
+    };
+    const busy = room(3);
+    expect(busy.stand(0, EMBER_JOB.hold * 0.6)).toBe(false);
+    expect(busy.w.emberBusy(0)).toBe(true);
+    expect(busy.stand(EMBER_JOB.holdR + 10, EMBER_JOB.hold * 3)).toBe(false);
+    expect(busy.at.t).toBe(0); // stepping off starts it over
+    expect(busy.stand(0, EMBER_JOB.hold * 0.6)).toBe(false);
+    expect(busy.stand(0, EMBER_JOB.hold)).toBe(true);
+    const lull = room(1);
+    expect(lull.stand(EMBER_JOB.pickR - 6, 0.2)).toBe(true);
+  });
+
   it('bots take the easy door, set every ember and clear the room (even seed = easy door)', () => {
     for (const seed of [2, 4]) {
       const w = kiln(seed);

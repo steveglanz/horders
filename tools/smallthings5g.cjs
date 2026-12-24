@@ -2,7 +2,8 @@
 //
 //   (a) Omens: the place pill counts the world boss's Omen once its status arrives (was "5 Omens" on a fresh load,
 //       "6" after any other screen). The boss status is stubbed (no backend here): cloud.online and cloud.bossStatus.
-//   (b) Two drafts back to back: the first says "Spark 1 of 2", the second "Spark 2 of 2" (step 5zx; was "Pick") and the Spark just taken.
+//   (b) Two drafts back to back: the first says "Spark 1 of 2", the second "Spark 2 of 2" (step 5zx; was "Pick") and the Spark just taken
+//       (on its own card since step 5zzzk: both come from one deal).
 //   (c) Town: one "New" tag at a time when every building is new at once (casual: five at once).
 //   (d) Bags: the "Wearing now" line says the gear score change (average item level of worn gear), not the stat gap.
 //   (e) 3D Flue chimneys: covered by tests/flue-stack.test.ts; Main menu keeps the place played: tools/againcheck.cjs.
@@ -10,6 +11,7 @@
 //   npx vite build && node tools/smallthings5g.cjs [hero.json]
 // Prints ok/FAIL lines; exits 1 on any FAIL. 2D (hd2d=0), 390x844, god mode, backend blocked.
 const { chromium } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
 const HERO_FILE = process.argv[2] || '/mnt/project-files/horders/playtesters/reports/2026-12-19-batch16/heroes/casual-bulwark-l10.json';
@@ -100,7 +102,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
 
     // (b) two drafts back to back.
     await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.render(); document.getElementById('startBtn').click(); });
-    await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running', null, { timeout: 120000 });
+    await runStarted(page, { timeout: 120000 });
     await page.waitForTimeout(1500);
     // Exactly two levels at once (the loadout's XP bonus divided out, a level at a time).
     await page.evaluate(() => { const w = window.__ember.scene().world, p = w.player, to = p.level + 2; for (let k = 0; k < 20 && p.level < to; k++) w.gainXp(((p.xpToNext - p.xp) * 1.01) / (w.loadout.xpMult || 1)); });
@@ -108,7 +110,8 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
     check(/Spark 1 of [23]/i.test(d1), `(b) first draft: "${d1.replace(/\n/g, ' / ')}"`);
     const name = await page.evaluate(() => { const c = document.querySelector('#cards .card'); const n = c.querySelector('.name')?.firstChild?.textContent ?? ''; c.click(); return n; });
     const d2 = await page.waitForFunction(() => { const d = document.getElementById('draft'); const t = document.getElementById('draftLevel').innerText; return !d.hidden && /Spark 2 of/i.test(t) ? t : null; }, null, { timeout: 15000 }).then((h) => h.jsonValue(), () => '');
-    check(/Spark 2 of [23]/i.test(d2) && d2.toLowerCase().includes(`took ${name}`.toLowerCase()), `(b) second draft: "${d2.replace(/\n/g, ' / ')}" (took ${name})`);
+    const taken = await page.evaluate(() => { const c = document.querySelector('#cards .card.taken'); return c ? `${c.querySelector('.name').firstChild.textContent}: ${c.querySelector('.rank').textContent}` : ''; });
+    check(/Spark 2 of [23]/i.test(d2) && taken.startsWith(name), `(b) second draft: "${d2.replace(/\n/g, ' / ')}" (${taken})`);
     check(!errs.length, `no page errors ${errs.length ? JSON.stringify(errs.slice(0, 3)) : ''}`);
     await ctx.close();
   } finally { await browser.close(); srv.close(); }

@@ -1791,9 +1791,9 @@ The band, for every solo place at its entry tier and the two after it: average-s
 
 | Place | Tier | foes | hit |
 |---|---|---|---|
-| Foundry | 2 | 1.3 | 1.4 |
-| Foundry | 3 | 1.2 | 1.3 |
-| Glarewell | 3 | 1.3 | 1.5 |
+| Foundry | 2 | 1.3 | 1.4 (22 Dec: 1.15, Cutwick x0.6, Bulwark x0.8, fight-danger.md "Batch 17 step 1") |
+| Foundry | 3 | 1.2 | 1.3 (22 Dec: 1.1, Cutwick x0.55, Bulwark x0.75, fight-danger.md "Batch 17 step 1b") |
+| Glarewell | 3 | 1.3 | 1.5 (22 Dec: 1.2, Cutwick x0.6) |
 | Coldmarrow | 4 | 1.15 | 1.3 |
 | Wrackline | 5 | 1.1 | 1.25 |
 
@@ -2022,3 +2022,21 @@ Measured on main with steps 2 and 3 (#1208, #1210), average-skill bot, 16 seeds 
 - **Lumen at Coldmarrow 5 and 6:** 63 s and 86 s on 16 seeds; no change. Coldmarrow 6 Lumen wins stay low (6/16), the Snuffer problem named above.
 - **Emberwright vs Aunt Ebb, Wrackline 5 (93 s on 8 seeds): no change.** On 16 seeds the median is 67 s (12/16 wins). The spread is by version: Racing (Riptide) 43-173 s, Surging/Whirling 40-94 s. Lowering the Ember share to 1.1 or 1.0 cut the median to 74/52 s on 8 seeds, so the 1.3 share stays.
 - **Gate:** Hammerdeep boss cells moved on purpose (the Uncle now casts: Ember 57 -> 86 s, Cutwick 81 -> 85, Bulwark 76 -> 84); `UPDATE=1 PLACES=hammerdeep npx tsx tools/matrix.ts` rewrote only the Hammerdeep cells. The other five places pass unchanged. vitest 1578 pass.
+
+### Built: each place opens on its own room (23 Dec 2026, batch 18 step 4, room shapes)
+The audit of 23 Dec found five places opening on the same room: every place rolled the same shapes from the same seed. Now `OWN_ROOMS` (sim/halls.ts) gives six places a shape of their own. The entrance is always that shape; the first fight room (R3) rolls between two; the side rooms and the door guard's room roll as before.
+
+| Place | Entrance | First fight room |
+|---|---|---|
+| Drowned Foundry | hall with two round vats | vats, or a long hall |
+| Glarewell | cut lens: eight straight facets | ring round the lens, or the cut lens |
+| Coldmarrow | chapel: nave and transepts | chapel, or a twin room |
+| Hammerdeep | four square piers (the old cross) | piers, or a long hall |
+| Ashvents | cave: four overlapping hollows | cave, or a round room |
+| Pressworks | press frame: two wide beds and a waist | press frame, or four piers |
+
+- **Not changed:** the Kiln (its fork's two doors already mark it), the Wrackline (open water and rafts) and the four raids, which still share their rolls.
+- **Cost:** fewer different maps in 200 seeds, Foundry and Coldmarrow 167 -> 99, Glarewell 158 -> 87 (tools/mapvariety.ts), since the entrance no longer varies.
+- **Fights:** on the gate's 6 seeds five boss medians crossed a line (some shorter, some longer). On 40 seeds they match main: main -> now, Foundry Lumen 78 -> 74 s, Foundry Slagbinder 81 -> 84, Glarewell Cutwick 69 -> 67, Coldmarrow Emberwright 64 -> 67, Hammerdeep Slagbinder 66 -> 62; wins within 1 of 40. So the six places' baseline rows were re-made and nothing was retuned.
+- **Lesson:** build an inside corner as a box with blocks cut out (`holes`), not as boxes joined (`parts`). `roomGap` reads a joined seam as a wall, and a big foe can stop there.
+- **Checks:** tests/ownrooms.test.ts (shapes, outline = floor, pillars, bots to the boss door, walks from anywhere to anywhere). Tests that pin spots on old maps call `ownRoomsOff()`. Draws at most 96 in all six (docs/art/rim-draws/sweep.cjs). Pictures docs/art/own-rooms/, made with tools/openrooms18s4.cjs.

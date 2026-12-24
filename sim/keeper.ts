@@ -46,7 +46,7 @@ function topTier(h: HeroProfile): number {
   return Math.max(...characters(h).map((c) => c.maxTier ?? 1));
 }
 /**
- * A place's door is open and drawn on the Delve sheet (a showTier holds the Hammerdeep back to tier 7) for some class.
+ * A place's door is open and drawn on the Delve sheet (a showTier can hold a place back; none does now) for some class.
  * Batch 7 step 2 (15 Dec 2026): the later group places and raids also open by hero level (openLevel, placeOpen in
  * sim/hero.ts), so one class must have both the tier and the level; until then the door shows "Level N" and is shut.
  */
@@ -109,7 +109,7 @@ export const KEEPER_LINES: readonly KeeperLine[] = [
   // Things found and done.
   { id: 'forge', text: "The smith's Forge is warm now. Don't tell her I said thanks.", when: (h) => (h.forged ?? 0) >= 1 },
   { id: 'blueprint', text: 'A new Spark in your pool. Try it before you hate it.', when: (h) => (h.blueprints?.length ?? 0) >= 1 },
-  { id: 'treasure', text: 'That one has a name. Somebody down there will want it back.', when: (h) => heldTreasureRank(h) >= 1 },
+  { id: 'treasure', text: 'That one has a name. Somebody below will want it back.', when: (h) => heldTreasureRank(h) >= 1 },
   { id: 'treasure3', text: "That one's at its last rank. It knows your hands now.", when: (h) => heldTreasureRank(h) >= 3 },
   { id: 'title', text: 'A title. Wear it if you like. Nobody in Wick will call you it.', when: (h) => (h.titles?.length ?? 0) >= 1 },
   { id: 'quick', text: 'Your name went up on the board. Pell read it out twice.', when: (h) => (h.deeds?.bounties ?? 0) >= 1 },

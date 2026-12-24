@@ -67,7 +67,7 @@ const world = (p, f, a) => p.evaluate(([src, arg]) => (new Function('w', 'a', sr
     await A.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 3; });
     const live = new Set(P.map((_, i) => i)); const t0 = Date.now(); let dropped = false;
     while (Date.now() - t0 < 600000) {
-      for (const i of live) { const p = P[i]; if (await p.isVisible('#draft').catch(() => false)) await p.click('#cards .card').catch(() => {}); }
+      for (const i of live) { const p = P[i]; if (await p.isVisible('#draft').catch(() => false)) await p.click('#cards .card:not(.gone)').catch(() => {}); }
       await A.waitForTimeout(400);
       const st = await world(A, 'return { state: w.state, phase: w.phase, t: w.time };');
       if (st.state === 'ended') break;

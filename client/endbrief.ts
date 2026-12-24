@@ -7,7 +7,7 @@ import { GRIT } from '../sim/content/scaling';
 import { newBlueprintHead } from '../sim/hero';
 import { FREE_PART } from '../sim/content/freepart';
 import { KEYS } from '../sim/content/keys';
-import { clock, LESSON_CARRY } from '../sim/mastery';
+import { clock } from '../sim/mastery';
 
 /** The Delver's Key result in plain words: "Key up to +3", "Key kept at +1", "Key down to +1". */
 export function keyLine(from: number, to: number, victory: boolean): { short: string; full: string } {
@@ -21,36 +21,39 @@ export function keyLine(from: number, to: number, victory: boolean): { short: st
 
 /**
  * Batch 12 step 6 (batch 10 panel issue 7, 17 Dec 2026): a Key delve's time against par and the Key's move, one line at
- * 320 px. A win: "1:51 · par 8:00 · Key +2 to +7" (or "Key stays +4" for a win slower than par); a loss: "Fell at 5:10 ·
- * Key -1 to +4". `from`/`to` are the Key before and after (applyKey), so the move shown is the one keys.ts made, with
+ * 320 px. A win: "Key up 2 to +7. 1:51, par 8:00" (or "Key stays +4." for a win slower than par); a loss: "Fell at 5:10.
+ * Key down 1 to +4" (batch 18 step 6: sentences, no longer facts strung on dots). `from`/`to` are the Key before and after (applyKey), so the move shown is the one keys.ts made, with
  * the new-ground rule (+1 for a fast win past the best Key) already in it. `full` is the More screen's note: the old
  * keyLine words, then the time and par (or when you fell). Batch 12 fix 9b: `parTime` is the place's par (keyPar).
  */
 export function keyParLine(time: number, from: number, to: number, victory: boolean, parTime: number = KEYS.par, floorBest?: number, own?: number): { short: string; full: string } {
   const d = to - from;
-  const move = d > 0 ? `Key +${d} to +${to}` : d < 0 ? `Key ${d} to +${to}` : `Key stays +${to}`;
+  const move = d > 0 ? `Key up ${d} to +${to}` : d < 0 ? `Key down ${-d} to +${to}` : `Key stays +${to}`;
   const par = clock(parTime);
   // Batch 16 step 5zzd (5zza panel: "Key -1 to +64" while the next Key was still +65): `to` is the Key the next delve
   // here is played at (keyNext when the floor held it), and the full line says why it stayed.
   if (!victory && floorBest !== undefined && d === 0) {
-    return { short: `Fell at ${clock(time)} · ${move}`, full: `Delver's Key stays +${to} (Keys stay within ${KEYS.floorGap} of your best, +${floorBest}) · fell at ${clock(time)}` };
+    return { short: `Fell at ${clock(time)}. ${move}`, full: `Delver's Key stays +${to} (Keys stay within ${KEYS.floorGap} of your best, +${floorBest}). You fell at ${clock(time)}.` };
   }
   // Batch 16 step 5zzp (5zzl min-maxer: a lost +40 pick said "Key -1 to +39", read as the own +46 lost): a lower picked
   // Key's loss says the own Key (`own`) stays; the full line calls the Key that moved the picked one.
   const picked = own !== undefined && own > to;
-  if (!victory && picked) return { short: `Fell at ${clock(time)} · own Key stays +${own}`, full: `${keyLine(from, to, false).full.replace("Delver's Key", 'Picked Key')} · fell at ${clock(time)}` };
-  if (!victory) return { short: `Fell at ${clock(time)} · ${move}`, full: `${keyLine(from, to, false).full} · fell at ${clock(time)}` };
+  if (!victory && picked) return { short: `Fell at ${clock(time)}. Own Key stays +${own}`, full: `${keyLine(from, to, false).full.replace("Delver's Key", 'Picked Key')}. You fell at ${clock(time)}.` };
+  if (!victory) return { short: `Fell at ${clock(time)}. ${move}`, full: `${keyLine(from, to, false).full}. You fell at ${clock(time)}.` };
   const words = keyLine(from, to, true).full.replace('(win faster to climb)', '(win inside par to climb)').replace("Delver's Key", picked ? 'Picked Key' : "Delver's Key");
-  return { short: `${clock(time)} · par ${par} · ${move}`, full: `${words} · ${clock(time)}, par ${par}` };
+  return { short: `${move}. ${clock(time)}, par ${par}`, full: `${words}. Your time ${clock(time)}, par ${par}.` };
 }
 
 /**
  * The end screen's main button after a Key played at `played`, when the next one here is `next` (hero.ts keyPlayed).
  * Batch 16 step 5zzza (5zzw veteran: a lost +41 offered "Key +40 again"): "again" only for the same Key; one that moved
  * says which way. Words open to Steve's veto.
+ * Batch 16 step 5zzzl (5zzzb veteran: "On to Key +15" with an own Key of +19): `own` is the hero's own Key when a lower
+ * one was picked (RunRewards.keyOwn). A win there climbs back up toward it; "On to" is only for new ground.
  */
-export function keyButton(played: number, next: number): string {
+export function keyButton(played: number, next: number, own?: number): string {
   if (next === played) return `Key +${next} again`;
+  if (next > played && own !== undefined) return next >= own ? `Back to your Key +${next}` : `Back up to Key +${next}`;
   return next > played ? `On to Key +${next}` : `Down to Key +${next}`;
 }
 
@@ -90,6 +93,8 @@ export interface EndBriefInput {
   best?: string;
   /** Batch 10 step 3: this win reached the Court's First Seal ("Tier 7 is sealed."). */
   seal?: boolean;
+  /** Batch 16 step 5zzp: the effect a won Key went to (sim/progressline.ts steerLine). */
+  effect?: string;
   /** Batch 8 step 4: past the caps, a win's one progress line (sim/progressline.ts pastCapsLine). */
   progress?: string;
   /** A new Spark or Relic for the pool (its name). */
@@ -122,12 +127,17 @@ export interface EndBriefInput {
  * run's end line with your share of the party's damage, and of its healing when you gave any. `me` is your hero's index
  * in World.partyShare's lists. '' solo or when nobody dealt damage. "Your share: 57% of the damage" / "Your share: 28%
  * damage, 100% healing" (one line at 320 px: longer words ran past it).
+ * Batch 16 step 5zzzzf (5zzzzb casual, a Bulwark: "nothing about damage soaked, which felt like my job"): a `tank`'s second
+ * number is its share of the damage aimed at the party: "Your share: 20% damage, took 61% of hits" (step 5zzzzk: it said
+ * "61% soaked", which both casuals only half understood).
  */
-export function shareLine(share: { dmg: number[]; heal: number[] }, me: number): string {
+export function shareLine(share: { dmg: number[]; heal: number[]; soak?: number[] }, me: number, tank = false): string {
   if (share.dmg.length < 2) return '';
   const pc = (a: number[]) => { const t = a.reduce((s, x) => s + x, 0); return t > 0 ? Math.round((a[me] / t) * 100) : -1; };
   const d = pc(share.dmg), h = (share.heal[me] ?? 0) > 0 ? pc(share.heal) : -1;
   if (d < 0) return '';
+  const s = tank && share.soak ? pc(share.soak) : -1;
+  if (s >= 0) return `Your share: ${d}% damage, took ${s}% of hits`;
   return h >= 0 ? `Your share: ${d}% damage, ${h}% healing` : `Your share: ${d}% of the damage`;
 }
 
@@ -148,17 +158,6 @@ export const SEAL_END_LINE = `Tier ${FREE_PART.lastTier + 1} is sealed.`;
  */
 export function sealEndButton(): string {
   return `<button class="seal-end" data-seal-end data-sfx="open">${SEAL_END_LINE} <span>See what's behind <span aria-hidden="true">›</span></span></button>`;
-}
-
-/**
- * Batch 15 step 12 (batch 14 panel Q3): a loss's lesson ("Stop blue casts with Quench, the blue button, before the bar
- * fills.") sat behind "More about this delve" while the short screen was half empty, so the survivors fan died to a
- * cast and never saw how to stop it. On a loss the short phone screen now shows the lesson under its lines (#endTip),
- * in plain text, wrapped, not cut. A win's lesson ("Try the next tier") and a loss's lesson with no tip in it
- * (LESSON_CARRY: nothing hurt you on record) stay behind More.
- */
-export function frontTip(victory: boolean, lesson: string): string {
-  return !victory && lesson && lesson !== LESSON_CARRY ? lesson : '';
 }
 
 /** How many lines the short phone screen shows under its headline (the headline makes three). */
@@ -227,6 +226,7 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
   // Batch 16 step 5zy: in a party run your share comes right after a level (and a lost run's blow and Key), so the
   // short phone screen shows it.
   if (r.share) out.push(r.share);
+  if (r.effect) out.push(r.effect);
   if (r.best) out.push(r.best);
   // Batch 8 step 4: past the caps a level never comes, so the progress line ("Refire ready", a new best Key, gear up) is
   // the win's "you got stronger" news, ranked above Sparks, Treasures, Deeds, the Key and every ember line.
@@ -267,6 +267,11 @@ export function endBrief(r: EndBriefInput, max = END_BRIEF_LINES): string[] {
  */
 export function fightWord(now: number, of: number): string {
   return now >= of ? 'Boss fight' : `Fight ${now} of ${of}`;
+}
+
+/** The same while it counts down to the fight. Batch 16 step 5zzzzk (casual: "the · 1 means nothing to me"): "Boss fight in 3". */
+export function fightSoon(now: number, of: number, left: number): string {
+  return `${fightWord(now, of)} in ${Math.max(1, Math.ceil(left))}`;
 }
 
 /** Batch 16 step 5zzd: the draft's one-time line for a skill new on the bar: its name and its text's first sentence. */

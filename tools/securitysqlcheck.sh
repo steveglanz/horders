@@ -138,10 +138,27 @@ run_order() { # label, migration names in order
     refused "a player can't read the claim times" "$(as authenticated "select count(*) from public.quick_claims")"
     refused "a player can't clear the claim times" "$(as authenticated "delete from public.quick_claims")"
   fi
+  if [[ " $* " == *" 0020"* ]]; then # an honest world boss: sized by returning players, not one-delve test accounts
+    "${PSQL[@]}" -c "delete from public.boss_strikes; delete from public.world_bosses; select public.spawn_world_boss();
+      insert into auth.users select ('10000000-0000-0000-0000-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 1167) g;
+      insert into public.boss_strikes (boss_id, user_id, damage, runs, last_hit_at)
+        select (select max(id) from public.world_bosses), id, case when id::text like '%000000000001' then 120000 else 29998 end,
+               case when id::text like '%000000000001' then 4 else 1 end, now() from auth.users where id::text like '1000%';
+      update public.world_bosses set max_hp = 57750000, hp = 23479491" >/dev/null
+    "${PSQL[@]}" -f supabase/migrations/0020_honest_world_boss.sql >/dev/null
+    check "the living boss is cut to its returning players' size" "select max_hp || ' ' || hp from public.world_bosses" "500000 380000"
+    "${PSQL[@]}" -f supabase/migrations/0020_honest_world_boss.sql >/dev/null
+    check "0020 again changes nothing" "select max_hp || ' ' || hp from public.world_bosses" "500000 380000"
+    check "no strike is deleted" "select count(*) from public.boss_strikes" "1167"
+    "${PSQL[@]}" -c "update public.world_bosses set defeated_at = now(), hp = 0; update public.boss_strikes set runs = 2 where user_id::text like '10000000-0000-0000-0000-00000000000%'" >/dev/null
+    check "nine returning players make the next boss 2.25M" "select max_hp from public.spawn_world_boss()" "2250000"
+    refused "a player can't call world_boss_health" "$(as authenticated "select public.world_boss_health(1)")"
+    refused "a player can't spawn a boss" "$(as authenticated "select public.spawn_world_boss()")"
+  fi
   $AS "$PGBIN/pg_ctl" -D "$TMP/data" -m immediate stop >/dev/null 2>&1 || true
   rm -rf -- "${TMP:?}"
 }
 
-run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018
-run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0018 0016 0014 0017 0015 0011 0012 0013
+run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0020
+run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0018 0016 0014 0017 0015 0011 0020 0012 0013
 exit $FAIL

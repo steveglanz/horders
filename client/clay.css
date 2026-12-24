@@ -148,7 +148,6 @@
 
 /* ---- Tab bar: one ink rail, a square gold notch on the open tab. ---- */
 body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid var(--ink0); box-shadow: inset 0 1px 0 rgba(239, 229, 214, 0.08), 0 -3px 0 rgba(12, 9, 11, 0.45); }
-#tabbar svg { stroke-linecap: square; stroke-linejoin: miter; stroke-width: 2; }
 #tabbar button.on { color: var(--gold3); }
 #tabbar button.on::before { height: 3px; border-radius: 0; background: var(--gold3); box-shadow: 0 1px 0 var(--ink0); }
 #tabbar .badge { border-radius: 0; box-shadow: 0 0 0 1px var(--ink0); background: var(--gold3); }
@@ -443,9 +442,7 @@ body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #town {
   display: flex; flex: 1 1 auto; min-height: 0; align-items: flex-end; justify-content: center; position: relative; margin-top: 6px;
 }
 body.tabs .hub.townmode[data-tab="town"] .hub-grid { display: none; }
-/* Batch 16 step 5zd: when the scene keeps its scale by losing some night sky (town.ts SKY_CROP), the box cuts it off at
-   its top only, so the plates at the sides still show whole. */
-body.tabs .hub.townmode #town.skycrop { clip-path: inset(0 -60px -60px -60px); }
+/* Batch 16 step 5zd: a scene that keeps its scale by losing some night sky (town.ts SKY_CROP) runs up behind the top bar. */
 .town-scene { position: relative; flex: none; }
 #townCanvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; cursor: pointer; }
 .town-plates { position: absolute; inset: 0; pointer-events: none; }
@@ -546,7 +543,7 @@ body.tabs .hub.townmode[data-tab="delve"] :is(.pill.ember, #heroChip) { visibili
   /* The box is wider than the x2 scene (256 px) so the edge plates (Trade Hall, Notice Board) stay on screen. */
   body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) { --town-w: 296px; padding-left: calc(var(--town-w) + 10px + env(safe-area-inset-left)); }
   body.tabs .hub.townmode:is([data-tab="town"], [data-tab="delve"]) #town {
-    position: fixed; top: 0; bottom: 0; left: env(safe-area-inset-left); width: var(--town-w); margin: 0; align-items: center;
+    position: fixed; top: 0; bottom: 0; left: env(safe-area-inset-left); width: var(--town-w); margin: 0; align-items: flex-end;
   }
   body.tabs .hub.townmode[data-tab="town"] .hub-foot { margin-top: auto; }
   body.tabs .hub.townmode[data-tab="town"] .hub-foot .primary.big { width: 100%; }

@@ -12,7 +12,8 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyEmbers, keyIlvl, keyPar, keyPieceShare, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
-import { asWorn, carryForge, keyForgeLead, raisedStats, refireOpen } from './forge';
+import { fxHeld, homeFx, offerKeyFx, withSlotFx, type KeyFxSteer } from './keyfx';
+import { asWorn, carryForge, keyForgeLead, raisedStats, pastCaps } from './forge';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
 import { BLUEPRINTS, ClassId, TALENTS, TalentId } from './content/emberwright';
@@ -26,7 +27,7 @@ import { CHEST, CHESTS, CHEST_KINDS, ChestKind, chestOdds, chestPieces } from '.
 import { sealed } from './content/freepart';
 import { CRAFT, hasCraft } from './content/craft';
 import {
-  Item, MythicId, mythicPool, WeaponFxId, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, AmuletBuff, amuletBuff, amuletFrom, AMULET, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
+  Item, MythicId, mythicPool, WeaponFxId, WEAPON_FX, weaponFxFor, TreasureDef, TreasureId, TREASURES, TREASURE_MAX_RANK, TREASURE_ROLL, DROP_SLOTS, RING, RING_FX, RING_FX_IDS, RingFxId, ringFxValue, keyFxValue, AmuletBuff, amuletBuff, amuletFrom, AMULET, hasTreasures, treasurePool, treasuresMissing, hoardPool, GROUP_HOARD, treasureValue, ruleId, RARITIES, RARITY, Rarity, LOOT, LootSource, rarityOdds, fixRarity, SLOTS, SLOT_MAIN, STATS, Slot, Stat, itemName,
 } from './content/items';
 
 export type PassiveId = 'might' | 'fortitude' | 'insight' | 'alacrity';
@@ -99,6 +100,8 @@ export interface HeroProfile {
   keyBest?: Partial<Record<DungeonId, number>>;
   /** Batch 16 step 5zzb: the lower Key picked per solo place (pickKey); none = the hero's own Key there. */
   keyPick?: Partial<Record<DungeonId, number>>;
+  /** Batch 16 step 5zzzzl: won Keys spent on each effect's next rank (sim/keyfx.ts). */
+  fxWork?: Partial<Record<RingFxId, number>>;
   /** Batch 6 fix step 6c: per solo place, this character's `runs` count at its last win there that took the fire (grownPlace). */
   fireTaken?: Partial<Record<DungeonId, number>>;
   /** Batch 7 fix step 5c: per group place or raid, this character's `runs` count at the last sure Treasure from there (SURE_TREASURE). */
@@ -151,6 +154,8 @@ export interface HeroProfile {
   openingLosses?: number;
   /** Top ten step 13: the Omens this account dares on its solo delves (sim/content/dares.ts), shared by every class. */
   dares?: OmenId[];
+  /** World bosses (server ids) whose Epic this account has had, for its own share or for the boss falling: one a boss. */
+  bossPaid?: number[];
   /** How many times this save was reset (resetCharacter / resetProgress). The higher count wins in newerHero, so an old cloud or local copy never brings back progress the player chose to erase. */
   resets?: number;
   /** Batch 7 step 6: the save epoch (sim/savewipe.ts; none = 0). A newer epoch always wins in newerHero; the launch build wipes older saves once. */
@@ -182,7 +187,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'keyPick', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'keyPick', 'fxWork', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -245,6 +250,7 @@ export function resetCharacter(h: HeroProfile, cls: ClassId): void {
 /** Start the whole account over: a brand new hero, keeping only the reset count (see newerHero). */
 export function resetProgress(h: HeroProfile): HeroProfile {
   const fresh: HeroProfile = { ...newHero(), resets: (h.resets ?? 0) + 1 };
+  if (h.bossPaid) fresh.bossPaid = h.bossPaid; // the server still holds this account's damage, so a paid boss stays paid
   if (h.epoch) fresh.epoch = h.epoch; // keep the save epoch, so the launch wipe (sim/savewipe.ts) never runs on it again
   if (h.sealBroken) fresh.sealBroken = true; // the purchase is not progress: starting over never re-seals (free-part.md)
   return fresh;
@@ -268,6 +274,17 @@ export function characterOf(h: HeroProfile, cls: ClassId): Character | undefined
 /** Delves played across every class on this save (CP3 opening: a save with none opens on the title, docs/design/opening.md). */
 export function savedRuns(h: HeroProfile): number {
   return totals(h).runs;
+}
+
+/**
+ * The played class's place in the ease-in (WorldOptions.runsDone, World.easeIn): 0 on a save that has never delved, then
+ * its own delves plus one, so every class's first two Kiln tier 1 delves are eased (Steve 23 Dec 2026). The Emberwright's
+ * opening is its first delve, so its own count already fits. Counting the save's delves left a class first picked at delve
+ * 4 with none: casual bots won 0 of 16 (Bulwark) and 3 of 16 (Cutwick) there.
+ */
+export function easeRuns(h: HeroProfile): number {
+  if (savedRuns(h) === 0) return 0;
+  return (h.cls ?? 'emberwright') === 'emberwright' && h.runs > 0 ? h.runs : h.runs + 1;
 }
 
 /** Delves and levels across every class, for picking the newer of two saves. */
@@ -371,7 +388,13 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
   let treePts = 0;
   for (const [id, n] of Object.entries(passives)) if (isTreeNode(id)) treePts += n ?? 0;
   const ranks = treasureRanks(items);
-  const ringFx = items.filter((i) => i.ringFx && RING_FX[i.ringFx]);
+  // The ring's effect and those won Keys put on other pieces (sim/keyfx.ts): the same one twice counts once, at its best.
+  const ringFx: Partial<Record<RingFxId, number>> = {};
+  const addFx = (id: RingFxId, v: number) => { ringFx[id] = Math.max(ringFx[id] ?? 0, v); };
+  for (const i of items) {
+    if (i.ringFx && RING_FX[i.ringFx]) addFx(i.ringFx, ringFxValue(i.ringFx, i.rarity));
+    if (i.keyFx && RING_FX[i.keyFx.id]) addFx(i.keyFx.id, keyFxValue(i.keyFx));
+  }
   const amulet = items.map(amuletBuff).find((b) => !!b);
   return {
     dmgMult: (1 + t.power / 100) * (1 + 0.03 * p('might')),
@@ -385,7 +408,7 @@ export function loadoutFrom(passives: Partial<Record<PointId, number>>, items: I
     sets: items.reduce<Partial<Record<SetId, number>>>((a, i) => (i.set ? { ...a, [i.set]: (a[i.set] ?? 0) + setPieces(i) } : a), {}),
     weaponFx: items.map((i) => i.weaponFx).filter((f): f is WeaponFxId => !!f),
     ...(Object.keys(ranks).length ? { ranks } : {}),
-    ...(ringFx.length ? { ringFx: Object.fromEntries(ringFx.map((i) => [i.ringFx, ringFxValue(i.ringFx!, i.rarity)])) } : {}),
+    ...(Object.keys(ringFx).length ? { ringFx } : {}),
     ...(amulet ? { amulet } : {}),
   };
 }
@@ -416,7 +439,12 @@ export function gearDelta(before: number, after: number): string {
 
 // ------------------------------------------------------------------ loot
 
+/** What a won Key's effects read of a run. */
+export type RunSummaryKey = Pick<RunSummary, 'victory' | 'keyLevel'>;
+
 export interface RunRewards {
+  /** Batch 16 step 5zzzzl: the effects this won Key offered, and the one it went to (sim/keyfx.ts). */
+  keySteer?: KeyFxSteer;
   heroXp: number;
   /** Batch L step L1: the chest a won delve opened (loot-chase.md section 6); its items are also in `items`. */
   chest?: RunChest;
@@ -796,7 +824,7 @@ export function repairItemIds(hero: HeroProfile): number {
  * room promising "a Rare or better item" showed "No item this time". The remake rolls on its own stream (from the
  * item's id), so every other roll of the chest is the same. Design call, open to Steve's veto.
  */
-export function liveCopies(hero: Pick<HeroProfile, 'inventory'>, copies: readonly Item[], cls: ClassId | undefined, place: DungeonId | undefined, ahead: readonly Item[] = []): Item[] {
+export function liveCopies(hero: Pick<HeroProfile, 'inventory'> & Partial<Wearer>, copies: readonly Item[], cls: ClassId | undefined, place: DungeonId | undefined, ahead: readonly Item[] = []): Item[] {
   const held = new Map<TreasureId, Item>();
   for (const it of hero.inventory) if (it.treasure && !held.has(it.treasure)) held.set(it.treasure, it);
   const rank = new Map<TreasureId, number>();
@@ -812,7 +840,7 @@ export function liveCopies(hero: Pick<HeroProfile, 'inventory'>, copies: readonl
     }
     const top = rank.get(h.treasure!)! >= TREASURE_MAX_RANK;
     count(it);
-    if (!top || betterCopy(it, h) || betterRoll(it, h)) return it;
+    if (!top || betterCopy(it, h) || betterRoll(it, h, hero)) return it;
     const n = Number(it.id.replace(/\D/g, '')) || 0;
     return makeItem(new Rng((Math.imul(n, 0x9e3779b1) ^ 0x1767) >>> 0), it.id, it.slot, it.rarity, it.ilvl, cls, place, undefined, true);
   });
@@ -934,7 +962,8 @@ export function rollLoot(
       };
       const wornScore = (b: HeroProfile, slot: Slot) => {
         const now = b.inventory.find((i) => i.id === b.equipped[slot]);
-        return now ? itemScore(now) : 0;
+        // Batch 16 step 5zzzo: counted for this hero, as takeCopy picks between the two rolls.
+        return now ? heroScore(b, now) : 0;
       };
       let base: HeroProfile | undefined;
       const beats = (slot: Slot) => {
@@ -942,10 +971,13 @@ export function rollLoot(
         const it = make(new Rng(rng.state), slot);
         const trial = bags([it]);
         const loose = trial.inventory.includes(it);
-        const was = wornScore((base ??= bags([])), slot);
-        if (wornScore(trial, slot) > was) return true;
+        base ??= bags([]);
+        if (wornScore(trial, slot) > wornScore(base, slot)) return true;
+        const cur = base.inventory.find((i) => i.id === base!.equipped[slot]);
+        const was = cur ? heroScore(base, cur) : 0;
         // Batch 16 step 5zzy: a new ring has to beat the worn one's effect as well, or Equip best would leave it in the bags.
-        return loose && itemScore(asWorn(trial, it)) > was && !losesEffect(trial, asWorn(trial, it));
+        // Batch 16 step 5zzzu: and by the hero's own score, the one Equip best uses.
+        return loose && heroScore(trial, asWorn(trial, it)) > was && !losesEffect(trial, asWorn(trial, it));
       };
       const order = [first, ...[...SLOTS].filter((sl) => sl !== first).sort((a, b) => lv(a) - lv(b))];
       items.push(make(rng, order.find(beats) ?? first));
@@ -953,7 +985,7 @@ export function rollLoot(
     // Batch 16 step 5zzb: a lower picked Key gives that piece in only a share of its wins (keyPieceShare). Rolled on its
     // own stream, so every other roll, and every run at the hero's own Key, is the same as before.
     const share = s.keyLevel ? keyPieceShare(s.keyLevel, keyLevelOf(hero, s.dungeon ?? 'kiln')) : 0;
-    const keyMade = !!s.keyLevel && KEYS.lootOver >= 0 && refireOpen(hero) && (share >= 1 || new Rng(seed ^ 0x5b2e6d17).next() < share);
+    const keyMade = !!s.keyLevel && KEYS.lootOver >= 0 && pastCaps(hero) && (share >= 1 || new Rng(seed ^ 0x5b2e6d17).next() < share);
     for (let k = 0; k < chestPieces(roll.kind, tier); k++) {
       if (k === 0) (keyMade ? keyPiece : aimedPiece)();
       else {
@@ -1173,6 +1205,7 @@ export function applyRun(
   const embersBefore = hero.embers;
   // P6: a save from before achievements starts from what it records, read before this run counts.
   const deedsBefore = hero.deeds ?? backfillDeeds(hero);
+  const fxBefore = fxHeld(hero);
   hero.inventory.push(...runDrops);
   const put = wearFromRun(hero, runEquipped);
   hero.nextItemId = nextIdAfter(hero, runDrops);
@@ -1189,11 +1222,13 @@ export function applyRun(
   let bountyEmbersPaid = 0;
   let bounty: Pick<RunRewards, 'bountyTime' | 'bountyBestBefore'> = {};
   let key: Pick<RunRewards, 'keyFrom' | 'keyTo' | 'keyNext' | 'keyFloorBest' | 'keyOwn' | 'keyEmbers' | 'keyCapUp' | 'keyNewBest'> = {};
+  let ownKey = 0;
   let tries: Pick<RunRewards, 'tryNow' | 'tryBefore' | 'newTry'> = {};
   if (s.keyLevel) {
     // A key run is a side run like the bounty: it never moves the tier ladder or Grit.
     if (s.victory) hero.wins++;
     tries = keyTry(hero, s);
+    ownKey = keyLevelOf(hero, s.dungeon ?? 'kiln');
     key = applyKey(hero, s);
   } else if (s.bounty !== undefined) {
     // A bounty is a side run: it never moves the tier ladder or Grit, and pays once a day.
@@ -1273,6 +1308,8 @@ export function applyRun(
   const fresh = [...runDrops, ...loot.items];
   const treasures = rankUpTreasures(hero, fresh);
   convertBag(hero);
+  homeFx(hero, fxBefore);
+  const keySteer = offerKeyFx(hero, seed, s, ownKey);
   const stillOn = put.worn.filter((w) => hero.equipped[w.slot] === w.id).map(({ id, from }) => ({ id, ...(from !== undefined ? { from } : {}) }));
   const collection = applyCollection(hero, known);
   // Seasons are off at launch (roadmap "Next batch" step 5, decided 27 Nov): no marks, levels or season rewards.
@@ -1288,7 +1325,7 @@ export function applyRun(
   }
   // The chest lists everything that came out of it, even a Treasure copy that ranked up the held one (then in `treasures`, not in the bags).
   const chest = loot.chest;
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(keySteer ? { keySteer } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**
@@ -1548,7 +1585,7 @@ function fireFor(hero: HeroProfile, s: RunSummary): { takes: boolean; embers: nu
 export function plainForgeEmbers(hero: HeroProfile, s: RunSummary): number {
   const d = s.dungeon;
   if (!(KEYS.plainShare > 0) || !d || !s.victory || s.keyLevel || s.bounty !== undefined || s.rush) return 0;
-  if (DUNGEONS[d]?.style !== 'solo' || !refireOpen(hero) || (s.tier ?? 1) < keyTier(hero.maxTier)) return 0;
+  if (DUNGEONS[d]?.style !== 'solo' || !pastCaps(hero) || (s.tier ?? 1) < keyTier(hero.maxTier)) return 0;
   return Math.floor(keyEmbers(keyLevelOf(hero, d), true) * KEYS.plainShare);
 }
 
@@ -1658,11 +1695,13 @@ export function pickCache(hero: HeroProfile, kind: CacheRewardKind): CacheReward
   if (r.kind === 'embers') hero.embers += r.embers;
   else if (r.kind === 'blueprint') hero.blueprints = [...(hero.blueprints ?? []), r.id];
   else {
+    const fxBefore = fxHeld(hero);
     hero.nextItemId++;
     hero.inventory.push(r.item);
     if (!hero.equipped[r.item.slot]) hero.equipped[r.item.slot] = r.item.id;
     const [note] = rankUpTreasures(hero, [r.item]);
     convertBag(hero);
+    homeFx(hero, fxBefore);
     hero.cache = { ...st, pending: st.pending - 1, taken: st.taken + 1 };
     return note ? { ...r, treasure: note } : r;
   }
@@ -1685,6 +1724,7 @@ export function equip(hero: HeroProfile, itemId: string): void {
   // Batch L step L2: the new piece takes over the Forge levels of the one it replaces (forgeCarry), before it goes on.
   carryForge(hero, it);
   hero.equipped[it.slot] = it.id;
+  homeFx(hero);
 }
 
 /**
@@ -1701,8 +1741,11 @@ export function wornPreview(hero: HeroProfile, items: readonly Item[]): HeroProf
  * changed. What an item card compares: read raw, a new piece showed -21.9% damage where putting it on gave +7.8%.
  */
 export function equipPreview(hero: HeroProfile, it: Item): { hero: HeroProfile; item: Item } {
-  const after = { ...wornPreview(hero, [it]), equipped: { ...hero.equipped, [it.slot]: it.id } };
-  return { hero: after, item: after.inventory.find((i) => i.id === it.id) ?? it };
+  const worn = wornPreview(hero, [it]);
+  // The slot's Key effect moves over too (sim/keyfx.ts).
+  const inventory = worn.inventory.map((i) => (i.id === it.id ? withSlotFx(hero, i) : i));
+  const after = { ...worn, inventory, equipped: { ...hero.equipped, [it.slot]: it.id } };
+  return { hero: after, item: inventory.find((i) => i.id === it.id) ?? it };
 }
 
 export function salvage(hero: HeroProfile, itemId: string): number {
@@ -1724,14 +1767,17 @@ export function salvage(hero: HeroProfile, itemId: string): number {
 export function salvageAllPlan(hero: HeroProfile): { items: Item[]; embers: number; kept: number } {
   const worn = new Set(Object.values(hero.equipped));
   const wornScore = new Map<string, number>();
-  for (const it of equippedItems(hero)) wornScore.set(it.slot, itemScore(it));
+  const wornOwn = new Map<string, number>();
+  for (const it of equippedItems(hero)) { wornScore.set(it.slot, itemScore(it)); wornOwn.set(it.slot, heroScore(hero, it)); }
   const items: Item[] = [];
   let kept = 0;
   for (const it of hero.inventory) {
     if (worn.has(it.id)) continue;
     const cur = wornScore.get(it.slot);
     const keep = !!it.set || !!it.treasure || it.rarity === 'epic' || it.rarity === 'legendary' || it.rarity === 'mythic' || !!it.mythic || !!it.weaponFx
-      || cur === undefined || itemScore(it) > cur;
+      || cur === undefined || itemScore(it) > cur
+      // Batch 16 step 5zzzu: nor a piece Equip best would put on (crit past 100% left out, the Forge levels carried over).
+      || heroScore(hero, asWorn(hero, it)) > wornOwn.get(it.slot)!;
     if (keep) kept++;
     else items.push(it);
   }
@@ -1740,34 +1786,54 @@ export function salvageAllPlan(hero: HeroProfile): { items: Item[]; embers: numb
 
 /**
  * The end screen's "Equip upgrade" (design, 23 Nov: players who never open Bags left the run's chest item unworn and
- * lost more delves at tiers 3 and 4). Of `items` (a run's loot), the best one per slot that beats what you wear there
- * by the same gear score Bags shows (itemScore), or fills a slot you have empty. Items already worn are skipped, and so
- * is a piece that would cost you a ring effect worth more to this hero (losesEffect).
+ * lost more delves at tiers 3 and 4). Of `items` (a run's loot), the best one per slot that beats what you wear there,
+ * or fills a slot you have empty. Items already worn are skipped, and so is a piece that would cost you a ring effect
+ * worth more to this hero (losesEffect).
+ *
+ * Batch 16 step 5zzzu: scored for this hero (heroScore), so crit past 100% counts for nothing, as when a chest judges a
+ * Treasure's roll. Crit is shared by every slot, so the pieces are picked one at a time, biggest gain first, each judged
+ * beside the ones already picked: two pieces are never both taken for the same missing crit, nor both for shedding the
+ * same spare crit. Every pick raises the whole set's score, so it ends, at a set no single swap betters.
  */
 export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
+  const ids = new Set(items.map((i) => i.id));
+  // Batch L step L2: scored as it would be worn, with the slot's Forge levels carried over.
+  const trial: HeroProfile = { ...wornPreview(hero, items), equipped: { ...hero.equipped } };
+  // What you wear now stays in the running, so a slot can go back to it.
   const worn = new Set(Object.values(hero.equipped));
-  const best = new Map<string, { item: Item; gain: number }>();
-  for (const it of items) {
-    if (worn.has(it.id) || !hero.inventory.some((i) => i.id === it.id)) continue;
-    const curId = hero.equipped[it.slot];
-    const cur = curId ? hero.inventory.find((i) => i.id === curId) : undefined;
-    // Batch L step L2: scored as it would be worn, with the slot's Forge levels carried over.
-    const as = asWorn(hero, it);
-    const gain = itemScore(as) - (cur ? itemScore(cur) : 0);
-    if (gain <= 0 || losesEffect(hero, as)) continue;
-    const had = best.get(it.slot);
-    if (!had || gain > had.gain) best.set(it.slot, { item: it, gain });
+  const pool = trial.inventory.filter((i) => ids.has(i.id) || worn.has(i.id))
+    .map((it) => ({ it, base: itemScore(it) + weaponEdge(hero, it) }));
+  const gains = new Map<Slot, number>();
+  for (;;) {
+    const now = new Map<Slot, { room: number; score: number }>();
+    for (const slot of SLOTS) {
+      const cur = trial.inventory.find((i) => i.id === trial.equipped[slot]);
+      const room = critRoomIn(trial, slot);
+      now.set(slot, { room, score: cur ? itemScore(cur) + weaponEdge(hero, cur) - wastedScore(cur.stats, room) : 0 });
+    }
+    let best: { it: Item; gain: number } | undefined;
+    for (const { it, base } of pool) {
+      if (trial.equipped[it.slot] === it.id) continue;
+      const { room, score } = now.get(it.slot)!;
+      const gain = base - wastedScore(it.stats, room) - score;
+      // The margin keeps rounding from swapping two equal pieces for ever.
+      if (gain > Math.max(1e-6, best?.gain ?? 0) && !losesEffect(trial, it)) best = { it, gain };
+    }
+    if (!best) break;
+    trial.equipped[best.it.slot] = best.it.id;
+    gains.set(best.it.slot, (gains.get(best.it.slot) ?? 0) + best.gain);
   }
-  return [...best.values()];
+  return [...gains].filter(([slot]) => trial.equipped[slot] !== hero.equipped[slot])
+    .map(([slot, gain]) => ({ item: hero.inventory.find((i) => i.id === trial.equipped[slot])!, gain }));
 }
 
 /**
  * The end screen's "Equip upgrade" and its lines (batch 14 fix 7a, 18 Dec 2026). The button prints the gear-score change
- * (fix 5d), and gear score is the average item level of worn pieces, while lootUpgrades picks by itemScore: a lower-level
+ * (fix 5d), and gear score is the average item level of worn pieces, while lootUpgrades picks by heroScore: a lower-level
  * piece with better stats, or one that fills an empty slot below the average, made a win show "Equip upgrade: gear -0.3".
  * This keeps only the pieces of lootUpgrades that raise gear score as well: swaps to a higher item level first (biggest
  * rise first), then empty-slot fills above the average they would join. So the button, the "Equip: gear A to B" line and
- * the folded loot's "N better than yours" all name an upgrade by both numbers. The rest still show in Bags by itemScore.
+ * the folded loot's "N better than yours" all name an upgrade by both numbers. The rest still show in Bags by heroScore.
  */
 export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
   const wornIlvl = (u: { item: Item }): number | undefined => {
@@ -1784,6 +1850,10 @@ export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
   let score = gearScore(trial);
   for (const u of [...swaps, ...fills]) {
     const was = trial.equipped[u.item.slot];
+    // Batch 16 step 5zzzu: with a lower-level piece of lootUpgrades left out, one picked beside it may no longer be better.
+    const cur = trial.inventory.find((i) => i.id === was);
+    const as = trial.inventory.find((i) => i.id === u.item.id)!;
+    if (cur && heroScore(trial, as) <= heroScore(trial, cur)) continue;
     trial.equipped[u.item.slot] = u.item.id;
     const next = gearScore(trial);
     if (next > score) {
@@ -1798,9 +1868,9 @@ export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
 /**
  * Batch 16 step 5zz part 2 (5zv panel: the chest said "The ring you wear is better" while the compare card showed +14.3%
  * damage and the hub said "Better gear to wear"). One gear verdict, used by the chest, the end screen and the hub:
- * - "better" (gearUpgrades): stronger by item score AND it raises gear score. Only these are called better or upgrades,
+ * - "better" (gearUpgrades): stronger by the hero's own score AND it raises gear score. Only these are called better or upgrades,
  *   get the Equip upgrade / Wear it buttons and the hub's "Better gear to wear".
- * - "stronger stats" (this): stronger by item score as worn (the score Bags and Equip best use), but a lower item level,
+ * - "stronger stats" (this): stronger by the hero's own score as worn (heroScore, what Equip best uses), but a lower item level,
  *   so wearing it lowers gear score. Never called better and never "the one you wear is better": the words say both
  *   halves ("Stronger stats than your worn ring, but iLvl 47 to 45").
  * - anything else: the worn piece is better.
@@ -1811,10 +1881,29 @@ export function statUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
 }
 
 /**
+ * Batch 16 step 5zzzs (5zzzm casual: "none better" on the end screen, then "Gear score +0.4" on the same piece in Bags):
+ * what a piece above the worn one's item level, as it would be worn, is short of when it isn't stronger. Undefined for any other piece.
+ */
+export function higherButWeaker(hero: HeroProfile, it: Item): string | undefined {
+  const cur = equippedItems(hero).find((i) => i.slot === it.slot);
+  if (!cur || cur.id === it.id) return undefined;
+  const as = asWorn(hero, it);
+  if (as.ilvl <= cur.ilvl) return undefined;
+  if (heroScore(hero, as) <= heroScore(hero, cur) && !effectLed(hero, cur, as)) return 'Higher iLvl, weaker stats';
+  return effectLed(hero, cur, as) || losesEffect(hero, as) ? 'Higher iLvl, but you lose an effect' : undefined;
+}
+
+/** Whether `a` is ahead of `b` (heroScore) only by what its weapon effect does for this hero, not by its stats (batch 16 step 5zzzw). */
+export function effectLed(hero: HeroProfile, a: Item, b: Item): boolean {
+  const lead = heroScore(hero, a) - heroScore(hero, b);
+  return lead > 0 && lead - weaponEdge(hero, a) + weaponEdge(hero, b) <= 0;
+}
+
+/**
  * Bags' "Equip best" (Steve, 25 Nov: "an auto equip or equip best button that puts on your highest gear score"): in
- * every slot, wears the bag's highest gear-score piece (itemScore, the score Bags shows and the end screen's Equip
- * upgrade uses) when it beats what is worn there or the slot is empty. Gear score only: it doesn't weigh set bonuses.
- * Returns the pieces put on and the gear score gained.
+ * every slot, wears the bag's strongest piece for this hero (heroScore, which the end screen's Equip upgrade uses too:
+ * crit past 100% counts for nothing) when it beats what is worn there or the slot is empty. It doesn't weigh set bonuses.
+ * Returns the pieces put on and the score gained.
  */
 export function equipBest(hero: HeroProfile): { items: Item[]; gain: number } {
   const ups = lootUpgrades(hero, hero.inventory);
@@ -1874,14 +1963,21 @@ export const TITLE_RENAMES: Record<string, string> = {
   'the Kilnbreaker': 'the Kilnstopper',
   // 30 Nov: deed titles with banned "-breaker" / "-bane" (world.md). Searched clean on both WoW wikis and wowsurvivors.com.
   'Kiln-Breaker': 'Kiln-Opener',
-  Anvilbreaker: 'the Hammerproof',
-  Pressbreaker: 'the Pressproof',
+  Anvilbreaker: 'Slightly Dented',
+  Pressbreaker: 'Unstamped',
   Sealbreaker: 'Flue-Sweep',
   Platebreaker: 'Rivet-Picker',
-  Crawbreaker: 'the Crawproof',
+  Crawbreaker: 'Spat Out',
   Slagbane: 'Slag-Skimmer',
   Namebreaker: 'Name-Taker',
   Lockbreaker: 'the Lock-Turner',
+  // Batch 18 step 6 (23 Dec): six boss deeds were one "-proof" formula. Entries don't chain, so the older names above go straight to these.
+  'the Lightproof': 'Seldom Seen',
+  'the Winterproof': 'Still Warm',
+  'the Ebbproof': 'High and Dry',
+  'the Hammerproof': 'Slightly Dented',
+  'the Pressproof': 'Unstamped',
+  'the Crawproof': 'Spat Out',
 };
 
 /**
@@ -1931,6 +2027,73 @@ export interface TreasureNote {
    * whole percent. A copy of a rank-3 one that gives a better roll pays no embers.
    */
   roll?: number;
+  /** Batch 16 step 5zzzo: what that better roll (or, step 5zzzzj, that higher copy) changed for this hero, stat by stat (rollMoves). */
+  moves?: StatMove[];
+}
+
+/** How much one stat of a piece moved, in the stat's own points. */
+export interface StatMove { stat: Stat; by: number }
+
+/**
+ * Batch 16 step 5zzzo (5zzzm veteran: "better roll: stats +11%" on a weapon that lowered health, attack speed and pickup
+ * range): what a better roll changed, in the item card's words. All of it ("+12.5% move speed, -13 health, -48.9% pickup
+ * range"), or with `short` (the chest, a line or two on a phone) every fall and the biggest rises.
+ *
+ * Batch 16 step 5zzzze (veteran: the chest said "+11.0% move speed, -6.1% attack speed" and left -48.9% pickup range to
+ * "More"): what a roll takes is never left out, only what else it gives.
+ *
+ * Batch 16 step 5zzzzr: the short line names one more rise than falls, so it never lists more losses than gains for a
+ * roll that has more gains (readsBetter).
+ */
+export function rollWords(n: Pick<TreasureNote, 'roll' | 'moves'>, short = false): string {
+  const said = saidMoves(n.moves);
+  const ups = said.filter((m) => m.by > 0), falls = said.filter((m) => m.by < 0);
+  const shown = short ? [...ups.slice(0, falls.length + 1), ...falls] : said;
+  return shown.length ? shown.map(moveWord).join(', ') : `stats +${n.roll ?? 0}%`;
+}
+
+/** One stat's change in the item card's words: "+12.5% move speed", "-13 health". */
+function moveWord(m: StatMove): string {
+  return m.by > 0 ? STATS[m.stat].format(m.by) : STATS[m.stat].format(-m.by).replace('+', '-');
+}
+
+/** The changes that are more than nothing in words ("+0 health" is not said). */
+function saidMoves(moves: readonly StatMove[] = []): StatMove[] {
+  return moves.filter((m) => !/^[+-]0(\.0)?%? /.test(moveWord(m)));
+}
+
+/**
+ * Batch 16 step 5zzzzr (three panels' veterans: "better roll (+12.4% move speed, -9.0% attack speed, -13 health, -48.9%
+ * pickup range)" reads as a downgrade): whether a roll raises more stats than it lowers, as its line will say. A copy's
+ * roll is taken only when it does and also scores higher. The ones this turns down won no more delves than the roll they
+ * would have replaced (tools/swapworth.ts MODE=roll, docs/design/loot-chase.md section 32).
+ */
+export function readsBetter(moves: readonly StatMove[]): boolean {
+  const said = saidMoves(moves);
+  return said.filter((m) => m.by > 0).length > said.filter((m) => m.by < 0).length;
+}
+
+/**
+ * Batch 16 step 5zzzzj (veteran: "took a better copy: iLvl 53 to 54" while crit went from 127.9% to 111.0%): a higher copy
+ * can bring its own roll (takeCopy), so when a stat this hero uses fell, the iLvl line ends in " (what rose, what fell)".
+ * '' when nothing fell: then the item level says it all. `short` as in rollWords.
+ */
+export function copyWords(n: Pick<TreasureNote, 'moves'>, short = false): string {
+  const words = rollWords(n, short);
+  return /(^|, )-/.test(words) ? ` (${words})` : '';
+}
+
+/** Two better rolls of one Treasure in one run, as one change. */
+export function addMoves(a: readonly StatMove[] = [], b: readonly StatMove[] = []): StatMove[] {
+  const by = new Map<Stat, number>();
+  for (const m of [...a, ...b]) by.set(m.stat, round1((by.get(m.stat) ?? 0) + m.by));
+  return sortMoves([...by].map(([stat, v]) => ({ stat, by: v })));
+}
+
+/** Rises first, then falls, each by how much it is worth (STAT_SCORE). */
+function sortMoves(moves: StatMove[]): StatMove[] {
+  const worth = (m: StatMove) => Math.abs(m.by) * STAT_SCORE[m.stat];
+  return moves.filter((m) => m.by !== 0).sort((x, y) => Number(y.by > 0) - Number(x.by > 0) || worth(y) - worth(x));
 }
 
 /** The end-screen line for a copy (rule 3): "A second Taster's Ring: yours is now rank 2." */
@@ -1941,8 +2104,8 @@ export function treasureLine(n: TreasureNote, bag?: Bag): string {
   const spare = !!held && !Object.values(bag?.equipped ?? {}).includes(held.id);
   const name = (TREASURES[n.treasure]?.name ?? '').replace(/^The /, '');
   const sp = spare ? 'spare ' : '';
-  if (n.roll) return `Your ${sp}${name} took a better roll: stats +${n.roll}%${n.embers !== undefined || n.rank >= TREASURE_MAX_RANK ? '' : `, rank ${n.rank}`}.`;
-  if (n.ilvl) return `Your ${sp}${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
+  if (n.roll) return `Your ${sp}${name} took a better roll: ${rollWords(n)}${n.embers !== undefined || n.rank >= TREASURE_MAX_RANK ? '' : `, rank ${n.rank}`}.`;
+  if (n.ilvl) return `Your ${sp}${name} took a better copy: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n)}${n.embers !== undefined ? `, +${n.embers} embers` : `, rank ${n.rank}`}.`;
   if (n.embers !== undefined) return `Your ${name} is at its best. ${n.embers} embers instead.`;
   return `A ${n.rank === 2 ? 'second' : 'third'} ${name}: yours is now rank ${n.rank}.`;
 }
@@ -1955,8 +2118,12 @@ export function treasureLine(n: TreasureNote, bag?: Bag): string {
 export function treasureLines(notes: readonly TreasureNote[], bag?: Bag): string[] {
   const out: string[] = [];
   const maxed = new Map<TreasureId, { at: number; n: number; embers: number }>();
+  const spent = new Map<TreasureId, number[]>();
   for (const n of notes) {
     if (n.embers === undefined || n.ilvl || n.roll) { out.push(treasureLine(n, bag)); continue; }
+    // Batch 16 step 5zzzn (veteran: "Your Stoker's Last Tongs is at its best" one line over "took a better copy: iLvl 54 to
+    // 55"): a Treasure this run also raised says what its other copies paid, after the raise.
+    if (notes.some((x) => x.treasure === n.treasure && (x.ilvl || x.roll))) { spent.set(n.treasure, [...(spent.get(n.treasure) ?? []), n.embers]); continue; }
     const g = maxed.get(n.treasure);
     if (g) { g.n++; g.embers += n.embers; continue; }
     maxed.set(n.treasure, { at: out.length, n: 1, embers: n.embers });
@@ -1965,6 +2132,10 @@ export function treasureLines(notes: readonly TreasureNote[], bag?: Bag): string
   for (const [t, g] of maxed) {
     const name = (TREASURES[t]?.name ?? '').replace(/^The /, '');
     out[g.at] = g.n === 1 ? treasureLine({ treasure: t, rank: 3, embers: g.embers }) : `Your ${name} is at its best. ${g.n} copies: ${g.embers} embers instead.`;
+  }
+  for (const [t, paid] of spent) {
+    const name = (TREASURES[t]?.name ?? '').replace(/^The /, '');
+    out.push(`${paid.length === 1 ? 'Another copy' : `${paid.length} more copies`} of your ${name}: ${paid.reduce((a, b) => a + b, 0)} embers instead.`);
   }
   return out;
 }
@@ -1983,11 +2154,11 @@ function betterCopy(a: Item, b: Item): boolean {
   return ra > rb || (ra === rb && a.ilvl > b.ilvl);
 }
 
-/** Wears the best bag piece for `slot` (by item score) when nothing is worn there. */
-function fillSlot(bag: Bag, slot: Slot): void {
+/** Wears the best bag piece for `slot` (by the hero's own score) when nothing is worn there. */
+function fillSlot(bag: Bag & Partial<Wearer>, slot: Slot): void {
   if (bag.equipped[slot]) return;
   const worn = new Set(Object.values(bag.equipped));
-  const best = bag.inventory.filter((i) => i.slot === slot && !worn.has(i.id)).sort((x, y) => itemScore(y) - itemScore(x))[0];
+  const best = bag.inventory.filter((i) => i.slot === slot && !worn.has(i.id)).sort((x, y) => heroScore(bag, y) - heroScore(bag, x))[0];
   if (best) bag.equipped[slot] = best.id;
 }
 
@@ -1997,8 +2168,14 @@ function fillSlot(bag: Bag, slot: Slot): void {
  * is as rare (as many bonus stats); otherwise undefined. Past the caps every slot is Epic or better and each place has
  * 2-3 Treasures a class, so copies of rank-3 Treasures are most of what a chest holds: a better roll keeps them worth
  * finding (best in slot is the best roll, not only the rarest piece).
+ *
+ * Batch 16 step 5zzzo: judged for the hero who holds it: crit past 100% counts for nothing on either side (critRoom).
+ * Counted in full, 42-49% of the copies it took were weaker for two of the Key saves (tools/rollworth.ts,
+ * docs/design/loot-chase.md section 32).
+ *
+ * Batch 16 step 5zzzzr: and only when it raises more stats than it lowers (readsBetter).
  */
-export function betterRoll(copy: Item, held: Item): { stats: Item['stats']; gain: number } | undefined {
+export function betterRoll(copy: Item, held: Item, hero: Partial<Wearer>): { stats: Item['stats']; gain: number; moves: StatMove[] } | undefined {
   if (RARITY[copy.rarity].bonusStats < RARITY[held.rarity].bonusStats || copy.slot !== held.slot) return undefined;
   const ratio = (held.ilvl + 5) / (copy.ilvl + 5);
   const main = SLOT_MAIN[held.slot];
@@ -2007,10 +2184,90 @@ export function betterRoll(copy: Item, held: Item): { stats: Item['stats']; gain
     // Batch L step L3: a strong ring copy (a chest's ring) keeps its RING.stats share on the main stat too.
     value: k === 0 && s.stat === main ? Math.round(STATS[main].perLevel * (held.ilvl + 5) * 1.6 * (copy.strong ? RING.stats : 1) * 10) / 10 : Math.round(s.value * ratio * 10) / 10,
   }));
-  const bare = (st: Item['stats']) => itemScore({ ...held, stats: st, treasure: undefined, mythic: undefined });
-  const before = bare(held.stats);
-  const after = bare(stats);
-  return before > 0 && after >= before * (1 + TREASURE_ROLL.min) ? { stats, gain: Math.round((after / before - 1) * 100) } : undefined;
+  const room = critRoom(hero, held);
+  const before = statScore(held.stats, room);
+  const after = statScore(stats, room);
+  if (before <= 0 || after < before * (1 + TREASURE_ROLL.min)) return undefined;
+  const moves = rollMoves(held.stats, stats, room);
+  return readsBetter(moves) ? { stats, gain: Math.round((after / before - 1) * 100), moves } : undefined;
+}
+
+/** What critRoom reads of a hero. */
+type Wearer = Pick<HeroProfile, 'cls' | 'passives' | 'inventory' | 'equipped'>;
+
+/** How many points of crit `it` can add for this hero before every hit crits: 100% less what everything else gives. */
+export function critRoom(hero: Partial<Wearer>, it: Item): number {
+  return critRoomIn(hero, it.slot, it.id);
+}
+
+/** critRoom for any piece in `slot` (`id`: a piece left out of the count wherever it is worn). */
+function critRoomIn(hero: Partial<Wearer>, slot: Slot, id?: string): number {
+  let have = 100 * (BASE_CRIT + treeCritOf(hero.cls ?? 'emberwright', hero.passives ?? {}));
+  for (const [sl, wornId] of Object.entries(hero.equipped ?? {})) {
+    if (sl === slot || wornId === id) continue;
+    for (const s of hero.inventory?.find((i) => i.id === wornId)?.stats ?? []) if (s.stat === 'crit') have += s.value;
+  }
+  return Math.max(0, 100 - have);
+}
+
+/** The points of crit in `stats` past `room`, which do nothing. */
+function wastedCrit(stats: Item['stats'], room: number): number {
+  return Math.max(0, stats.reduce((a, s) => a + (s.stat === 'crit' ? s.value : 0), 0) - room);
+}
+
+/** Item score of the crit in `stats` past `room`. */
+function wastedScore(stats: Item['stats'], room: number): number {
+  return wastedCrit(stats, room) * STAT_SCORE.crit;
+}
+
+/**
+ * itemScore for the hero who wears `it`: crit past 100% counts for nothing. What every "is it better" is judged by: Equip
+ * best, the end screen, the chest, the run's own pick-ups, and whether a worn Treasure went up.
+ */
+export function heroScore(hero: Partial<Wearer>, it: Item): number {
+  return itemScore(it) + weaponEdge(hero, it) - wastedScore(it.stats, critRoom(hero, it));
+}
+
+/**
+ * Batch 16 step 5zzzw (Equip best took off a rank 3 Stoker's Last Tongs for a rank 1 Burning Glass, which won 55 delves
+ * to its 72): what a weapon's effect is worth to this hero past what itemScore counts for it. Measured with
+ * tools/weaponworth.ts (docs/design/loot-chase.md section 34): Banked Flame scores as the Power, and Warding Sweep as
+ * the Vitality, that does as much. The other eight did too little to tell from no effect, so they keep itemScore's
+ * number. Never below 0. Read off the hero's other gear, so two weapons are always judged for the same hero.
+ */
+function weaponEdge(hero: Partial<Wearer>, it: Item): number {
+  if (it.weaponFx !== 'bankedFlame' && it.weaponFx !== 'wardingSweep') return 0;
+  const cls: ClassId = hero.cls ?? 'emberwright';
+  if (WEAPON_FX[it.weaponFx].cls !== cls) return 0;
+  const rest = Object.entries(hero.equipped ?? {}).filter(([slot]) => slot !== it.slot)
+    .map(([, id]) => hero.inventory?.find((i) => i.id === id)).filter((i): i is Item => !!i);
+  const lo = loadoutFrom(hero.passives ?? {}, rest);
+  const v = treasureValue(it.weaponFx, it.treasure ? it.rank : 1);
+  const worth = it.weaponFx === 'bankedFlame'
+    ? FX_WORTH.bankedShare * (v - 1) * lo.dmgMult * 100 * STAT_SCORE.power
+    : FX_WORTH.wardHp * v * (CLASSES[cls].baseHp + lo.maxHpBonus) * STAT_SCORE.vitality;
+  return Math.max(0, worth - (it.treasure ? treasureScore(it) : 0));
+}
+
+/**
+ * weaponEdge's measured rates (tools/weaponworth.ts). bankedShare: the damage Banked Flame adds, per 1.0 of its number
+ * past x1 (x2.5 about 14%, x3.75 about 26%). wardHp: the max health Warding Sweep is worth, per 1.0 of its number (a
+ * 1.5% shield about 60%).
+ */
+const FX_WORTH = { bankedShare: 0.094, wardHp: 40 };
+
+/** Item score of the stats alone, with crit past `room` left out. */
+function statScore(stats: Item['stats'], room: number): number {
+  return stats.reduce((a, s) => a + s.value * STAT_SCORE[s.stat], 0) - wastedScore(stats, room);
+}
+
+/** What changes between two rolls for a hero with `room` for crit (crit that does nothing is not a change). */
+function rollMoves(from: Item['stats'], to: Item['stats'], room: number): StatMove[] {
+  const of = (stats: Item['stats'], stat: Stat) => {
+    const v = stats.reduce((a, s) => a + (s.stat === stat ? s.value : 0), 0);
+    return stat === 'crit' ? Math.min(v, room) : v;
+  };
+  return sortMoves((Object.keys(STATS) as Stat[]).map((stat) => ({ stat, by: round1(of(to, stat) - of(from, stat)) })));
 }
 
 /** A copy of an item with its own stats list, for trials that must not touch the hero's bags. */
@@ -2019,7 +2276,7 @@ function cloneItem(it: Item): Item {
 }
 
 /** The held Treasure takes a better copy's rarity, item level, stats and slot; if it was worn, it stays worn. */
-function takeCopy(bag: Bag, held: Item, copy: Item): void {
+function takeCopy(bag: Bag & Partial<Wearer>, held: Item, copy: Item): void {
   const from = held.slot;
   const worn = bag.equipped[from] === held.id;
   // Batch L step L7b: a copy of the same rarity that is only higher keeps the held one's roll (raised to the copy's
@@ -2030,7 +2287,10 @@ function takeCopy(bag: Bag, held: Item, copy: Item): void {
   if (copy.rarity === held.rarity && copy.ilvl > held.ilvl && (!copy.strong || !!held.strong)) {
     const up: Item = { ...held, stats: held.stats.map((x) => ({ ...x })) };
     while (up.ilvl < copy.ilvl) { up.stats = raisedStats(up); up.ilvl++; }
-    if (itemScore(up) > itemScore({ ...held, ilvl: copy.ilvl, stats: copy.stats })) stats = up.stats;
+    // Batch 16 step 5zzzo: better for this hero, so crit past 100% never wins it.
+    const room = critRoom(bag, held);
+    // Batch 16 step 5zzzzr: and the copy's own roll must read as better than what was held (readsBetter), as betterRoll's.
+    if (statScore(up.stats, room) > statScore(copy.stats, room) || !readsBetter(rollMoves(held.stats, copy.stats, room))) stats = up.stats;
   }
   held.rarity = copy.rarity;
   held.ilvl = copy.ilvl;
@@ -2068,7 +2328,7 @@ export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[
     if (worn) delete hero.equipped[copy.slot];
     let note: TreasureNote;
     // Batch L step L2b: a copy no rarer and no higher than the held one can still give it a better roll (betterRoll).
-    const roll = betterCopy(copy, h) ? undefined : betterRoll(copy, h);
+    const roll = betterCopy(copy, h) ? undefined : betterRoll(copy, h, hero);
     if ((h.rank ?? 1) >= TREASURE_MAX_RANK) {
       note = { treasure: copy.treasure, rank: TREASURE_MAX_RANK };
       if (!roll) {
@@ -2085,10 +2345,12 @@ export function rankUpTreasures(hero: HeroProfile, fresh: Item[]): TreasureNote[
       h.stats = roll.stats;
       if (copy.strong) h.strong = true;
       note.roll = roll.gain;
+      note.moves = roll.moves;
     } else if (betterCopy(copy, h)) {
-      const from = h.ilvl;
+      const from = h.ilvl, stats = h.stats;
+      const room = critRoom(hero, h);
       takeCopy(hero, h, copy);
-      if (h.ilvl > from) note.ilvl = [from, h.ilvl];
+      if (h.ilvl > from) { note.ilvl = [from, h.ilvl]; note.moves = rollMoves(stats, h.stats, room); }
     }
     if (worn) {
       const from = h.slot;
@@ -2149,8 +2411,8 @@ export function renameRarities(h: HeroProfile): void {
 
 /**
  * Item score a point of each stat adds. Measured with tools/statworth.ts (batch 16 step 5zzze): a point of move speed
- * wins about as many delves as two did at its old 1.4, and pickup range changes nothing in a delve (foes drop no XP to
- * pick up outside a stress run), so it scores 0. docs/design/loot-chase.md section 27.
+ * wins about as many delves as two did at its old 1.4, and pickup range wins no delves (it only brings loot bags
+ * in from farther off, step 5zzzf), so it scores 0. docs/design/loot-chase.md sections 27 and 28.
  */
 export const STAT_SCORE: Record<Stat, number> = { power: 1.6, vitality: 0.35, haste: 2.2, crit: 2.4, swiftness: 2.8, reach: 0 };
 
@@ -2166,10 +2428,15 @@ export function itemScore(it: Item): number {
   const w = STAT_SCORE;
   // Batch L step L3: a ring's named effect scores like a Mythic's (a Mythic ring carries both). What it is
   // worth to one hero is effectScore (batch 16 step 5zzy).
-  const effect = (it.treasure ? EFFECT_SCORE * (1 + 0.25 * (Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) - 1)) : it.mythic ? EFFECT_SCORE : 0) + (it.ringFx ? EFFECT_SCORE : 0);
+  const effect = (it.treasure ? treasureScore(it) : it.mythic ? EFFECT_SCORE : 0) + (it.ringFx ? EFFECT_SCORE : 0);
   // Batch L step L4: an amulet's skill buff scores by its percent, so a better buff (a Temper reroll) reads as an upgrade.
   const buff = (amuletBuff(it)?.pct ?? 0) * AMULET.scorePerPct;
   return it.stats.reduce((a, s) => a + s.value * w[s.stat], 0) + effect + buff;
+}
+
+/** What itemScore counts for a Treasure's effect at its rank. */
+function treasureScore(it: Item): number {
+  return EFFECT_SCORE * (1 + 0.25 * (Math.max(1, Math.min(TREASURE_MAX_RANK, it.rank ?? 1)) - 1));
 }
 
 /** Crit chance every hero starts with (sim/world.ts critChance). */
@@ -2225,7 +2492,7 @@ export function effectScore(hero: HeroProfile, it: Item): number {
 
 /**
  * Whether wearing `it` would cost this hero a ring effect worth more than what it brings: it only scores higher
- * (itemScore) because every effect counts as the same EFFECT_SCORE there, and with each counted by what it does for this
+ * (heroScore) because every effect counts as the same EFFECT_SCORE there, and with each counted by what it does for this
  * hero (effectScore) the worn ring is ahead. Such a piece is never an upgrade: not for Equip best, the end screen, the
  * chest's verdict or a Key's aimed piece. The player can still put it on by hand; the compare line names the loss.
  *
@@ -2235,7 +2502,7 @@ export function effectScore(hero: HeroProfile, it: Item): number {
 export function losesEffect(hero: HeroProfile, it: Item): boolean {
   const cur = equippedItems(hero).find((i) => i.slot === it.slot);
   if (!cur?.ringFx || cur.id === it.id) return false;
-  const byUse = (x: Item) => itemScore(x) + (x.ringFx ? effectScore(hero, x) - EFFECT_SCORE : 0);
+  const byUse = (x: Item) => heroScore(hero, x) + (x.ringFx ? effectScore(hero, x) - EFFECT_SCORE : 0);
   return byUse(it) <= byUse(cur);
 }
 
@@ -2253,12 +2520,32 @@ export interface BossReward {
  * above the hero's level, plus embers that grow with the damage dealt.
  * Deterministic for a boss id and hero state, so it can be re-checked.
  */
+/**
+ * One hero's share of a world boss (23 Dec 2026): deal this much and its Epic is yours, whoever else is playing, so the
+ * boss is worth fighting with one player or thousands. The server sizes a boss at the same 250,000 a fighter
+ * (spawn_world_boss). An early delve deals about 25,000 with its boss hits tripled, so about ten.
+ */
+export const BOSS_SHARE = 250_000;
+
+/** Where a hero stands on the living world boss: still working on the share, ready to claim it, or paid. */
+export function bossShare(hero: Pick<HeroProfile, 'bossPaid'>, boss: { id: number; my_damage: number }): 'open' | 'ready' | 'paid' {
+  if (hero.bossPaid?.includes(boss.id)) return 'paid';
+  return boss.my_damage >= BOSS_SHARE ? 'ready' : 'open';
+}
+
+/** The world boss rewards waiting on this hero: fallen bosses not paid yet, and the living one's when the share is done. */
+export function bossRewards<T extends { boss_id: number }>(hero: Pick<HeroProfile, 'bossPaid'>, boss: { id: number; my_damage: number; unclaimed: T[] } | null | undefined): { fallen: T[]; share: boolean } {
+  if (!boss) return { fallen: [], share: false };
+  return { fallen: boss.unclaimed.filter((u) => !hero.bossPaid?.includes(u.boss_id)), share: bossShare(hero, boss) === 'ready' };
+}
+
 export function grantBossReward(hero: HeroProfile, bossId: number, damage: number): BossReward {
   const rng = new Rng((bossId * 2654435761) ^ hero.nextItemId);
   const item = rollDrop(rng, `i${hero.nextItemId}`, hero.level + 3, 2, 'epic', hero.cls ?? 'emberwright', MYTHIC_FROM_TIER, 'boss');
   hero.nextItemId++;
   hero.inventory.push(item);
   const embers = 50 + Math.floor(Math.max(0, damage) / 1000);
+  if (!hero.bossPaid?.includes(bossId)) hero.bossPaid = [...(hero.bossPaid ?? []), bossId];
   hero.embers += embers;
   return { item, embers };
 }

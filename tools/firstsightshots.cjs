@@ -1,14 +1,16 @@
 // Batch 14 fix 7f (all-8 panel, 18 Dec: 6 testers met words with no line): shoots each word's first-sight line, at 320x568
 // and on an iPhone 15 Pro Max (2D), and checks it shows once and fits the screen.
-//   In a fight (the coach, client/coach.ts WORD_LINES): the resource bar, "Stops cast", the Omen chips, Shielded, Planted.
+//   The coach (client/coach.ts WORD_LINES): the resource bar, "Stops cast", the Omen chips, Shielded, Planted. Each word's
+//   moment is made in a fight, where nothing may be said (batch 16 step 5zzj), and its line comes once the fight is won.
 //   Off it (sim/content/help.ts FIRST_SIGHT): Tier on the Delve sheet, Spark on a first draft outside the opening, iLvl on
 //   the first loot rows, the Forge's buttons on the first item opened.
 // Usage: npm run build && node tools/firstsightshots.cjs <outDir>
 const { chromium, devices } = require('playwright');
+const { runStarted, holdPhase, pastWin } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || 'tools/shots/firstsight');
 fs.mkdirSync(out, { recursive: true });
-const dist = path.resolve('dist');
+const dist = path.resolve(process.env.DIST || 'dist');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.png': 'image/png', '.css': 'text/css' };
 const srv = http.createServer((q, r) => {
   const f = path.join(dist, decodeURIComponent(q.url.split('?')[0]).replace(/^\/$/, '/index.html'));
@@ -42,7 +44,7 @@ async function run(browser, tag) {
   await page.waitForTimeout(600);
   // A hero past the opening that has seen none of these words (tipsSeen empty), on tier 1 of 3 so the Tier line shows.
   await page.evaluate(() => {
-    const h = window.__ember.hero(); h.runs = Math.max(h.runs, 5); h.wins = Math.max(h.wins ?? 0, 3); h.maxTier = 3; h.level = Math.max(h.level, 6); h.tipsSeen = [];
+    const h = window.__ember.hero(); h.runs = 2; h.wins = Math.max(h.wins ?? 0, 3); h.maxTier = 3; h.level = Math.max(h.level, 6); h.tipsSeen = [];
     localStorage.setItem('horders.hero.v1', JSON.stringify(h));
   });
   await page.goto(url);
@@ -58,41 +60,48 @@ async function run(browser, tag) {
   await page.evaluate(() => { const e = [...document.querySelectorAll('#tiers .hint')].find((x) => /^Tier is how hard/.test(x.textContent)); e?.scrollIntoView({ block: 'center' }); });
   await page.screenshot({ path: `${out}/${tag}-tier.png` });
 
-  // A fight: Kiln tier 3 (one Omen), invulnerable, the bot playing.
+  // Spark: the first draft outside the opening says what a Spark is, once. It is the pick at the entrance.
   await page.evaluate(() => document.getElementById('startBtn').click());
-  await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 30000 });
-  await page.evaluate(() => { const s = window.__ember.scene(); s.scene.restart({ opts: { seed: 7, cls: 'emberwright', dungeon: 'kiln', tier: 3, invulnerable: true }, hud: s.hud, onEnd: s.onEnd ?? (() => {}) }); });
-  await page.waitForTimeout(600);
-  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = false; s.warp = 2; });
-
-  // Spark: the first draft outside the opening says what a Spark is, once.
   await page.waitForFunction(() => !document.getElementById('draft').hidden, null, { timeout: 120000, polling: 50 });
   await page.waitForTimeout(300);
   const hint = await page.evaluate(() => document.getElementById('draftHint').textContent);
   console.log(`(${tag}) draft: ${hint}`);
   check(`(${tag}) first draft says what a Spark is`, /^Sparks are power-ups/.test(hint));
   await page.screenshot({ path: `${out}/${tag}-spark.png` });
-  await page.evaluate(() => { const s = window.__ember.scene(); s.world.choose(0); s.hud.hideDraft(); s.autoPick = true; });
+  // Then Kiln tier 3 (one Omen), invulnerable.
+  await page.evaluate(() => { const s = window.__ember.scene(); s.scene.restart({ opts: { seed: 7, cls: 'emberwright', dungeon: 'kiln', tier: 3, invulnerable: true, halls: true }, hud: s.hud, onEnd: s.onEnd ?? (() => {}) }); });
+  await page.waitForTimeout(600);
+  await runStarted(page);
 
   // Each fight word: the coach keeps every other line as said, so only this one can come; then its moment is made.
   for (const id of WORDS) {
+    await holdPhase(page, 'fight');
     await page.evaluate((id) => {
       const s = window.__ember.scene(); const c = s.hud.coach; const w = s.world;
       c.seenTips = new Set(['red', 'gold', 'nokick', 'plant', 'plant2', 'plant3', 'parry', ...['heat', 'stopsCast', 'omens', 'shielded', 'planted'].filter((k) => k !== id)]);
-      c.tip = ''; c.tipUntil = 0;
+      c.tip = ''; c.tipUntil = 0; c.queue.length = 0; c.gapTips = 0; c.step = 'done';
       if (id === 'heat') w.player.heat = Math.max(w.player.heat, 42);
       if (id === 'shielded') w.player.shieldT = 3;
       if (id === 'planted') { w.setCount = () => 3; w.player.planted = true; }
-      if (id === 'stopsCast') { const e = w.enemies.find((x) => x.alive); if (e) { e.castId = e.castId || 'groundPound'; e.interruptible = true; e.castT = 3; e.castMax = 3; } }
+      if (id === 'stopsCast') window.__foe = w.spawn('cinderBrute', w.player.x + 90, w.player.y);
     }, id);
-    let line = null;
-    for (let k = 0; k < 150 && !line; k++) {
-      await page.waitForTimeout(100);
+    // The fight: the word's moment stands for a second, and the coach keeps quiet.
+    let early = '';
+    for (let k = 0; k < 10; k++) {
       await page.evaluate((id) => { const w = window.__ember.scene().world; if (id === 'shielded') w.player.shieldT = 3; if (id === 'planted') w.player.planted = true;
-        // Between rooms there may be no foe: keep making the cast until one stands.
-        if (id === 'stopsCast') { const e = w.enemies.find((x) => x.alive); if (e) { e.castId = e.castId || 'groundPound'; e.interruptible = true; e.castT = 3; e.castMax = 3; } } }, id);
+        if (id === 'stopsCast') { const e = w.enemies[window.__foe]; e.hp = e.maxHp; e.castId = 'sightshot'; e.castName = 'Sight shot'; e.interruptible = true; e.castT = 0; e.castDur = 4; } }, id);
+      await page.waitForTimeout(100);
+      early ||= (await coachNow(page))?.t ?? '';
+    }
+    check(`(${tag}) ${id}: nothing said in the fight ${early}`, !early);
+    // The fight is won.
+    await page.evaluate((id) => { const w = window.__ember.scene().world; if (id === 'stopsCast') w.enemies[window.__foe].alive = false; }, id);
+    await holdPhase(page, 'cleared');
+    let line = null;
+    for (let k = 0; k < 50 && !line; k++) {
+      await page.waitForTimeout(100);
       const c = await coachNow(page);
-      if (c && page.evaluate && (await page.evaluate((id) => window.__ember.scene().hud.coach.tip === id, id))) line = c;
+      if (c && (await page.evaluate((id) => window.__ember.scene().hud.coach.tip === id, id))) line = c;
     }
     console.log(`(${tag}) ${id}: ${line ? line.t : '(none)'}`);
     check(`(${tag}) ${id} line shows, whole on screen`, !!line && line.whole);
@@ -107,7 +116,7 @@ async function run(browser, tag) {
   }
 
   // iLvl: win the run (foes to 1 hp), and the end screen's first loot rows say what iLvl is.
-  await page.evaluate(() => { const s = window.__ember.scene(); s.warp = 4; });
+  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 4; });
   await page.waitForFunction(() => {
     const w = window.__ember.scene().world;
     if (w.state === 'draft') { if (w.choicesOf(0).length) w.choose(0); return false; }
@@ -115,6 +124,7 @@ async function run(browser, tag) {
     return !document.querySelector('#end').hidden;
   }, null, { timeout: 240000, polling: 200 });
   await page.waitForTimeout(1500);
+  await pastWin(page);
   const loot = await page.evaluate(() => { const e = document.querySelector('#rewards .firstSight'); if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { t: e.textContent, whole: r.left >= 0 && r.right <= innerWidth + 1 }; });
   console.log(`(${tag}) ilvl: ${loot ? loot.t : '(none)'}`);
   check(`(${tag}) first loot says what iLvl is`, !!loot && loot.whole && /^iLvl is item level/.test(loot.t));

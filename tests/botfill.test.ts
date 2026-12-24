@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { DUNGEONS, DUNGEON_IDS, raidCountsTriple } from '../sim/content/dungeon';
-import { BOT_FILL, fillLootShare, botFillBlocker, fillClasses, standInGear } from '../sim/content/botfill';
+import { BOT_FILL, fillLootShare, botFillBlocker, botNames, fillClasses, standInGear } from '../sim/content/botfill';
 import type { Item } from '../sim/content/items';
 
 type Kill = { spawn(id: string, x: number, y: number): unknown; killEnemy(e: unknown): void; use(k: number): void };
 
 describe('Fill with bots', () => {
+  it('bots are Wick folk: one name per class, a second for a repeat, always marked as bots', () => {
+    expect(botNames(['bulwark', 'lumen', 'duskblade'])).toEqual(['Brenna (bot)', 'Edda (bot)', 'Pell (bot)']);
+    expect(botNames(['duskblade', 'emberwright', 'duskblade'])).toEqual(['Pell (bot)', 'Tam (bot)', 'Nell (bot)']);
+  });
   it('stand-in gear copies the player gear at gearScale, without specials', () => {
     const items: Item[] = [
       { id: 'i1', slot: 'weapon', rarity: 'mythic', ilvl: 20, name: 'A', stats: [{ stat: 'power', value: 50 }], mythic: 'x' as Item['mythic'], weaponFx: 'bankedFlame' },

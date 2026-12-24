@@ -1,5 +1,5 @@
 -- Checkpoint 7's weekly report (batch 9 step 6), for the Supabase dashboard SQL editor. Read-only: one select on
--- public.play_events. Same rules as tools/weeklyreport.ts (read its header); its sections 1 to 7 are the `section` column.
+-- public.play_events. Same rules as tools/weeklyreport.ts (read its header); its sections 1 to 9 are the `section` column.
 -- tools/weeklysqlcheck.sh checks this gives the same rows as the script on tests/fixtures/cp7-events.json.
 -- Report time: now(). To look back, put a time in place of now() on the next line, e.g. timestamptz '2026-12-20 00:00Z'.
 with params as (select now() as now_at),
@@ -50,7 +50,8 @@ gates as (
 ),
 -- Where each run was: its run_start (same run, same player) up to the report time.
 starts as (
-  select distinct on (user_id, data->>'run') user_id, data->>'run' as run, data->>'dungeon' as place, data->>'cls' as cls
+  select distinct on (user_id, data->>'run') user_id, data->>'run' as run, data->>'dungeon' as place, data->>'cls' as cls,
+    data->>'mode' as mode, (data->>'key')::int as key, coalesce((data->>'keyLower')::boolean, false) as lower
   from ev where event = 'run_start' and data->>'run' is not null
   order by user_id, data->>'run', at
 ),
@@ -102,6 +103,33 @@ buy as (
   select count(b.user_id) as n, count(*) as of_total
   from players pl join finished f using (user_id) left join buyers b using (user_id)
 ),
+-- 8. The loot chase: won chests by kind (Keys apart), Delver's Craft by player, Refires by delve.
+chests as (
+  select case when s.mode = 'keys' then 'keys' else 'other' end as mode, e.data->>'chest' as kind,
+    count(*) filter (where coalesce((e.data->>'better')::boolean, false)) as n, count(*) as of_total
+  from wk e join starts s on s.user_id = e.user_id and s.run = e.data->>'run'
+  where e.event = 'run_end' and coalesce((e.data->>'won')::boolean, false) and e.data->>'chest' is not null
+  group by 1, 2
+),
+crafts as (
+  select user_id, max((data->>'craft')::int) as rank
+  from wk where event = 'run_start' and data->>'craft' is not null
+  group by user_id
+),
+refires as (
+  select count(*) filter (where coalesce((data->>'refires')::int, 0) > 0) as n, count(*) as of_total,
+    coalesce(sum((data->>'refires')::int), 0) as total
+  from wk where event = 'run_start' and data->>'craft' is not null
+),
+-- 9. Key runs by place, at the hero's own Key or a lower pick, with the median level.
+keyruns as (
+  select s.place, case when s.lower then 'lower' else 'own' end as pick,
+    count(*) filter (where coalesce((e.data->>'won')::boolean, false)) as n, count(*) as of_total,
+    round((percentile_cont(0.5) within group (order by s.key::float8))::numeric, 2) as val
+  from wk e join starts s on s.user_id = e.user_id and s.run = e.data->>'run'
+  where e.event = 'run_end' and s.key > 0
+  group by 1, 2
+),
 page as (
   select '1 gate' as section, ord as o1, '' as o2, k1, '' as k2, '' as k3, n, of_total,
     round(100.0 * n / nullif(of_total, 0), 2) as val
@@ -131,5 +159,15 @@ page as (
   from sess group by build
   union all
   select '7 buy', 0, '', 'Tutorial finishers who buy', '', '', n, of_total, round(100.0 * n / nullif(of_total, 0), 2) from buy
+  union all
+  select '8 loot', 0, mode || ' ' || kind, 'chest', mode, kind, n, of_total, round(100.0 * n / of_total, 2) from chests
+  union all
+  select '8 loot', 1, rank::text, 'craft', 'rank ' || rank, '', count(*), sum(count(*)) over (),
+    round(100.0 * count(*) / sum(count(*)) over (), 2)
+  from crafts group by rank
+  union all
+  select '8 loot', 2, '', 'refires', '', '', n, of_total, round(total::numeric, 2) from refires
+  union all
+  select '9 key', 0, place || ' ' || pick, place, pick, '', n, of_total, val from keyruns
 )
 select section, k1, k2, k3, n, of_total, val from page order by section, o1, o2 collate "C";

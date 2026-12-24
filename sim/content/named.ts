@@ -1,6 +1,6 @@
 /**
- * C2 rare spawns: about half of all delves hide one named elite in a fight before
- * the boss. It is one of that fight's own elites, tougher and with an affix, and it
+ * C2 rare spawns: some delves hide one named elite in a fight before the boss: every delve from tier 4 (the Named Hunt
+ * rule), about a quarter below it (a two-fight map holds two of the four fights the pick is made from). It is one of that fight's own elites, tougher and with an affix, and it
  * drops its own loot. See docs/design/named-elites.md.
  */
 export const NAMED = {
@@ -30,10 +30,13 @@ export const BROOD_KIND: Record<string, 'cinderhound' | 'shade' | 'rimehound' | 
   glarewell: 'shade', coldmarrow: 'rimehound', wrackline: 'shoalLurker', hammerdeep: 'andiron', ashvents: 'clinker', pressworks: 'blank',
 };
 
-/** Original titles (searched 21 Nov 2026, see the design doc). Shown as "<title>, <kind name>". */
+/**
+ * What Wick calls them, shown as "<title>, <kind name>": potters' words and plain nicknames, no stock fantasy compounds
+ * (batch 18 step 6; searches in docs/design/named-elites.md). Runs roll an index, so rename in place: never reorder.
+ */
 export const NAMED_TITLES = [
-  'Old Scald', 'Ashjaw', 'Brindlecoat', 'Cinderveil', 'Grist', 'Hollowmark',
-  'Morrowfang', 'Quell', 'Sablehide', 'Tinderback', 'Vesk', 'Wickmother',
+  'Old Scald', 'Thumbprint', 'Brindlecoat', 'Potlid', 'Grist', 'Hollowmark',
+  'Bad Handle', 'Quell', 'Pinhole', 'Slump', 'Spall', 'Wickmother',
 ] as const;
 
 /** The C2 three first (rolled as before), then Phase 14 X2's Brood and Smoldering. */

@@ -1,6 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { newHero } from '../sim/hero';
-import { BUILDINGS, darkLine, HOME_TAP_LINES, drawTownBase, drawTownLive, hearthHeat, lightingState, TOWN_H, TOWN_SPOTS, TOWN_W, townScale, townState } from '../client/town';
+import { along, TownPainter } from '../client/townscene';
+import { BUILDINGS, darkLine, HOME_TAP_LINES, hearthHeat, lightingState, TOWN_H, TOWN_SPOTS, TOWN_W, townScale, townState } from '../client/town';
 
 // Roadmap "Next batch" step 7, docs/design/town.md: the hub as the town of Wick.
 const litSet = (h: ReturnType<typeof newHero>) => BUILDINGS.filter((b) => townState(h).lit[b]);
@@ -37,10 +39,15 @@ describe('the town of Wick', () => {
     expect([1, 3, 4, 6, 7, 9, 10, 15].map(hearthHeat)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
   });
 
-  it('scales by whole numbers only: x3 on a 390 px phone, x2 on a 320 px one', () => {
-    expect(townScale(390, 520)).toBe(3);
-    expect(townScale(320, 340)).toBe(2);
+  it('scales so an art pixel is a whole number of screen pixels: x2 on a 390 px phone, x1.5 on a 320 px one', () => {
+    expect(townScale(390, 480, 39, 6, 3)).toBe(2);
+    expect(townScale(375, 460, 39, 6, 2)).toBe(2);
+    expect(townScale(320, 275, 60, 6, 2)).toBe(1.5);
     expect(townScale(100, 100)).toBe(1);
+    for (const dpr of [1, 2, 2.625, 3]) for (const w of [320, 360, 393, 430]) {
+      const k = townScale(w, 460, 39, 6, dpr) * dpr;
+      expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-6);
+    }
   });
 
   it('keeps every building and plate inside the scene', () => {
@@ -53,15 +60,36 @@ describe('the town of Wick', () => {
     }
   });
 
-  it('draws only inside the 128x160 grid, in whole pixels', () => {
-    const st = { lit: { forge: true, trade: true, long: true, board: true, journal: true }, heat: 4 as const };
-    let bad = 0;
-    const ctx = { fillStyle: '', fillRect: (x: number, y: number, w: number, h: number) => {
-      if (![x, y, w, h].every(Number.isInteger) || x < 0 || y < 0 || x + w > TOWN_W || y + h > TOWN_H) bad++;
-    } };
-    drawTownBase(ctx, st);
-    for (let f = 0; f < 6; f++) drawTownLive(ctx, st, f);
-    expect(bad).toBe(0);
+  const all = { forge: true, trade: true, long: true, board: true, journal: true };
+  const none = { forge: false, trade: false, long: false, board: false, journal: false };
+  const bright = (px: Uint8ClampedArray): number => { let n = 0; for (let i = 0; i < px.length; i += 4) n += px[i]; return n / (px.length / 4); };
+
+  it('paints every pixel, the same picture for the same moment, and moves', () => {
+    const st = { lit: all, heat: 4 as const, cls: 'lumen' as const };
+    const a = new TownPainter(3, 40), b = new TownPainter(3, 40);
+    expect(a.rgba.length).toBe((TOWN_W + 6) * (TOWN_H + 40) * 4);
+    const one = a.frame(st, 50).slice();
+    b.frame({ lit: none, heat: 1 }, 7);
+    expect(Buffer.from(b.frame(st, 50)).equals(Buffer.from(one))).toBe(true);
+    for (let i = 3; i < one.length; i += 4) if (one[i] !== 255) throw new Error(`clear pixel ${i}`);
+    expect(Buffer.from(a.frame(st, 51)).equals(Buffer.from(one))).toBe(false);
+  });
+
+  it('grows lighter as the town wakes and the Hearth grows', () => {
+    const p = new TownPainter(0, 0);
+    const dark = bright(p.frame({ lit: none, heat: 1 }, 50)), woken = bright(p.frame({ lit: all, heat: 1 }, 50)), roaring = bright(p.frame({ lit: all, heat: 4 }, 50));
+    expect(woken).toBeGreaterThan(dark);
+    expect(roaring).toBeGreaterThan(woken);
+  });
+
+  it('walks people from stop to stop without a jump, and round again', () => {
+    const stops = [{ x: 0, y: 0, wait: 3, face: 'd' as const }, { x: 20, y: 6, wait: 0, face: 'd' as const }, { x: 5, y: 30, wait: 5, face: 'u' as const }];
+    let was = along(stops, 0);
+    for (let f = 1; f < 200; f++) {
+      const at = along(stops, f);
+      expect(Math.max(Math.abs(at.x - was.x), Math.abs(at.y - was.y))).toBeLessThanOrEqual(1);
+      was = at;
+    }
   });
 
   it('first light shows the building dark, then lit', () => {
@@ -97,5 +125,13 @@ describe('town taps that answer before a building opens', () => {
     expect(townState(h).lit.board).toBe(true);
     h.deeds = { ...(h.deeds ?? {}), bosses: { kiln: 1 } } as never;
     expect(darkLine('journal', h)).toMatch(/fell one more boss/);
+  });
+});
+
+describe("the game's own letters (client/lettering.css)", () => {
+  it('no screen asks for the fonts they replaced', () => {
+    for (const f of readdirSync('client').filter((n) => n.endsWith('.css'))) {
+      expect(readFileSync(`client/${f}`, 'utf8'), f).not.toMatch(/'(Jersey 10|Pixelify Sans|Silkscreen)'/);
+    }
   });
 });

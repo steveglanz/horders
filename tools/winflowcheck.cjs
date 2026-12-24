@@ -42,7 +42,7 @@ const look = (page) => page.evaluate(() => {
     go: onScreen('.wf-go'), goText: root?.querySelector('.wf-go')?.textContent, back: onScreen('.wf-back'), more: onScreen('.wf-more'),
     inked, off, small, tiny, scroll: root ? root.scrollHeight - root.clientHeight : 0,
     endHidden: getComputedStyle(document.querySelector('#end .endwrap')).visibility === 'hidden' && getComputedStyle(document.getElementById('end')).visibility === 'visible',
-    fonts: ['Jersey 10', 'Pixelify Sans', 'Silkscreen'].map((f) => [...document.fonts].some((ff) => ff.family.replace(/"/g, '') === f && ff.status === 'loaded')),
+    fonts: ['Wick Sign', 'Wick Text', 'Wick Body'].map((f) => [...document.fonts].some((ff) => ff.family.replace(/"/g, '') === f && ff.status === 'loaded')),
     menu: document.getElementById('menuBtn').textContent,
   };
 });

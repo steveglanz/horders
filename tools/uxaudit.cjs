@@ -220,11 +220,11 @@ async function run(browser, tag) {
     await shoot(page, 'home-hub', ['#title'], [], backHome, { reset: backHome });
     // The scene is one canvas: tap each building that has no plate, and the Hearth, where a thumb would.
     const spots = await page.evaluate(() => {
-      const cv = document.getElementById('townCanvas'); const r = cv.getBoundingClientRect(); const s = r.width / 128;
+      const cv = document.getElementById('townCanvas'); const r = cv.getBoundingClientRect(); const s = r.width / 192;
       const lit = new Set([...document.querySelectorAll('#townPlates [data-b]')].map((p) => p.dataset.b));
-      const T = { long: [40, 30, 48, 36], trade: [0, 50, 40, 32], journal: [88, 50, 40, 32], board: [88, 98, 34, 24] };
+      const T = { long: [66, 25, 66, 77], trade: [0, 40, 66, 66], journal: [145, 25, 47, 100], board: [134, 148, 54, 44] };
       const out = Object.entries(T).filter(([b]) => !lit.has(b)).map(([b, [x, y, w, h]]) => ({ b, x: r.x + (x + w / 2) * s, y: r.y + (y + h / 2) * s }));
-      out.push({ b: 'hearth', x: r.x + 64 * s, y: r.y + 100 * s });
+      out.push({ b: 'hearth', x: r.x + 96 * s, y: r.y + 150 * s });
       return out;
     });
     for (const sp of spots) {
@@ -394,16 +394,25 @@ async function run(browser, tag) {
         }, kind);
         await showKind();
         await page.waitForTimeout(1200);
-        await shoot(page, `end-${kind}`, ['#end'], [], async () => { await showKind(); await page.waitForTimeout(500); }, endSkip);
+        // Batch 17 step 4: a loss opens on its own screen over #end (client/lossflow.ts).
+        const LEAVES = { skip: (b) => (/lf-(go|back|lower|more)/.test(b.name) ? 'leaves the loss screen (tapped last, see "leave")' : '') };
+        await shoot(page, `end-${kind}`, [kind === 'loss' ? '#lossflow' : '#end'], [], async () => { await showKind(); await page.waitForTimeout(500); }, kind === 'loss' ? LEAVES : endSkip);
+        if (kind === 'loss') {
+          const more = async () => { await showKind(); await page.waitForTimeout(500); await page.evaluate(() => document.querySelector('#lossflow .lf-more').click()); await page.waitForTimeout(500); };
+          await more();
+          await shoot(page, 'end-loss-more', ['#end'], [], more, endSkip);
+          await showKind();
+          await page.waitForTimeout(500);
+        }
       }
       // The buttons that leave: Main menu from the loss screen, Delve again from it, then Quit run in that new run.
       if (TAPS) {
         const lossAgain = async () => { if (await page.evaluate(() => document.getElementById('end').hidden)) return; await page.waitForTimeout(100); };
-        await tapScreen(page, 'leave-menu', ['#menuBtn'], lossAgain);
+        await tapScreen(page, 'leave-menu', ['#lossflow .lf-back'], lossAgain);
         // Back on the hub: draw the loss screen again over it for Delve again (the screen the player was on).
         await page.evaluate(() => { const sc = window.__ember.scene(); if (sc?.hud && window.__uxEnd) { sc.hud.showEnd(...window.__uxEnd); } });
         await page.waitForTimeout(800);
-        await tapScreen(page, 'leave-again', ['#againBtn'], lossAgain);
+        await tapScreen(page, 'leave-again', ['#lossflow .lf-go'], lossAgain);
         await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running', null, { timeout: 120000 }).catch(() => {});
         await page.waitForTimeout(1000);
         await tapScreen(page, 'leave-quit', ['#quitBtn'], openPause);

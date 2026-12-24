@@ -1,5 +1,5 @@
 // Batch 7 fix step 5c (docs/design/roadmap.md, hours 10-20 run): a door the hero has been through that still holds its
-// own Treasures says "N Treasures left". From a level-20, tier-16 save that has been in every place and holds a few
+// own Treasures says "N to find". From a level-20, tier-16 save that has been in every place and holds a few
 // Treasures, at 390x844 and 320x568: the picker's tiles carry the chip, no chip text is cut, and a place whose own
 // Treasures are all held shows none.
 // Usage: npm run build && node tools/treasureleftshots.cjs <outDir>
@@ -45,9 +45,9 @@ const check = (tag, what, ok) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); i
     console.log(tag, JSON.stringify(tiles));
     await page.screenshot({ path: path.join(out, `${tag}-picker.png`) });
     const by = Object.fromEntries(tiles.map((t) => [t.d, t]));
-    check(tag, 'Strongroom says 1 Treasure left', by.hoard?.chip === '1 Treasure left');
+    check(tag, 'Strongroom says 1 to find', by.hoard?.chip === '1 to find');
     check(tag, 'Hammerdeep (both held) says nothing', by.hammerdeep && !by.hammerdeep.left);
-    check(tag, 'Crucible says 2 Treasures left', by.crucible?.chip === '2 Treasures left');
+    check(tag, 'Crucible says 2 to find', by.crucible?.chip === '2 to find');
     check(tag, 'no chip text cut', tiles.every((t) => !t.cut));
     check(tag, 'no page errors', !errs.length);
     await ctx.close();

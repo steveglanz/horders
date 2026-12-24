@@ -40,10 +40,10 @@ which shipping them inside the game does not do.
 | Atari Boy | Skull Wolf | https://atari-boy.itch.io/skull-wolf-pixel-art | CC0 1.0 (page licence field; commercial use and edits allowed) | Hound |
 | chierit | Boss: Demon Slime (free version) | https://chierit.itch.io/boss-demon-slime | CC BY 4.0 (page licence field and text: commercial use and edits allowed, credit "chierit" in the game's credits, no resale) | The Kiln Mother |
 | chierit | Boss: Frost Guardian (free version) | https://chierit.itch.io/boss-frost-guardian | CC BY 4.0 (same terms) | The Banked Queen |
-| chierit | FREE Cthulu | https://chierit.itch.io/free-cthulu | CC BY 4.0 (same terms) | Aunt Ebb |
-| chierit | Boss: Minotaur (free version) | https://chierit.itch.io/boss-minotaur | CC BY 4.0 (same terms) | The Iron Uncle; the app icon (tools/kit/appicon.py) |
-| LuizMelo | Evil Wizard 2 | https://luizmelo.itch.io/evil-wizard-2 | CC0, License.txt in zip | The Glass Heir |
-| Clembod | Bringer of Death (free) | https://clembod.itch.io/bringer-of-death-free | License.txt in zip: personal and commercial use, may modify, credit not required, no redistribution or resale | Dowager Bellows |
+| chierit | FREE Cthulu | https://chierit.itch.io/free-cthulu | CC BY 4.0 (same terms) | Nothing now: drew Aunt Ebb until batch 17 row 11a (23 Dec 2026) |
+| chierit | Boss: Minotaur (free version) | https://chierit.itch.io/boss-minotaur | CC BY 4.0 (same terms) | The app icon (tools/kit/appicon.py); drew the Iron Uncle until batch 17 row 11a (23 Dec 2026) |
+| LuizMelo | Evil Wizard 2 | https://luizmelo.itch.io/evil-wizard-2 | CC0, License.txt in zip | Nothing now: drew the Glass Heir until batch 17 row 11a (23 Dec 2026) |
+| Clembod | Bringer of Death (free) | https://clembod.itch.io/bringer-of-death-free | License.txt in zip: personal and commercial use, may modify, credit not required, no redistribution or resale | Nothing now: drew Dowager Bellows until batch 17 row 11a (23 Dec 2026) |
 | Admurin | Bosses - Gollux | https://admurin.itch.io/bosses-gollux | Page text: "You can use this asset in any game project, personal or commercial"; no resale or redistribution as a game asset; credit not required (appreciated); no AI training | The Colossus (furnace hatch painted on his back) |
 | Admurin | Bosses - Frogger | https://admurin.itch.io/bosses-frogger | Same terms as Gollux (page text) | Uncle Glut |
 | Gadgames studio (far20106) | Skeleton King | https://far20106.itch.io/skeleton-king | Page text: "You may use these assets for commercial or non-commercial projects"; no resale or distributing them as your own work; credit not required | The Furnace Regent |
@@ -53,19 +53,17 @@ which shipping them inside the game does not do.
 
 | Artist | Pack | Page | Licence (checked 11 Dec 2026) | Used for |
 |---|---|---|---|---|
-| Kenney | Tiny Town 1.1 | https://kenney.nl/assets/tiny-town (mirror https://opengameart.org/content/tiny-town, zip kenney_tiny-town.zip) | CC0 1.0, License.txt in zip: "free to use in personal, educational and commercial projects", credit not required (given anyway); hand-made pixel art | The Long Hall, Trade Hall, Journal and Forge houses: tiles cut, re-joined and mapped into the glaze ramps by `tools/kit/townkit.py` (output `client/townkit.ts`; usage at the top of the tool) |
+| ArMM1998 | Zelda-like tilesets and sprites | https://opengameart.org/content/zelda-like-tilesets-and-sprites (gfx_3.zip) | CC0 1.0 (the page's licence field, read 23 Dec 2026), credit not required (given anyway) | The houses, stall, tower, gate, props, flames and people of the town, cut by `tools/kit/townfolkkit.py` (output `client/townsprites.ts`) and lit by `client/townscene.ts` |
 
-## Fonts (the win screen, 20 Dec 2026)
+Until 23 Dec 2026 the houses were Kenney's Tiny Town (CC0).
 
-| Font | Authors | Licence (read from each file's name table, 20 Dec 2026) | Used for |
-|---|---|---|---|
-| Jersey 10 | The Soft Type Project Authors, https://github.com/scfried/soft-type-jersey | SIL Open Font License 1.1 (text in `client/fonts/OFL.txt`) | Item names, numbers and the Delve again button on the win screen (`client/winflow.css`) |
-| Pixelify Sans | The Pixelify Sans Project Authors, https://github.com/eifetx/Pixelify-Sans | SIL Open Font License 1.1 | The win screen's lines of voice and flavour |
-| Silkscreen | The Silkscreen Project Authors, https://github.com/googlefonts/silkscreen | SIL Open Font License 1.1 | The small caps line over the item name |
+## Fonts (23 Dec 2026)
 
-The three files are the latin subsets Google Fonts serves, kept in `client/fonts/` so the app works offline (no font CDN).
+Wick Sign and Wick Text are the game's own, drawn letter by letter as pixels in `tools/type/` and built by `tools/type/build.py`. They replaced Jersey 10, Pixelify Sans and Silkscreen (all OFL) and the phone's system fonts.
 
 ## Rebuilding the sprites
+
+The heroes' own moves (dodge roll, one move per button): `python3 tools/kit/heromoves.py client/hd2d/kitkiln.ts client/hd2d/heromoves.ts sheet.png` re-poses the frames already in kitkiln.ts, so it needs no packs. Run it again after kitkiln.py (docs/art/hero-moves).
 
 Better clay shapes (art direction step 5): `python3 -I tools/kit/kitshapes.py <packs> client/hd2d/kitshapes.ts sheet.png` (packs `monsters-creatures-fantasy-2` and `kalponic-golem`, the latter from `node tools/kit/itch.cjs https://kalponic-studio.itch.io/pixel-fantasy-golem-character <packs>/kalponic-golem`, unzipped into `x`) builds the Crock from the Mimic, the Urn Warden from Kalponic Studio's golem, the Censer from graphscriptdev's Halloween Pumpkin (`node tools/kit/itch.cjs https://graphscriptdev.itch.io/halloween-pumpkin-free <packs>/halloween-pumpkin-free`) and the Sherds from Camacebra Games' crab (`node tools/kit/itch.cjs https://camacebra.itch.io/crab-pixel-art <packs>/crab-pixel-art`), each unzipped into `x`.
 
@@ -96,6 +94,8 @@ Bosses have their own script and output: `python3 -I tools/kit/kitbosses.py <pac
   sprite fits (CraftPix and LuizMelo free packs searched 01 Dec 2026).
 - Cousin Fork (Ashvents) no longer wears CraftPix's Medusa (a snake-woman broke the material rule, polish.md P2): the 3D
   view shows her charred-clay drawn frames in client/hd2d/fork48.ts again (batch 15 step 6, docs/art/fork-clay).
+- The Glass Heir, Dowager Bellows, Aunt Ebb and the Iron Uncle came out of their free sprites the same way (batch 17
+  row 11a, docs/art/stock-bosses). Their kits stay in kitbosses.ts unused by the game; the app icon still reads `UNCLE_KIT`.
 - The Kettle (Foundry) no longer shares the Rimehound's (Coldmarrow) CraftPix werewolf: it is drawn in code as a clay
   kettle (batch 14 fix 6a). The Fire Vizard is both the Hoarfrost Weaver (Coldmarrow) and
   the Solder Pot (Hammerdeep), recoloured frost and clay/steel; no other free hound/wolf at this size with a lunge was found.

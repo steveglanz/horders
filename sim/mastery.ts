@@ -1,4 +1,5 @@
 import type { Player } from './world';
+import { worstMove } from './hurtrecap';
 import type { TryMark } from './hero';
 import { ENEMIES } from './content/enemies';
 import { OMENS } from './content/omens';
@@ -12,10 +13,13 @@ import { MAX_TIER } from './content/scaling';
  */
 export interface MasteryInput {
   victory: boolean;
-  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'lastHurtBy' | 'lastBlow' | 'lastSwing'>;
+  player: Pick<Player, 'tells' | 'dodges' | 'castsMissed' | 'interrupts' | 'hurtBy' | 'hurtMoves' | 'lastHurtBy' | 'lastBlow' | 'lastSwing' | 'lastTankHit'>;
   /** The class's F is a Kick (an interrupt), and its name ("Quench", "Kick"). */
   kick: boolean;
   fName: string;
+  /** The skill on this hero's bar that softens a boss's big blow (client/herowords.ts myGuard), and whether a friend can heal them. */
+  guard?: string;
+  healer?: boolean;
   /** Gold circles that landed this run, and the ones somebody stood in. */
   soaks: number;
   soaksMade: number;
@@ -62,6 +66,7 @@ const LESSON_MIN = 2;
  *  (a Cutwick felled by Kiln Heat was told to stop blue casts, 13 Dec panel). Keyed by the hurtPlayer source name. */
 const FELLED_LESSON: Record<string, string> = {
   'Kiln Heat': 'Kiln Heat: get into the green quarter before the heat comes.',
+  'its Mirror Ward': 'Mirror Ward sends your own hits back. Quench it, or step away until it ends.',
 };
 
 /**
@@ -71,6 +76,21 @@ const FELLED_LESSON: Record<string, string> = {
 export function swingLesson(cause: string): string {
   const n = short(cause);
   return `${n[0].toUpperCase()}${n.slice(1)}'s swings: step back or roll as it winds up.`;
+}
+
+/**
+ * Batch 16 step 5zzzv (5zzzt casual: felled by Bellow Slam, told "Red ground lands where it shows. Walk out, or roll
+ * through it."): the big blow a group or raid boss lands on whoever holds it. It goes through dodges and shields, so the
+ * answers are the hero's own guard, kept for it, and enough health. tools/tankhits.ts measured it: Anvil Skin
+ * turns a quarter of max health into a tenth, and it is ready for about half of them.
+ * Words open to Steve's veto.
+ */
+export const TANK_HITS = ['Anvilfall', 'Stamp', 'Bellow Slam', 'Ladle Pour'];
+export function tankHitLesson(blow: string, guard?: string, healer = false): string {
+  const how = guard
+    ? `Save ${guard} for it${healer ? ', and stay near your healer while it cools down' : ', and press it when the warning shows'}.`
+    : healer ? 'Stay near your healer, to be healed up before it lands.' : 'Be healed up before it lands.';
+  return `You can't dodge ${blow}. ${how}`;
 }
 
 /** A loss's lesson when nothing hurt you on record: no tip in it, so the short end screen leaves it behind More (endbrief.ts frontTip). */
@@ -129,17 +149,24 @@ export function blowLine(cause: string, blow?: string): string {
  */
 export const BIG_HIT_SHARE = 0.15;
 
+/** The blow name of a foe's lunge (World.runLunge): every kind has the same one, so the words name the foe too. */
+export const LUNGE_BLOW = 'Lunge';
+
 /**
  * The words for a big hit, short enough to float over a hero on a 320 px phone: the attack's own name when it had one
  * ("Ground Pound!"), else the foe or hazard as the fight names it ("Slag Brute!", "Kiln Heat!"). '' when nothing is known.
  * Words open to Steve's veto.
  */
-export function bigHitLine(cause: string | undefined, blow?: string, swing = false): string {
-  // Batch 16 step 5p: "its Mirror Ward" (a reflection) floats as "Mirror Ward!".
+export function bigHitLine(cause: string | undefined, blow?: string, swing = false, mark = false): string {
+  // Batch 17 step 11e (new player: 39 and 69 health to a Mirror Ward, never knew it was their own hits): say so.
+  if (cause === 'its Mirror Ward' && !blow) return 'Your hits came back!';
   const name = (blow || (cause ? short(cause) : '')).replace(/^its /, '');
   if (!name || name === 'the dungeon') return '';
   // Batch 16 step 5zzk (5zze panel, 4 testers: "Crock!" says who hit, not what with): a foe's plain swing says so.
-  return `${name[0].toUpperCase()}${name.slice(1)}${swing && !blow ? "'s swing" : ''}!`;
+  // Batch 16 step 5zzzzf (5zzzzb veteran and casual: "Crock!", "Cousin Fork!" say who, not what): so does its lunge, and a
+  // red mark it drew with no cast (`mark`).
+  if (blow === LUNGE_BLOW && cause) return `${short(cause)}'s lunge!`;
+  return `${name[0].toUpperCase()}${name.slice(1)}${blow ? '' : swing ? "'s swing" : mark ? "'s red mark" : ''}!`;
 }
 
 /**
@@ -211,7 +238,7 @@ export function mastery(m: MasteryInput): Mastery {
   const missedDodges = tells - dodges;
   const missedKicks = casts - kicks;
   let lesson = '';
-  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) ?? (p.lastSwing ? swingLesson(p.lastHurtBy) : undefined) : undefined;
+  const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) ?? (p.lastTankHit && p.lastBlow ? tankHitLesson(p.lastBlow, m.guard, m.healer) : undefined) ?? (p.lastSwing ? swingLesson(p.lastHurtBy) : undefined) : undefined;
   if (felled) lesson = felled;
   else if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
   else if (missedDodges >= LESSON_MIN && dodges / tells < LESSON_SHARE) lesson = 'Red ground lands where it shows. Walk out, or roll through it.';
@@ -219,8 +246,11 @@ export function mastery(m: MasteryInput): Mastery {
   else if (!m.victory) {
     const by = Object.entries(p.hurtBy ?? {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const total = by.reduce((s, [, v]) => s + v, 0);
-    lesson = total > 0
-      ? `Watch ${short(by[0][0])}: it took ${Math.round((100 * by[0][1]) / total)}% of your health.`
+    const worst = by.length ? worstMove(p, by[0][0]) : '';
+    // Batch 16 step 5zzzv: a big blow on whoever holds the boss that took the most has its own answer too.
+    if (total > 0 && m.guard && TANK_HITS.includes(worst)) lesson = `Watch ${short(by[0][0])}, ${worst} most of all: save ${m.guard} for it.`;
+    else lesson = total > 0
+      ? `Watch ${short(by[0][0])}${worst ? `, ${worst} most of all` : ''}: it took ${Math.round((100 * by[0][1]) / total)}% of your health.`
       : LESSON_CARRY;
   } else {
     // Batch L step L7c (21 Dec panel): at tier 15 there is no next tier ("Tier 15 is the top"), and a Key win's next

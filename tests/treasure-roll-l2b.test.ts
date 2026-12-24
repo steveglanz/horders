@@ -1,6 +1,6 @@
 // Batch L step L2b (docs/design/loot-chase.md section 9): a Treasure copy can give the held one a better roll.
 import { describe, expect, it } from 'vitest';
-import { applyRun, betterRoll, itemScore, makeItem, newHero, treasureLine } from '../sim/hero';
+import { applyRun, betterRoll, itemScore, makeItem, newHero, rollWords, treasureLine } from '../sim/hero';
 import { Rng } from '../sim/rng';
 import { Item, RARITY, TREASURES, TREASURE_ROLL, TreasureId } from '../sim/content/items';
 import type { RunSummary } from '../sim/world';
@@ -26,7 +26,7 @@ describe('L2b better roll', () => {
     let found = 0;
     for (let s = 1; s < 60; s++) {
       const copy = treasureItem('tastersRing', 'i2', 'mythic', 40, s);
-      const r = betterRoll(copy, held);
+      const r = betterRoll(copy, held, {});
       if (!r) continue;
       found++;
       const after = bare({ ...held, stats: r.stats });
@@ -35,7 +35,7 @@ describe('L2b better roll', () => {
     }
     expect(found).toBeGreaterThan(0);
     // A less rare copy (fewer bonus stats) never gives a roll.
-    expect(betterRoll(treasureItem('tastersRing', 'i3', 'epic', 60), held)).toBeUndefined();
+    expect(betterRoll(treasureItem('tastersRing', 'i3', 'epic', 60), held, {})).toBeUndefined();
   });
 
   it('a rank-3 copy with a better roll gives it, pays no embers and says so', () => {
@@ -45,16 +45,16 @@ describe('L2b better roll', () => {
     h.equipped.ring = held.id;
     h.nextItemId = 2;
     let copy: Item | undefined;
-    for (let s = 1; s < 200 && !copy; s++) { const c = treasureItem('tastersRing', 'i2', 'mythic', 45, s); if (betterRoll(c, held)) copy = c; }
-    const want = betterRoll(copy!, held)!;
+    for (let s = 1; s < 200 && !copy; s++) { const c = treasureItem('tastersRing', 'i2', 'mythic', 45, s); if (betterRoll(c, held, {})) copy = c; }
+    const want = betterRoll(copy!, held, {})!;
     const before = h.embers;
     const r = applyRun(h, 9, run(), false, [copy!], []);
     expect(held.stats).toEqual(want.stats);
     expect(held.ilvl).toBe(47);
     expect(held.rarity).toBe('mythic');
-    expect(r.treasures).toEqual([{ treasure: 'tastersRing', rank: 3, roll: want.gain }]);
+    expect(r.treasures).toEqual([{ treasure: 'tastersRing', rank: 3, roll: want.gain, moves: want.moves }]);
     expect(h.embers - before - (r.carriedEmbers ?? 0)).toBe(0);
-    expect(treasureLine(r.treasures![0])).toBe(`Your Taster's Ring took a better roll: stats +${want.gain}%.`);
+    expect(treasureLine(r.treasures![0])).toBe(`Your Taster's Ring took a better roll: ${rollWords(want)}.`);
   });
 
   it('a rank-3 copy with a worse roll still breaks down for embers', () => {
@@ -63,7 +63,7 @@ describe('L2b better roll', () => {
     h.inventory.push(held);
     h.nextItemId = 2;
     let copy: Item | undefined;
-    for (let s = 1; s < 200 && !copy; s++) { const c = treasureItem('tastersRing', 'i2', 'mythic', 45, s); if (!betterRoll(c, held)) copy = c; }
+    for (let s = 1; s < 200 && !copy; s++) { const c = treasureItem('tastersRing', 'i2', 'mythic', 45, s); if (!betterRoll(c, held, {})) copy = c; }
     const stats = held.stats.map((x) => ({ ...x }));
     const r = applyRun(h, 9, run(), false, [copy!], []);
     expect(held.stats).toEqual(stats);

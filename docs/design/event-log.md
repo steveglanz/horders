@@ -122,6 +122,23 @@ there only when the run had the system. The privacy page's Delves line names the
   is hidden, so a choice made after coming back is not logged.
 - A run_end with every field is about 400 bytes of JSON, under the table's 1 KB check.
 
+## As built: the loot chase (22 Dec 2026, roadmap batch 17 step 8)
+Data fields only, so migration 0010 is unchanged (no new event name, no new column). The privacy page's Delves line names
+them (date moved to 22 December 2026).
+- **run_start `key`** and **`keyLower`**: a Key run's level, and `true` when the player picked it under their own Key there
+  (keyLevelOf). Only on `mode: 'keys'`; `keyLower` is left out at their own Key.
+- **run_start `craft`**: Delver's Craft ranks bought, 0-5, on every delve. A row without it is from an older build.
+- **run_start `refires`**: Refires bought since the last logged delve, when any. Plain Upgrades under the Forge cap don't
+  count. Kept in localStorage (`horders.refires.v1`) over a page load; Play stats Off and Delete my account clear it.
+- **run_end `chest`**: the won delve's chest, `wooden`, `iron`, `gilded` or `hoard` (RunRewards.chest.kind).
+- **run_end `better`**: whether any gear won beat what was worn when the delve started (`beatWorn`, the count
+  tools/keyups.ts makes): a piece the end screen calls better, one already put on, or a worn piece a Treasure copy raised.
+  No field when the run brought no gear home. The Deeper Door's item is not counted. A piece with stronger stats but a
+  lower item level, still in the Bags, is not "better", as on the end screen.
+- **Fixed with it:** since 11 Dec (when run_start began to wait for the first sim step) every delve's `run_start` was
+  logged twice, with the same `run`. In rows from builds before this one, count `run_start` by distinct `run`; the
+  weekly report's joins already take one per run.
+
 ## As built: crash and error counts (14 Dec 2026, roadmap batch 3 step 6)
 Checkpoint 7 needs 99.5%+ crash-free sessions. The counts ride inside `session_end`'s `data` (migration 0010 fixes the
 event names, `data` is free), so there is no migration. Code: `Telemetry.error` and `watchErrors` in client/telemetry.ts,
@@ -176,7 +193,7 @@ sessions. Two readers, same rules, no new event, field or migration:
 - **`tools/cp7numbers.ts`**: the same on exported rows (JSON array or JSON lines; `data` may be a JSON string, as a CSV
   export gives it), plus stall-free sessions and crash-free by build: `npx tsx tools/cp7numbers.ts <rows> [time]`.
 - Checked only on made-up rows: `tests/fixtures/cp7-events.json` (written by `node tools/cp7fixture.mjs`, 11 players,
-  145 rows since the weekly report's rows were added, every edge case below), answers worked out by hand in `tests/cp7numbers.test.ts`. `bash tools/cp7sqlcheck.sh`
+  162 rows since the weekly report's rows were added, every edge case below), answers worked out by hand in `tests/cp7numbers.test.ts`. `bash tools/cp7sqlcheck.sh`
   runs the SQL on the fixture in a throwaway local Postgres (select only, nothing stored) next to the script: both give
   9/10, 4/10, 5/8, 2/4, 18/22 at 2026-12-20, and the same at a look-back time (free end 3/8 at 2026-12-18 11:00).
 
@@ -201,18 +218,19 @@ The rules:
 ## As built: the weekly report (17 Dec 2026, roadmap batch 9 step 6)
 Checkpoint 7's "weekly one-page report from the event log". No new event, field or migration; read-only.
 - **`tools/weeklyreport.ts`** on exported rows (as cp7numbers: JSON array or JSON lines, `data` may be a JSON string):
-  `npx tsx tools/weeklyreport.ts <rows> [report time]`. Six sections: (1) the five gate numbers (cp7numbers, all rows up
+  `npx tsx tools/weeklyreport.ts <rows> [report time]`. Nine sections: (1) the five gate numbers (cp7numbers, all rows up
   to the report time); (2) top 5 causes of death by place; (3) dead Sparks (offered, never picked); (4) fight medians by
   place, class and kind (won fights, seconds, with the count won of all); (5) D1 and D7 by first-open week (Monday UTC,
-  cp7numbers' day-N rules); (6) crash-free sessions by build. Sections 2, 3, 4 and 6 read the 7 days up to the report
-  time. Placing a death or a fight uses its run's `run_start` (same `run`, same player): `dungeon` and `cls`; a row whose
+  cp7numbers' day-N rules); (6) crash-free sessions by build; (7) the buy rate; (8) the loot chase: won chests
+  by kind and how often one beat what was worn, Delver's Craft ranks, Refires; (9) Key runs by place, own or lower, with
+  the median level. Sections 2, 3, 4, 6, 8 and 9 read the 7 days up to the report time. Placing a death or a fight uses its run's `run_start` (same `run`, same player): `dungeon` and `cls`; a row whose
   run_start never arrived is left out. A run left with Leave delve has no `cause` and is not a death. Every mode counts.
 - **`tools/weeklyreport.sql`**: the same page as one select for the dashboard SQL editor (columns `section`, `k1`-`k3`,
-  `n`, `of_total`, `val`; `section` is 1-6 as above). Report time `now()` on its first line.
+  `n`, `of_total`, `val`; `section` is 1-9 as above). Report time `now()` on its first line.
 - **Checked only on made-up rows:** the fixture above gained deaths, fights and Spark picks (no new player, open or
   session, so every Checkpoint 7 answer is unchanged); answers worked out by hand in `tests/weeklyreport.test.ts`.
   `bash tools/weeklysqlcheck.sh` runs the SQL on the fixture in a throwaway local Postgres and fails unless it gives the
-  same rows in the same order as `weeklyreport.ts --rows`, at 2026-12-20 and at a look-back time (31 and 29 rows).
+  same rows in the same order as `weeklyreport.ts --rows`, at 2026-12-20 and at a look-back time (42 and 37 rows).
 - **At Checkpoint 7, on Steve's go only** (nothing reads the live table before then): once a week, paste
   `tools/weeklyreport.sql` into the Supabase dashboard SQL editor and run it (read-only), or export the week's
   `play_events` rows as CSV or JSON and run `npx tsx tools/weeklyreport.ts <file>`. Keep the export off the repository

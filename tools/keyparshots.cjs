@@ -8,16 +8,17 @@
 //   young    the same save at level 14 / tier 10 (under the caps): XP bar and loot rows as before, par line still shown
 // Prints the short screen's lines and the loot box's text; fails on a cut line, a page error, an XP bar past the caps
 // or a missing one before them, and loot not folded past the caps.
-// Batch 12 fixes 9a-9c: par is the place's (Kiln 3:45); the loss's Key line must be on the short screen; kind keyrun
+// Batch 12 fixes 9a-9c: par is the place's (Kiln 4:45); the loss's Key line must be on the short screen; kind keyrun
 // starts a real Key from the hub (onKey), checks the run HUD names the Key ("Key +N"), ends it as a win and checks the
 // end button names the next Key ("Key +M again").
 // Usage: npx vite build && node tools/keyparshots.cjs <hero.json> <outDir>
 const { chromium } = require('playwright');
+const { runStarted, pastWin } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const heroFile = process.argv[2]; const out = path.resolve(process.argv[3] || 'tools/shots');
 fs.mkdirSync(out, { recursive: true });
 const hero = fs.readFileSync(heroFile, 'utf8');
-const dist = path.resolve('dist');
+const dist = path.resolve(process.env.DIST || 'dist');
 const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.url, 'http://x').pathname); const f = fs.existsSync(p) && !fs.statSync(p).isDirectory() ? p : path.join(dist, 'index.html'); r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html' }); r.end(fs.readFileSync(f)); }).listen(0);
 (async () => {
   const b = await chromium.launch();
@@ -33,13 +34,14 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     await page.waitForTimeout(600);
     if (kind === 'keyrun') {
       await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.render(); h.onKey(); });
-      await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 30, null, { timeout: 20000 });
+      await runStarted(page, { ticks: 30 });
       const tag = `${viewport.width}x${viewport.height}-keyrun`;
       const hud = await page.evaluate(() => ({ timer: document.getElementById("timer").innerText, hp: document.querySelector("#hud .hp").getBoundingClientRect().width, next: document.getElementById("next").innerText, level: window.__ember.scene().world.keyLevel }));
       await page.screenshot({ path: path.join(out, `${tag}-hud.png`) });
       await page.evaluate(() => { const w = window.__ember.scene().world; w.victory = true; w.time = 120; });
       await page.waitForFunction(() => !document.getElementById('end').hidden, null, { timeout: 10000 });
       await page.waitForTimeout(800);
+      await pastWin(page);
       const again = await page.evaluate(() => ({ text: document.getElementById('againBtn').innerText, key: window.__ember.hero().keys?.kiln }));
       await page.evaluate(() => document.querySelector('#end').scrollTo(0, 1e4));
       await page.screenshot({ path: path.join(out, `${tag}-end.png`) });
@@ -79,8 +81,8 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     await page.evaluate(() => document.querySelector('#end').scrollTo(0, 0));
     await page.screenshot({ path: path.join(out, `${tag}.png`) });
     const capped = kind !== 'young';
-    const par = kind === 'keyloss' ? res.brief.some((l) => /^Fell at \d+:\d\d · Key -1 to \+9$/.test(l))
-      : kind.startsWith('key') || kind === 'young' ? res.brief.some((l) => /par 3:45 · Key/.test(l)) : true;
+    const par = kind === 'keyloss' ? res.brief.some((l) => /^Fell at \d+:\d\d \. Key down 1 to \+9$/.test(l))
+      : kind.startsWith('key') || kind === 'young' ? res.brief.some((l) => /^Key .*, par 4:45$/.test(l)) : true;
     const ok = !res.cut.length && !errs.length && par && res.bar === !capped
       && (!res.items || (capped ? (kind === 'opened' ? res.rows === res.items : !!res.fold && res.rows === 0) : res.rows === res.items && !res.fold));
     if (!ok) bad++;

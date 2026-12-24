@@ -175,7 +175,7 @@ describe('Treasures (CP6, docs/design/treasures.md)', () => {
     const copy = treasureItem('wheelKnife', 'i2', 'epic', 48);
     const r = applyRun(h, 9, run(), false, [copy], []);
     expect(held.ilvl).toBe(48);
-    expect(r.treasures).toEqual([{ treasure: 'wheelKnife', rank: 3, embers: RARITY.epic.salvage, ilvl: [47, 48] }]);
+    expect(r.treasures).toEqual([{ treasure: 'wheelKnife', rank: 3, embers: RARITY.epic.salvage, ilvl: [47, 48], moves: expect.any(Array) }]);
     expect(treasureLines(r.treasures!)).toEqual([`Your Wheel Knife took a better copy: iLvl 47 to 48, +${RARITY.epic.salvage} embers.`]);
     // A copy at or under the held one's item level stays the plain maxed line.
     const low = treasureItem('wheelKnife', 'i3', 'epic', 40);

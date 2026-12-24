@@ -1,0 +1,39 @@
+/*
+ * The game's own letters. Two pixel typefaces drawn for Horders, pixel by pixel, in tools/type/ (wicksign.txt and
+ * wicktext.txt are the drawings, build.py makes the fonts):
+ *   Wick Sign / Wick Head  names, titles and the big buttons: a cut slab, thick stems, a leaning o and w.
+ *   Wick Text / Wick Body  everything you read, and every number.
+ * Each pair is one face at two sizes. Sign and Text fit the sizes of the redrawn screens (win, loss, town, Bags, Journal);
+ * Head and Body fit sizes that were set for the phone's own fonts, so the older screens and the fight's HUD take them as
+ * they are, through --sans and --serif.
+ *
+ * The names below carry !important: the win and loss screens' own styles load after this and set whole font shorthands.
+ */
+@font-face { font-family: 'Wick Sign'; font-display: swap; src: url('./fonts/wicksign.woff2') format('woff2'); }
+@font-face { font-family: 'Wick Head'; font-display: swap; src: url('./fonts/wickhead.woff2') format('woff2'); }
+@font-face { font-family: 'Wick Text'; font-weight: 400; font-display: swap; src: url('./fonts/wicktext.woff2') format('woff2'); }
+@font-face { font-family: 'Wick Body'; font-weight: 400; font-display: swap; src: url('./fonts/wickbody.woff2') format('woff2'); }
+@font-face { font-family: 'Wick Body'; font-weight: 700; font-display: swap; src: url('./fonts/wickbody-bold.woff2') format('woff2'); }
+
+:root { --sans: 'Wick Body', system-ui, sans-serif; --serif: 'Wick Head', 'Wick Body', Georgia, serif; --sign: 'Wick Sign', 'Wick Text', serif; }
+/* No faked slants or weights: a sheared pixel letter is the one thing here nobody drew. */
+body { font-synthesis: none; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font-synthesis: none; }
+
+/* ---- The redrawn screens: their names in the sign hand. ---- */
+#title .hub-top h1,
+#title .town-plate .tn,
+#title #placePill .tp-name,
+#startBtn .go-do,
+#title [data-pane="delve"] .sec-h.big,
+#title .dungeons.rows .dg b,
+#title .dg-info b,
+body #bag .bag-top h2, #sheet[data-hand] .sheet-head #sheetTitle,
+body :is(#bag, #sheet[data-hand]) .item .nm,
+body #bag .bag-foot .primary,
+#sheet[data-hand="journal"] .tr-head b,
+body :is(#bag, #sheet[data-hand]) .sec-h,
+body :is(#bag, #sheet[data-hand]) :is(.sbtn.ebest, .sa-go),
+#classPick :is(h2, b), #winflow :is(.wf-name, .wf-go), #lossflow :is(.lf-lead, .lf-go) { font-family: var(--sign) !important; }
+body :is(#bag, #sheet[data-hand]) .sec-h :is(span, .muted, button, small),
+#title .town-plate .tn small { font-family: 'Wick Text', monospace; }

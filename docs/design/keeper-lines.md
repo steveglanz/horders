@@ -50,7 +50,7 @@ The new 29 (36 in all) show as one line on the hub's Delve tab, under the hero s
 | `downWrackline` | Aunt Ebb lets go of nothing. You pried her fingers open. |
 | `forge` | The smith's Forge is warm now. Don't tell her I said thanks. |
 | `blueprint` | A new Spark in your pool. Try it before you hate it. |
-| `treasure` | That one has a name. Somebody down there will want it back. |
+| `treasure` | That one has a name. Somebody below will want it back. |
 | `treasure3` | That one's at its last rank. It knows your hands now. |
 | `title` | A title. Wear it if you like. Nobody in Wick will call you it. |
 | `quick` | Your name went up on the board. Pell read it out twice. |

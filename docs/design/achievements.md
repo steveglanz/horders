@@ -8,12 +8,12 @@
 |---|---|---|---|
 | Kiln-Opener (was Kiln-Breaker) | Beat the Kiln Mother | Kiln-Opener | 40 |
 | Floodwalker | Beat Maelra in the Drowned Foundry | Floodwalker | 40 |
-| Lightproof | Beat the Lensmother in the Glarewell | the Lightproof | 40 |
-| Winterproof | Beat Nhevra in the Coldmarrow | the Winterproof | 40 |
-| Ebbproof | Beat Hessa of the Ebb in the Wrackline | the Ebbproof | 40 |
-| Hammerproof (was Anvilbreaker) | Beat Ondrel in the Hammerdeep | the Hammerproof | 40 |
+| Seldom Seen (was Lightproof) | Beat the Lensmother in the Glarewell | Seldom Seen | 40 |
+| Still Warm (was Winterproof) | Beat Nhevra in the Coldmarrow | Still Warm | 40 |
+| High and Dry (was Ebbproof) | Beat Hessa of the Ebb in the Wrackline | High and Dry | 40 |
+| Slightly Dented (was Hammerproof) | Beat Ondrel in the Hammerdeep | Slightly Dented | 40 |
 | Twice-Burned | Beat Ysmeret in the Ashvents | Twice-Burned | 40 |
-| Pressproof (was Pressbreaker) | Beat Oskel in the Pressworks | the Pressproof | 40 |
+| Unstamped (was Pressproof) | Beat Oskel in the Pressworks | Unstamped | 40 |
 | Slag-Skimmer (was Slagbane) | Beat Grandmother Slag in the Crucible | Slag-Skimmer | 100 |
 | Many Hands | Win a delve with every class | the Many-Handed | 100 |
 | Quencher | Interrupt 100 casts | the Quencher | 40 |
@@ -33,6 +33,8 @@ All sixteen together pay 880 embers (840 before Pressproof) over a long time. Th
 - **Azeroth Survivors:** wowsurvivors.com shows no achievements or titles, and searches found none.
 - Close WoW titles that don't match: the Stormbreaker, the Flamebreaker, Ironbane, Gnomebane and the Lightbringer.
 - warcraft.wiki.gg blocks automated fetches, so Wowpedia was the list used.
+
+**Batch 18 step 6 (23 Dec 2026): six titles were one "-proof" formula.** Each new one says what that fight left you as: Seldom Seen (hid from the Glass Heir's glare), Still Warm (the Banked Queen), High and Dry (Aunt Ebb), Slightly Dented (the Iron Uncle), Unstamped (Cousin Stamp), Spat Out (was Crawproof; Uncle Glut). Ids stay, and TITLE_RENAMES changes old saves on load. Web searches on the WoW wikis and Wowhead found none of them as a title; "High and Dry" is a common phrase. Open to Steve's veto.
 
 **How it works.**
 - `hero.deeds` sums every run in `applyRun`:

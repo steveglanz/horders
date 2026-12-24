@@ -14,8 +14,11 @@
 import * as THREE from 'three';
 import { roomGap, type HallsMap } from '../../sim/halls';
 import { LANDMARK, SOLID, VENT_FADE, ventFade, landmarkDressing, landmarkMesh, solidMesh } from './landmarks';
+import { wallSpot } from './landmarkplace';
 import { withEmberCracks } from './kilncracks';
+import { seeThrough } from './seethrough';
 import { SIM } from './simconsts';
+import { GATE_H, buildBossDoor, gateParts } from './bossdoor';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { heatFloorCanvas } from '../heatlook';
 import type { HeatId } from '../../sim/content/heat';
@@ -89,16 +92,6 @@ export function hallsWalls(m: HallsMap, corridor: number, doorRoom: number): { r
   return out;
 }
 
-/** The open boss door's light: the whole opening glows, white-gold at the floor to deep orange at the top. */
-function doorGlowTex(): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 96;
-  const k = c.getContext('2d')!, g = k.createLinearGradient(0, 96, 0, 0);
-  g.addColorStop(0, '#fff2c4'); g.addColorStop(0.45, '#ffb24a'); g.addColorStop(1, '#c8500e');
-  k.fillStyle = g; k.fillRect(0, 0, 64, 96);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-
 function tileCanvas(color: string): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = c.height = 128;
   const k = c.getContext('2d')!;
@@ -170,7 +163,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // The Kiln, round 4 (kilnroom.ts): pixel flagstones on the heroes' texel, crisp (nearest), one repeat per 8 tiles.
   // Step 6 (11 Dec art direction): the other places get the same pixel floors and textured walls in their own ramps.
   const look = o.kiln ? undefined : o.place ? PLACE_LOOK[o.place] : undefined, grid = !!o.kiln || !!look;
-  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked, KILN_FLOOR) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift) : tileCanvas(c));
+  const paint = (c: string, cracked?: boolean) => (o.kiln ? pixelFloorCanvas(c, cracked, KILN_FLOOR) : look ? pixelFloorCanvas(c, cracked, look.floor, look.shift, look.pattern) : tileCanvas(c));
   const pixel = (t: THREE.Texture) => { if (grid) { t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; } };
   const uvAt = (g: THREE.BufferGeometry) => worldUv(g, grid ? FLOOR_REPEAT : 2 * TILE);
   // Variety V4: this delve's Heat marks the floors (client/heatlook.ts), in the textures themselves: no extra draw.
@@ -202,6 +195,9 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   // carries the colour; each room's wall colour only tints it a little (kilnTint).
   if (o.kiln) { worldMapped(wallMat, nearestTex(kilnBrickCanvas()), BRICK_REPEAT); worldMapped(capMat, nearestTex(kilnCopingCanvas()), BRICK_REPEAT); capMat.color.set('#dcd2c8'); }
   if (look) { worldMapped(wallMat, nearestTex(look.wall()), BRICK_REPEAT); worldMapped(capMat, nearestTex(look.cap()), BRICK_REPEAT); capMat.color.set('#d8d8d8'); }
+  // Batch 16 step 5zzzzs (veteran, 5zzzzm panel: a side wall of the Kiln's hard room over your hero and the mark they
+  // stand in): the walls open the same window as the rest of the scenery (seethrough.ts), at no extra draw.
+  seeThrough(wallMat); seeThrough(capMat);
   /** Kiln walls: a theme's wall colour, brought to full brightness and mostly white, tints the clay brick texture. */
   const WHITE = new THREE.Color(1, 1, 1);
   const kilnTint = (c: THREE.Color) => { const m = Math.max(c.r, c.g, c.b, 1e-3); return c.multiplyScalar(1 / m).lerp(WHITE, 0.7).multiplyScalar(0.92); };
@@ -470,13 +466,20 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     const at = m.rooms.map((rm, i) => {
       const gap = roomGap(rm, rm.x, rm.y), onIsland = gap < 0;
       const half = onIsland ? -gap * 0.92 : Math.min(lmk.share * rm.r, gap * 0.9);
+      // Batch 18 step 2: a chest or an anvil stands at the wall, clear of the doorways (size 0: no room for it).
+      // On a Ring room's island it stays there, smaller and toward the camera, so it covers less of the floor behind it.
+      if (solid?.wall) {
+        if (onIsland) return { x: rm.x * S, z: (rm.y + half * 0.2) * S, y: FLOOR + HEARTH_H + 0.004, yaw: 0, size: 1.5 * half * S, room: i };
+        const w = wallSpot(m, i, o.corridor, o.doorRoom) ?? { x: rm.x, y: rm.y, half: 0, turn: 0 };
+        return { x: w.x * S, z: w.y * S, y: FLOOR + 0.006, yaw: w.turn, size: 2 * w.half * S, room: i };
+      }
       if (solid && !onIsland) {
         const h = Math.min(half, rm.r * 0.34);
         let t = rm.r; while (t > 0 && roomGap(rm, rm.x, rm.y - t) < h * 1.05) t -= 8;
         return { x: rm.x * S, z: (rm.y - Math.max(0, t) * 0.6) * S, y: FLOOR + 0.006, yaw: 0, size: 2 * h * S, room: i };
       }
       return { x: rm.x * S, z: rm.y * S, y: FLOOR + (onIsland ? HEARTH_H + 0.004 : 0.006), yaw: solid ? 0 : ((i * 7 + 3) % 4) * (Math.PI / 2) + (i % 2 ? 0.3 : -0.2), size: 2 * half * S, room: i };
-    });
+    }).filter((a) => a.room !== o.doorRoom); // batch 18 step 1: none in the door's alcove, where it stood in the open door's light
     const lm = landmarkMesh(o.place!, at);
     const sm = solid ? solidMesh(o.place!, at, !o.saver) : null;
     if (sm) group.add(sm);
@@ -547,27 +550,12 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     steam.visible = any; if (any) { steamGeo.attributes.position.needsUpdate = true; steamGeo.attributes.color.needsUpdate = true; }
   };
 
-  // The boss door: a brick frame in the alcove's north side. Sealed while the door guard lives (dark iron, a dull red
-  // bar: red is bad); once he falls the door is gone and gold light fills the arch.
-  const door = new THREE.Group();
-  const dr = m.rooms[o.doorRoom];
-  // Across the alcove's middle, as wide as the alcove (130 world units in radius since the 1.3 scale, #668), so its
-  // sides never show the dark beyond.
-  door.position.set(m.door.x * S, FLOOR, m.door.y * S);
-  const dw = dr.r * S;
-  const post = new THREE.BoxGeometry(0.42, 3.3, 0.5);
-  const frameMat = new THREE.MeshStandardMaterial({ color: '#c47a5c', roughness: 0.9 });
-  for (const sx of [-(dw + 0.21), dw + 0.21]) { const p = new THREE.Mesh(post, frameMat); p.position.set(sx, 1.65, 0); p.castShadow = !o.saver; door.add(p); }
-  const lintel = new THREE.Mesh(new THREE.BoxGeometry(2 * dw + 0.9, 0.5, 0.56), frameMat); lintel.position.y = 3.45; lintel.castShadow = !o.saver; door.add(lintel);
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(2 * dw + 0.04, 3.2, 0.14), new THREE.MeshStandardMaterial({ color: '#3a2e2c', roughness: 0.5, metalness: 0.6 }));
-  panel.position.set(0, 1.6, -0.05); door.add(panel);
-  // The seal: a red disc on the door (a bar read as a health bar), with a darker rim.
-  const bar = new THREE.Group(); bar.position.set(0, 1.7, 0.08); door.add(bar);
-  bar.add(new THREE.Mesh(new THREE.CircleGeometry(0.42, 28), new THREE.MeshBasicMaterial({ color: o.bad.clone().multiplyScalar(0.85) })));
-  const sealRim = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 28), new THREE.MeshStandardMaterial({ color: '#1e1614', roughness: 0.4, metalness: 0.7 })); sealRim.position.z = 0.002; bar.add(sealRim);
-  const glowMat = new THREE.MeshBasicMaterial({ map: doorGlowTex(), transparent: true, depthWrite: false, opacity: 0, fog: false });
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(2 * dw + 0.1, 3.25), glowMat); glow.position.set(0, 1.62, -0.12); door.add(glow);
-  roomChunk[o.doorRoom].g.add(door);
+  // The boss door (bossdoor.ts): sealed while the door guard lives (red is bad); once he falls its leaves swing in and
+  // gold light fills the arch. Across the alcove's middle, as wide as the alcove (130 world units in radius since the
+  // 1.3 scale, #668), so its sides never show the dark beyond.
+  const door = buildBossDoor({ place: o.place ?? 'kiln', dw: m.rooms[o.doorRoom].r * S, walls: { wall: wallMat.map, cap: capMat.map }, bad: o.bad, saver: o.saver });
+  door.group.position.set(m.door.x * S, FLOOR, m.door.y * S);
+  roomChunk[o.doorRoom].g.add(door.group);
 
   // Sleeping packs: a faint red ring at the reach, shown only with a hero near (the spec's 400).
   const ringMat = m.packs.map(() => new THREE.MeshBasicMaterial({ color: o.bad.clone().multiplyScalar(1.1), transparent: true, opacity: 0, depthWrite: false }));
@@ -577,14 +565,14 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     roomChunk[p.room].g.add(r); return r;
   });
 
-  // H2b ember grates: a sealing room's doorways glow red on the floor for 1 s (red is bad), then iron bars, hot at the
-  // edges, drop across them; they lift once the room is cleared. One batch of bars and one of floor glows for the whole
-  // map, written each frame for the rooms that are sealing, sealed or lifting, and hidden otherwise (no cost at rest).
+  // H2b ember grates: a sealing room's doorways glow red on the floor for 1 s (red is bad), then iron gates with a red
+  // seal for a lock (bossdoor.ts) drop across them; they sink once the room is cleared. One batch of gates and one of
+  // floor glows for the whole map, written each frame for the rooms that are sealing, sealed or lifting, and hidden
+  // otherwise (no cost at rest). Every corridor is as wide, so one gate fits them all.
   const grates = hallsGrates(m, o.corridor, o.doorRoom);
-  const BAR_GAP = 0.26, BAR_H = 1.3, BAR_LIFT = 2.6;
-  const perGrate = grates.map((g) => Math.max(3, Math.round((2 * g.hw * S) / BAR_GAP)));
-  const barMat = new THREE.MeshStandardMaterial({ color: '#2a2220', roughness: 0.45, metalness: 0.7, emissive: o.bad, emissiveIntensity: 0 });
-  const bars = new THREE.InstancedMesh(box, barMat, Math.max(1, perGrate.reduce((a, b) => a + b + 2, 0)));
+  const BAR_LIFT = 2.6;
+  const { geo: gateGeo, mat: barMat } = gateParts(o.place ?? 'kiln', o.corridor * S, o.bad);
+  const bars = new THREE.InstancedMesh(gateGeo, barMat, Math.max(1, grates.length));
   bars.frustumCulled = false; bars.visible = false; group.add(bars);
   const stripMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const stripGeo = new THREE.PlaneGeometry(1, 1); stripGeo.rotateX(-Math.PI / 2);
@@ -596,27 +584,19 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const red = o.bad.clone();
   const drawGrates = (mm: HallsMap, t: number) => {
     let nb = 0, ns = 0, hot = 0;
-    grates.forEach((g, k) => {
+    grates.forEach((g) => {
       const r = mm.rooms[g.room];
       const st = grateState(lockOf(r), liftedOf(r));
       if (st.glow <= 0.001 && st.drop <= 0.001) return;
-      // Bars across the doorway, along its tangent; a top and a bottom rail. Up out of sight while the floor glows.
+      // The gate stands across the doorway, along its tangent. Up out of sight while the floor glows.
       gq.setFromAxisAngle(up, -Math.atan2(g.uy, g.ux) + Math.PI / 2);
-      const tx = -g.uy, ty = g.ux, w = 2 * g.hw * S, n = perGrate[k];
-      // Dropping, they fall from above; lifting, they sink back into the floor (rising bars float in front of the room
-      // from this camera and read as part of it).
-      const lifting = lockOf(r) < 0, bh = lifting ? BAR_H * st.drop : BAR_H;
-      const base = FLOOR + (lifting ? 0 : (1 - st.drop) * BAR_LIFT);
+      const w = 2 * g.hw * S;
+      // Dropping, it falls from above; lifting, it sinks back into the floor (a rising gate floats in front of the room
+      // from this camera and reads as part of it).
+      const lifting = lockOf(r) < 0;
       if (st.drop > 0.001) {
-        for (let b = 0; b < n; b++) {
-          const off = ((b + 0.5) / n - 0.5) * w;
-          v3.set(g.x * S + tx * off, base + bh / 2, g.y * S + ty * off); s3.set(0.07, bh, 0.07);
-          m4.compose(v3, gq, s3); bars.setMatrixAt(nb++, m4);
-        }
-        for (const yy of [Math.min(0.12, bh * 0.5), bh - 0.06]) {
-          v3.set(g.x * S, base + Math.max(0.03, yy), g.y * S); s3.set(w, 0.09, 0.1);
-          m4.compose(v3, gq, s3); bars.setMatrixAt(nb++, m4);
-        }
+        v3.set(g.x * S, FLOOR + (lifting ? -(1 - st.drop) * GATE_H : (1 - st.drop) * BAR_LIFT), g.y * S);
+        m4.compose(v3, gq, s3.set(1, 1, 1)); bars.setMatrixAt(nb++, m4);
       }
       hot = Math.max(hot, st.glow);
       // The floor's warning: a red band across the doorway, pulsing faster as the drop nears.
@@ -628,7 +608,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     bars.count = nb; bars.visible = nb > 0; bars.instanceMatrix.needsUpdate = true;
     strips.count = ns; strips.visible = ns > 0; strips.instanceMatrix.needsUpdate = true;
     if (strips.instanceColor) strips.instanceColor.needsUpdate = true;
-    barMat.emissiveIntensity = 0.12 + 0.75 * hot;
+    barMat.emissiveIntensity = 0.15 + 1.15 * hot;
   };
 
   let openK = 0, lastT = 0;
@@ -643,8 +623,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
       const guard = mm.packs.find((p) => p.guard);
       const open = !guard || guard.state === 'cleared';
       openK = Math.max(0, Math.min(1, openK + (open ? dt : -dt) * 1.5));
-      panel.visible = openK < 0.99; panel.scale.x = 1 - openK; bar.visible = !open;
-      glowMat.opacity = openK * (0.9 + 0.1 * Math.sin(t * 3));
+      door.set(openK, t);
       drawGrates(mm, t);
       roomLife(t, hx * S, hy * S);
       dressTick?.(t, hx * S, hy * S);

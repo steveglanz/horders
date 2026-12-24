@@ -14,6 +14,8 @@ const hero = (cls) => ({ version: 1, cls, level: 12, xp: 0, passives: {}, embers
   const ok = (c, m) => { console.log(c ? 'ok  ' : 'FAIL', m); if (!c) process.exitCode = 1; };
   // One context per page would split same-browser signalling, so both share one context.
   const ctx = await b.newContext({ viewport: { width: 900, height: 700 } });
+  // Never the live game server: a check's hero is not a player (tests/live-server.test.ts).
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort());
   const A = await ctx.newPage(); const B = await ctx.newPage();
   for (const [n, p] of [['host', A], ['guest', B]]) p.on('pageerror', (e) => errs.push(n + ': ' + e.message));
   await A.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('horders.hero.v1', JSON.stringify(h)); } }, hero('duskblade'));
