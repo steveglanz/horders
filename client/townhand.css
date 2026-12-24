@@ -165,12 +165,6 @@ body.tabs .hub.townmode[data-tab="town"] #placePill {
 #title .prep-chip .gtile { border-radius: 0; }
 #title .seal-row-btn { font: 400 20px/1 var(--sans); }
 
-/* Wide screens show the Omens, Dares, Board and Key boxes in the pane too: the same hand, at their own sizes. */
-[data-pane="delve"] .prep-full { font-size: 18px; line-height: 1.05; }
-[data-pane="delve"] .prep-full .box { border-radius: 0; font-size: 18px; line-height: 1.05; }
-[data-pane="delve"] .prep-full .box b { font-weight: 400; }
-#title .prep-full .box :is(div, span, b, button, li):not(.key-badge, .key-badge *) { font-size: 18px; line-height: 1.05; letter-spacing: 0; text-transform: none; }
-
 /* ---- Text size Large (Settings). The town's foot keeps its height (clay.css): the plates and her line grow a step. ---- */
 /* Batch 16 step 5zzzza (small phone: "Large" took a sign from 103 to 107 px wide): a real step up. */
 body.text-large #title .town-plate { font-size: 24px; }
