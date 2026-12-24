@@ -22,6 +22,8 @@ import { GATE_H, buildBossDoor, gateParts } from './bossdoor';
 import { grateState, hallsGrates, liftedOf, lockOf } from '../hallsgrates';
 import { heatFloorCanvas } from '../heatlook';
 import type { HeatId } from '../../sim/content/heat';
+import { PUFF_PX, puffFade, puffSize, puffTex } from './puffs';
+import { pixelSkin } from './solidgeo';
 import { MOVING, PROP_SCALE, THEMES, Theme, ThemeId, propMotion, themeOf, themeProp, themeSpots, themeTileCanvas } from './hallsthemes';
 import { BRICK_REPEAT, DRESS, FLOOR_REPEAT, GLOW, KILN_FLOOR, PLACE_LOOK, Placed, Shaft, kilnBrickCanvas, kilnCopingCanvas, kilnDressing, nearestTex, pixelFloorCanvas, pixelWoodCanvas, stoneMasked, TEXEL, worldMapped } from './kilnroom';
 import { Loop, corridorEnds, inCorridor, inLoop, inRoom, roomLoops, roomPieces } from '../hallsshape';
@@ -205,7 +207,10 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const CAP = o.kiln ? { h: 0.24, over: 0.3, walk: 0.18, walkOver: 0.16 } : { h: 0.08, over: 0.08, walk: 0.08, walkOver: 0.04 };
   // Islands (the Cross's corner pillars, the Ring's middle) are dark stone plinths in every dungeon, with no glow:
   // glow means lava (design, 25 Nov: the old coal hearth broke that rule and hid the Glarewell's lens).
+  // Batch 18 step 3: laid in the place's own wall stone, darkened, so the top is not one blank disc (the Flue's is soot black already: lighter, or it reads as a pit).
   const plinthMat = new THREE.MeshStandardMaterial({ color: '#3e3836', roughness: 0.85 });
+  const plinthTex = look ? look.wall : o.kiln ? kilnBrickCanvas : undefined;
+  if (plinthTex) { worldMapped(plinthMat, nearestTex(plinthTex()), BRICK_REPEAT); plinthMat.color.set(o.place === 'flue' ? '#c4b8b0' : '#6a6460'); }
   const lensMat = new THREE.MeshBasicMaterial({ color: '#f4e2b0' });
   const brassMat = new THREE.MeshStandardMaterial({ color: '#b8904a', roughness: 0.3, metalness: 0.9 });
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -425,6 +430,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const propMat = propTex
     ? stoneMasked(worldMapped(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 }), nearestTex(propTex()), BRICK_REPEAT), propWood)
     : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.05 });
+  pixelSkin(propMat);
   const propGeo = new Map<ThemeId, THREE.BufferGeometry>();
   type Props = { mesh: THREE.InstancedMesh; id: ThemeId; at: THREE.Matrix4[]; ch: Chunk };
   const props: Props[] = [];
@@ -512,13 +518,10 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const steamGeo = new THREE.BufferGeometry(); steamGeo.setAttribute('position', new THREE.BufferAttribute(steamPos, 3));
   // Batch 16 step 5zzk: each puff's own opacity (colour stays the material's), so an Ashvents fume thins beside your hero.
   const steamCol = new Float32Array((steamPos.length / 3) * 4).fill(1); steamGeo.setAttribute('color', new THREE.BufferAttribute(steamCol, 4));
-  const steamTex = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 32; const k = c.getContext('2d')!;
-    const g = k.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(235,245,255,0.55)'); g.addColorStop(1, 'rgba(235,245,255,0)');
-    k.fillStyle = g; k.fillRect(0, 0, 32, 32); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  })();
+  // Batch 18 step 3: a pixel puff in three tones (puffs.ts), on the sprites' texels.
+  const steamTex = puffTex(['rgba(176,190,204,0.42)', 'rgba(222,232,242,0.44)', 'rgba(250,252,255,0.5)'], PUFF_PX);
   // Batch 6 fix 7g: the Ashvents' fume is sulphur yellow.
-  const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ map: steamTex, vertexColors: true, size: 0.9, transparent: true, depthWrite: false, opacity: 0.5, color: o.place === 'ashvents' ? '#ffe46a' : '#ffffff' }));
+  const steam = new THREE.Points(steamGeo, new THREE.PointsMaterial({ map: steamTex, vertexColors: true, size: puffSize(TEXEL), transparent: true, depthWrite: false, opacity: 0.5, color: o.place === 'ashvents' ? '#ffe46a' : '#ffffff' }));
   steam.frustumCulled = false; steam.visible = false; if (steamAt.length) group.add(steam);
   const sw1 = new THREE.Matrix4(), sw2 = new THREE.Matrix4();
   const pm = new THREE.Matrix4(), ps = new THREE.Vector3(), pp = new THREE.Vector3(), pq = new THREE.Quaternion(), pr2 = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
@@ -544,7 +547,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
       for (let j = 0; j < STEAM_PER; j++) {
         const u = ((t * 0.35 + s0.ph + j / STEAM_PER) % 1), o3 = (k * STEAM_PER + j) * 3;
         steamPos[o3] = s0.x + Math.sin(u * 5 + s0.ph) * 0.12; steamPos[o3 + 1] = on ? FLOOR + s0.y + u * 1.6 : -50; steamPos[o3 + 2] = s0.z + u * 0.1;
-        steamCol[(k * STEAM_PER + j) * 4 + 3] = a;
+        steamCol[(k * STEAM_PER + j) * 4 + 3] = a * puffFade(u);
       }
     });
     steam.visible = any; if (any) { steamGeo.attributes.position.needsUpdate = true; steamGeo.attributes.color.needsUpdate = true; }

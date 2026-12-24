@@ -22,6 +22,7 @@ import { seeAt, seeThrough } from './seethrough';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from '../heroedge';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withEmberCracks } from './kilncracks';
+import { CAM_FOV, SHAFT_STOPS, mistTex, puffTex, softSides } from './puffs';
 import { BRICK_REPEAT, FLOOR_REPEAT, KILN_FLOOR, PLACE_LOOK, TEXEL, kilnBrickCanvas, kilnCopingCanvas, nearestTex as pixelTex, pixelBrickCanvas, pixelFloorCanvas, pixelWoodCanvas, stoneMasked, worldMapped } from './kilnroom';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -153,8 +154,7 @@ function buildTerrace(room: THREE.Group, ter: Terrace, faceMat: THREE.MeshStanda
  * 520 (was 560) puts your hero at 70 to 80 px on a 390x844 phone, the vision v2 camera rule (client/camera.ts).
  */
 const VIEW = 520 * S;
-/** Vision v2 camera: field of view and pitch, degrees. */
-const CAM_FOV = 30;
+/** Vision v2 camera: its pitch, degrees (its field of view is puffs.ts CAM_FOV). */
 const CAM_PITCH = 55;
 /**
  * The Kiln's lower camera (round 2/4 mockups, Steve 30 Nov 16:28Z: likes the lower camera; round 4 "Better!" 01 Dec):
@@ -1065,7 +1065,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   } else if (id === 'ashvents') {
     // Three fumaroles: ash-rock cones with a gold vent glowing in each crater and smoke rising into the dark.
     const ashRock = new THREE.MeshStandardMaterial({ color: '#6a5a54', roughness: 0.95, map: grain });
-    const smoke = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(120,100,96,0.5)', 'rgba(120,100,96,0)')), transparent: true, depthWrite: false });
+    const smoke = new THREE.MeshBasicMaterial({ map: puffTex(['rgba(84,72,70,0.4)', 'rgba(118,102,98,0.42)', 'rgba(150,134,126,0.45)'], 72), transparent: true, depthWrite: false });
     for (const [a, r] of [[Math.PI, 2.2], [Math.PI - 0.8, 1.6], [Math.PI + 0.8, 1.6]] as const) {
       const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5); g.lookAt(0, 0, 0);
       const cone = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.32, r, r * 1.5, 9, 1), ashRock); cone.position.y = r * 0.75 - 0.1; g.add(cone);
@@ -1566,8 +1566,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   {
     const keyC = new THREE.Color(th.key);
     // Shafts of light: tall soft cones from the dark above, each with a pool on the floor, swaying slowly.
-    const shaftTex = canvasTex((() => { const c = mk(16, 128), k = c.getContext('2d')!; const g = k.createLinearGradient(0, 0, 0, 128); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.6, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0.9)'); k.fillStyle = g; k.fillRect(0, 0, 16, 128); return c; })());
-    const shaftMat = new THREE.MeshBasicMaterial({ map: shaftTex, color: keyC.clone().multiplyScalar(0.045), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, fog: false });
+    // They fade out above the floor and at their sides (puffs.ts); the pool alone lights the ground.
+    const shaftTex = canvasTex((() => { const c = mk(16, 128), k = c.getContext('2d')!; const g = k.createLinearGradient(0, 0, 0, 128); for (const [at, a] of SHAFT_STOPS) g.addColorStop(at, `rgba(255,255,255,${a})`); k.fillStyle = g; k.fillRect(0, 0, 16, 128); return c; })());
+    const shaftMat = softSides(new THREE.MeshBasicMaterial({ map: shaftTex, color: keyC.clone().multiplyScalar(0.07), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.FrontSide, fog: false }));
     const poolMat = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(255,255,255,0.5)', 'rgba(255,255,255,0)')), color: keyC.clone().multiplyScalar(0.16), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const shaftGeo = new THREE.CylinderGeometry(0.3, 0.75, 9, 16, 1, true).translate(0, 4.5, 0);
     const SH = [[2.2, -3.4], [-4.6, -1.2], [4.8, 2.6], [-1.8, 4.4], [0.6, 0.8]];
@@ -1594,7 +1595,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     if (id !== 'wrackline') {
       // Batch 6 fix 7h: over the Foundry's standing water the mist is steam, paler and thicker.
       const mc = id === 'foundry' ? new THREE.Color('#e4eef0') : new THREE.Color(th.wall).lerp(new THREE.Color(th.fog), 0.35);
-      const mistMat = new THREE.MeshBasicMaterial({ map: canvasTex(dotCanvas('rgba(255,255,255,0.55)', 'rgba(255,255,255,0)')), color: mc, transparent: true, opacity: id === 'foundry' ? 0.22 : 0.12, depthWrite: false });
+      const mistMat = new THREE.MeshBasicMaterial({ map: mistTex(Math.round(5.5 / TEXEL), Math.round(3.2 / TEXEL)), color: mc, transparent: true, opacity: id === 'foundry' ? 0.22 : 0.12, depthWrite: false });
       // One instanced mesh (seven planes were seven draw calls). They share one colour, so the order they blend in
       // changes nothing.
       const mist = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.5, 3.2), mistMat, 7);
