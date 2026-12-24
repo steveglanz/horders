@@ -48,6 +48,13 @@ export const KEYS = {
   hpPerLevel: 0.22,
   dmgPerLevel: 0.11,
   /**
+   * 24 Dec 2026 (the 20-hour check after the skill tricks): one class's share of that growth in one place (1 with no row).
+   * The Emberwright won 129 of 129 late Coldmarrow Keys (83 of 103 elsewhere): HARDER.byClass still gives it 0.6 of the
+   * hits there, made for tiers 4-6 in light gear, and the ladder settles wherever Keys are won. In Keys only, so the climb
+   * to tier 15 is as it was. Fitted on nine saved heroes (tools/keyfights.ts GROW=). docs/design/loot-chase.md section 46.
+   */
+  growBy: { emberwright: { coldmarrow: { hp: 1.3, dmg: 2 } } } as Partial<Record<ClassId, Partial<Record<DungeonId, { hp: number; dmg: number }>>>>,
+  /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
    * two (climbing back), inside par one, slower holds.
    */
@@ -166,10 +173,11 @@ export function keyOmens(tier: number, week: number, level: number): OmenId[] {
   return omenOrder(week).slice(0, Math.min(OMEN_IDS.length, omenCount(tier) + extra));
 }
 
-/** Enemy health and damage multipliers for a key level. */
-export function keyScale(level: number): { hp: number; dmg: number } {
+/** Enemy health and damage multipliers for a key level in place `d` (its own share of the growth: `KEYS.growBy`). */
+export function keyScale(level: number, d?: DungeonId, cls?: ClassId): { hp: number; dmg: number } {
   const k = Math.max(0, level);
-  return { hp: 1 + KEYS.hpPerLevel * k, dmg: 1 + KEYS.dmgPerLevel * k };
+  const by = d && cls && KEYS.growBy[cls]?.[d];
+  return { hp: 1 + KEYS.hpPerLevel * (by?.hp ?? 1) * k, dmg: 1 + KEYS.dmgPerLevel * (by?.dmg ?? 1) * k };
 }
 
 /**

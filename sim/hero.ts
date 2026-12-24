@@ -2070,7 +2070,7 @@ function saidMoves(moves: readonly StatMove[] = []): StatMove[] {
  * Batch 16 step 5zzzzzg (veteran: the weapon "goes up: iLvl 54 to 55" with -9.4% attack speed and -33 health): whether a
  * roll raises something and lowers nothing this hero uses, as its line will say. Nobody is asked before a copy changes a
  * worn piece, so its own roll is taken only when it does. Step 5zzzzr took one that raised more stats than it lowered;
- * the ones turned down here won no more delves either (docs/design/loot-chase.md section 46).
+ * the ones turned down here won no more delves either (docs/design/loot-chase.md section 47).
  */
 export function onlyRises(moves: readonly StatMove[]): boolean {
   const said = saidMoves(moves);

@@ -1350,7 +1350,7 @@ Files: project files horders/design/batch16-step5zzzzx/ (`twist.ts`: copy into t
 
 So Key foes were left alone. The Slagbinder gained the most again.
 
-**Not run:** the 20-hour Key check. The ten wins the tricks take delay the effects, and late Key wins were at 74.6% of a 55-75% band, so run it (seeds 7, 8 and 1007) before any more power goes in. No person has played a trick outside its Fusion.
+**Run later the same day (section 46):** late Keys were 91% won, because of the Emberwright's Coldmarrow Keys, not the tricks. What this said before: the ten wins the tricks take delay the effects, and late Key wins were at 74.6% of a 55-75% band, so run it (seeds 7, 8 and 1007) before any more power goes in. No person has played a trick outside its Fusion.
 
 ### Seen in a fight (batch 16 step 5zzzzz, 24 Dec 2026)
 
@@ -1390,7 +1390,46 @@ Both 5zzzzy veterans met a card already ticked, all pips lit, saying "Learned". 
 
 Not checked: fresh testers, and the lone card in a browser. Check: `tools/keyfxcheck.cjs` (ten set-ups, two with both tricks at 4 of 5).
 
-## 46. Step 5zzzzzg (24 Dec 2026): worn gear never gets worse unasked
+## 46. The 20-hour Key check after the skill tricks (24 Dec 2026)
+
+**The call (design, Steve may veto): Key foes at the Coldmarrow grow 1.3 times as fast in health and 2 times as fast in damage for a solo Emberwright (`KEYS.growBy`).** Nothing else moves: other classes, other places, parties and every delve without a Key are as they were. The Key sheet shows the place's own numbers.
+
+Average bot, Emberwright, seeds 7 / 8 / 1007, main 1a14a91 (with #1689's tricks):
+
+| Key wins, hours 14-20 | Seed 7 | Seed 8 | Seed 1007 | Together (band 55-75%) |
+|---|---|---|---|---|
+| Section 43, before the tricks | 60 of 79, 76% | 50 of 68, 74% | 63 of 85, 74% | 74.6% |
+| With the tricks | 56 of 66, 85% | 75 of 81, 93% | 81 of 85, 95% | **91.4%** (212 of 232) |
+| With the tricks and this change | 53 of 73, 73% | 58 of 82, 71% | 62 of 87, 71% | **71.5%** (173 of 242) |
+| Top Key, row by row | +84, +65, +65 | +59, +99, +90 | +91, +99, +94 | |
+
+**Where the wins were.** Same hours, by place:
+
+| | Coldmarrow | Foundry | Glarewell | Kiln | Wrackline |
+|---|---|---|---|---|---|
+| Section 43 | 50 of 54 | 18 of 22 | 16 of 28 | 13 of 18 | 76 of 110 |
+| With the tricks | **129 of 129** | 19 of 20 | 13 of 19 | 16 of 22 | 35 of 42 |
+| With this change | 17 of 24 | 59 of 74 | 15 of 24 | 13 of 20 | 69 of 100 |
+
+- **Coldmarrow was already soft.** The player pushes the place where its Key is highest, so a place that never loses becomes the ladder. Before the tricks one of three runs settled there; this time two did, reached +99 and stayed. Whether a run settles there is partly luck, so section 43's 74.6% was partly luck too.
+- **Why it was soft: only for the Emberwright, a likely cause.** `HARDER.byClass` gives that class 0.6 of the hits at the Coldmarrow, made for tiers 4-6 in light gear, and it still counts in Keys. The other four classes won 14 of 32 there at +40, about as in the other places (52 of 128). The bot's Coldmarrow footwork is not it: with it off, 45 of 48.
+- **Not the tricks, as far as a fixed Key shows.** One hour-14 hero at +90 won 45 of 64 with Brush Fire and 45 of 64 without, 37 of 64 with Poker Step. Brush Fire did make bosses about a quarter shorter.
+
+**Fitting** (`tools/keyfights.ts GROW=`, three hour-14 heroes at hard Keys, +60 to +99): health alone at 1.4 left 43 of 48 won. At 1.2 health, damage x1.5 / x2 / x2.6 gave 40 / 35 / 26 of 48; the other places on those heroes gave 65 of 96, 68%. At their own Keys in hours 8-11 a row of 1.3 / 2.2 won 85 of 96, where the other places won 88%.
+
+**Watch:**
+- **The Foundry is the next softest place**, 59 of 74 (80%). If late Keys go over the band again, look there first.
+- **Hours 11-14 are still easy:** 98 of 117, 84%.
+- One three-delve dry stretch in the three runs, seed 7 at hour 17.6 (section 42's "now and then").
+- **The first Fusion came late in the runs from a fresh save:** 54 minutes on seed 8 and 210 on seed 1007 (target 45). Not looked into.
+
+**How the last row was run.** The heroes of the second row, saved at hour 4, played on from there on the changed build, so hours 0-4 are shared. Main merged #1690-#1697 meanwhile; the same 150 Key runs won 95 before that merge and 97 after.
+
+**Not measured:** long runs with another class, Poker Step worn for a whole run, a person playing. Shear Spin did nothing until #1691, so section 45's Cutwick numbers for it are without the trick.
+
+Files: project files horders/design/key-check-24dec/ (logs, reports, nine saved heroes, probe tables, `firsthour-resume.cjs`).
+
+## 47. Step 5zzzzzg (24 Dec 2026): worn gear never gets worse unasked
 
 The 5zzzzze panel, the third in a row on this: a weapon "goes up: iLvl 54 to 55" with -9.4% attack speed and -33 health, and pieces that put themselves on took 21 and 18 health off both small phones.
 
