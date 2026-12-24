@@ -962,8 +962,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // FOUNDRY_CLAY / GLARE_CLAY / COLD_CLAY: the map rooms' flags (PLACE_LOOK ramps), one disc instead of the smooth tiles.
     tiles.geometry.dispose(); tiles.dispose();
     // Batch 6 fix 7m: the Crucible's and the Smeltery's boss rooms have floors of their own (look.bossFloor).
-    const bf = look!.bossFloor;
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : id === 'smeltery' ? 0.3 : 0.02 }), pixelTex(bf ? bf.canvas() : pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift, look!.pattern)), bf ? bf.texels * TEXEL : FLOOR_REPEAT));
+    // Batch 18 row 9: five of them are one canvas the size of the room; its top row is the back of the room, so no flip.
+    const bf = look!.bossFloor, ft = pixelTex(bf ? bf.canvas() : pixelFloorCanvas(pc.stone, false, look!.floor, look!.shift, look!.pattern));
+    if (bf?.whole) ft.flipY = false;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(ROOM_R + 0.25, 96).rotateX(-Math.PI / 2), worldMapped(new THREE.MeshStandardMaterial({ color: pc.floor, roughness: th.rough, metalness: id === 'foundry' ? 0.12 : id === 'smeltery' ? 0.3 : 0.02 }), ft, bf ? bf.texels * TEXEL : FLOOR_REPEAT, bf?.whole));
     disc.position.y = FLOOR - 0.005; disc.receiveShadow = true; room.add(disc);
     if (id === 'foundry') {
       // Batch 6 fix 7h: standing water over the flags (the dry floor read as the Coldmarrow or the Glarewell), its
@@ -1493,7 +1495,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   // ring four times (north, south, east, west), so the place shows in a phone's fight view (one instanced draw).
   let lmTick: ((t: number, hx?: number, hz?: number, near?: readonly { x: number; z: number }[]) => void) | null = null;
   if (pp) {
-    if (pp.ring) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
+    // Not over a floor painted whole (bossfloors.ts): a smooth thin ring over its pixels read as laid on by a machine.
+    if (pp.ring && !look?.bossFloor?.whole) { const ring = new THREE.Mesh(new THREE.RingGeometry(5.75, 5.9, 96), new THREE.MeshStandardMaterial({ color: pp.ring, roughness: 0.45, metalness: 0.7 })); ring.rotation.x = -Math.PI / 2; ring.position.y = FLOOR + 0.004; ring.receiveShadow = true; room.add(ring); }
     const LM_R = 4.1, LM_SIZE = 3.0;
     const solid = !!SOLID[id];
     // Batch 9 fix 1d: the Flue's boss room stands one great chimney at the back, its stack running up out of the picture

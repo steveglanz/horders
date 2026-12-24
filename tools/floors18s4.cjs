@@ -1,6 +1,7 @@
 // Batch 18 step 4: every place's floor, in play. Takes the first fight's room, a corridor and the boss room of each place at
 // 390x844 (no HUD), with four heroes, and prints the draws of each frame (budget 96).
-//   npm run build && node tools/floors18s4.cjs <outDir>    (DIST=<dir>; PLACES=foundry,flue; KINDS=room,corridor,boss; DSF=2; SOLO=1; HUD=1)
+//   npm run build && node tools/floors18s4.cjs <outDir>    (DIST=<dir>; PLACES=foundry,flue; KINDS=room,corridor,boss,fight; DSF=2; SOLO=1; HUD=1)
+// fight (batch 18 row 9, only when asked for): the bot plays the boss, and three moments with a danger mark on the floor are shot.
 // All 12 places take 4 to 5 minutes in one run; split them with PLACES and run two or three side by side.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -30,7 +31,7 @@ async function place(b, name) {
   for (const kind of KINDS) {
     await page.evaluate(([kind, dungeon, boss, tier, solo]) => {
       const s = window.__ember.scene(); window.__old = s.world; s.warp = 1;
-      const o = { cls: 'emberwright', dungeon, tier, invulnerable: true, seed: 3, ...(kind === 'boss' ? { route: [boss], halls: false } : { halls: true }) };
+      const o = { cls: 'emberwright', dungeon, tier, invulnerable: true, seed: 3, ...(kind === 'boss' || kind === 'fight' ? { route: [boss], halls: false } : { halls: true }) };
       if (!solo) Object.assign(o, { party: [{ cls: 'bulwark' }, { cls: 'lumen' }, { cls: 'duskblade' }], partySize: 4, fillBots: 3 });
       s.scene.restart({ opts: o, hud: s.hud, onEnd: () => {} });
     }, [kind, name, boss, tier, !!process.env.SOLO]);
@@ -39,6 +40,7 @@ async function place(b, name) {
       if (w.state === 'draft' && w.choicesOf(0).length) w.choose(0);
       return w.state === 'running' && w.tick > 5 && s.hd2d;
     }, null, { timeout: 120000, polling: 100 });
+    if (kind === 'fight') { await fight(page, name); continue; }
     await page.evaluate((kind) => {
       const s = window.__ember.scene(), w = s.world; s.warp = 0; s.autopilot = false;
       const still = () => w.heroes.map(() => ({ x: 0, y: 0 }));
@@ -60,6 +62,26 @@ async function place(b, name) {
     await st?.evaluate((e) => e.remove());
   }
   await ctx.close();
+}
+
+/** Three moments of a played fight with a mark on the floor, or the boss's move, half-way to landing (or seven seconds on: the Furnace Regent draws his own way): does the floor under it let it read? */
+async function fight(page, name) {
+  const st = await page.addStyleTag({ content: '*{visibility:hidden !important} canvas{visibility:visible !important}' });
+  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.warp = 3; window.__next = s.world.tick + 60; });
+  for (let n = 0; n < 3; n++) {
+    const got = await page.waitForFunction(() => {
+      const s = window.__ember.scene(), w = s.world;
+      if (w.state === 'draft' && w.choicesOf(0).length) w.choose(0);
+      if (w.tick < window.__next || !(w.telegraphs.some((t) => t.alive && t.t / t.dur > 0.4) || w.tick > window.__next + 420 || w.enemies.some((e) => e.alive && e.def?.rank === 'boss' && e.castId && e.castT / e.castDur > 0.5))) return false;
+      s.warp = 0; window.__next = w.tick + 240; return true;
+    }, null, { timeout: 25000, polling: 30 }).catch(() => null);
+    if (!got) { bad++; console.log(`FAIL ${name} fight: no danger mark seen for shot ${n}`); break; }
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: `${out}/${name}-fight${n}.png` });
+    await page.evaluate(() => { window.__ember.scene().warp = 3; });
+  }
+  console.log(`ok   ${name} fight`);
+  await st.evaluate((e) => e.remove());
 }
 
 (async () => {

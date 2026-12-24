@@ -16,6 +16,7 @@
  */
 import * as THREE from 'three';
 import { PUFF_PX, puffFade, puffSize, puffTex } from './puffs';
+import { BOSS_FLOOR_PX, paintBossFloor, type BossFloor, type BossFloorRamps } from './bossfloors';
 import { FLOOR_PX, paintPattern, type FloorPattern } from './floors';
 
 /** World units per texel: the heroes' 48 px grid. */
@@ -279,25 +280,16 @@ function ashlarPattern(steps: string[], stain: string[] | null, seed: number): H
   return c;
 }
 
-/**
- * Batch 6 fix 7m: the Crucible boss room's floor, red rust brick in running bond (16x8 px) with black slag spilled over
- * it in a few big puddles, each with a dull red lip where it cooled last. 128 px square, tiles.
- */
-function slagBrickCanvas(): HTMLCanvasElement {
-  const S = 128, c = mk(S, S), k = c.getContext('2d')!, rr = PLACE_RAMP.rust, b = brickPattern([rr[0], rr[0], rr[1], rr[2], rr[3], rr[4]], 137); // a step darker: full rust read as the Kiln's clay
-  for (let y = 0; y < S; y += 64) for (let x = 0; x < S; x += 64) k.drawImage(b, x, y);
-  const img = k.getImageData(0, 0, S, S), big = noise(S, 32, 139), fine = noise(S, 8, 141), slag = PLACE_RAMP.slag;
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const v = big(x, y) + fine(x, y) * 0.35;
-    if (v < 0.02) continue;
-    // Inside the puddle: near-black slag, a little lit grain; its rim a step of red.
-    const step = v < 0.06 ? 5 : dith(1.2 + fine(x, y) * 2.4, x, y);
-    const h = parseInt(slag[Math.max(0, Math.min(slag.length - 1, step))].slice(1), 16);
-    img.data.set([h >> 16, (h >> 8) & 255, h & 255, 255], (y * S + x) * 4);
+/** A boss room's floor as one whole canvas (bossfloors.ts), kept once painted: a rematch takes the same one. */
+export function bossFloorCanvas(name: BossFloor, ramps: BossFloorRamps): HTMLCanvasElement {
+  let c = BOSS_PAINTED.get(name);
+  if (!c) {
+    BOSS_PAINTED.set(name, (c = mk(BOSS_FLOOR_PX, BOSS_FLOOR_PX)));
+    c.getContext('2d')!.putImageData(new ImageData(paintBossFloor(name, ramps, dith), BOSS_FLOOR_PX, BOSS_FLOOR_PX), 0, 0);
   }
-  k.putImageData(img, 0, 0);
   return c;
 }
+const BOSS_PAINTED = new Map<BossFloor, HTMLCanvasElement>();
 
 /** The other places' glaze ramps (tools/kit/glaze.py RAMPS: each place's two style.ts ACCENTS as ramps). */
 export const PLACE_RAMP: Record<'verdigris' | 'rust' | 'lens' | 'gold' | 'frost' | 'slate' | 'amber' | 'steel' | 'iron' | 'sulphur' | 'vent' | 'slag' | 'soot' | 'castiron', string[]> = {
@@ -341,13 +333,19 @@ export interface PlaceLook {
   cap: () => HTMLCanvasElement;
   /**
    * Batch 6 fix 7m: the boss room's own floor, where the map rooms' flags would make it one of the warm places' shared
-   * brown floors (the Crucible's slag-stained red brick, the Smeltery's cast-iron plates), and its texels per repeat.
+   * brown floors (the Smeltery's cast-iron plates), and its texels per repeat. `whole` (batch 18 row 9): one canvas for
+   * the whole room, its middle on the room's middle (bossfloors.ts).
    */
-  bossFloor?: { canvas: () => HTMLCanvasElement; texels: number };
+  bossFloor?: { canvas: () => HTMLCanvasElement; texels: number; whole?: boolean };
 }
 const R = PLACE_RAMP, W = WORLD_RAMP;
 /** The gold ramp held to its darker steps (full gold caps shouted over the fight and sat near the Stand-here gold). */
 const AGED_BRASS = [R.gold[0], R.gold[1], R.gold[1], R.gold[2], R.gold[2], R.gold[3]];
+/** The gold ramp's two dark steps only, for brass and coins lying in the fight (brighter reads as a Stand-here mark). */
+const DULL_GOLD = [R.gold[0], R.gold[0], R.gold[1], R.gold[1], R.gold[2]];
+/** The rust ramp a step darker: full rust read as the Kiln's clay. */
+const DARK_RUST = [R.rust[0], R.rust[0], R.rust[1], R.rust[2], R.rust[3], R.rust[4]];
+const whole = (name: BossFloor, ...ramps: [string[], number][]) => ({ canvas: () => bossFloorCanvas(name, ramps.map(([steps, base]) => ({ steps, base }))), texels: BOSS_FLOOR_PX, whole: true });
 export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   // The Drowned Foundry: dark wet slate flags, slate block walls weeping verdigris at the joints, rusted iron plate on top.
   foundry: { pattern: 'gutter', floor: [R.slate, R.iron], shift: -1, wall: () => ashlarPattern(R.slate, R.verdigris, 23), cap: () => platePattern(R.rust, null, 29) },
@@ -358,18 +356,18 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   // The Wrackline: weathered jetty planks (a step darker than the rafts, which you must find to stand on), sea-slate harbour walls with weed weeping from the joints, sand coping.
   wrackline: { pattern: 'planks', floor: [W.sand, R.slate], shift: -1, wall: () => ashlarPattern(R.slate, R.verdigris, 47), cap: () => blockPattern(W.sand, 32, 16, 53) },
   // The Hammerdeep, a dwarf-scale armoury: iron flags, blued steel plate walls bleeding rust, whetstone coping.
-  hammerdeep: { pattern: 'diamond', floor: [R.iron, W.ash], shift: -1, wall: () => platePattern(R.steel, R.rust, 59), cap: () => blockPattern(W.ash, 32, 16, 61) },
+  hammerdeep: { pattern: 'diamond', floor: [R.iron, W.ash], shift: -1, wall: () => platePattern(R.steel, R.rust, 59), cap: () => blockPattern(W.ash, 32, 16, 61), bossFloor: whole('forgebed', [R.iron, 2], [W.ash, 1]) },
   // Batch 5 step 4 (15 Dec 2026): the six later places, all Court-made, so clay, ash and sand first and one accent each.
   // The Ashvents, Cousin Fork's vents: ash flags, ash ashlar with sulphur weeping from the joints, sand coping.
   // Batch 6 fix 7d: sulphur-yellow ash floors (they were the shared brown flags); fix 7l: grey-green vent ash (yellow read gold).
   ashvents: { pattern: 'columns', floor: [R.vent], shift: -1, wall: () => ashlarPattern(W.ash, R.amber, 67), cap: () => blockPattern(W.sand, 32, 16, 71) },
   // The Pressworks, Cousin Stamp's presses: iron flags, sand ashlar with rust weeping from the presses, riveted iron plate.
-  pressworks: { pattern: 'stamped', floor: [R.iron, W.ash], shift: -1, wall: () => ashlarPattern(W.sand, R.rust, 73), cap: () => platePattern(R.iron, R.rust, 79) },
+  pressworks: { pattern: 'stamped', floor: [R.iron, W.ash], shift: -1, wall: () => ashlarPattern(W.sand, R.rust, 73), cap: () => platePattern(R.iron, R.rust, 79), bossFloor: whole('turntable', [R.iron, 2], [W.ash, 2], [R.castiron, 3]) },
   // The Crucible, Grandmother Slag's own pot: clay flags, burnt rust brick, ash coping.
   // Batch 6 fix 7d: black-red slag floors.
-  crucible: { pattern: 'herringbone', floor: [R.slag], shift: -2, wall: () => brickPattern(R.rust, 83), cap: () => blockPattern(W.ash, 32, 16, 89), bossFloor: { canvas: () => slagBrickCanvas(), texels: 128 } },
+  crucible: { pattern: 'herringbone', floor: [R.slag], shift: -2, wall: () => brickPattern(R.rust, 83), cap: () => blockPattern(W.ash, 32, 16, 89), bossFloor: whole('moulds', [DARK_RUST, 3], [R.slag, 2], [W.ash, 2]) },
   // The Strongroom, Uncle Glut's vault: sand flags, fired clay ashlar, aged brass coping (the vault's only gold but the hoard).
-  hoard: { pattern: 'vault', floor: [W.sand, W.clay], shift: -1, wall: () => ashlarPattern(W.clay, null, 97), cap: () => blockPattern(AGED_BRASS, 32, 16, 101) },
+  hoard: { pattern: 'vault', floor: [W.sand, W.clay], shift: -1, wall: () => ashlarPattern(W.clay, null, 97), cap: () => blockPattern(AGED_BRASS, 32, 16, 101), bossFloor: whole('vaultdoor', [W.sand, 2], [W.ash, 2], [R.iron, 1], [DULL_GOLD, 2]) },
   // The Smeltery, where the Colossus was fired: cooled iron flags, iron ashlar bleeding rust, blued steel plate.
   // Batch 6 fix 7d: cold blued iron floors (steel first, so they sit apart from the Pressworks' grey iron).
   // Batch 6 fix 7i: warm dark cast iron instead (the blue-grey read as the Hammerdeep).
@@ -377,7 +375,7 @@ export const PLACE_LOOK: Partial<Record<string, PlaceLook>> = {
   smeltery: { pattern: 'tread', floor: [R.castiron], shift: -1, wall: () => ashlarPattern(R.iron, R.rust, 107), cap: () => platePattern(R.steel, null, 109), bossFloor: { canvas: () => platePattern(R.castiron, R.rust, 131), texels: 64 } },
   // The Flue, the great chimney: sooted ash flags, ash firebrick, sand coping.
   // Batch 6 fix 7d: soot-black floors and sooted firebrick.
-  flue: { pattern: 'setts', floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127) },
+  flue: { pattern: 'setts', floor: [R.soot], shift: 0, wall: () => brickPattern(R.soot, 113), cap: () => blockPattern(W.sand, 32, 16, 127), bossFloor: whole('grate', [R.soot, 3], [W.ash, 2], [R.iron, 2]) },
 };
 
 /**
@@ -425,8 +423,9 @@ export function pixelWoodCanvas(): HTMLCanvasElement {
 /**
  * Samples `map` in world space (box-projected by the surface normal), so instanced, scaled boxes keep one texel size.
  * With `vertexColors` on, a geometry's colour attribute tints it (the beehive's darker footing).
+ * `centred` puts the texture's middle, not its corner, on the world's middle.
  */
-export function worldMapped(mat: THREE.MeshStandardMaterial, tex: THREE.Texture, unitsPerRepeat: number): THREE.MeshStandardMaterial {
+export function worldMapped(mat: THREE.MeshStandardMaterial, tex: THREE.Texture, unitsPerRepeat: number, centred = false): THREE.MeshStandardMaterial {
   mat.map = tex;
   mat.onBeforeCompile = (s) => {
     s.uniforms.wScale = { value: 1 / unitsPerRepeat };
@@ -445,10 +444,10 @@ export function worldMapped(mat: THREE.MeshStandardMaterial, tex: THREE.Texture,
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying vec3 vWN; uniform float wScale;')
       .replace('#include <map_fragment>', `
         vec3 an = abs(vWN); vec2 wuv = an.y > max(an.x, an.z) ? vWP.xz : an.x > an.z ? vec2(vWP.z, -vWP.y) : vec2(vWP.x, -vWP.y);
-        vec4 sampledDiffuseColor = texture2D(map, wuv * wScale);
+        vec4 sampledDiffuseColor = texture2D(map, wuv * wScale${centred ? ' + 0.5' : ''});
         diffuseColor *= sampledDiffuseColor;`);
   };
-  mat.customProgramCacheKey = () => 'worldMapped' + unitsPerRepeat;
+  mat.customProgramCacheKey = () => 'worldMapped' + unitsPerRepeat + (centred ? 'c' : '');
   mat.needsUpdate = true;
   return mat;
 }
