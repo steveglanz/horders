@@ -10,4 +10,18 @@ The type is bigger than the old 11-14 px, so pause scrolls further on small phon
 
 Check: `npm run build && node tools/oldlook18s5.cjs <out>` (about a minute). 13 states on 10 screens: every word in our own fonts, nothing cut, all three cards without a scroll, Resume on the screen, 44 px buttons.
 
-Left for part 2: the Notice Board, the Omens, Dares and Key sheets, "More about this delve"; the fight display once PR 1502 is settled.
+# The Notice Board, the delve's sheets and "More about this delve" (part 2)
+
+Pictures: `board.jpg`, `sheets.jpg`, `more.jpg` (390x844, before on the left).
+
+- **Notice Board** (`client/prephand.css`, with every sheet below). Planks, a nailed paper for Quick Delve and one for Boss Rush, each with its gold button; the Weekly Cache is a crate with three seals, and each reward has its picture.
+- **Twist, Omens, Dares.** A ruled list with pictures. A Dare is a plate: iron while off, red with its price on gold once on. What the delve carries anyway is a flat outline.
+- **Delver's Key.** The key on its plate, its three numbers in a row, one gold Start button, an iron slider.
+- **More about this delve** (`client/endhand.css`). One page with ruled parts in place of the boxes and chips. Loot rows show the piece on its rarity's colour (the stripe down the left is gone); Sparks are listed with pictures as on pause. The Deeper Door is the only box left.
+- **Wide screens** used to list all of these as boxes down the Delve pane. They have the phones' chips and sheets now, so there is one look to keep.
+
+Words are the same but for dots between facts (now lines) and "Hold a piece for its stats". Type is bigger, so sheets scroll further. With "Try tier N" up, a phone's end buttons stand two by two.
+
+Check: `npm run build && node tools/oldlook18s5b.cjs <out>` (about three minutes; KINDS and VPS split it). 14 states on 10 screens: own fonts, 16 px or more, nothing cut, 44 px buttons, no round corner or soft shadow, the Key slider holds still.
+
+Left: the fight display, once PR 1502 is settled.

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { RELIC_PIX } from '../client/relicpix';
 import { PIX_PAL } from '../client/pixicons';
@@ -37,5 +38,20 @@ describe('the title scene', () => {
       return n;
     };
     expect(sum(0)).toBeLessThan(sum(4));
+  });
+});
+
+describe('the delve sheets and the end screen', () => {
+  const css = (f: string) => readFileSync(new URL(`../client/${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  it('opens every chip sheet in a hand, on every screen', () => {
+    const hub = readFileSync(new URL('../client/hub.ts', import.meta.url), 'utf8');
+    expect(hub).toMatch(/openSheet\(titles\[kind\], body, kind === 'board' \? 'board'/);
+    expect(hub).not.toContain('prep-full');
+  });
+  it('has no round corner, and only the palette\'s fonts', () => {
+    for (const f of ['prephand.css', 'endhand.css']) {
+      expect([...css(f).matchAll(/border-radius: ([^;]+);/g)].filter((m) => m[1] !== '0'), f).toEqual([]);
+      expect(css(f), f).not.toMatch(/system-ui|sans-serif|radial-gradient/);
+    }
   });
 });

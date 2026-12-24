@@ -116,15 +116,16 @@ export const SIGNAL_CLEARANCE = 25;
 
 /**
  * Size targets on a 390x844 portrait phone (vision.md section 7, proposal-art.md section 3).
- * The camera is fixed: pitched about 55 degrees, 30-degree field of view, about 9 world units across.
+ * The camera is fixed: pitched about 55 degrees, 30-degree field of view, about 11.5 world units across (9 until
+ * Steve's 20 Dec 2026 playtest said the hero was way too big).
  */
-export const CAMERA = { pitchDeg: 55, fovDeg: 30, unitsAcross: 9, refWidthPx: 390, refHeightPx: 844 } as const;
+export const CAMERA = { pitchDeg: 55, fovDeg: 30, unitsAcross: 11.5, refWidthPx: 390, refHeightPx: 844 } as const;
 
 export const SIZE = {
   /** Hero height in world units, and its target on screen: THE hero-height number (polish.md F5). The 3D build
    * measures it with tools/heroheight.cjs at 390x844; the camera's room-fit floor is its top (client/camera.ts). */
   heroUnits: 1.8,
-  heroPx: [70, 80] as const,
+  heroPx: [56, 64] as const,
   /** Smallest trash foe on screen. */
   trashMinPx: 40,
   elitePx: [60, 90] as const,

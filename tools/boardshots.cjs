@@ -57,7 +57,7 @@ let bad = 0;
     await setHero(12, { week: WEEK, wins: 3, pending: 2, taken: 0 });
     await page.goto(url); await page.waitForTimeout(800);
     const chip = await page.evaluate(() => { const c = document.querySelector('[data-prep="board"]'); c?.scrollIntoView({ block: 'center' }); return c?.textContent ?? null; });
-    const tabs = await page.evaluate(() => document.body.classList.contains('tabs'));
+    const tabs = true; // every screen opens these from a chip (batch 18 step 5)
     await page.screenshot({ path: path.join(out, `${tag}-board-chip.png`) });
     console.log(tag, 'chip', chip, 'tab mode', tabs);
     if (tabs && (!chip || !/New/.test(chip))) bad++;
@@ -68,7 +68,7 @@ let bad = 0;
     await page.screenshot({ path: path.join(out, `${tag}-board-sheet.png`) });
     const seen = await page.evaluate((root) => ({
       keeper: !!document.querySelector(`${root} .board > .keeper`),
-      quick: document.querySelector(`${root} .quick .ttl`)?.textContent ?? null,
+      quick: [...document.querySelectorAll(`${root} .quick :is(.ttl, .tsub)`)].map((e) => e.textContent).join(', ') || null,
       rows: document.querySelectorAll(`${root} .quick .key-board li`).length,
       picks: [...document.querySelectorAll(`${root} [data-cache]`)].map((e) => e.dataset.cache),
     }), root);

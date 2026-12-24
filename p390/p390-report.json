@@ -1,0 +1,214 @@
+{
+ "viewport": {
+  "width": 390,
+  "height": 844
+ },
+ "screens": {
+  "fresh-first": {
+   "file": "p390-01-fresh-first.png",
+   "probs": [],
+   "small": []
+  },
+  "home-hub": {
+   "file": "p390-02-home-hub.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40"
+   ]
+  },
+  "town": {
+   "file": "p390-04-town.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40"
+   ]
+  },
+  "forge-bags": {
+   "file": "p390-05-forge-bags.png",
+   "probs": [],
+   "small": []
+  },
+  "forge-item": {
+   "file": "p390-06-forge-item.png",
+   "probs": [],
+   "small": []
+  },
+  "trade-hall": {
+   "file": "p390-07-trade-hall.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40",
+    "#townBack \"Back to Wick\" 152x38"
+   ]
+  },
+  "long-hall-coop": {
+   "file": "p390-08-long-hall-coop.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40",
+    "#townBack \"Back to Wick\" 152x38"
+   ]
+  },
+  "notice-board": {
+   "file": "p390-09-notice-board.png",
+   "probs": [],
+   "small": []
+  },
+  "journal-places": {
+   "file": "p390-10-journal-places.png",
+   "probs": [],
+   "small": []
+  },
+  "journal-treasures": {
+   "file": "p390-11-journal-treasures.png",
+   "probs": [],
+   "small": []
+  },
+  "journal-deeds": {
+   "file": "p390-12-journal-deeds.png",
+   "probs": [],
+   "small": []
+  },
+  "delve-sheet": {
+   "file": "p390-13-delve-sheet.png",
+   "probs": [],
+   "small": [
+    ".snd-toggle \"Sound on. Tap to mute\" 40x40",
+    "#setBtn \"Settings\" 40x40",
+    "#townBack \"Back to Wick\" 152x38"
+   ]
+  },
+  "chip-heat": {
+   "file": "p390-14-chip-heat.png",
+   "probs": [],
+   "small": []
+  },
+  "chip-omens": {
+   "file": "p390-15-chip-omens.png",
+   "probs": [],
+   "small": []
+  },
+  "chip-dares": {
+   "file": "p390-16-chip-dares.png",
+   "probs": [],
+   "small": []
+  },
+  "chip-board": {
+   "file": "p390-17-chip-board.png",
+   "probs": [],
+   "small": []
+  },
+  "chip-key": {
+   "file": "p390-18-chip-key.png",
+   "probs": [],
+   "small": []
+  },
+  "settings": {
+   "file": "p390-19-settings.png",
+   "probs": [],
+   "small": [
+    ".on \"Full\" 50x40",
+    "button \"Reduced\" 83x40",
+    "button \"Off\" 47x40",
+    ".on \"Standard\" 90x40",
+    "button \"Colour-blind\" 115x40",
+    ".on \"Normal\" 70x40",
+    "button \"Large\" 65x40",
+    ".on \"Auto\" 53x40",
+    "button \"Full\" 50x40",
+    "button \"Light\" 60x40",
+    ".on \"3D\" 44x40",
+    "button \"2D (saves battery)\" 158x40",
+    ".on \"On\" 44x40",
+    ".on \"Roll button\" 103x40",
+    "button \"Flick the stick\" 128x40",
+    ".on \"Right\" 60x40",
+    "button \"Left\" 53x40"
+   ]
+  },
+  "settings-about": {
+   "file": "p390-20-settings-about.png",
+   "probs": [],
+   "small": [
+    ".on \"Full\" 50x40",
+    "button \"Reduced\" 83x40",
+    "button \"Off\" 47x40",
+    ".on \"Standard\" 90x40",
+    "button \"Colour-blind\" 115x40",
+    ".on \"Normal\" 70x40",
+    "button \"Large\" 65x40",
+    ".on \"Auto\" 53x40",
+    "button \"Full\" 50x40",
+    "button \"Light\" 60x40",
+    ".on \"3D\" 44x40",
+    "button \"2D (saves battery)\" 158x40",
+    ".on \"On\" 44x40",
+    ".on \"Roll button\" 103x40",
+    "button \"Flick the stick\" 128x40",
+    ".on \"Right\" 60x40",
+    "button \"Left\" 53x40"
+   ]
+  },
+  "run-hud": {
+   "file": "p390-21-run-hud.png",
+   "probs": [],
+   "small": [
+    ".ab \"Roll (Space)\" 131x40"
+   ]
+  },
+  "run-draft": {
+   "file": "p390-22-run-draft.png",
+   "probs": [],
+   "small": []
+  },
+  "run-pause": {
+   "file": "p390-23-run-pause.png",
+   "probs": [],
+   "small": [
+    ".pab \"Flame WaveA cone of fire that knocks\" 322x42",
+    ".pab \"BlinkTeleport where you are moving, \" 322x42",
+    ".pab \"CombustionDetonate a big target and \" 322x42",
+    ".pab \"QuenchInterrupt an enemy cast and st\" 322x42"
+   ]
+  },
+  "run-boss": {
+   "file": "p390-24-run-boss.png",
+   "probs": [],
+   "small": [
+    ".ab \"Roll (Space)\" 131x40"
+   ]
+  },
+  "end-win": {
+   "file": "p390-25-end-win.png",
+   "probs": [],
+   "small": []
+  },
+  "end-key": {
+   "file": "p390-26-end-key.png",
+   "probs": [],
+   "small": []
+  },
+  "end-loss": {
+   "file": "p390-27-end-loss.png",
+   "probs": [],
+   "small": []
+  },
+  "end-loss-more": {
+   "file": "p390-28-end-loss-more.png",
+   "probs": [],
+   "small": []
+  },
+  "seal-sheet": {
+   "file": "p390-29-seal-sheet.png",
+   "probs": [],
+   "small": []
+  }
+ },
+ "look": {
+  "hd2d": true
+ }
+}

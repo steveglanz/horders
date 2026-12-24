@@ -1,7 +1,7 @@
 import { SIZE } from './style';
 
 /**
- * The camera rule (vision v2, Checkpoint 2, pillar 4 "big in the hand"): your hero stands SIZE.heroPx (70 to 80 px)
+ * The camera rule (vision v2, Checkpoint 2, pillar 4 "big in the hand"): your hero stands SIZE.heroPx (56 to 64 px since 20 Dec 2026; 70 to 80 before)
  * tall on a 390x844 phone. That band in client/style.ts is the one hero-height number (polish.md F5). Before this, a Halls room zoomed out until the whole room fit, which shrank the hero to about 39 px
  * (tools/heroheight.cjs, 27 Nov). Now a room may zoom out only while the hero stays at least HERO_MIN_PX tall; foes
  * left outside the view get edge arrows instead (GameScene.foeEdgeMarks3d).

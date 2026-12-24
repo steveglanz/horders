@@ -6,6 +6,8 @@ import './bagshand.css';
 import './wakehand.css';
 import './runhand.css';
 import './hallshand.css';
+import './prephand.css';
+import './endhand.css';
 import './herohand.css';
 import './lettering.css';
 import { easierKey, keyOmens, keyTier } from '../sim/content/keys';
