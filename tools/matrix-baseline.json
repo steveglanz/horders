@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "f59facc + uncommitted changes",
-  "date": "2026-12-23",
-  "command": "UPDATE=1 PLACES=foundry,glarewell,coldmarrow,hammerdeep,ashvents,pressworks npx tsx tools/matrix.ts"
+  "commit": "9208b32",
+  "date": "2026-12-24",
+  "command": "UPDATE=1 PLACES=hammerdeep,glarewell,foundry,crucible npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -105,14 +105,14 @@
    "median": {
     "trash": null,
     "named": 23,
-    "boss": 51
+    "boss": 65
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 115
+   "delve": 124
   },
   {
    "place": "foundry",
@@ -193,16 +193,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 16,
-    "named": 25,
-    "boss": 64
+    "trash": 15,
+    "named": 30,
+    "boss": 80
    },
    "n": {
     "trash": 2,
     "named": 10,
     "boss": 6
    },
-   "delve": 136
+   "delve": 149
   },
   {
    "place": "hammerdeep",
@@ -211,16 +211,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 15,
-    "named": 32,
-    "boss": 66
+    "trash": 14,
+    "named": 33,
+    "boss": 88
    },
    "n": {
     "trash": 2,
     "named": 10,
     "boss": 6
    },
-   "delve": 135
+   "delve": 159
   },
   {
    "place": "hammerdeep",
@@ -229,16 +229,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 15,
-    "named": 36,
-    "boss": 85
+    "trash": 14,
+    "named": 33,
+    "boss": 86
    },
    "n": {
     "trash": 2,
     "named": 10,
     "boss": 6
    },
-   "delve": 148
+   "delve": 147
   },
   {
    "place": "hammerdeep",
@@ -248,15 +248,15 @@
    "wins": 6,
    "median": {
     "trash": 15,
-    "named": 31,
-    "boss": 75
+    "named": 29,
+    "boss": 78
    },
    "n": {
     "trash": 2,
     "named": 10,
     "boss": 6
    },
-   "delve": 148
+   "delve": 143
   },
   {
    "place": "hammerdeep",
@@ -284,15 +284,15 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 18,
-    "boss": 61
+    "named": 19,
+    "boss": 77
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 130
+   "delve": 149
   },
   {
    "place": "glarewell",
@@ -590,15 +590,15 @@
    "wins": 6,
    "median": {
     "trash": 9,
-    "named": 28,
-    "boss": 71
+    "named": 30,
+    "boss": 86
    },
    "n": {
     "trash": 3,
     "named": 9,
     "boss": 6
    },
-   "delve": 127
+   "delve": 142
   },
   {
    "place": "crucible",
@@ -608,15 +608,15 @@
    "wins": 6,
    "median": {
     "trash": 11,
-    "named": 35,
-    "boss": 78
+    "named": 38,
+    "boss": 68
    },
    "n": {
     "trash": 3,
     "named": 9,
     "boss": 6
    },
-   "delve": 143
+   "delve": 142
   },
   {
    "place": "hoard",
