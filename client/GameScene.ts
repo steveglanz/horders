@@ -307,6 +307,8 @@ const EDGE_SETS: Record<string, { big: string; small: string; light: string | nu
 const HERO_BAND = 48;
 /** How far (px, past half its width) a foe's name may slide out from under the party frames; further, it is left off. */
 const NAME_SLIDE = 40;
+/** The edge of your coal's light (coldDraw): MASTER.hearth bone, never the gold of a ring to stand in. */
+const COAL_EDGE = 0xede3cf;
 /** Batch 16 step 5zzz: how far (px at zoom 1) a foe's name steps aside to clear your own figure; further, and it is left off. */
 const NAME_NUDGE = 24;
 /** Batch 17 step 11c: the gold words' colour, and the plate's words and arrow on a friend's turn (not yours to answer). */
@@ -6265,12 +6267,13 @@ export class GameScene extends Phaser.Scene {
     // Bars are never drawn smaller than 2D's own size at zoom 1: on a zoomed-out phone they shrank to ~40 px, too
     // small to read a cast on (QA playtest, 23 Nov: the first delve's coach line points at the Brute's cast bar).
     const zb = Math.max(z, 1);
-    const placed: { l: number; r: number; t: number; b: number }[] = [];
     this.nameBoxes.clear();
     // Batch 16 step 5zzv: your own figure on screen, so a damage number stands beside it, as in 2D (numbersOffHero).
     const hh = view.heroHead?.(this.world.acting), hf = view.project(this.player.x, this.player.y);
     const tall = hh && hf ? Math.max(0, hf.y - hh.y) : 0;
     const me: Box | null = hh && tall ? { l: hh.x - tall * 0.3, r: hh.x + tall * 0.3, t: hh.y, b: hh.y + tall } : null;
+    // Batch 16 step 5zzzzzc: a foe's bar steps off your figure too, as off another foe's bar (small phone: one lay across your face).
+    const placed: { l: number; r: number; t: number; b: number }[] = me ? [me] : [];
     for (const r of this.barRecs) {
       r.sx = r.sy = NaN;
       const p = view.project(r.x, r.y);
@@ -6282,7 +6285,7 @@ export class GameScene extends Phaser.Scene {
         // Trash: a small bar right on the foe's head, never stacked or lifted (design, 25 Nov).
         const tw = r.bw * zb, tx = (head ? head.x : p.x) - tw / 2, ty = head ? head.y - 6 * zb : p.y + (r.top - r.y) * z * LIFT;
         r.sx = tx + tw / 2; r.sy = ty;
-        if (ty < top) continue;
+        if (ty < top || (me && overlaps({ l: tx, r: tx + tw, t: ty, b: ty + 4 * zb }, me))) continue;
         g.globalAlpha = 0.6; g.fillStyle = '#000000'; g.fillRect(tx, ty, tw, 4 * zb);
         g.globalAlpha = 1; g.fillStyle = r.col; g.fillRect(tx, ty, tw * r.hp, 4 * zb);
         if (r.ward > 0) { g.globalAlpha = 0.95; g.fillStyle = '#e8f4ff'; g.fillRect(tx, ty - 2 * zb, tw * r.ward, 2 * zb); }
@@ -8846,15 +8849,15 @@ export class GameScene extends Phaser.Scene {
         const flick = 1 + 0.025 * Math.sin(now / 90 + k * 2) + 0.015 * Math.sin(now / 37 + k);
         // Brighter while the coal is full, and brighter still against the Long Night.
         if (light) this.floorKey(light, 'coalLight', 'fpCoalLight');
-        light?.setVisible(true).setPosition(x, y).setDisplaySize(r * 2 * flick, r * 2 * flick).setAlpha(Math.min(1, (0.6 + 0.4 * q.coal) * (1 + 0.6 * night)));
+        light?.setVisible(true).setPosition(x, y).setDisplaySize(r * 2 * flick, r * 2 * flick).setAlpha(Math.min(1, (0.35 + 0.25 * q.coal) * (1 + 0.6 * night)));
         // The edge (design 25 Nov, phone pass): the whole map is about staying inside this light, so its edge must read
-        // at 320 px on the darkest floors. A solid warm line over a dark under-stroke, with a pale hot core; it pulses
+        // at 320 px on the darkest floors. A solid line over a dark under-stroke; it pulses
         // red-orange when the coal runs low. The light itself flickers, so the line stays still: quiet, not busy.
         const low = q.coal < 0.25 ? 0.5 + 0.5 * Math.sin(now / 120) : 0;
-        const edge = low ? 0xff5a3a : 0xffb070;
-        g.lineStyle(10, 0x000000, 0.32).strokeCircle(x, y, r);
-        g.lineStyle(4.5, edge, 0.7 + 0.2 * q.coal + 0.1 * low).strokeCircle(x, y, r);
-        g.lineStyle(1.5, low ? 0xffd0c0 : 0xffe8c8, 0.85).strokeCircle(x, y, r);
+        // Batch 16 step 5zzzzzc (small phone, colour-blind: "I could not tell which circle was which"): it was orange, next
+        // to the gold rings you are sent to. Now one thin bone-white line: gold is only ever a place to go.
+        g.lineStyle(7, 0x000000, 0.32).strokeCircle(x, y, r);
+        g.lineStyle(low ? 4 : 2.5, low ? 0xff5a3a : COAL_EDGE, 0.75 + 0.15 * q.coal + 0.1 * low).strokeCircle(x, y, r);
       } else {
         light?.setVisible(false);
         // Out: a broken cold ring where the light was, slowly turning, so "no light" never reads like a lit edge.

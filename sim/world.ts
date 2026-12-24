@@ -8814,6 +8814,11 @@ export class World {
         const l = this.runBossRush(i, p, d, dt, speed);
         if (l) { mx = l.x; my = l.y; }
       }
+      // BOSS_ROOM: a solo boss and the foes she calls stop at arm's length instead of walking on to your very spot.
+      if (this.heroes.length === 1 && this.bossUp && !roundWall && e.lungeW <= 0 && e.lungeD <= 0 && (e.def.rank === 'boss' ? !(e.kind === 'kilnMother' && this.kmStage === 2) : !FOE_AI_OWN_MOVE.has(e.kind))) {
+        const m = this.bossRoom(e, dx, dy, d, speed);
+        if (m) { mx = m.x; my = m.y; }
+      }
       // Hold the hearth: a Douser runs for the brazier, not its hero (HEARTH_JOB).
       if (this.hearthJob && e.lungeW <= 0 && e.lungeD <= 0) {
         const h = this.hearthWalk(i, speed);
@@ -9132,6 +9137,20 @@ export class World {
     this.addTelegraph('cone', e.x, e.y, len, e.lungeA, 2 * datan((e.def.radius + R.width) / len), wind, dmg, 'hit', i, undefined, BOSS_RUSH.names[e.kind]);
     this.events.push({ type: 'bossRush', index: i, name: BOSS_RUSH.names[e.kind] ?? 'Rush' });
     return { x: 0, y: 0 };
+  }
+
+  /**
+   * BOSS_ROOM: how a foe in a solo boss fight moves once it is `gap` from touching you: it stands, or, when it is below you
+   * on the screen (where its body hides you), walks round you to your side. Null while it is further off: it walks as ever.
+   * Never out of its swing's reach (FOE_SWING.reach), so it hits as before.
+   */
+  private bossRoom(e: Enemy, dx: number, dy: number, d: number, speed: number): { x: number; y: number } | null {
+    if (d > e.def.radius + PLAYER_RADIUS + BOSS_ROOM.gap) return null;
+    const below = -dy / d; // 1: straight below you
+    if (below <= BOSS_ROOM.below || speed <= 0) return { x: 0, y: 0 };
+    // Round the nearer side.
+    const side = dx === 0 ? 1 : -Math.sign(dx), k = speed * BOSS_ROOM.round;
+    return { x: side * below * k, y: -Math.sqrt(1 - below * below) * k };
   }
 
   /**
@@ -16415,6 +16434,15 @@ export const FOE_AI = {
   lungeMin: 70, lungeMax: 200, lungeLen: 170, lungeArc: 0.32, lungeWind: 0.8, lungeSpeed: 560, lungeHit: 1.5,
   lungeEvery: 7, lungeFirst: 1, lungeSpread: 4, lungeCap: 2,
 };
+/**
+ * Batch 16 step 5zzzzzc (5zzzzy panel, both small phones: "my own hero gets buried under the boss"): a solo boss used to
+ * walk until she stood on your very spot, so on a small phone her body lay over more than half of yours for about three
+ * quarters of a fight. She now stops `gap` short of touching you, inside her swing's reach (14), and when she is below you
+ * by more than `below` (1 = straight down) she walks round to your side at `round` of her walk. The foes
+ * she calls do the same (five Snuffers piled on one spot). Party fights are left alone: tanks and healers there stand close.
+ */
+export const BOSS_ROOM = { gap: 2, below: 0.3, round: 1 };
+
 /**
  * Combat pass step 2 (Steve, 5 Dec: the full combat pass; "I just ran in circles around the first boss"): every walking
  * solo and group boss answers a hero who keeps out of her reach with a rush (World.runBossRush). `far` px from her middle
