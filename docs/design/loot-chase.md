@@ -1401,7 +1401,7 @@ The 5zzzzze panel, the third in a row on this: a weapon "goes up: iLvl 54 to 55"
 | Hour 1, five classes | 48 | 23 (48%) | 28 | 9 |
 | Hour 2, five classes | 7 | 3 | 9 | 4 |
 | Key hours, three Emberwright saves | 0 | 0 | 46 | 4 |
-| **After the change, all of it** | 32 | **0** | 65 | **0** |
+| **After the change, all of it** | 32 | **0** | 76 | **0** |
 
 - **The bigger cause was not the one the row named.** 13 of the 17 worse copies were **rarer** ones, which brought their own stats, and even a lower item level, with no check at all. `readsBetter` let the panel's weapon through, and only a few others.
 - Earlier steps found these swaps fight as well after as before (section 32), so this is about what a player sees, not strength.
