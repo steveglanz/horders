@@ -43,7 +43,7 @@ import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { asShown } from './cbwords';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, topKeyWon, treasureLines, gritFor, rollWords } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor, rollWords } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
@@ -800,7 +800,7 @@ export class Hud {
     // nothing was recorded.
     // Batch 16 step 5zb (5z panel, co-op duo, cd-022-down2.png): the title and "Stay put: ..." ran side by side and into
     // each other, so the down banner always stacks, title over sentence (BannerShort.stack).
-    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner(downTitle(p), noRevive ? 'No revives left this boss: cheer them on' : coming && comingLine ? `Stay put: ${botName(w.heroes[coming.by].name)} is on the way` : 'Stay put: an ally standing on you revives you', false, undefined, { stack: true });
+    if (this.compact && down && (!this.wasDown || (noRevive && !this.wasNoRevive))) this.banner(downTitle(p), noRevive ? 'No revives left this boss: cheer them on' : coming && comingLine ? `${this.fresh ? 'Stay put: ' : ''}${botName(w.heroes[coming.by].name)} is on the way` : this.fresh ? 'Stay put: an ally standing on you revives you' : '', false, undefined, { stack: true });
     this.wasDown = down;
     this.wasNoRevive = noRevive;
     if (hpHtml !== this.hpHtml) { this.hpHtml = hpHtml; $('hpText').innerHTML = hpHtml; }
@@ -1748,7 +1748,8 @@ export class Hud {
     if (!same) this.dealt = [];
     cards.innerHTML = '';
     const touch = matchMedia('(pointer: coarse)').matches;
-    $('draftHint').textContent = touch ? 'Tap a card to pick it. Hold it for details.' : 'Tap a card, or press 1, 2 or 3';
+    // Past the first few delves a stop shows its cards and nothing on how to pick one (client/mystery.ts).
+    $('draftHint').textContent = !this.fresh ? '' : touch ? 'Tap a card to pick it. Hold it for details.' : 'Tap a card, or press 1, 2 or 3';
     $('draftHint').classList.remove('lit');
     if (!w.choices.length) {
       // Co-op: you've picked; the run resumes when the rest of the party has.
@@ -1847,7 +1848,7 @@ export class Hud {
     if (more && !same) { void cards.offsetWidth; cards.classList.add('again'); }
     cards.classList.toggle('same', same);
     // The once-only "Run level N: a Spark" line waits for a single pick (a run of picks counts them instead).
-    const resetLine = !firstPick && of === 1 && this.tipSeen && this.markTip && !this.tipSeen('runLevel');
+    const resetLine = this.fresh && !firstPick && of === 1 && this.tipSeen && this.markTip && !this.tipSeen('runLevel');
     if (resetLine) this.markTip!('runLevel');
     $('draftLevel').textContent = firstPick || resetLine ? `Run level ${w.player.level}: a Spark`
       : `Run level ${w.player.level}${pickWord}`;
@@ -1871,7 +1872,7 @@ export class Hud {
     if (firstPick) {
       $('draftHint').textContent = touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover;
       $('draftHint').classList.add('lit');
-    } else if (this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) {
+    } else if (this.fresh && this.tipSeen && this.markTip && !this.tipSeen('sparkWord')) {
       // Batch 14 fix 7f (18 Dec panel: "Spark" with no line): a hero whose first draft isn't the opening's (a save from
       // before it, a skipped opening) gets the opening's line once, lit, where the hold hint goes.
       $('draftHint').textContent = `${sparkLine} ${touch ? OPENING_LINES.draftHold : OPENING_LINES.draftHover}`;
@@ -1904,7 +1905,7 @@ export class Hud {
       if (!this.tipSeen(`abNew:${cls}:${i}`) || this.tipSeen(`abSeen:${cls}:${i}`) || this.tipSeen(`abTold:${cls}:${i}`)) continue;
       this.markTip(`abTold:${cls}:${i}`);
       const a = w.abilities[i];
-      return newSkillLine(a.name, a.text);
+      return newSkillLine(a.name, this.fresh ? a.text : '');
     }
     return '';
   }
@@ -1919,7 +1920,7 @@ export class Hud {
    * the card for its tip): the first draft that shows a Blueprint mark says what it is once, lit, in the hold-hint line.
    */
   private blueprintWord(ids: string[]): void {
-    if (!this.tipSeen || !this.markTip || this.tipSeen('bpWord')) return;
+    if (!this.fresh || !this.tipSeen || !this.markTip || this.tipSeen('bpWord')) return;
     const mark = ids.map((id) => this.bpMark(id)).find((m) => m === 'Blueprint');
     if (!mark) return;
     this.markTip('bpWord');
@@ -2747,7 +2748,7 @@ export class Hud {
       const head = `<div class="top"><b>Loot</b><span>${n} ${n === 1 ? 'item' : 'items'}${fold ? (worn ? ` · ${worn} equipped` : '') : lootVerdict(n, better.size, worn, stronger)}</span></div>`;
       // Batch 14 fix 7f (18 Dec panel: "iLvl" and "Gear score" with no line): the first loot rows a hero sees say what
       // the number on them is, once (tipsSeen ilvl).
-      const ilvlLine = n > 0 && !fold && this.tipSeen && this.markTip && !this.tipSeen('ilvl');
+      const ilvlLine = this.fresh && n > 0 && !fold && this.tipSeen && this.markTip && !this.tipSeen('ilvl');
       if (ilvlLine) this.markTip!('ilvl');
       loot = !n ? ''
         : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, better.size, 0, raisedWorn, stronger)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
@@ -2761,11 +2762,6 @@ export class Hud {
     // brings (batch 16 step 5zzh: "Win at Key +46 here: better gear"). Read from the fold's own words, so it follows whatever counts it.
     const chase = lootFold && hero && /(none|not) better/.test(lootFold.textContent ?? '') ? keyChase(hero, s.dungeon) : undefined;
     if (lootFold && chase) lootFold.insertAdjacentHTML('beforeend', `<small class="lootChase">${keyChaseLine(chase)}</small>`);
-    // Batch 16 step 5zzzl (veteran, best Key +22, still told what a Key is): not to a hero who has won one.
-    if (lootFold && chase && hero && topKeyWon(hero) < 1 && this.tipSeen && this.markTip && !this.tipSeen('keyWord')) {
-      this.markTip('keyWord');
-      lootFold.insertAdjacentHTML('afterend', `<div class="firstSight">${FIRST_SIGHT.key}</div>`);
-    }
     lootFold?.addEventListener('click', () => {
       const rows = $('rewards').querySelector<HTMLElement>('.lootRows');
       if (rows) rows.hidden = !rows.hidden;
@@ -2804,7 +2800,7 @@ export class Hud {
       dares: w.dares.length,
       timed: !!bk, bestBefore: rewards?.newBest ? rewards.bestBefore : bk ? hero?.bestClear?.[bk] : undefined, newBest: rewards?.newBest,
       tryNow: rewards?.tryNow, tryBefore: rewards?.tryBefore, newTry: rewards?.newTry, boss: ENCOUNTERS[w.dungeonDef.boss].name,
-      key: s.keyLevel || undefined,
+      key: s.keyLevel || undefined, past: !this.fresh,
     });
     // "Felled by Cousin Fork" says nothing new under "So close. Cousin Fork still stands.", so it gives way then.
     bi.blow = card.blow && !$('endSub').textContent?.includes(card.blow.replace(/^Felled by (the )?/, '')) ? card.blow : undefined;
@@ -2830,7 +2826,7 @@ export class Hud {
     $('endCause').hidden = !cause;
     $('endMastery').innerHTML = (card.tiles.length ? `<div class="m-tiles">${card.tiles.map((t) => `<span${t.clean ? ' class="clean"' : ''}>${t.label} <b>${t.value}</b></span>`).join('')}</div>` : '')
       + (card.blow ? `<div class="m-blow">${card.blow}</div>` : '')
-      + `<div class="m-lesson">${card.lesson}</div>`
+      + (card.lesson ? `<div class="m-lesson">${card.lesson}</div>` : '')
       + (card.best ? `<div class="m-best${rewards?.newBest || (!s.victory && rewards?.newTry) ? ' new' : ''}">${card.best}</div>` : '');
     $('stats').innerHTML = [
       ['Time', fmt(s.time)],

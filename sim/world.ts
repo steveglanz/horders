@@ -15439,8 +15439,8 @@ export function wavesIn(mask: number): Exclude<WaveShape, 'arc'>[] {
   return (Object.keys(WAVE_BIT) as Exclude<WaveShape, 'arc'>[]).filter((s) => mask & WAVE_BIT[s]);
 }
 export const WAVE_SHAPE_INFO: Record<Exclude<WaveShape, 'arc'>, { name: string; tip: string }> = {
-  pincer: { name: 'Both Sides', tip: 'They come from both sides. Pick one side and break it.' },
-  ring: { name: 'Surrounded', tip: 'They come from every side. Cut a way out.' },
+  pincer: { name: 'Both Sides', tip: 'They come from both sides.' },
+  ring: { name: 'Surrounded', tip: 'They come from every side.' },
   reinforce: { name: 'More Coming', tip: 'The rest of the pack is on its way from another side.' },
 };
 
@@ -15490,10 +15490,10 @@ export const ARENA_EVENTS = {
 export const ARENA_EVENT_ORDER: ArenaEventId[] = ['caveIn', 'ventSurge', 'coldSnap', 'highWater'];
 /** Phase 14 X3: each event's name and warning line, for its banner. */
 export const ARENA_EVENT_INFO: Record<ArenaEventId, { name: string; tip: string }> = {
-  caveIn: { name: 'Cave-in', tip: 'Rock is falling. Get out from under the shadows.' },
-  ventSurge: { name: 'Vent Surge', tip: 'Every vent is about to blow. Get off them.' },
-  coldSnap: { name: 'Cold Snap', tip: 'The cold bites. Your coal will dim, so feed it.' },
-  highWater: { name: 'High Water', tip: 'The Ebb comes now. Get on a raft.' },
+  caveIn: { name: 'Cave-in', tip: 'Rock is falling.' },
+  ventSurge: { name: 'Vent Surge', tip: 'Every vent is about to blow.' },
+  coldSnap: { name: 'Cold Snap', tip: 'The cold bites. Your coal will dim.' },
+  highWater: { name: 'High Water', tip: 'The Ebb comes now.' },
 };
 /** Phase 14 X3: each solo dungeon's events. Cave-in where its floors have stones, Vent Surge where they have vents. */
 export const ARENA_EVENT_POOLS: Partial<Record<DungeonId, ArenaEventId[]>> = {
