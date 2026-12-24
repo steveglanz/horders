@@ -77,7 +77,7 @@ const hit = (a, b) => !!a && !!b && a.l < b.r && b.l < a.r && a.t < b.b && b.t <
       await startRun(15);
       await onlyTip('omens');
       await page.waitForFunction(() => !document.getElementById('coach')?.hidden && /Omens/.test(document.getElementById('coach')?.textContent ?? ''), null, { timeout: 20000 });
-      await page.evaluate(() => window.__ember.scene().hud.toast({ name: 'Frozen Locket', rarity: 'rare' }, false, 0));
+      await page.evaluate(() => window.__ember.scene().hud.toast({ slot: 'trinket', name: 'Frozen Locket', rarity: 'rare' }, false, 0));
       await page.waitForTimeout(400);
       const r = await page.evaluate(() => ({ coach: document.getElementById('coach').querySelector('span').getBoundingClientRect().toJSON(), toast: document.querySelector('#toasts .toast:last-child')?.getBoundingClientRect().toJSON() }));
       await shot();

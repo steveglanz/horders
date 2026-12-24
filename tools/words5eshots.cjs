@@ -41,6 +41,8 @@ const KINDS = process.env.KINDS ? process.env.KINDS.split(',') : ['omens', 'draf
     };
     if (kind === 'omens') {
       await startRun();
+      // The chip says its word on a hero's first delves only (batch 18 step 5).
+      await page.evaluate(() => { window.__ember.scene().hud.heroRuns = () => 2; });
       await page.waitForTimeout(500);
       const r = await page.evaluate(() => {
         const c = document.querySelector('#omenChips button'); if (!c) return null;

@@ -102,7 +102,7 @@ async function one(b, [kind, [W, H], save, view, display]) {
       await shot();
       ok(r.played === 41 && r.pick === 40 && r.again === 'Down to Key +40' && r.fits, `(${tag}) ${JSON.stringify(r)}`);
     } else if (kind === 'heat') {
-      const read = () => page.evaluate(() => { const t = document.getElementById('heatText'), i = t.querySelector('i'), n = t.querySelector('b').getBoundingClientRect(), q = i.getBoundingClientRect(), bar = document.getElementById('heat').getBoundingClientRect(); return { words: i.textContent, gap: Math.round(n.left - q.right), inside: t.getBoundingClientRect().left >= bar.left - 5 && n.right <= bar.right + 5 }; });
+      const read = () => page.evaluate(() => { const t = document.getElementById('heatText'), i = t.querySelector('i'), n = t.querySelector('b').getBoundingClientRect(), q = i.getBoundingClientRect(), bar = document.getElementById('heat').getBoundingClientRect(); return { words: i.textContent, gap: Math.round(bar.top - q.bottom) /* the words stand over the bar (batch 18 step 5) */, inside: t.getBoundingClientRect().left >= bar.left - 5 && n.right <= bar.right + 5 }; });
       const was = await read();
       await page.evaluate(async () => { const s = window.__ember.scene(), w = s.world; w.enemies.forEach((q) => { q.alive = false; }); w.phase = 'fight'; w.player.cds = [0, 0, 0, 0]; w.player.heat = 0; s.cast(0); await new Promise((res) => setTimeout(res, 400)); });
       const now = await read(); await shot();
