@@ -6,6 +6,7 @@ import './bagshand.css';
 import './wakehand.css';
 import './runhand.css';
 import './hallshand.css';
+import './herohand.css';
 import './lettering.css';
 import { easierKey, keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';
@@ -1190,6 +1191,7 @@ function askLeave(): void {
     + `<button class="sbtn" data-lv-go data-sfx="click">${LEAVE_GO}</button></div>`);
   // Over the wake screen too (#sheet[data-leave] in index.html).
   el('sheet').dataset.leave = '1';
+  el('sheet').dataset.hand = 'leave';
   el('sheetBody').querySelector('[data-lv-no]')!.addEventListener('click', () => { el('sheet').hidden = true; });
   el('sheetBody').querySelector('[data-lv-go]')!.addEventListener('click', () => { el('sheet').hidden = true; exitApp(); });
 }

@@ -71,7 +71,7 @@ const seed = () => {
     await ctx.route('https://*.supabase.co/**', (r) => r.abort());
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errs.push('end: ' + e.message));
-    const url = base + '?seed=3';
+    const url = base + '?seed=3&hd2d=0';
     await page.goto(url); await page.waitForTimeout(600);
     await page.evaluate(seed);
     await page.goto(url); await page.waitForTimeout(900);
@@ -81,13 +81,17 @@ const seed = () => {
     if (fill !== null && !/true|on/.test(fill)) await C('[data-fill]');
     await page.waitForTimeout(300);
     await page.evaluate(() => document.getElementById('startBtn').click());
-    await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 3, null, { timeout: 60000 });
+    // A delve opens on its first Spark picks: take them, or the world never ticks.
+    await page.waitForFunction(() => { const s = window.__ember.scene(); if (!s?.world) return false; s.autopilot = true; s.autoPick = true; return s.world.tick > 3; }, null, { timeout: 60000, polling: 300 });
     await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 4; });
     // Play until a bot has drafted a Spark or two.
     await page.waitForFunction(() => { const w = window.__ember.scene().world; const k = w.heroes.length - w.fillBots; return w.fillBots > 0 && Object.keys(w.heroData(k).talents).length >= 2; }, null, { timeout: 120000 }).catch(() => errs.push('bots drafted no Sparks'));
     await page.evaluate(() => { const w = window.__ember.scene().world; for (let j = 0; j < w.heroes.length; j++) w.heroData(j).player.hp = 0; });
     await page.waitForFunction(() => !document.getElementById('end').hidden, null, { timeout: 30000 }).catch(() => errs.push('no end screen'));
     await page.waitForTimeout(600);
+    // The party row stands behind the loss card's See more.
+    await page.evaluate(() => [...document.querySelectorAll('#lossflow button, #winflow button')].find((e) => /See more/.test(e.textContent))?.click());
+    await page.waitForTimeout(400);
     const n = await page.evaluate(() => document.querySelectorAll('#endParty .ep').length);
     check(`end screen lists the other heroes (${n})`, n >= 1);
     await page.evaluate(() => document.getElementById('endParty').scrollIntoView({ block: 'center' }));

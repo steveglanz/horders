@@ -134,7 +134,7 @@ function bisTipHtml(b: BestInSlot, slotWord: string): string {
   const gaps = bisGaps(b);
   return `<div class="info bis-tip" style="--rc:${RARITY[b.rarity].color}"><div class="st"><b>${bisLine(b, slotWord)}</b></div>`
     + `<div class="st">From ${b.where}.</div>${b.needs ? `<div class="st">${b.needs}.</div>` : ''}`
-    + `<div class="st ${b.met ? 'bis-ok' : 'bis-gap'}">${b.met ? '✓ You wear your best in slot.' : `Still needs: ${gaps.join(', ')}.`}</div></div>`;
+    + `<div class="st ${b.met ? 'bis-ok' : 'bis-gap'}">${b.met ? `${townPix('tick')} You wear your best in slot.` : `Still needs: ${gaps.join(', ')}.`}</div></div>`;
 }
 
 /** A role's class glyph in a small tinted tile (the Bulwark is the tank, the Lumen the healer). */
@@ -840,13 +840,13 @@ export class Hub {
     // when the worn piece already is it. A tap or hold on the slot says which piece, where it drops and what is missing.
     const bis = Object.fromEntries(SLOTS.map((slot) => [slot, bestInSlot(h, slot, this.dungeon)])) as Record<Slot, BestInSlot>;
     const bisRow = (b: BestInSlot) => b.met
-      ? `<span class="bis met"><i aria-hidden="true">✓</i> Best in slot</span>`
+      ? `<span class="bis met">${townPix('tick')}Best in slot</span>`
       : `<span class="bis">Best: <b style="color:${RARITY[b.rarity].color}">${RARITY[b.rarity].name}</b> ${b.ilvl}</span>`;
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
-        : `<button type="button" class="slot empty" data-slot="${slot}" data-sfx="click"><span class="sl"><span>${SLOT_LABEL[slot]}</span></span><span class="nm">Empty</span>${bisRow(bis[slot])}</button>`;
+        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="it-pic" aria-hidden="true">${pieceIcon(slot, 32)}</span><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
+        : `<button type="button" class="slot empty" data-slot="${slot}" data-sfx="click"><span class="it-pic" aria-hidden="true">${pieceIcon(slot, 32)}</span><span class="sl"><span>${SLOT_LABEL[slot]}</span></span><span class="nm">Empty</span>${bisRow(bis[slot])}</button>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
     const nodes = treeOf(cls);
@@ -868,7 +868,7 @@ export class Hub {
     const worn = items.length;
     const sheet = heroSheet(h);
     $('heroCard').innerHTML = `
-      <div class="who"><span class="gtile${glow ? ' glowing' : ''}" style="--gc:${ci.color}${glow ? `;--glow:${glow.color}` : ''}"${glow ? ` title="Wearing ${glow.name}"` : ''}>${pix(ci.px, 32)}</span>
+      <div class="who" style="--gc:${ci.color}"><span class="gtile${glow ? ' glowing' : ''}" style="--gc:${ci.color}${glow ? `;--glow:${glow.color}` : ''}"${glow ? ` title="Wearing ${glow.name}"` : ''}>${pix(ci.px, 32)}</span>
         <div><b>${CLASSES[cls].name}</b>${h.wear?.title ? `<div class="worn-title">${h.wear.title}</div>` : ''}<div class="sub"><span class="lv">Lv ${h.level}</span><span>${CLASSES[cls].role}</span></div></div></div>
       <div class="meter" title="Hero experience"><div style="width:${xpPct}%"></div></div>
       <div class="kv"><span>${atCap ? 'Max level' : `${h.xp.toLocaleString()} / ${need.toLocaleString()} XP`}</span><span class="xp">${atCap ? '' : `${(need - h.xp).toLocaleString()} to Lv ${h.level + 1}`}</span></div>
