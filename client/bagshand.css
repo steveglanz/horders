@@ -137,15 +137,15 @@ body #sheet[data-hand] .sheet-item { margin-top: 6px; }
 body #sheet[data-hand] .sheet-item.cur { opacity: 1; margin-top: 0; }
 body #sheet[data-hand] .sheet-item.cur .it-pic { width: 44px; height: 44px; }
 body #sheet[data-hand] .sheet-item.cur .it-pic svg { width: 32px; height: 32px; }
-body :is(#bag, #sheet[data-hand]) .setb { padding: 7px 8px; border: 0; border-radius: 0; background: #1d3a32; box-shadow: inset 0 2px 0 var(--cel2); }
-body :is(#bag, #sheet[data-hand]) .setb .verb { font-size: calc(16 * var(--z)); letter-spacing: 0; text-transform: none; color: var(--cel3); }
-body :is(#bag, #sheet[data-hand]) .setb .gtile { border-radius: 0; }
-body :is(#bag, #sheet[data-hand]) .setb .pips i { width: 8px; height: 8px; border-radius: 0; border: 0; background: var(--ink0); }
-body :is(#bag, #sheet[data-hand]) .setb .pips i.on { background: var(--cel3); box-shadow: none; }
-body :is(#bag, #sheet[data-hand]) .setb .sb { color: #a9c7b8; }
-body :is(#bag, #sheet[data-hand]) .setb .sb.on { color: var(--cel4); }
-body :is(#bag, #sheet[data-hand]) .setb .sb em { width: 18px; height: 18px; border: 0; border-radius: 0; font: 400 calc(17 * var(--z))/1 var(--sans); color: var(--cel3); background: var(--ink0); }
-body :is(#bag, #sheet[data-hand]) .setb .sb.on em { color: var(--ink0); background: var(--cel3); }
+body :is(#bag, #sheet[data-hand], #end) .setb { padding: 7px 8px; border: 0; border-radius: 0; background: #1d3a32; box-shadow: inset 0 2px 0 var(--cel2); }
+body :is(#bag, #sheet[data-hand], #end) .setb .verb { font-size: calc(16 * var(--z)); letter-spacing: 0; text-transform: none; color: var(--cel3); }
+body :is(#bag, #sheet[data-hand], #end) .setb .gtile { border-radius: 0; }
+body :is(#bag, #sheet[data-hand], #end) .setb .pips i { width: 8px; height: 8px; border-radius: 0; border: 0; background: var(--ink0); }
+body :is(#bag, #sheet[data-hand], #end) .setb .pips i.on { background: var(--cel3); box-shadow: none; }
+body :is(#bag, #sheet[data-hand], #end) .setb .sb { color: #a9c7b8; }
+body :is(#bag, #sheet[data-hand], #end) .setb .sb.on { color: var(--cel4); }
+body :is(#bag, #sheet[data-hand], #end) .setb .sb em { width: 18px; height: 18px; border: 0; border-radius: 0; font: 400 calc(17 * var(--z))/1 var(--sans); color: var(--cel3); background: var(--ink0); }
+body :is(#bag, #sheet[data-hand], #end) .setb .sb.on em { color: var(--ink0); background: var(--cel3); }
 body #sheet[data-hand] .sheet-acts { gap: 6px; margin: 14px 0 12px; }
 /* The buttons stay in reach under a long card: they stand at the sheet's foot until you scroll to their place. */
 body #sheet[data-hand="item"] .sheet-acts { position: sticky; bottom: calc(-1 * max(18px, env(safe-area-inset-bottom))); z-index: 2; margin: 12px 0 10px; padding: 9px 0 12px; background: linear-gradient(var(--ink0), var(--ink0)) 0 0 / 100% 3px no-repeat, var(--ink1); }

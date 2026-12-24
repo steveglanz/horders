@@ -97,11 +97,10 @@ for k in range(5):
     S[f'flag{k}'] = cut(OV, 54 + 32 * k, 464, 54 + 32 * k + 28, 496)
 for k in range(7):
     S[f'fire{k}'] = cut(OB, 64 + 16 * k, 46, 80 + 16 * k, 64)
-# People: down, right, up, left; four steps each; then the same with arms up, for carrying.
+# People: down, right, up, left; four steps each.
 for d, name in enumerate(('d', 'r', 'u', 'l')):
     for k in range(4):
         S[f'walk_{name}{k}'] = cut(CH, 16 * k, 32 * d + 5, 16 * k + 16, 32 * d + 28)
-        S[f'carry_{name}{k}'] = cut(CH, 144 + 16 * k, 32 * d + 5, 160 + 16 * k, 32 * d + 28)
 S['paving'] = cut(OV, 208, 240, 240, 272)
 
 pal, raw, idx = [], [], {}
@@ -117,7 +116,7 @@ def code(p):
     return chr(k + (k >= 92))        # no backslash
 rows = []
 for n, c in S.items():
-    b = c.getbbox() if not n.startswith(('walk', 'carry', 'flag', 'fire', 'paving')) else (0, 0, *c.size)
+    b = c.getbbox() if not n.startswith(('walk', 'flag', 'fire', 'paving')) else (0, 0, *c.size)
     c = c.crop(b); px = c.load()
     rows.append(f"  {n}: [{c.width}, {c.height}, '" + ''.join(code(px[x, y]) for y in range(c.height) for x in range(c.width)) + "'],")
 assert len(pal) < 76, len(pal)
