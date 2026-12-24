@@ -45,3 +45,13 @@ Pictures: `fight.jpg` (a named foe with loot, then the boss), `fight-party.jpg` 
 - **Letters** are 11 px or more; they went down to 8.
 
 Check: `npm run build && node tools/fighthand18s5c.cjs <out>` (about a minute; KINDS=, VPS=, DIST= for another build, LOOK=3d). 8 states on 11 screens: own fonts, nothing cut, no part on another, no round corner or soft shadow. It also prints the share of the screen the display's boxes cover: 22% to 20% with a party, 19% to 18% at the boss (390x844).
+
+# Shorter sheets (batch 18 step 13)
+
+Pictures: `short-sheets.jpg` (Omens before and after, Dares before, after and with two on), `short-more.jpg` ("More about this delve" past the caps and after a first win, before then after); 390x844. Two of three fresh testers saw stacks of the same dark box with long text.
+
+- **Omens.** A few words each (`OMENS[].short`); a tap swaps them for the whole rule. The lower tiers' rules are one line that opens, and now says what each rule does, not only its name. A lone Omen stands open.
+- **Dares.** Lines of a list, no longer boxes. The deal ("+10% loot for each") stands once on top and adds up as you add them. A Dare shows its whole rule once it is on; adding and removing one is free. What the delve carries anyway is one line that opens.
+- **More about this delve.** World boss, This delve (rooms, twist, power, fights cleared) and Your Sparks each stand as one line that opens. So does a note with more to say. Loot shows what you wear, what is better and Treasures; two or more others are "5 more, none better". "Hold a piece for its stats" goes after a hero's first 5 delves.
+
+Check: `npm run build && node tools/oldlook18s5b.cjs <out>`, which looks at every sheet shut and open.

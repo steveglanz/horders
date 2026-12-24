@@ -12,6 +12,8 @@ export interface OmenDef {
   name: string;
   /** What it does, shown in the hub and the run HUD. */
   text: string;
+  /** Batch 18 step 13: the same in a few words, for the Omens and Dares sheets; a tap there shows `text`. Open to Steve's veto. */
+  short: string;
   /** What the player should do about it, shown as a tip. */
   tip: string;
   /**
@@ -25,15 +27,15 @@ export interface OmenDef {
 // 13 Dec 2026 clarity pass 7 (kid playtest): no RPG words on screen. Elites and named foes are 'tough foes (gold or blue
 // bar)': client NAME_COLOR elite gold, rare/named blue; the Omens check rank !== 'normal'; Volatile Ground -> Bursting Floor, Close Ranks -> Guarded Pack (ids unchanged).
 export const OMENS: Record<OmenId, OmenDef> = {
-  kindledDead: { id: 'kindledDead', name: 'Kindled Dead', text: 'Tough foes (gold or blue health bar) leave a Fire Circle where they die.', tip: 'Step away after a kill.', hit: 'Fire Circle' },
-  sharedPain: { id: 'sharedPain', name: 'Shared Pain', text: 'When a tough foe (gold or blue bar) dies, the other tough foes heal 15%. Bosses never do.', tip: 'Wear packs down together.' },
-  quickened: { id: 'quickened', name: 'Quickened', text: 'Foe casts are 30% faster.', tip: 'Quench sooner.' },
-  warded: { id: 'warded', name: 'Warded', text: 'Foes (not bosses) get a shield worth 20% of their health the first time they drop below half.', tip: 'Save a big hit for the shield.' },
-  volatileGround: { id: 'volatileGround', name: 'Bursting Floor', text: 'Every 15 seconds the floor bursts under you.', tip: 'Keep moving.' },
+  kindledDead: { id: 'kindledDead', name: 'Kindled Dead', short: 'Tough foes leave fire behind.', text: 'Tough foes (gold or blue health bar) leave a Fire Circle where they die.', tip: 'Step away after a kill.', hit: 'Fire Circle' },
+  sharedPain: { id: 'sharedPain', name: 'Shared Pain', short: 'Tough foes heal when one dies.', text: 'When a tough foe (gold or blue bar) dies, the other tough foes heal 15%. Bosses never do.', tip: 'Wear packs down together.' },
+  quickened: { id: 'quickened', name: 'Quickened', short: 'Foes cast faster.', text: 'Foe casts are 30% faster.', tip: 'Quench sooner.' },
+  warded: { id: 'warded', name: 'Warded', short: 'Foes shield themselves once.', text: 'Foes (not bosses) get a shield worth 20% of their health the first time they drop below half.', tip: 'Save a big hit for the shield.' },
+  volatileGround: { id: 'volatileGround', name: 'Bursting Floor', short: 'The floor bursts under you.', text: 'Every 15 seconds the floor bursts under you.', tip: 'Keep moving.' },
   // CP5 (29 Nov 2026, docs/design/omens.md): three more, each asking for a reaction the first five don't.
-  twiceFired: { id: 'twiceFired', name: 'Twice Fired', text: 'Every red circle a foe casts bursts again a second later.', tip: "Don't step back in." },
-  closeRanks: { id: 'closeRanks', name: 'Guarded Pack', text: 'While a tough foe (gold or blue bar) lives, the plain foes with it take half damage.', tip: 'Kill the tough foe first.' },
-  offTheLeash: { id: 'offTheLeash', name: 'Off the Leash', text: 'Every foe that chases you can lunge down a red lane.', tip: 'Roll off the red lane.' },
+  twiceFired: { id: 'twiceFired', name: 'Twice Fired', short: 'Red circles burst twice.', text: 'Every red circle a foe casts bursts again a second later.', tip: "Don't step back in." },
+  closeRanks: { id: 'closeRanks', name: 'Guarded Pack', short: 'Tough foes guard the rest.', text: 'While a tough foe (gold or blue bar) lives, the plain foes with it take half damage.', tip: 'Kill the tough foe first.' },
+  offTheLeash: { id: 'offTheLeash', name: 'Off the Leash', short: 'Chasing foes lunge.', text: 'Every foe that chases you can lunge down a red lane.', tip: 'Roll off the red lane.' },
 };
 
 export const OMEN_IDS = Object.keys(OMENS) as OmenId[];

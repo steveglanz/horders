@@ -469,7 +469,11 @@ async function strikeBoss(damage: number, seconds: number, shadowDamage: number,
   const r = await cloud.strike(damage, seconds, shadowDamage, shadowSeconds);
   // First, so the card below counts this strike in this hero's own total.
   if (r) await hub.refreshBoss();
-  const card = (right: string, body: string, cls = '') => `<div class="top"><b>World boss</b><span${cls ? ` class="${cls}"` : ''}>${right}</span></div>${body}`;
+  // Batch 18 step 13: your hit stands in the head; who the boss is and what counted wait behind a tap. News (a kill, a
+  // refused strike) has no fold.
+  const card = (right: string, body: string, cls = '') => cls
+    ? `<details class="fold"><summary class="top"><b>World boss</b><span class="${cls}">${right}</span><i class="chev" aria-hidden="true"></i></summary>${body}</details>`
+    : `<div class="top"><b>World boss</b><span>${right}</span></div>${body}`;
   if (!r) {
     out.innerHTML = cloud.online === false ? card('Offline', 'This delve only counted locally.') : '';
   } else if (r.ok) {
