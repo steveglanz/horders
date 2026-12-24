@@ -94,7 +94,7 @@ export interface Hd2dView {
   /** How tall your own hero's figure shows on screen this frame, CSS px (the camera rule, client/camera.ts). */
   heroPx?(): number;
   /** The live three.js scene and camera (check tools only: tools/bossroomcheck.cjs casts rays at the scenery). */
-  inspect?(): { scene: unknown; camera: unknown };
+  inspect?(): { scene: unknown; camera: unknown; /** What stands over your figure this frame, in floor-plane units (tools/heroclear5zzzzzc.cjs). */ cover: unknown };
   /** CP2 feel kit: a kill at world (x, y) breaks into n clay shards that fly out and stay on the floor (r: the foe's radius). */
   shatter?(x: number, y: number, n: number, r: number): void;
   /** Batch 16 step 5zzzzz: a skill trick's own look (smears.ts TRICK_LOOKS), from the sim's 'trick' event (world units). */

@@ -60,7 +60,7 @@ const srv = http.createServer((q, r) => {
     };
     requestAnimationFrame(step);
   }, [CLS, seed]);
-  await page.waitForFunction(() => window.__ember.scene()?.world?.halls && window.__ember.scene().world.tick > 2, null, { timeout: 120000 });
+  await page.waitForFunction(() => { const w = window.__ember.scene()?.world; if (w?.state === 'draft' && w.choicesOf(0).length) w.choose(0); return !!w?.halls && w.tick > 2; }, null, { timeout: 120000 });
   await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; });
   await page.waitForFunction((secs) => { const w = window.__ember.scene()?.world; return !w?.halls || w.halls.done || w.time > secs; }, SECS, { timeout: 1500000, polling: 1000 }).catch(() => errs.push('timeout'));
   const r = await page.evaluate(() => {
