@@ -3,7 +3,7 @@
  * horde, steps out of boss telegraphs, and drafts talents by a fixed priority.
  */
 import { datan2, dcos, dhypot, dsin, sq } from './dmath';
-import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM, FILL_LEASH, EMBER_REACH } from './world';
+import { TOGETHER, YSMERETV2, OSKELV2, ARENA, ASHWALL, BALLAST, DIMHORN, LAMPEYE, RAID_ECHO, SUMMONS, PARRY, SLAG_KIT, BRIM, OVERFLOW, INHALE, MILL, COLD, Enemy, Input, IRONLOAD, ONDRELV2, Telegraph, KILN_TURN, CREEPING_RIME, REVIVE_RADIUS, WRACK, World, ALT_KIT, versionLive, QUEEN_FURY, FILL_BOT_AIM, FILL_LEASH, EMBER_REACH, LUMEN_REACH } from './world';
 import { ClassId, SPARKS, TALENTS, TalentId, isChangeSpark, fusesWith } from './content/emberwright';
 import { ALT_BY_ID, AltId } from './content/classes';
 import { SET_TUNING } from './content/sets';
@@ -315,7 +315,7 @@ function altPress(w: World, id: AltId): number | undefined {
   }
   if (id === 'sunlance') {
     // Sunlance: on cooldown at anything in range (it is the Lumen's Q damage now), sooner when hurt for its heal.
-    return w.bladeTarget(w.lumenRange) >= 0 ? a.slot : undefined;
+    return w.bladeTarget(LUMEN_REACH.reach) >= 0 ? a.slot : undefined;
   }
   if (id === 'canopy') {
     // Canopy: like Sanctuary, when a big foe is close or someone is hurt; the dome is for taking hits.
@@ -344,12 +344,12 @@ function altPress(w: World, id: AltId): number | undefined {
   if (id === 'slagMortar') {
     // Slag Mortar: on a big foe in reach, or a pack of 3 or more around the nearest foe.
     let target = -1;
-    let best = 490 * 490;
+    let best = sq(ALT_KIT.mortarRange - 10);
     for (let i = 0; i < w.enemies.length; i++) {
       const e = w.enemies[i];
       if (!e.alive) continue;
       const d2 = sq(e.x - p.x) + sq(e.y - p.y);
-      if (e.def.rank !== 'normal' && d2 < 490 * 490) return a.slot;
+      if (e.def.rank !== 'normal' && d2 < sq(ALT_KIT.mortarRange - 10)) return a.slot;
       if (d2 < best) { best = d2; target = i; }
     }
     if (target < 0) return undefined;
@@ -379,7 +379,7 @@ function altPress(w: World, id: AltId): number | undefined {
   }
   if (w.cls === 'slagbinder') {
     // Cinder Sump: on a big foe or a crowd in range.
-    const t = w.bladeTarget(360);
+    const t = w.bladeTarget(ALT_KIT.pitRange);
     return t >= 0 && (w.enemies[t].def.rank !== 'normal' || near >= 4) ? a.slot : undefined;
   }
   return undefined;
@@ -1069,7 +1069,7 @@ function kmStep(w: World): { dx: number; dy: number } | null {
   // safe quarter; a ranged one shoots any bellows in reach from the point of the safe quarter nearest it (inside its
   // edge by 0.08 rad).
   const melee = w.cls === 'duskblade' || w.cls === 'bulwark';
-  const reach = w.cls === 'lumen' ? w.lumenRange - 30 : w.cls === 'emberwright' ? EMBER_REACH.reach - 10 : 560;
+  const reach = plantReach(w) - 10;
   const clock = w.kmStepIn;
   let best: { x: number; y: number } | null = null, bd = Infinity;
   for (const e of w.enemies) {
@@ -1906,8 +1906,8 @@ function botMove(w: World, skill = 1): Input {
     fx += ((wp.x - p.x) / wl) * 0.03;
     fy += ((wp.y - p.y) / wl) * 0.03;
   }
-  // The Emberwright's orbs stop at EMBER_REACH: between that and 380 it would circle, out of reach, without a shot.
-  if (nd > (w.cls === 'emberwright' ? EMBER_REACH.reach - BOT_PLANT.reach : 380) && nd < Infinity) {
+  // Ranged attacks stop at the screen's edge (plantReach): between that and 380 a bot would circle, out of reach, without a shot.
+  if (nd > (melee ? 380 : plantReach(w) - BOT_PLANT.reach) && nd < Infinity) {
     fx += (nx / nd) * 0.01;
     fy += (ny / nd) * 0.01;
   }
@@ -2007,7 +2007,7 @@ function shotClear(w: World, e: Enemy): boolean {
 }
 
 function plantReach(w: World): number {
-  if (w.cls === 'lumen') return w.lumenRange;
+  if (w.cls === 'lumen') return LUMEN_REACH.reach;
   if (w.cls === 'slagbinder') return w.gunner ? SLAG_KIT.cannonRange : SLAG_KIT.lobRange;
   // The Emberwright's orbs reach EMBER_REACH (on screen, 20 Dec 2026): planting further off is standing still for nothing.
   if (w.cls === 'emberwright') return EMBER_REACH.reach;

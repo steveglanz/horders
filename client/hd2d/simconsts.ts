@@ -7,7 +7,7 @@ export const SIM = {
   /** ROLL.time: seconds a dodge roll lasts (the 48 px heroes' roll frames). */
   rollTime: 0.3,
   /** SLAG_KIT.cannonRange: how far the Slagbinder's Cannon shot carries (its tracer's length). */
-  cannonRange: 460,
+  cannonRange: 340,
   /** BALLAST.plantDelay: seconds in reach before the Ballast drops anchor. */
   ballastPlant: 0.8,
   /** LAMPEYE.full: the Lampeye's gaze at which it starts its Searing Look. */

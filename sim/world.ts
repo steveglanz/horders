@@ -384,6 +384,12 @@ export const EMBER_SPARKS = { quickHaste: 1.5, extraOrbDmg: 0.65, burnDps: 10 };
  */
 export const EMBER_REACH = { reach: 340 };
 /**
+ * The same rule for the Lumen (24 Dec 2026): Sunmote, Prism's extra hits, Sunlance and High Noon's beam only go to foes this near
+ * (500 before, and 540-580 with Long Note), so nothing is struck off screen. Her heals still reach friends out to
+ * lumenRange. The Slagbinder's ranges are in SLAG_KIT (cannonRange, lobRange) and ALT_KIT (mortarRange, pitRange).
+ */
+export const LUMEN_REACH = { reach: 340 };
+/**
  * 1.0 CP2 signature verb, Cutwick (duskblade) Snip (id backstab; "Backstab" is a WoW Rogue ability, rename-map section 4): its direct hits on a foe from behind (outside `front` radians of
  * the way the foe faces) always crit, and a killing blow from behind readies Rending Dash at once. Foes face the way
  * they move, else their target, turning at `turn` rad/s (`bossTurn` for bosses), so a dash through a pack lands behind it.
@@ -581,11 +587,14 @@ const OPEN_WOUNDS_TIME = 3;
 /** Resolve a Bulwark spends to smother a Sluice Crawler's bloom. */
 const SMOTHER_COST = 10;
 /** Lumen: Sunmote reach and the most Brilliance (stored overheal) it can hold. */
+/** Long Note: extra Sunmote damage per rank (0.1 until 24 Dec 2026, when it also stretched her attack's reach). */
+const LONG_NOTE_DMG = 0.15;
+/** How far the Lumen's heals reach a friend. Her attacks stop at LUMEN_REACH. */
 const LUMEN_RANGE = 500;
 const LUMEN_MAX_BRILLIANCE = 200;
 /** The Slagbinder, the fifth class: an off-tank and support hybrid (docs/skills.md). */
 export const SLAG_KIT = {
-  lobEvery: 0.7, lobRange: 360, lobDamage: 20, lobSplash: 14, lobSplashR: 50, lobSlag: 4,
+  lobEvery: 0.7, lobRange: 340, lobDamage: 20, lobSplash: 14, lobSplashR: 50, lobSlag: 4,
   slagPerDamage: 0.5,
   plateShare: 0.15, plateTime: 6, plateBurst: 40, plateBurstR: 90, plateRange: 300,
   interposeLeap: 150, interposeRange: 450, interposeTime: 3, interposeShare: 0.6, interposeCut: 0.3,
@@ -617,7 +626,7 @@ export const SLAG_KIT = {
    * The Slag Lob becomes a slow Cannon shot that pierces in a line, the Anvil stance goes (the Bulwark is the only tank),
    * Interpose is a self leap (Recoil), and the gunner has less health. The gunner uses gunnerSoloDmg alone instead of soloDmg.
    */
-  cannonEvery: 1.6, cannonRange: 460, cannonDamage: 62, cannonWidth: 22, cannonPierce: 0.5, cannonSlag: 9, gunnerHp: 35,
+  cannonEvery: 1.6, cannonRange: 340, cannonDamage: 62, cannonWidth: 22, cannonPierce: 0.5, cannonSlag: 9, gunnerHp: 35,
   /**
    * Solo only: the gunner's damage when alone (classes, 26 Nov). With its tree it won 198-199 of 200 at one hard tier per
    * solo dungeon (heroes-r2, 40 seeds), against 171-185 for the Lumen and Emberwright; at 0.88 it is 188-194, delves
@@ -632,7 +641,7 @@ export const ALT_KIT = {
   hamstringDamage: 55, hamstringBleed: 12, hamstringRadius: 120, hamstringTime: 4, slowNormal: 0.5, slowBig: 0.2,
   cryTime: 5, cryCut: 0.25, cryRadius: 200, cryHeal: 0.15,
   wellTime: 6, wellRadius: 90, wellHeal: 3,
-  pitTime: 5, pitRadius: 80, pitDps: 10, pitSlowNormal: 0.4, pitRange: 360,
+  pitTime: 5, pitRadius: 80, pitDps: 10, pitSlowNormal: 0.4, pitRange: 340,
   /** Wide Cut (Duskblade R, level 12) and Quicken (Duskblade E, level 16). */
   wideCutDamage: 110, wideCutRadius: 150, wideCutBleed: 10, quickenTime: 5, quickenHaste: 0.4,
   /** Clout (Bulwark Q, level 12) and Gather (Bulwark E, level 16). */
@@ -647,7 +656,7 @@ export const ALT_KIT = {
    * Molten Plating's thickness. Slag Mortar (Slagbinder R, level 16): a shell that lands on a foe in reach.
    */
   sprayDamage: 75, sprayReach: 240, sprayHalf: 35, sprayShove: 50, sprayPlate: 0.5,
-  mortarDamage: 110, mortarRadius: 110, mortarRange: 500, mortarStun: 1,
+  mortarDamage: 110, mortarRadius: 110, mortarRange: 340, mortarStun: 1,
 };
 
 /** 1.0 CP4: the Blueprints a hero brings, kept to its own class's BLUEPRINTS ids (undefined when none). */
@@ -6908,7 +6917,7 @@ export class World {
     }
     if (id === 'sunlance') {
       // Sunlance: one lance of light at the target; Radiant Burst's single-target answer. Pulse (tree) works on it.
-      const t = this.bladeTarget(this.lumenRange);
+      const t = this.bladeTarget(LUMEN_REACH.reach);
       if (t < 0) return;
       const e = this.enemies[t];
       p.facing = datan2(e.y - p.y, e.x - p.x);
@@ -7379,8 +7388,7 @@ export class World {
 
   /** Clinker Crown: the clinker bounces on to the nearest other foe and cracks it. */
   private crownBounce(from: number): void {
-    const e = this.enemies[from];
-    const n = this.nearestEnemies(e.x, e.y, 2, 300).find((j) => j !== from);
+    const n = this.nearInReach(from, 1, 300, SLAG_KIT.lobRange)[0];
     if (n === undefined) return;
     this.damageEnemy(n, 30 * this.dmgMult, true);
     this.makeBrittle(n);
@@ -7441,8 +7449,7 @@ export class World {
     this.lob(t);
     if (this.rank('shatterpoint') > 0 && p.lobs % SLAG_KIT.hailEvery === 0) this.makeBrittle(t);
     if (hail) {
-      const e = this.enemies[t];
-      for (const j of this.nearestEnemies(e.x, e.y, 3, 220)) if (j !== t && this.enemies[j].alive) this.lob(j);
+      for (const j of this.nearInReach(t, 2, 220, range)) if (this.enemies[j].alive) this.lob(j);
       if (this.enemies[t].alive) this.lob(t);
     }
   }
@@ -7556,7 +7563,7 @@ export class World {
   get maxBrilliance(): number {
     return LUMEN_MAX_BRILLIANCE + 30 * this.rank('lanternHeart');
   }
-  /** Lumen: Long Note stretches the reach of Sunmotes and the Sunbeam. */
+  /** Lumen: how far her heals reach a friend (Long Note stretches it). Her attacks stop at LUMEN_REACH. */
   get lumenRange(): number {
     return LUMEN_RANGE + 40 * this.rank('longNote');
   }
@@ -7733,13 +7740,13 @@ export class World {
       p.noonT -= dt;
       if (p.noonT <= 0) {
         p.noonT = LUMEN_CAPS.noonEvery;
-        if (this.bladeTarget(this.lumenRange) >= 0) this.sunbeam();
+        if (this.bladeTarget(LUMEN_REACH.reach) >= 0) this.sunbeam();
       }
     }
     this.updateOrbit(dt);
     p.volleyT -= dt;
     if (p.volleyT > 0) return;
-    let t = this.bladeTarget(this.lumenRange);
+    let t = this.bladeTarget(LUMEN_REACH.reach);
     if (t < 0) {
       p.volleyT = 0;
       return;
@@ -7753,15 +7760,15 @@ export class World {
     // Bosses pull focus, as they do for the Emberwright's orbs.
     if (this.bossIndex >= 0) {
       const boss = this.enemies[this.bossIndex];
-      if (boss.alive && boss.def.rank === 'boss' && !(this.kmStage === 2 && boss.kind === 'kilnMother') && dist2(p.x, p.y, boss.x, boss.y) < this.lumenRange * this.lumenRange) t = this.bossIndex;
-      if (this.crawIn(this.lumenRange) >= 0) t = this.crawIn(this.lumenRange);
+      if (boss.alive && boss.def.rank === 'boss' && !(this.kmStage === 2 && boss.kind === 'kilnMother') && dist2(p.x, p.y, boss.x, boss.y) < sq(LUMEN_REACH.reach + boss.def.radius)) t = this.bossIndex;
+      if (this.crawIn(LUMEN_REACH.reach) >= 0) t = this.crawIn(LUMEN_REACH.reach);
     }
     // Sunmote is a single bolt with no spread, so unlike orbs or swings it never touches the
     // acolytes on its own: light seeks out an acolyte that is healing a wounded boss first.
     if (this.bossIndex >= 0) {
       const boss = this.enemies[this.bossIndex];
       if (boss.alive && boss.hp < boss.maxHp) {
-        let best = this.lumenRange * this.lumenRange;
+        let best = sq(LUMEN_REACH.reach);
         for (let i = 0; i < this.enemies.length; i++) {
           const e = this.enemies[i];
           if (!e.alive || e.kind !== 'acolyte' || e.aux2 !== this.bossIndex) continue;
@@ -7783,7 +7790,7 @@ export class World {
     const p = this.player;
     const bonus = Math.min(p.brilliance, 10);
     p.brilliance -= bonus;
-    const dmg = (22 * (1 + ONE_THING.radiance * this.rank('searingRadiance') + 0.1 * this.rank('lanternHeart') + 0.1 * this.rank('longNote')) + bonus) * (1 + TREE.shineMote * this.tree('shine')) * this.dmgMult;
+    const dmg = (22 * (1 + ONE_THING.radiance * this.rank('searingRadiance') + 0.1 * this.rank('lanternHeart') + LONG_NOTE_DMG * this.rank('longNote')) + bonus) * (1 + TREE.shineMote * this.tree('shine')) * this.dmgMult;
     const hit = (i: number, k: number) => {
       const e = this.enemies[i];
       this.events.push({ type: 'mote', x1: p.x, y1: p.y, x2: e.x, y2: e.y });
@@ -7819,17 +7826,17 @@ export class World {
     }
     const extra = this.rank('prism');
     if (extra > 0) {
-      for (const j of this.nearestEnemies(e0.x, e0.y, extra + 1, 260)) if (j !== t && this.enemies[j].alive) hit(j, 0.6);
+      for (const j of this.nearInReach(t, extra, 260, LUMEN_REACH.reach)) if (this.enemies[j].alive) hit(j, 0.6);
     }
   }
 
   /** High Noon: all stored Brilliance at once, as a piercing beam. */
   private sunbeam(): void {
     const p = this.player;
-    const t = this.bladeTarget(this.lumenRange);
+    const t = this.bladeTarget(LUMEN_REACH.reach);
     const ang = t >= 0 ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
-    const x2 = p.x + dcos(ang) * 520;
-    const y2 = p.y + dsin(ang) * 520;
+    const x2 = p.x + dcos(ang) * LUMEN_REACH.reach;
+    const y2 = p.y + dsin(ang) * LUMEN_REACH.reach;
     const lance = this.lances.find((l) => !l.alive);
     if (lance) Object.assign(lance, { alive: true, x1: p.x, y1: p.y, x2, y2, life: 0.25 });
     const dmg = (LUMEN_CAPS.noonBase + p.brilliance * LUMEN_CAPS.noonPer) * this.dmgMult;
@@ -7876,7 +7883,7 @@ export class World {
       }
     }
     // Noon Flash (Fusion): the burst also fires the High Noon sunbeam (its own 4s timer runs on).
-    if (this.rank('noonFlash') > 0 && this.bladeTarget(this.lumenRange) >= 0) this.sunbeam();
+    if (this.rank('noonFlash') > 0 && this.bladeTarget(LUMEN_REACH.reach) >= 0) this.sunbeam();
     // Lamp Walk (Fusion): the burst calls your Sanctuary to where you stand.
     if (this.rank('lampWalk') > 0 && p.sanctT > 0) {
       p.sanctX = p.x;
@@ -15172,6 +15179,14 @@ export class World {
     return best.sort((a, b) => a.d - b.d).map((b) => b.i);
   }
 
+  /** Up to `n` foes nearest to foe `t` within `near` of it that are also within `reach` of the acting hero: an attack that jumps on from `t` stays on screen. */
+  private nearInReach(t: number, n: number, near: number, reach: number): number[] {
+    const e = this.enemies[t], p = this.player;
+    return this.nearestEnemies(e.x, e.y, this.enemies.length, near)
+      .filter((j) => j !== t && dist2(p.x, p.y, this.enemies[j].x, this.enemies[j].y) <= sq(reach + this.enemies[j].def.radius))
+      .slice(0, n);
+  }
+
   private randomEnemyNear(x: number, y: number, maxDist: number): number {
     const cands: number[] = [];
     const m2 = maxDist * maxDist;
@@ -16283,9 +16298,9 @@ export const SITE_CARDS = {
   stoneDr: 0.07,
   glareStoneDr: 0.04,
   stoneStun: 0.3,
-  /** Reaching Light: Spitter reach = base + per rank (px); Hush seconds back per rank on a Spitter. */
-  reachBase: 240,
-  reachPerRank: 80,
+  /** Reaching Light: Spitter reach = base + per rank (px), 340 (LUMEN_REACH) at rank 2; Hush seconds back per rank on a Spitter. */
+  reachBase: 280,
+  reachPerRank: 30,
   hushRefund: 2.5,
   /** Slag Wade: lava burn cut per rank (rank 2 is lava-proof), damage per rank while in lava. */
   wadeBurn: 0.5,

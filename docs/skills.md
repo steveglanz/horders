@@ -253,7 +253,7 @@ Two more cards per branch for the Bulwark, Lumen and Slagbinder: 18 in all. They
 | Lumen | Dawn | Lantern Heart | 3 | 30 more Brilliance cap, Sunmotes deal 10% more |
 | Lumen | Grace | Lampglow Care | 3 | All your healing is 10% stronger |
 | Lumen | Grace | Steady Halo | 2 | You take 5% less damage |
-| Lumen | Choir | Long Note | 2 | Sunmotes reach 40 farther and deal 10% more |
+| Lumen | Choir | Long Note | 2 | Sunmotes deal 15% more; heals reach friends 40 farther |
 | Lumen | Choir | Hallowed Embers | 3 | Sanctuary burns foes 50% harder |
 | Slagbinder | Forge | Deep Coat | 2 | Molten Plating lasts 1 s longer and holds 10% more |
 | Slagbinder | Forge | Wide Spatter | 3 | Plating bursts 15 px wider and 10% harder |
