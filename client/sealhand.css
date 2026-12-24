@@ -1,0 +1,61 @@
+/*
+ * The First Seal in the win screen's hand (batch 18 step 5, part 3): its sheet (client/sealsheet.ts, data-hand="seal") and
+ * its row on the Delve sheet. Loaded after bagshand.css, whose sheet[data-hand] rules give the sheet its plate, title,
+ * letters and --z sizes. Court stone is the ash ramp, the wax ember red. No smooth gradient, glow or round corner.
+ */
+#sheet[data-hand="seal"] { --gild: inset 0 4px 0 var(--gold4), inset 0 -5px 0 var(--gold2); }
+body #sheet[data-hand="seal"] .seal-sheet p { margin: 0; font-size: calc(19 * var(--z)); line-height: 1.05; text-wrap: pretty; }
+#sheet[data-hand="seal"] .seal-sheet :is(.seal-opened, .seal-msg):empty { display: none; }
+body #sheet[data-hand="seal"] .seal-sheet .seal-intro { color: var(--ash5); }
+
+/* The door in its wall: courses of stone, a floor under them, the door itself drawn (client/sealdoor.ts). */
+#sheet[data-hand="seal"] .seal-door {
+  position: relative; display: flex; align-items: flex-end; justify-content: center; height: 147px; margin: 13px 3px 3px; overflow: hidden; box-shadow: var(--pixel);
+  background:
+    linear-gradient(#4a4044 0 3px, #2c2427 3px 12px, #140f12 12px) 0 100% / 100% 15px no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='36' shape-rendering='crispEdges'%3E%3Cpath fill='%23140f12' d='M0 15h48v3H0zM0 33h48v3H0zM9 0h3v15H9zM33 18h3v15h-3z'/%3E%3Cpath fill='%23382d31' d='M12 0h45v3H12zM0 0h9v3H0zM36 18h12v3H36zM0 18h33v3H0z'/%3E%3C/svg%3E") 50% 0,
+    #2c2427;
+}
+#sheet[data-hand="seal"] .seal-door svg { flex: none; }
+
+/* What is behind it: a picture and a line, ruled off. */
+#sheet[data-hand="seal"] .seal-list { margin: 0; padding: 0; list-style: none; }
+#sheet[data-hand="seal"] .seal-list li { display: flex; align-items: center; gap: 11px; min-height: 44px; padding: 6px 2px 8px; font-size: calc(19 * var(--z)); line-height: 1; color: var(--ash5); background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; }
+#sheet[data-hand="seal"] .sl-pic { flex: none; display: grid; place-items: center; width: 28px; }
+body #sheet[data-hand="seal"] .seal-sheet .seal-promise { margin: 11px 0 13px; color: var(--ash4); }
+
+/* Break the Seal is the one gold button once it can be pressed; a sunk plate until then. */
+body #sheet[data-hand="seal"] .seal-sheet .sbtn { display: flex; width: calc(100% - 6px); min-height: 48px; }
+body #sheet[data-hand="seal"] .seal-buy { min-height: 56px; }
+body #sheet[data-hand="seal"] .seal-buy[aria-disabled="true"] { cursor: default; color: var(--ash4); text-shadow: none; background: #120e10; box-shadow: var(--pixel), inset 0 3px 0 var(--k0); }
+body #sheet[data-hand="seal"] .seal-buy[aria-disabled="true"]:active { filter: none; translate: none; }
+body #sheet[data-hand="seal"] .seal-buy:not([aria-disabled="true"]) { padding-bottom: 6px; font: 400 calc(25 * var(--z))/1 var(--sign); color: var(--ink1); text-shadow: 0 2px 0 var(--gold4); background: var(--gold3); box-shadow: var(--pixel), var(--gild); }
+body #sheet[data-hand="seal"] .seal-sheet .seal-msg { margin: 7px 3px 9px; text-align: center; color: var(--gold4); }
+body #sheet[data-hand="seal"] .seal-no { margin-top: 12px; }
+body #sheet[data-hand="seal"] .seal-sheet .seal-restore { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; margin-top: 8px; font-size: calc(18 * var(--z)); }
+body #sheet[data-hand="seal"] .seal-restore .linkbtn { min-height: 44px; font: inherit; color: var(--ash5); }
+#sheet[data-hand="seal"] .seal-sheet [hidden] { display: none; }
+
+/* Broken: the news first, in the glaze green, and a stepped tick at the end of each line. */
+body #sheet[data-hand="seal"] .seal-sheet .seal-opened { text-align: center; text-wrap: balance; font: 400 calc(24 * var(--z))/1 var(--sign); color: var(--good); }
+#sheet[data-hand="seal"] .just-broken .seal-opened { animation: sealOpened 0.4s steps(4); }
+@keyframes sealOpened { from { translate: 0 -12px; opacity: 0; } to { translate: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #sheet[data-hand="seal"] .just-broken .seal-opened { animation: none; } }
+#sheet[data-hand="seal"] .broken .seal-list li::after {
+  content: ''; flex: none; width: 18px; height: 16px; margin-left: auto; background: var(--good);
+  clip-path: polygon(0 40%, 17% 40%, 17% 52%, 33% 52%, 33% 64%, 45% 64%, 45% 48%, 57% 48%, 57% 32%, 70% 32%, 70% 16%, 83% 16%, 83% 0, 100% 0, 100% 24%, 88% 24%, 88% 44%, 74% 44%, 74% 62%, 62% 62%, 62% 80%, 50% 80%, 50% 100%, 28% 100%, 28% 84%, 14% 84%, 14% 68%, 0 68%);
+}
+
+/* The sealed tier, after the last one you can pick. */
+#title .hub .tierrow button.sealed-tier { flex: 0 0 auto; padding: 0 11px; white-space: nowrap; color: #ffd9c4; border: 0; background: var(--clay1); box-shadow: inset 0 3px 0 var(--emb1), inset 0 -3px 0 #341710; }
+
+/* Its row on the Delve sheet: a stone lintel with the wax's red along the top. */
+#title .seal-row-btn {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; width: calc(100% - 6px); min-height: 44px; margin: 9px 3px 3px; padding: 5px 11px 7px;
+  font: 400 20px/1 var(--sans); text-align: left; color: var(--ash5); border: 0; border-radius: 0; background: var(--ash0); box-shadow: var(--pixel), inset 0 3px 0 var(--emb1), inset 0 -3px 0 #1d1619;
+}
+#title .seal-row-btn b { font-weight: 400; }
+#title .seal-row-btn span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--gold4); }
+#title .seal-row-btn:active { translate: 0 2px; filter: brightness(1.15); }
+#title .seal-row-btn:focus-visible { outline: 3px solid var(--ash5); outline-offset: 3px; }
+body.text-large #title .seal-row-btn { font-size: 23px; }

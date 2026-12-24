@@ -163,7 +163,6 @@ body.tabs .hub.townmode[data-tab="town"] #placePill {
 #title .prep-chip.off { color: var(--ash3); }
 #title .prep-chip b { font-weight: 400; color: var(--gold4); }
 #title .prep-chip .gtile { border-radius: 0; }
-#title .seal-row-btn { font: 400 20px/1 var(--sans); }
 
 /* ---- Text size Large (Settings). The town's foot keeps its height (clay.css): the plates and her line grow a step. ---- */
 /* Batch 16 step 5zzzza (small phone: "Large" took a sign from 103 to 107 px wide): a real step up. */

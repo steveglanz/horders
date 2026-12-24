@@ -153,14 +153,14 @@ function pieceIcon(slot: Slot, size: number): string {
 const piecePic = (it: Item): string => `<span class="it-pic" aria-hidden="true">${pieceIcon(it.slot, 48)}</span>`;
 
 /** The shared bottom sheet (docs/design/mobile-ux.md §3.6). Content is game data only. */
-export function openSheet(title: string, html: string, hand?: 'item' | 'salvage' | 'journal' | 'reset' | 'board' | 'omens' | 'key'): void {
+export function openSheet(title: string, html: string, hand?: 'item' | 'salvage' | 'journal' | 'reset' | 'board' | 'omens' | 'key' | 'seal'): void {
   $('sheetTitle').textContent = title;
   $('sheetBody').innerHTML = html;
   const sheet = $('sheet');
   delete sheet.dataset.prep;
   delete sheet.dataset.leave;
   delete sheet.dataset.seal;
-  // Batch 17 steps 6b, 6e: a hand puts a sheet in the win screen's look (bagshand.css, hallshand.css, prephand.css); the rest keep theirs.
+  // Batch 17 steps 6b, 6e: a hand puts a sheet in the win screen's look (bagshand.css, hallshand.css, prephand.css, sealhand.css); the rest keep theirs.
   if (hand) sheet.dataset.hand = hand; else delete sheet.dataset.hand;
   sheet.hidden = false;
 }
@@ -1081,7 +1081,7 @@ export class Hub {
           : `<div class="dg-info" data-d="${this.dungeon}">${placePix(this.dungeon)}<b>${picked.name}</b><span>${picked.blurb}</span>`
           + `<span class="style ${picked.style}">${picked.style === 'group' ? `<span class="roles">${roleTile('bulwark', 16)}${roleTile('lumen', 16)}</span>` : ''}<span class="slbl">${label}</span></span></div>`)
         // Batch 10 step 3 (free-part.md 1): at the Seal, one row under the places opens what's behind it.
-        + (atSeal(h) ? `<button class="seal-row-btn" data-seal-open data-sfx="open"><b>${SEAL_NAME}</b><span>See what's behind <span aria-hidden="true">›</span></span></button>` : '');
+        + (atSeal(h) ? `<button class="seal-row-btn" data-seal-open data-sfx="open"><b>${SEAL_NAME}</b><span>See what's behind<i class="step-arrow" aria-hidden="true"></i></span></button>` : '');
     const tiers: string[] = [];
     for (let t = placeFloorTier(h, DUNGEONS[this.dungeon].unlockTier); t <= playTop(h); t++) tiers.push(`<button data-t="${t}" class="${t === this.tier ? 'on' : ''}" aria-pressed="${t === this.tier}">${t}</button>`);
     // Batch 10 step 3: the sealed tier sits after the last free one; tapping it opens what's behind the Seal.
@@ -2385,7 +2385,7 @@ export class Hub {
    * Break the Seal reads "Not on sale yet" and does nothing, and Restore says there's no store yet.
    */
   openSeal(): void {
-    openSheet(SEAL_NAME, sealSheetHtml(!!this.hero().sealBroken));
+    openSheet(SEAL_NAME, sealSheetHtml(!!this.hero().sealBroken), 'seal');
     const body = $('sheetBody');
     $('sheet').dataset.seal = '1';
     body.querySelector<HTMLButtonElement>('[data-seal-no]')?.addEventListener('click', () => { $('sheet').hidden = true; });

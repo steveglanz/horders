@@ -103,7 +103,8 @@ export function installSoundControls(): void {
     // The pause menu folds settings into a "Settings" section (#pauseSettings); fall back to before Resume.
     const slot = document.getElementById('pauseSettings');
     const resume = document.getElementById('resumeBtn');
-    if (slot) slot.appendChild(box);
+    // The credits stay last, under the settings you came to change.
+    if (slot) slot.insertBefore(box, slot.querySelector('.po-h'));
     else if (resume) panel.insertBefore(box, resume);
     else panel.appendChild(box);
   }

@@ -25,3 +25,15 @@ Words are the same but for dots between facts (now lines) and "Hold a piece for 
 Check: `npm run build && node tools/oldlook18s5b.cjs <out>` (about three minutes; KINDS and VPS split it). 14 states on 10 screens: own fonts, 16 px or more, nothing cut, 44 px buttons, no round corner or soft shadow, the Key slider holds still.
 
 Left: the fight display, once PR 1502 is settled.
+
+# The First Seal and pause's Settings (part 3)
+
+Pictures: `seal.jpg` (the sheet, sealed then broken), `seal-row-pause.jpg` (its row on the Delve sheet, pause's Settings); 390x844, before on the left of each pair.
+
+- **The First Seal's sheet** (`client/sealhand.css`, hand `seal`). The smooth grey arch and red dot are now a drawn door (`client/sealdoor.ts`): Court stone, strapped leaves, a chain and the Court's crown in wax. Broken, it stands open on firelight with the wax in halves on the step. Each line behind it has a picture; the ticks are drawn. Break the Seal is a sunk plate while nothing is on sale and the one gold button once a store gives a price.
+- **Its row and the "7 · Sealed" tier** on the Delve sheet are plates with the wax's red along the top, not dashed boxes.
+- **Pause's Settings** took this look in part 1. What was left: the credits stood between the settings and Sound. They are last now, under their own name.
+
+Words, price and what the Seal holds are the same; only "Credits" is new. The type is bigger, so on a 390x844 phone Break the Seal is a scroll away (it was in view before).
+
+Check: `npm run build && node tools/sealhand.cjs <out>` (under a minute). 11 states on 10 screens.

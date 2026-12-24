@@ -545,62 +545,19 @@ body.tabs .hub.townmode[data-tab="delve"] :is(.pill.ember, #heroChip) { visibili
 
 /* Batch 10 step 3: the Court's First Seal (client/sealsheet.ts, docs/design/free-part.md "What the player sees").
    Court clay is the grey-brown ash ramp; the wax seal is ember red ringed in gold, the world's material rule. */
-:is(#title, .sheet) .tierrow button.sealed-tier {
-  flex: 0 0 auto; padding: 0 10px; white-space: nowrap; color: var(--gold3); font-size: 14px;
-  border: 2px dashed var(--gold2); background: var(--clay1);
-}
-#title .seal-row-btn {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; margin-top: 6px;
-  padding: 6px 12px; color: var(--ash4); font: 600 14px var(--sans); text-align: left;
-  border: 2px dashed var(--ash1); border-radius: 3px; background: var(--ink1);
-}
-#title .seal-row-btn b { font-weight: 700; color: var(--ash5); }
-#title .seal-row-btn span { color: var(--gold3); white-space: nowrap; }
 #title .cls[data-sealed] { opacity: 0.45; filter: grayscale(0.8); }
 #title .seal-line {
   grid-column: 1 / -1;
   display: block; width: 100%; min-height: 44px; margin-top: 8px; padding: 6px 12px; text-align: left;
   color: var(--ash4); font: 600 13px/1.35 var(--sans); border: 2px dashed var(--ash1); border-radius: 3px; background: var(--ink1);
 }
-.seal-sheet { display: flex; flex-direction: column; gap: 10px; }
-.seal-sheet p { margin: 0; }
-.seal-sheet .seal-intro, .seal-sheet .seal-promise { color: var(--ash3); font-size: 14px; line-height: 1.4; }
-.seal-door {
-  display: flex; align-items: flex-end; justify-content: center; height: 132px; overflow: hidden;
-  border: 2px solid var(--ink0); border-radius: 3px; background: radial-gradient(ellipse at 50% 100%, var(--clay1), var(--ink0) 70%);
-}
-.seal-door .sd-arch {
-  position: relative; width: 104px; height: 118px; border: 4px solid var(--ink0); border-bottom: 0; border-radius: 52px 52px 0 0;
-  background: linear-gradient(180deg, var(--ash2), var(--ash1) 60%, var(--ash0)); box-shadow: inset 0 3px 0 var(--ash3);
-}
-.seal-door .sd-wax {
-  position: absolute; left: 50%; top: 38px; width: 34px; height: 34px; margin-left: -17px; border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, var(--emb2), var(--emb1) 70%); border: 3px solid var(--gold3); box-shadow: 0 2px 0 var(--k0);
-}
-.seal-sheet .seal-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.35; color: var(--ash5); }
-.seal-sheet .sbtn { width: 100%; min-height: 48px; font-size: 15px; }
-.seal-sheet .seal-buy[aria-disabled="true"] { color: var(--ash3); }
-.seal-sheet .seal-buy:not([aria-disabled="true"]) { color: var(--gold3); }
-.seal-sheet .seal-restore { text-align: center; color: var(--ash3); font-size: 13px; }
-.seal-sheet .seal-restore .linkbtn, #sealBoxBody .seal-msg { font-size: 13px; }
 .seal-msg:empty { display: none; }
 #sealBoxBody .seal-row b.shut { color: var(--gold3); }
 #sealBoxBody .seal-row b.broken { color: var(--cel3); }
 #sealBoxBody .seal-see { margin: 6px 0; }
-body.text-large .seal-sheet :is(.seal-intro, .seal-promise, .seal-list, .seal-restore, .seal-restore .linkbtn, .seal-msg), body.text-large #sealBoxBody .small { font-size: 15px; }
 #sealBoxBody { text-align: left; }
 #sealBoxBody p { margin: 6px 0; }
 /* Batch 10 fix 9a (17 Dec panel): the end screen's "Tier 7 is sealed." opens the Seal's sheet (client/endbrief.ts sealEndButton). */
 .seal-end { background: none; border: 0; padding: 4px 0; min-height: 36px; font: inherit; color: inherit; text-align: center; cursor: pointer; }
 .seal-end > span { text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 #endBrief .seal-end-row { white-space: normal; overflow: visible; }
-/* Batch 10 fix 9c (17 Dec panel): breaking the Seal says what opened; Restore's answer sits under the button. */
-.seal-sheet .seal-opened { margin: 0 0 8px; text-align: center; font: 600 17px var(--serif); color: var(--cel3); }
-.seal-sheet .seal-opened:empty { display: none; }
-.seal-sheet.just-broken .seal-opened { animation: sealOpened 0.5s ease-out; }
-@keyframes sealOpened { from { transform: scale(0.85); opacity: 0; } to { transform: none; opacity: 1; } }
-.seal-sheet.broken .seal-list { list-style: none; padding-left: 4px; }
-.seal-sheet.broken .seal-list li::before { content: '✓ '; color: var(--cel3); font-weight: 700; }
-.seal-sheet.broken .sd-wax { opacity: 0.25; clip-path: polygon(0 0, 46% 0, 56% 50%, 44% 100%, 0 100%, 0 0, 100% 0, 100% 100%, 54% 100%, 64% 50%, 54% 0); }
-.seal-sheet .seal-msg { text-align: center; margin: 2px 0; font-size: 14px; color: var(--gold3); }
-@media (prefers-reduced-motion: reduce) { .seal-sheet.just-broken .seal-opened { animation: none; } }

@@ -91,6 +91,10 @@ export const TOWN_PIX: Record<string, string[]> = {
   gem: ['...kk...', '..kGGk..', '.kYGGgk.', 'kYGGGggk', '.kGGggk.', '..kggk..', '...kk...'],
   tick: ['.......kk', '......kTk', 'kk...kTtk', 'kTk.kTtk.', 'kTTkTtk..', '.kTTtk...', '..kTk....', '...k.....'],
   party: ['..kkk...kkk.', '.kWWSk.kDDCk', '.kWSSk.kDCCk', '..kkk...kkk.', '.kBBbk.kTTtk', 'kBBbbbkTTttk', 'kBbbbbkTtttk', 'kkkkkkkkkkkk'],
+  // A hero yet to be taken on: an empty helm.
+  helm: ['....kkkk....', '..kkMMMMkk..', '.kMMWWMMNNk.', '.kMWMMMMNNk.', 'kMMMMMMMNNNk', 'kMkkkkkkkkNk', 'kMkrkkkkrkNk', 'kMMkkMNkkNNk', '.kMMkMNkNNk.', '.kMMkMNkNNk.', '..kkkkkkkk..'],
+  // What is still to come, shut in a strapped chest.
+  chest: ['..kkkkkkkk..', '.kDDGDDGDCk.', 'kDCCGCCGCCck', 'kCCCGCCGCcck', 'kkkkkkkkkkkk', 'kGGGGYYGGGgk', 'kCCCkYGkCcck', 'kCCCGkkGCcck', 'kCCCGCCGCcck', 'kcccgccgccck', 'kkkkkkkkkkkk'],
   // The win screen's ember flame.
   flame: ['....k.....', '...kok....', '...kokR...', '..koRRk.k.', '..koyRkkok', '.koyyoRkok', '.koyyyoRRk', 'kRoyyyyoRk', 'kRoyyyyoRk', 'kRoyWyyRk.', '.kRooyoRk.', '..kkkkkk..'],
 };
