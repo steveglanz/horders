@@ -28,7 +28,7 @@ describe('one gear verdict (5zz part 2)', () => {
     expect(gearUpgrades(h, [drop])).toEqual([]);
     expect(statUpgrades(h, [drop]).map((u) => u.item.id)).toEqual(['n']);
     const p = chestPick(rewards([drop]), h);
-    expect(p.up).toBe('Stronger stats than your worn ring, but iLvl 47 to 45');
+    expect(p.up).toBe('Stronger than your ring, but 2 iLvl lower');
     expect(p.up).not.toMatch(/you wear is better/);
     expect(p.wear).toBeUndefined();
     expect(lootFoldLine(3, 0, 0, 0, 1)).toBe('3 pieces, 1 stronger stats, lower iLvl');

@@ -18,7 +18,8 @@
  * beside the piece the room gave.
  */
 import './lossflow.css';
-import { ART_W, C, GOLD, ICONS, IPAL, P, cooled, drawIcon, drawWord, drawWordDrop, opaqueBox, rampOf, reduced, rng, setShakeOff, shade, wordWidth, type Ctx } from './winflow';
+import { ART_W, C, GOLD, ICONS, IPAL, P, cooled, drawIcon, drawWord, drawWordDrop, opaqueBox, rampOf, reduced, rng, setShakeOff, wordWidth, type Ctx } from './winflow';
+import { ground, Shaft } from './chestart';
 
 /** The figures, from main.ts. */
 export interface LossArt {
@@ -202,6 +203,7 @@ class LossFlow {
   private down: HTMLCanvasElement | null = null;
   private foe: HTMLCanvasElement | null = null;
   private prize: HTMLCanvasElement | null = null;
+  private shaft = new Shaft();
   /** The first row of the grid the canvas shows: a low scene drops the empty air over it. */
   private top = 0;
   private watch: MutationObserver | null = null;
@@ -428,8 +430,7 @@ class LossFlow {
     c.clearRect(0, 0, W, this.cv.height);
     // Drawn on the whole grid; the canvas shows it from row `top` down.
     c.setTransform(1, 0, 0, 1, 0, -this.top);
-    P(c, 5, FLOOR, W - 10, 1, C.ash);
-    P(c, 9, FLOOR + 1, W - 18, 5, C.ink);
+    ground(c, W, FLOOR, i.won ? C.gold2 : /water|Tide|Frozen/.test(i.cause ?? '') && !foe ? C.glaze2 : C.ember);
     if (i.won) { this.drawWon(c, W, t, still); return; }
     const water = /water|Tide|Frozen/.test(i.cause ?? '');
     // Your hero lies in front, to the right of a foe (over its feet when both are long), or in the middle of a hazard.
@@ -468,20 +469,8 @@ class LossFlow {
     if (foe) c.drawImage(foe, Math.max(4, Math.round(W * 0.38 - foe.width / 2)), FLOOR + 1 - foe.height);
     if (prize) {
       const x = Math.round(W * 0.68), y = FLOOR - 40 + (still ? 0 : Math.round(Math.sin(t / 320))), grow = still ? 1 : Math.min(1, t / 300);
-      // The light it stands in, fainter towards the top, as over the chest (winflow.ts).
-      for (let b = 0; b < 4; b++) {
-        const h = (FLOOR - this.top) / 4, y0 = Math.round(this.top + h * b), y1 = Math.round(this.top + h * (b + 1));
-        for (const [w, a, tint] of [[22, 0.14, col], [12, 0.22, shade(col, 0.4)]] as const) {
-          c.globalAlpha = a * (0.4 + 0.2 * b) * grow;
-          P(c, Math.round(x - (w * grow) / 2), y0, Math.round(w * grow), y1 - y0, tint);
-        }
-      }
-      c.globalAlpha = 1;
-      const r = rng(11);
-      for (let j = -14; j <= 14; j++) for (let k = -14; k <= 14; k++) {
-        const d = Math.hypot(j, k);
-        if (d < 14 * grow && r() < 0.42 - d / 38) P(c, x + k, y + 7 + j, 1, 1, shade(col, d < 8 ? 0.5 : 0.1));
-      }
+      // The light it stands in, as over the chest (winflow.ts).
+      this.shaft.draw(c, { cx: x, foot: FLOOR, top: this.top, w: W, wide: 12, col, grow, fan: 0, t: still ? 0 : t });
       c.drawImage(prize, Math.round(x - prize.width / 2), y);
     }
     const r = rng(3 + (still ? 0 : Math.floor(t / 140)));

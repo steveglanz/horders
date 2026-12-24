@@ -24,6 +24,12 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow[hidden] { display: none; }
 #winflow p { margin: 0; }
 #winflow .wf-stage { position: relative; flex: none; margin-top: 2vh; }
+/* Until the chest opens, the picture and its one line wait in the middle of the screen (--drop, WinFlow.size). */
+#winflow :is(.wf-stage, .wf-splash, .wf-taphint) { transition: transform 0.3s cubic-bezier(0.3, 0, 0.2, 1); }
+#winflow.waiting :is(.wf-stage, .wf-splash, .wf-taphint) { transform: translateY(var(--drop, 0px)); transition: none; }
+/* The piece's words are laid out under the lowered picture, unseen: a tap there is a tap on the chest. */
+#winflow.waiting .wf-loot { pointer-events: none; }
+#winflow.still .wf-stage { transition: none; }
 #winflow .wf-art { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 /* The chest's tap target covers the art, so a tap anywhere near the chest opens it. */
 #winflow .wf-chest { position: absolute; inset: 0; width: 100%; height: 100%; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
@@ -47,7 +53,7 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow .wf-kind { font: 400 15px 'Wick Body', monospace; color: var(--rc, #ddb255); }
 #winflow .wf-name { font: 400 clamp(30px, 9vw, 40px)/1 'Wick Text', monospace; color: #f6e19a; text-shadow: 0 3px 0 #4f2417; max-width: 100%; overflow-wrap: anywhere; }
 #winflow .wf-name::after { content: ''; display: block; height: 3px; margin: 4px auto 0; width: 60%; background: var(--rc, #ddb255); clip-path: polygon(0 0, 100% 0, 96% 100%, 3% 100%); opacity: 0.85; }
-#winflow .wf-line { font-size: 15px; color: #c9bcb2; font-style: normal; max-width: 34ch; }
+#winflow .wf-line { font-size: 15px; color: #c9bcb2; font-style: normal; max-width: 34ch; text-wrap: balance; }
 #winflow .wf-up { font: 400 22px/1.1 'Wick Text', monospace; color: #84c2a0; }
 /* Batch 16 step 5zzn: the other best find by name, in the green of good news, and health lost in the in-run line's colour. */
 #winflow .wf-also { font: 400 19px/1.05 'Wick Text', monospace; color: #84c2a0; max-width: 100%; }
@@ -72,7 +78,7 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow .wf-steer .sg { font: 400 15px/1.15 'Wick Body', sans-serif; color: #c9bcb2; }
 #winflow.found-fx .wf-ledger { display: none; }
 #winflow .wf-hp { font: 400 20px/1.1 'Wick Text', monospace; color: #ffd9c2; }
-#winflow .wf-moreitems { font-size: 15px; color: #c9bcb2; }
+#winflow .wf-moreitems { font-size: 15px; color: #c9bcb2; text-wrap: balance; }
 #winflow :is(.wf-moreitems, .wf-also, .wf-hp):empty { display: none; }
 #winflow .wf-wear {
   margin-top: 4px; min-height: 44px; padding: 0 20px; font: 400 22px 'Wick Text', monospace; color: #efe5d6; cursor: pointer;

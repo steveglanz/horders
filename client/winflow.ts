@@ -25,6 +25,7 @@ import { addMoves, copyWords, gearUpgrades, effectLed, statUpgrades, rollWords, 
 import { fxShort, ITEM_LINES, keyFxValue, RARITY, RING_FX, TREASURES, type Item, type Rarity, type RingFxId, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
+import { candleFlames, CHEST_W, chestArt, ground, SEAM, Shaft, vault, VAULT_FLOOR, type ChestLook } from './chestart';
 
 /** The pixel grid's width; every art position below is in these pixels. */
 export const ART_W = 130;
@@ -120,8 +121,12 @@ export function wordWidth(s: string): number {
   return [...s].reduce((a, ch) => a + (LETTERS[ch]?.[0].length ?? 4) + 2, -2);
 }
 
-/** A hand-lettered word centred on `cx`, its top row at `y`: shadow 2 px down, ink outline, ramp fill, lit top edge. */
-export function drawWord(c: Ctx, s: string, cx: number, y: number, ramp = GOLD, ink = C.ink, shadow = C.clay1): void {
+/**
+ * A hand-lettered word centred on `cx`, its top row at `y`: ramp fill, lit top edge, and a side one row deep under every
+ * stroke, all inside one ink outline, so a letter is a solid thing. (Batch 18 step 8: a brown shadow lay two rows down
+ * before; only its last row showed under the outline, and all three testers read the dashes as a glitch.)
+ */
+export function drawWord(c: Ctx, s: string, cx: number, y: number, ramp = GOLD, ink = C.ink, side = shade(ramp[ramp.length - 1], -0.35)): void {
   const on = new Set<string>();
   let x = Math.round(cx - wordWidth(s) / 2);
   for (const ch of s) {
@@ -131,70 +136,44 @@ export function drawWord(c: Ctx, s: string, cx: number, y: number, ramp = GOLD, 
   }
   const pts = [...on].map((k) => k.split(',').map(Number) as [number, number]);
   const has = (a: number, b: number) => on.has(`${a},${b}`);
-  for (const [a, b] of pts) P(c, a - 1, b + 1, 3, 2, shadow);
-  for (const [a, b] of pts) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) if (!has(a + dx, b + dy)) P(c, a + dx, b + dy, 1, 1, ink);
-  for (const [a, b] of pts) P(c, a, b, 1, 1, has(a, b - 1) ? ramp[Math.min(ramp.length - 1, b - y)] : ramp[0]);
+  for (const [a, b] of pts) P(c, a - 1, b - 1, 3, 4, ink);
+  for (const [a, b] of pts) P(c, a, b + 1, 1, 1, side);
+  // A stroke's top edge catches light, less of it lower down: a letter's foot must not turn into a pale line.
+  for (const [a, b] of pts) P(c, a, b, 1, 1, ramp[Math.min(ramp.length - 1, Math.max(0, b - y - (has(a, b - 1) ? 0 : 3)))]);
 }
 
-/**
- * The chest's looks, for the loot design's chest steps (docs/design/loot-chase.md section 6, RunRewards.chest.kind: a
- * better chest for a harder door or a higher Key). Today every win's chest is wooden; the other three are ready.
- */
-export type ChestLook = 'wooden' | 'iron' | 'gilded' | 'hoard';
-const CHEST: Record<ChestLook, { body: string; hi: string; shade: string; band: string; lock: string }> = {
-  wooden: { body: C.clay3, hi: C.clay4, shade: C.clay2, band: C.ash3, lock: C.gold2 },
-  iron: { body: '#5d5a63', hi: '#8a8790', shade: '#3a3840', band: C.ash, lock: C.gold2 },
-  gilded: { body: C.clay3, hi: C.clay4, shade: C.clay2, band: C.gold2, lock: C.gold3 },
-  hoard: { body: C.gold1, hi: C.gold3, shade: C.gold0, band: C.bone, lock: C.ember2 },
-};
+/** The chest's look follows the loot design's chest kinds (docs/design/loot-chase.md section 6, RunRewards.chest.kind). */
+export type { ChestLook } from './chestart';
 
-/** The closed chest, 36 wide, its lid's top at y - 8; `shake` moves it sideways a pixel or few. */
-function chestClosed(c: Ctx, x: number, y: number, shake: number, look: ChestLook): void {
-  const k = CHEST[look];
-  x += shake;
-  P(c, x, y - 8, 36, 9, C.ink); P(c, x + 1, y - 7, 34, 7, k.body); P(c, x + 1, y - 7, 34, 2, k.hi);
-  P(c, x + 4, y - 7, 3, 7, k.band); P(c, x + 29, y - 7, 3, 7, k.band);
-  P(c, x, y + 1, 36, 21, C.ink); P(c, x + 1, y + 2, 34, 19, k.body); P(c, x + 1, y + 2, 34, 1, k.shade); P(c, x + 1, y + 18, 34, 3, k.shade);
-  P(c, x + 4, y + 2, 3, 19, k.band); P(c, x + 29, y + 2, 3, 19, k.band);
-  // A chipped corner and a nail head or two: the chest is a made thing, not a box.
-  P(c, x + 34, y + 20, 2, 2, C.ink); P(c, x + 5, y + 5, 1, 1, C.ink); P(c, x + 30, y + 15, 1, 1, C.ink);
-  P(c, x + 15, y - 2, 6, 8, C.ink); P(c, x + 16, y - 1, 4, 6, k.lock); P(c, x + 17, y + 1, 2, 2, C.ink);
-  // Light leaking out of the seam while it shakes.
-  if (shake) P(c, x + 2, y, 32, 1, C.ember2);
-}
+/** Where the chest stands on the drawing grid: its picture's corner, and the row its lid meets the box on. */
+const CHEST_X = (ART_W - CHEST_W) / 2;
+const CHEST_Y = VAULT_FLOOR - 48;
+const MOUTH = CHEST_Y + SEAM;
 
-/** The open chest's body: no lid (it flew off, lidFlying), gold glowing inside. */
-function chestBody(c: Ctx, x: number, y: number, look: ChestLook): void {
-  const k = CHEST[look];
-  P(c, x + 2, y - 1, 32, 3, C.ember2); P(c, x + 4, y - 2, 28, 1, C.gold4);
-  P(c, x, y + 2, 36, 20, C.ink); P(c, x + 1, y + 3, 34, 18, k.body); P(c, x + 1, y + 3, 34, 2, k.hi); P(c, x + 1, y + 18, 34, 3, k.shade);
-  P(c, x + 4, y + 3, 3, 18, k.band); P(c, x + 29, y + 3, 3, 18, k.band);
-  P(c, x + 34, y + 20, 2, 2, C.ink);
-  P(c, x + 15, y + 8, 6, 7, C.ink); P(c, x + 16, y + 9, 4, 5, k.lock);
+/** The shut chest, `lift` rows off the floor and `shake` to the side; light leaks out of the seam as it moves. */
+function chestShut(c: Ctx, lift: number, shake: number, look: ChestLook): void {
+  const x = CHEST_X + shake, y = CHEST_Y - lift;
+  // Its shadow draws in and thins as it leaves the floor.
+  const w = Math.max(20, 56 - lift);
+  c.globalAlpha = Math.max(0.25, 0.75 - lift / 90);
+  P(c, Math.round(CHEST_X + CHEST_W / 2 - w / 2), VAULT_FLOOR - 1, w, 3, C.ink);
+  P(c, Math.round(CHEST_X + CHEST_W / 2 - w / 2) + 3, VAULT_FLOOR + 2, w - 6, 1, C.ink);
+  c.globalAlpha = 1;
+  c.drawImage(chestArt(look).shut, x, y);
+  if (shake || lift) for (const [i, n] of [[7, 11], [20, 6], [38, 6], [46, 11]]) P(c, x + i, y + SEAM, n, 1, C.ember2);
 }
 
 /**
  * The lid, `u` ms after the burst: thrown up and off to the right, turning over as it goes (face, edge, underside, edge).
  * Gone off the top of the art by about 0.4 s.
  */
-function lidFlying(c: Ctx, x: number, y: number, u: number, look: ChestLook): void {
-  const k = CHEST[look];
-  const lx = Math.round(x + 0.11 * u), ly = Math.round(y - 14 - 0.36 * u + 0.0003 * u * u);
-  if (ly < -16) return;
+function lidFlying(c: Ctx, u: number, look: ChestLook): void {
+  const art = chestArt(look);
+  const lx = Math.round(CHEST_X + 0.11 * u), ly = Math.round(CHEST_Y - 6 - 0.36 * u + 0.0003 * u * u);
+  if (ly < -SEAM - 4) return;
   const turn = Math.floor(u / 70) % 4;
-  if (turn % 2) { P(c, lx, ly + 5, 36, 4, C.ink); P(c, lx + 1, ly + 6, 34, 2, k.band); return; }
-  P(c, lx, ly, 36, 14, C.ink);
-  P(c, lx + 1, ly + 1, 34, 12, turn ? k.shade : k.body); P(c, lx + 1, ly + 1, 34, 2, turn ? k.body : k.hi);
-  P(c, lx + 4, ly + 1, 3, 12, k.band); P(c, lx + 29, ly + 1, 3, 12, k.band);
-}
-
-/** The floor the chest stands on: one lit edge and a soft shadow under the chest. */
-const FLOOR = 114;
-function floor(c: Ctx, x: number, lift: number): void {
-  P(c, 14, FLOOR, 102, 1, C.ash);
-  P(c, 18, FLOOR + 1, 94, 1, C.ink2);
-  const w = Math.max(16, 34 - lift * 2);
-  P(c, Math.round(x + 18 - w / 2), FLOOR - 1, w, 2, C.ink);
+  if (turn % 2) c.drawImage(art.lid, 0, SEAM - 8, CHEST_W, 8, lx, ly + 9, CHEST_W, 5);
+  else c.drawImage(turn ? art.under : art.lid, lx, ly);
 }
 
 /** A colour lightened (f > 0, towards white) or darkened (f < 0, towards black). */
@@ -448,7 +427,8 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const up = w && w.id === it.id ? `You are wearing it: ${from === undefined ? '' : from > it.ilvl ? `stronger stats, iLvl ${from} to ` : from < it.ilvl ? `iLvl ${from} to ` : 'stronger stats, same '}${from !== undefined && from !== it.ilvl ? it.ilvl : `iLvl ${it.ilvl}`}`
       : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${asIlvl}`
         : upgrade ? `Fills your empty ${SLOT_WORD[it.slot]} slot: iLvl ${it.ilvl}`
-          : stronger && w ? `Stronger ${effectLed(hero!, asWorn(hero!, it), w) ? 'effect' : 'stats'} than your worn ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `iLvl ${w.ilvl} to ${asIlvl}` : `the same iLvl ${asIlvl}`}`
+          // Batch 18 step 12 (2 of 3 testers: "iLvl 13 to 11" after "but" read as filled in by a machine): both halves, said plainly.
+          : stronger && w ? `${effectLed(hero!, asWorn(hero!, it), w) ? 'A stronger effect' : 'Stronger'} than your ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `${w.ilvl - asIlvl} iLvl lower` : 'the same iLvl'}`
             : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
     const found = !!rewards?.chest && !inChest.has(it.id);
     return finish({
@@ -543,6 +523,7 @@ class WinFlow {
   private afterTimer = 0;
   private flashTimer = 0;
   private burst = false;
+  private shaft = new Shaft();
   /** The rising piece's icon, drawn once, so it can be squeezed as it turns. */
   private iconArt: HTMLCanvasElement | null = null;
   private input: WinFlowInput | null = null;
@@ -635,6 +616,7 @@ class WinFlow {
     this.root.classList.toggle('still', reduced());
     this.root.hidden = false;
     this.phase = 'splash';
+    this.root.classList.add('waiting');
     this.t0 = performance.now();
     this.fit();
     cancelAnimationFrame(this.raf);
@@ -786,6 +768,10 @@ class WinFlow {
     this.cv.style.width = `${Math.floor(ART_W * k)}px`;
     this.cv.style.height = `${Math.floor(ART_H * k)}px`;
     this.root.style.setProperty('--px', `${k}px`);
+    // Batch 18 step 8: until the chest is opened there is only a line of words under the picture, so both wait lower, in
+    // the middle of the screen; they rise to their place as it opens (.waiting, winflow.css).
+    const free = landscape ? 0 : this.root.clientHeight - ART_H * k - 90;
+    this.root.style.setProperty('--drop', `${Math.max(0, Math.round(free * 0.42))}px`);
   }
 
   private toChest(): void {
@@ -853,6 +839,8 @@ class WinFlow {
     art.width = ic[0].length; art.height = ic.length;
     drawIcon(art.getContext('2d')!, p.icon in ICONS ? p.icon : 'ring', 0, 0);
     this.iconArt = art;
+    // Paint the vault in the piece's light now, so the burst doesn't wait for it.
+    for (const beat of [0, 1, 2]) vault(ART_W, ART_H, beat, p.rarity ? RARITY[p.rarity].color : C.gold2);
   }
 
   /** The tap on the chest. Epic and better jolt TEASE_MS first; a tap while it plays skips to the end. */
@@ -867,6 +855,7 @@ class WinFlow {
     this.tease = reduced() || !big ? 0 : TEASE_MS;
     this.q<HTMLButtonElement>('.wf-chest').hidden = true;
     this.root.classList.add('opening');
+    this.root.classList.remove('waiting');
     clearTimeout(this.burstTimer);
     if (this.tease) this.burstTimer = window.setTimeout(() => this.doBurst(), this.tease);
     else this.doBurst();
@@ -920,9 +909,8 @@ class WinFlow {
     const c = this.ctx;
     const still = reduced();
     c.clearRect(0, 0, ART_W, ART_H);
-    // The floor the boss fell on, and its long shadow.
-    P(c, 6, 104, 118, 1, C.ash);
-    P(c, 10, 105, 110, 5, C.ink);
+    // The stones the boss fell on.
+    ground(c, ART_W, 104, C.ember);
     if (this.bossArt) drawFigure(c, this.bossArt, 50, 106, 100, 104);
     // Embers still drifting up off her.
     const r = rng(3 + (still ? 0 : Math.floor(t / 120)));
@@ -948,7 +936,9 @@ class WinFlow {
     const p = this.pick!;
     const look = this.input?.look ?? 'wooden';
     c.clearRect(0, 0, ART_W, ART_H);
-    const x = 47, y = 92, cx = ART_W / 2;
+    const cx = ART_W / 2, x = CHEST_X + 5, y = MOUTH;
+    // The candles' light takes three sizes, at a slow, uneven beat.
+    const flick = still ? 0 : now, beat = still ? 1 : [1, 2, 1, 0, 1, 2, 2, 0][Math.floor(now / 170) % 8];
     if (this.phase === 'chest' || (this.phase === 'open' && !this.burst)) {
       const t = now - this.t0;
       let lift = 0, sh = 0;
@@ -966,21 +956,22 @@ class WinFlow {
         if (q < 220) lift = Math.round(4 * Math.sin((q / 220) * Math.PI));
         else sh = Math.round(Math.sin(t / (70 - Math.min(40, t / 60))) * amp * (Math.sin(t / 400) > -0.2 ? 1 : 0));
       }
-      floor(c, x, lift);
+      c.drawImage(vault(ART_W, ART_H, beat), 0, 0);
+      candleFlames(c, flick);
       // Dust where it landed.
       if (!still && this.phase === 'chest' && t >= 380 && t < 760) {
         const d = t - 380;
         const R = rng(31);
-        for (let i = 0; i < 8; i++) {
+        for (let i = 0; i < 14; i++) {
           const v = 0.03 + R() * 0.05, up = Math.round(R() * 4 + d / 120);
-          if (R() < 1 - d / 380) { P(c, Math.round(x - 1 - d * v), FLOOR - 1 - up, 1, 1, C.ash3); P(c, Math.round(x + 36 + d * v), FLOOR - 1 - up, 1, 1, C.ash3); }
+          if (R() < 1 - d / 380) { P(c, Math.round(x - 1 - d * v), VAULT_FLOOR - up, 1, 1, C.ash3); P(c, Math.round(x + 54 + d * v), VAULT_FLOOR - up, 1, 1, C.ash3); }
         }
       }
-      chestClosed(c, x, y - lift, sh, look);
+      chestShut(c, lift, sh, look);
       // Light motes leaking up out of the seam while it waits.
       if (!still && t >= DROP_MS) {
         const R = rng(40 + Math.floor(t / 140));
-        for (let i = 0; i < 4; i++) P(c, x + 4 + Math.floor(R() * 28), y - lift - 10 - Math.floor(R() * 10), 1, 1, R() < 0.5 ? C.ember2 : C.gold3);
+        for (let i = 0; i < 4; i++) P(c, x + 4 + Math.floor(R() * 46), CHEST_Y - lift - 1 - Math.floor(R() * 12), 1, 1, R() < 0.5 ? C.ember2 : C.gold3);
       }
       drawWord(c, CHEST_WORD[look], cx, 4);
       return;
@@ -989,33 +980,11 @@ class WinFlow {
     const big = !!p.rarity && BIG.includes(p.rarity);
     const top = p.rarity === 'legendary' || p.rarity === 'mythic';
     const u = still ? SETTLE_MS * 4 : now - this.openAt - this.tease;
-    // Rays: a turning fan of dithered spokes.
-    if (!still) {
-      const R = rng(9);
-      const reach = 12 + 46 * Math.min(1, u / 500);
-      const turn = u / 80;
-      for (let a = 0; a < 360; a += 30) {
-        const rot = ((a + turn) * Math.PI) / 180;
-        for (let s = 12; s < reach; s++) {
-          if (R() < 0.7 - s / 90) P(c, Math.round(cx + s * Math.cos(rot)), Math.round(86 + s * 0.8 * Math.sin(rot)), 1, 1, s < 30 ? shade(col, -0.55) : C.clay1);
-        }
-      }
-    }
-    // The beam in the piece's colour, standing up out of the chest.
-    {
-      const w = still ? 12 : Math.min(big ? 16 : 12, 2 + u * 0.05);
-      const pulse = still ? 0 : 0.08 * Math.sin(u / 140);
-      // Four bands, fainter towards the top, so the beam rises out of the chest rather than standing as a bar.
-      for (let b = 0; b < 4; b++) {
-        const y0 = Math.round((y * b) / 4), y1 = Math.round((y * (b + 1)) / 4), fade = Math.min(1, u / 200) * (0.4 + 0.2 * b);
-        c.globalAlpha = fade * (0.22 + pulse);
-        P(c, Math.round(cx - w / 2), y0, Math.round(w), y1 - y0, col);
-        c.globalAlpha = fade * (0.45 + pulse);
-        P(c, Math.round(cx - w / 4), y0, Math.max(1, Math.round(w / 2)), y1 - y0, shade(col, 0.4));
-      }
-      c.globalAlpha = 1;
-    }
-    floor(c, x, 0);
+    c.drawImage(vault(ART_W, ART_H, beat, col), 0, 0);
+    candleFlames(c, flick);
+    // The light in the piece's colour, standing up out of the chest, with rays turning in it.
+    this.shaft.draw(c, { cx, foot: y + 2, top: 14, w: ART_W, wide: big ? 19 : 15, col, grow: still ? 1 : 0.2 + 0.8 * Math.min(1, u / 260), fan: big ? 0.55 : 0.36, t: still ? 0 : u });
+    P(c, x - 1, VAULT_FLOOR - 1, 56, 3, C.ink); P(c, x + 2, VAULT_FLOOR + 2, 50, 1, C.ink);
     // A ring of light running out along the floor.
     if (!still && u < 480) {
       const r = 8 + u * 0.14;
@@ -1023,11 +992,11 @@ class WinFlow {
       for (let a = 0; a < 360; a += 4) {
         if (R() > 1 - u / 520) continue;
         const rad = (a * Math.PI) / 180;
-        P(c, Math.round(cx + r * Math.cos(rad)), Math.round(FLOOR - 4 + r * 0.32 * Math.sin(rad)), 1, 1, u < 200 ? C.gold4 : col);
+        P(c, Math.round(cx + r * Math.cos(rad)), Math.round(VAULT_FLOOR - 2 + r * 0.32 * Math.sin(rad)), 1, 1, u < 200 ? C.gold4 : col);
       }
     }
-    chestBody(c, x, y, look);
-    if (!still) lidFlying(c, x, y, u, look);
+    c.drawImage(chestArt(look).open, CHEST_X, CHEST_Y);
+    if (!still) lidFlying(c, u, look);
     // Coins and embers thrown out: each flies, lands, bounces once and lies there (embers burn out instead).
     if (!still) {
       const n = top ? 44 : big ? 32 : 20;
@@ -1035,17 +1004,19 @@ class WinFlow {
       for (let i = 0; i < n; i++) {
         const R = rng(100 + i * 977);
         R(); R(); // near seeds start near each other: let the stream run first, or every coin flies the same way
-        const vx = (R() - 0.5) * (top ? 0.2 : 0.15), vy = -(0.11 + R() * 0.15), x0 = cx + (R() - 0.5) * 22, y0 = y - 2;
+        const vx = (R() - 0.5) * (top ? 0.2 : 0.15), vy = -(0.11 + R() * 0.15), x0 = cx + (R() - 0.5) * 22, y0 = y - 2, land = VAULT_FLOOR + 3 + (i * 5) % 8;
         const ember = i % 3 === 2;
         if (ember && u > 700 + R() * 300) continue;
-        const hit = (-vy + Math.sqrt(vy * vy - 2 * g * (y0 - (FLOOR - 1)))) / g;
+        const hit = (-vy + Math.sqrt(vy * vy - 2 * g * (y0 - land))) / g;
         let px: number, py: number;
         if (u < hit) { px = x0 + vx * u; py = y0 + vy * u + (g * u * u) / 2; }
         else {
           const vy2 = -(vy + g * hit) * 0.35, t2 = Math.min(u - hit, (-2 * vy2) / g);
-          px = x0 + vx * hit + vx * 0.5 * t2; py = Math.min(FLOOR - 1, FLOOR - 1 + vy2 * t2 + (g * t2 * t2) / 2);
+          px = x0 + vx * hit + vx * 0.5 * t2; py = Math.min(land, land + vy2 * t2 + (g * t2 * t2) / 2);
         }
-        px = Math.max(15, Math.min(ART_W - 17, Math.round(px)));
+        // Each stops at its own place short of the edge, or the far-flung ones pile into a column.
+        const rim = 12 + (i * 7) % 17;
+        px = Math.max(rim, Math.min(ART_W - 2 - rim, Math.round(px)));
         py = Math.round(py);
         if (ember) P(c, px, py, 1, 1, R() < 0.5 ? C.ember2 : C.ember);
         else {
@@ -1058,12 +1029,7 @@ class WinFlow {
     const k = Math.min(1, u / 520);
     const back = 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2;
     const bob = still || u < 700 ? 0 : Math.round(Math.sin((u - 700) / 320));
-    const ry = Math.round(86 - 36 * back) + bob;
-    const R3 = rng(11);
-    for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) {
-      const d = Math.hypot(i, j);
-      if (d < 12 * k && R3() < 0.5 - d / 30) P(c, cx + i, ry + j + 6, 1, 1, d < 7 ? C.ember2 : shade(col, 0.3));
-    }
+    const ry = Math.round(y - 6 - 39 * back) + bob;
     const art = this.iconArt;
     if (art) {
       const spin = still || u >= 760 ? 1 : Math.abs(Math.cos((u / 760) * Math.PI * 3));
