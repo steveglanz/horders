@@ -1032,3 +1032,19 @@ Checks: `npm run build && node tools/smallthings5zzzzs.cjs <out>` (`KINDS=keys,t
 - *The Phoenix Feather chip shows nothing when tapped.* It could not be made to happen: at 320 with Large text, the same save, place and seed, a tap at the tester's own spot opened its line each time, and so did the "Combustion ready" chip that takes its place after a Spark. Seen once by one tester.
 - *A room with nothing in it before the first Coldmarrow fight.* It is the entrance, which is empty by design. The run starts 400 short of the first fight, about 2.3 s along the arrow. The tester went right and down, away from the arrow, and back.
 - *The gold arrow over a second foe's name* (cas2-015): it keeps off the guard's own name only; in a tight pack there is nowhere free.
+
+## Batch 16 step 5zzzzv (24 Dec 2026): slips from the 5zzzzt panel
+
+Checks: `npm run build && node tools/smallthings5zzzzv.cjs <out>` (`KINDS=party,town,bis,key,fell,ding,toast,best,vent`, `SIZES=320,430`, `DIST=`, `DSF=2` for pictures; 430x932, and 320x568 with Large text; about a minute; main fails every kind, `town`, `ding` and `toast` at 320 only) and `tests/slips-5zzzzv.test.ts`. No fight number changed. Words and calls open to Steve's veto.
+
+| Finding (5zzzzt panel) | Cause | Change |
+|---|---|---|
+| "Anvil Skin" over the Cutwick | An ordinary skill's event didn't say who cast it, so the screen used your class and your names, and the sound was your class's too | Every cast, dash and blink says who (`hero`). A friend's is drawn and sounds as their class. (call) Only your own skill floats its name and shakes the screen: a party of four is crowded enough. An ability option still floats its own name for whoever cast it |
+| Forge's tag cut to "Ne" at 320 Large | The two signs in the front row are wider than the screen | The Forge's sign slides left first. With no room left ("Upgrade" beside "pick 3") its tag stands on top of the sign |
+| "Best for you: Mythic, iLvl 47" beside a worn 54 | It named the drop's level and forgot the Forge levels that move onto a new piece | It counts them: "iLvl 86 with your Forge levels". If what you wear is higher all the same, it gives no number |
+| Boxed key glyph on the Key line | The pixel font has no such letter | The game's own drawn key |
+| "Finish the boss!" and a red mark after she is dead | The line looked at the boil-over clock alone; the 3D view kept drawing her last mark (2D already dropped it) | Both go as she falls |
+| "Cleared!" under the Sealed Jar's banner | It stood 16 px below, then rose 20 px as it faded | Under a banner it fades where it stands |
+| "The Hearthkeepe" in the loot box | A word wider than the box at 320 Large | For such a name the picture gives way to a strip in its rarity's colour |
+| Equip best leaves a higher-iLvl ring | It judges by strength and never said so | One line under it: "Sulphur Ring stays in the bag. Higher iLvl, weaker stats." Only while Equip best is up or the piece is new since the last look |
+| A gold ring with a red "!" | On purpose: empty | (call) Gold means come, red means go. An empty vent's badge is a gold arrow pointing in, and its dashes are gold; a green tick once someone stands there. The Pressworks' plate the same. Ysmeret's lone flames still turn red, since they are about to burn |

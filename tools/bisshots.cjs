@@ -46,7 +46,7 @@ const HEROES = (process.env.HEROES || 'tools/heroes/hero-t4.json,tools/heroes/he
       await page.screenshot({ path: path.join(out, `${tag}-gear.png`) });
       console.log(`(${tag}) ${JSON.stringify(r)}`);
       ok(r.length === 6 && r.every((x) => x.slot), `(${tag}) six slots, each tappable`);
-      ok(r.every((x) => /^(Best: Mythic \d+|Best in slot)$/.test(x.text.trim())), `(${tag}) every slot has a best line`);
+      ok(r.every((x) => /^(Best: Mythic( \d+)?|Best in slot)$/.test(x.text.trim())), `(${tag}) every slot has a best line`);
       ok(r.every((x) => x.fits), `(${tag}) no best line is cut off`);
       // Tap the first slot that is not best yet (else the first), and read its tip.
       const pick = (r.find((x) => !x.met) ?? r[0]).slot;
@@ -54,7 +54,7 @@ const HEROES = (process.env.HEROES || 'tools/heroes/hero-t4.json,tools/heroes/he
       await page.waitForTimeout(300);
       const tip = await page.evaluate(() => document.getElementById('tip')?.textContent ?? '');
       await page.screenshot({ path: path.join(out, `${tag}-tip-${pick}.png`) });
-      ok(/Best for you: (.+, Mythic|a Mythic .+), iLvl \d+\./.test(tip) && /From Hoard chests/.test(tip) && /(Still needs: |You wear your best)/.test(tip), `(${tag}) a tap on ${pick} names the piece, where and what is missing: "${tip.replace(/\s+/g, ' ').slice(-220)}"`);
+      ok(/Best for you: (.+, Mythic|a Mythic .+?)(, iLvl \d+( with your Forge levels)?)?\./.test(tip) && /From Hoard chests/.test(tip) && /(Still needs: |You wear your best)/.test(tip), `(${tag}) a tap on ${pick} names the piece, where and what is missing: "${tip.replace(/\s+/g, ' ').slice(-220)}"`);
       ok(!/NaN|undefined/.test(tip + r.map((x) => x.text).join()), `(${tag}) no NaN or undefined`);
       ok(errs.length === 0, `(${tag}) no page errors ${errs.join(' | ')}`);
       await ctx.close();

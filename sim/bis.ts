@@ -14,6 +14,7 @@
  * - Amulet: a Mythic amulet's skill buff is 12-15% (AMULET.pct); best wants one.
  * Past the caps the item level stops moving, so best in slot is rarity and rolls, as the doc says.
  */
+import { forgeCarry } from './forge';
 import { HeroProfile, equippedItems, keyLevelOf, keysOpen, placeOpen } from './hero';
 import { DUNGEONS, DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { MAX_TIER } from './content/scaling';
@@ -25,8 +26,10 @@ import {
 export interface BestInSlot {
   slot: Slot;
   rarity: Rarity;
-  /** Middle of the drop's item level roll (the roll is this, one less or one more). */
+  /** Middle of the drop's item level roll (the roll is this, one less or one more), with the slot's Forge levels it would take on (`forge`). */
   ilvl: number;
+  /** Batch 16 step 5zzzzv: the Forge levels the slot's worn piece would pass to it (forge.ts forgeCarry), in `ilvl` already. */
+  forge?: number;
   /** The Key level whose win drops it, when a Key run drops higher than a plain delve. */
   key?: number;
   /** The place it drops in (the picked place when that drops as high as any). */
@@ -121,14 +124,21 @@ export function bestInSlot(h: HeroProfile, slot: Slot, place?: DungeonId): BestI
     : slot === 'trinket' ? `A skill buff of ${AMULET.pct.mythic![0]}-${AMULET.pct.mythic![1]}%`
     : treasure ? `Treasure rank ${TREASURE_MAX_RANK}` : undefined;
   const worn = equippedItems(h).find((i) => i.slot === slot);
-  const ilvl = top.ilvl;
-  return { slot, rarity: BIS_RARITY, ilvl, ...(from.key ? { key: from.key } : {}), place: from.place, ...(treasure ? { treasure } : {}), where, ...(needs ? { needs } : {}), ...(worn ? { worn } : {}), met: bisMet(worn, ilvl) };
+  // ("Best for you: a Mythic weapon, iLvl 47" beside a worn 54: the drop is 47, but on you it takes on the Forge levels.)
+  const forge = forgeCarry(h, { id: 'bis', name: '', slot, rarity: BIS_RARITY, ilvl: top.ilvl, stats: [] });
+  const ilvl = top.ilvl + forge;
+  return { slot, rarity: BIS_RARITY, ilvl, ...(forge ? { forge } : {}), ...(from.key ? { key: from.key } : {}), place: from.place, ...(treasure ? { treasure } : {}), where, ...(needs ? { needs } : {}), ...(worn ? { worn } : {}), met: bisMet(worn, top.ilvl) };
+}
+
+/** Whether to say the best piece's item level: not when what you wear is above it already (a lower number read as a step down). */
+export function bisLevelTold(b: BestInSlot): boolean {
+  return !b.worn || b.worn.ilvl <= b.ilvl;
 }
 
 /** The best-in-slot line in words: "Best for you: The Kiln Mother's Mitts, Mythic, iLvl 37." / "...: a Mythic head, iLvl 43." */
 export function bisLine(b: BestInSlot, slotWord: string): string {
-  const r = RARITY[b.rarity].name;
-  return b.treasure ? `Best for you: ${b.treasure.name}, ${r}, iLvl ${b.ilvl}.` : `Best for you: a ${r} ${slotWord.toLowerCase()}, iLvl ${b.ilvl}.`;
+  const r = RARITY[b.rarity].name, at = bisLevelTold(b) ? `, iLvl ${b.ilvl}${b.forge ? ' with your Forge levels' : ''}` : '';
+  return b.treasure ? `Best for you: ${b.treasure.name}, ${r}${at}.` : `Best for you: a ${r} ${slotWord.toLowerCase()}${at}.`;
 }
 
 /** What the worn piece still lacks to be best, in short words ("Mythic", "iLvl 37", "Treasure rank 3"); empty when met. */
