@@ -866,3 +866,24 @@ Wins 144 -> 175 of 180. One cell is just under 60 s (Lumen t9, 57 s); a cell swi
 **Fill with bots** (bots in stand-in gear, what a lone player gets), seeds 1-12, wins of 180: no row 77, the rows with hits 0.6 82 (but the four leads whose party has an Emberwright fell from 76 to 61 of 144), with hits 0.48 118 (those four 89, the Slagbinder 1 -> 29 of 36). Lead medians 50-101 s: the stand-in party is weaker, so the Slagbinder's (97-101 s) and Bulwark's (99 s) fights run long at t8-9.
 
 **Solo places still played `hero-t6` at tiers 7-9 here**, because their boss shares were fitted to it (they moved to these files the same day: "Solo bosses after two fights before the boss"). On these files (seeds 1-3, five places, before any solo retune) wins go from 166 to 218 of 225 and class-by-tier boss medians under 60 s from 5 to 35 of 75. So solo bosses at those tiers are shorter for a player with the gear of the tier than the sweep says.
+
+## Bosses after the shorter reach (24 Dec 2026)
+PRs #1672 and #1673 cut the attacks of the Emberwright, the Lumen and the Slagbinder to 340 px, so nobody fires off screen; #1675 fixed the Slagbinder at the Kiln t3-5. This checks the rest: `tools/matrix.ts SWEEP=1` for the three classes at every tier of the five solo places (seeds 1-12) and of the Hammerdeep, Ashvents and Pressworks (seeds 1-6, average bot).
+
+**Solo.** The 21 slowest cells were replayed on seeds 13-36, now and on the commit before #1672. Fitted only where the boss still ran over 90 s on seeds 1-36. Boss median s (wins of runs):
+
+| Cell | Before the shorter reach, seeds 13-36 | With it, seeds 13-36 | With it, seeds 1-36 | Share | After, seeds 1-36 |
+|---|---|---|---|---|---|
+| Kiln t5 Lumen | 102 (20/24) | 91 (19/24) | 92 (29/36) | 1 -> 0.81 | 71 (32/36) |
+| Kiln t6 Lumen | 93 (16/24) | 94 (19/24) | 94 (25/36) | 1 -> 0.78 | 76 (33/36) |
+| Kiln t10 Lumen | 77 (21/24) | 88 (19/24) | 92 (30/36) | 1.15 -> 0.93 | 66 (33/36) |
+| Glarewell t5 Slagbinder | 101 (21/24) | 101 (24/24) | 101 (35/36) | 1 -> 0.84 | 86 (36/36) |
+| Glarewell t10 Emberwright | 119 (21/24) | 94 (20/24) | 94 (28/36) | 1.43 -> 1.26 | 83 (29/36) |
+| Glarewell t14 Slagbinder | 87 (24/24) | 91 (24/24) | 91 (36/36) | 0.76 -> 0.69 | 79 (36/36) |
+| Wrackline t6 Slagbinder | 86 (24/24) | 103 (24/24) | 99 (36/36) | 1.17 -> 1 | 83 (36/36) |
+
+So the shorter reach plainly slowed the Wrackline t6 and Kiln t10 fights; most of the others were already long. The other 14 cells came out at 76-89 s and are unchanged.
+
+**Hammerdeep.** Four leads bring a party with an Emberwright, and it shares one number per tier. All four leads pooled, seeds 1-18: t6 91 s (62/72), t12 97 s (61/72), t15 90 s (64/72; Emberwright and Lumen leads 94 and 100 s). `party.emberwright` 2 -> 1.85, 1.8 -> 1.55, 1.8 -> 1.6: now 82 (62/72), 82 (69/72), 80 s (70/72). Tiers 5, 7, 9, 11 and 14 pooled at 83-90 s and are unchanged; t11, at 90 s, is the next to look at.
+
+No Ashvents or Pressworks boss ran over 85 s. The four raids were not replayed; the gate covers them at t12, and the nightly sweep plays every tier.
