@@ -2276,10 +2276,11 @@ export class World {
     this.dungeonId = opts.dungeon ?? 'kiln';
     this.bounty = opts.bounty;
     this.keyLevel = opts.keyLevel ?? 0;
-    ({ hp: this.keyHp, dmg: this.keyDmg } = keyScale(this.keyLevel));
     this.firstClear = !!opts.firstClear && opts.bounty === undefined;
     this.fillBots = opts.fillBots ?? 0;
     this.partySize = clampParty(opts.partySize ?? 1 + Math.min(MAX_PARTY - 1, opts.party?.length ?? 0));
+    // KEYS.growBy answers a class's solo share of the hits (HARDER.byClass), so a party's Key grows as everywhere.
+    ({ hp: this.keyHp, dmg: this.keyDmg } = keyScale(this.keyLevel, this.dungeonId, this.partySize === 1 ? this.cls : undefined));
     this.firstTop = this.firstClear && this.tier === MAX_TIER && !this.keyLevel && !opts.rush && !opts.stress && this.partySize === 1
       && opts.heroLevel !== undefined && opts.heroLevel <= FIRST_TOP.level && FIRST_TOP.boss[this.dungeonId] !== undefined;
     this.firstDelve = !!opts.firstDelve && this.dungeonId === 'kiln' && this.tier === 1 && opts.bounty === undefined && !this.keyLevel && this.partySize === 1;
