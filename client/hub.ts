@@ -39,7 +39,7 @@ import { RUSH_RUN, rushKey, rushOpen, rushPlaces, rushTier } from '../sim/conten
 import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind } from '../sim/content/cache';
 import { KEYS, keyEmbers, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
-import { asWorn, canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
+import { asWorn, canTemper, canUpgrade, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { effectsLost, statSwap } from '../sim/content/words5n';
 import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bestInSlot, bisGaps, bisLine, type BestInSlot } from '../sim/bis';
@@ -886,7 +886,7 @@ export class Hub {
         <div class="tal-help stats-foot">${SHEET_FOOT}</div>
         </div><div>
         <div class="sec-h"><span>Talents</span><span class="${pts ? 'gold' : 'muted'}">${pts ? `${pts} unspent` : `${h.wins} wins / ${h.runs} delves`}</span></div>
-        <div class="tal-help">${HELP.heroTalents} Hold a talent for details.</div>
+        ${newcomer(h.runs ?? 0) ? `<div class="tal-help">${HELP.heroTalents} Hold a talent for details.</div>` : ''}
         <div class="passives">${passives}</div>
         </div></div>
       </details>`;
@@ -1098,7 +1098,7 @@ export class Hub {
       + (firstWin.places.length && this.tier !== firstWin.tier ? `<div class="hint firstwin-hint">Tier ${firstWin.tier}: a sure ${firstWinRarity} for your first win in ${firstWin.places.length === 1 ? DUNGEONS[firstWin.places[0]].name : `${firstWin.places.length} older places`}.</div>` : '')
       // Steve, 26 Nov: say what a tier does. One line; tier 15 is the top (MAX_TIER), and keys go on from there.
       + (h.maxTier > 1 && newcomer(h.runs ?? 0) ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : `${FIRST_SIGHT.tier} Win your top tier to open the next.`}</div>` : '') + '</div>'
-      + (h.maxTier === 1 ? `<div class="hint">${FIRST_SIGHT.tier} Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.</div>` : '')
+      + (h.maxTier === 1 ? `<div class="hint">${newcomer(h.runs ?? 0) ? `${FIRST_SIGHT.tier} ` : ''}Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.</div>` : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens);
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -1988,7 +1988,7 @@ export class Hub {
     const gain = upgradeGain(it, critFull(h, it));
     if (!gain || (!up.ok && !up.refire && !/^Needs/.test(up.reason))) return '';
     return `<div class="hint forge-next">${up.refire ? 'Refire' : 'Upgrade'} to iLvl ${it.ilvl + 1}: <b class="up">${gain}</b>`
-      + (up.refire ? `. Refire is an Upgrade past your Forge cap (iLvl ${maxForgeLevel(h)}); each level past costs more.` : '') + '</div>';
+      + '</div>';
   }
 
   /** The stat a Temper would reroll on `it`, as its card shows it: "Precision (+3.1% crit chance)". */
@@ -2002,7 +2002,7 @@ export class Hub {
     // Batch L step L4: an amulet's Temper rerolls its skill buff (any skill, cooldown or cost, inside its rarity's band).
     const band = amuletTemper(it) ? AMULET.pct[it.rarity] : undefined;
     if (band) return `<div class="hint temper-next">Temper ${amuletBuff(it) ? 'rerolls its skill buff' : 'gives it a skill buff'}: any skill, ${band[0]}-${band[1]}% at ${RARITY[it.rarity].name}.</div>`;
-    return temperTarget(it) ? `<div class="hint temper-next">Temper swaps ${this.temperWord(it)}, its weakest bonus stat, for a random other one.</div>` : '';
+    return temperTarget(it) ? `<div class="hint temper-next">Temper swaps ${this.temperWord(it)}${newcomer(this.hero().runs ?? 0) ? ', its weakest bonus stat, for a random other one' : ''}.</div>` : '';
   }
 
   /**
@@ -2045,7 +2045,7 @@ export class Hub {
     const body = best.ok
       ? `<button class="sbtn forge-go" data-fgo="${best.it.id}" data-sfx="open" title="${gain}">${what}<span class="cost fcost" aria-label="${best.cost} embers">${townPix('flame')}${best.cost}</span></button>`
       : `<div class="muted small">${/^Needs|needs/.test(best.reason ?? '') ? `Next: ${what}${gain ? ` (${gain})` : ''}, ${best.cost} embers (you have ${h.embers.toLocaleString()}).` : best.reason ?? ''}</div>`;
-    return `<div class="sec-h"><span>Forge</span><span class="muted">Tap a piece to Upgrade or Temper it</span></div><div class="fg-plate">${townPix('anvil', 3)}<div class="fg-main">${body}</div></div>`;
+    return `<div class="sec-h"><span>Forge</span>${newcomer(h.runs ?? 0) ? '<span class="muted">Tap a piece to Upgrade or Temper it</span>' : ''}</div><div class="fg-plate">${townPix('anvil', 3)}<div class="fg-main">${body}</div></div>`;
   }
 
   /**
@@ -2174,7 +2174,8 @@ export class Hub {
     const wornIds = new Set(Object.values(h.equipped));
     const isWorn = wornIds.has(it.id);
     const sets = setsWorn(h);
-    const firstForge = !h.tipsSeen?.includes('forge');
+    // The lit lines are a newcomer's (client/mystery.ts): a hero past their first few delves gets the piece alone.
+    const firstForge = newcomer(h.runs ?? 0) && !h.tipsSeen?.includes('forge');
     if (firstForge) { (h.tipsSeen ??= []).push('forge'); this.save(); }
     const cur = isWorn ? undefined : equippedItems(h).find((i) => i.slot === it.slot);
     const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets, asWorn(h, it).ilvl)}</div>`
@@ -2182,7 +2183,7 @@ export class Hub {
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${piecePic(cur)}${itemHtml(cur, '', sets)}</div>` : '')
       // Batch 16 step 5zzzs: it was a heading, "Equipped · Gear score 16.8", with nothing under it.
       + (isWorn ? `<div class="gs-row"><span>Your gear score</span><span class="gold" data-gs>${gearText(gearScore(h))}</span></div>` : '')
-      + (cur && higherButWeaker(h, it) ? `<div class="hint swap-low">${higherButWeaker(h, it)}: gear score counts iLvl only.</div>` : '')
+      + (cur && higherButWeaker(h, it) ? `<div class="hint swap-low">${higherButWeaker(h, it)}${newcomer(h.runs ?? 0) ? ': gear score counts iLvl only' : ''}.</div>` : '')
       + (cur ? this.swapStats(it, cur) : '')
       + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`
       + this.forgeNext(it) + this.temperNext(it)
@@ -2228,7 +2229,7 @@ export class Hub {
       const freshN = spare.filter((i) => this.freshIds.has(i.id)).length;
       // Batch 15 step 13e (kid, new player, min-maxer: "Gear score", "iLvl" and the tile icons unexplained): the first
       // time a hero opens the Bags one lit line says both, and it stays until the Bags close.
-      if (!h.tipsSeen?.includes('bags')) { (h.tipsSeen ??= []).push('bags'); this.save(); this.bagsHint = true; }
+      if (newcomer(h.runs ?? 0) && !h.tipsSeen?.includes('bags')) { (h.tipsSeen ??= []).push('bags'); this.save(); this.bagsHint = true; }
       const hint = this.bagsHint ? `<div class="hint firstSight" data-bagshint>${FIRST_SIGHT.bags}${sorted.some((i) => i.set) ? ` ${FIRST_SIGHT.bagsSet}` : ''}</div>` : '';
       $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
         + hint
@@ -2243,7 +2244,7 @@ export class Hub {
         // the Forge's line goes right under what you wear, above the bag grid.
         + this.forgeHere(h)
         + this.craftHtml(h)
-        + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
+        + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length && newcomer(h.runs ?? 0) ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
         + (freshN && freshN < spare.length ? `<div class="muted small bag-new">New since your last look: ${freshN}, first below (gold mark)</div>` : '')
         + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>');
       $('bagList').querySelector<HTMLButtonElement>('[data-fgo]')?.addEventListener('click', (e) => this.openItem((e.currentTarget as HTMLElement).dataset.fgo!));

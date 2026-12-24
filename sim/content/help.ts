@@ -22,11 +22,6 @@ export const FIRST_SIGHT = {
   bagsSet: 'The small mark in a tile\'s corner is a set: wear 2 or 3 pieces of one set for its bonus. A set Treasure alone counts as 2, or 3 from rank 2.',
   /** On the Delve sheet's Difficulty row (no first-time gate: it is the row's own line). */
   tier: 'Tier is how hard a place is: higher tiers, tougher foes and better loot.',
-  /**
-   * Batch 16 step 5zk (veteran, min-maxer, 5zf panel: "Win at Key +22 here" with no Key explained): under the end
-   * screen's Key chase line, the first time a hero sees it.
-   */
-  key: "A Key is a Delver's Key: a harder run of this place, from the Key chip under Difficulty. A win inside its par time raises it.",
 };
 
 /**

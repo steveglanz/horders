@@ -44,6 +44,8 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
    is sized once for all of it (WinFlow.fit) and nothing jumps when the chest opens. */
 #winflow .wf-taphint { position: absolute; top: 0; left: 0; right: 0; margin-top: 10px; }
 #winflow.opening .wf-taphint { display: none; }
+/* Past the first few wins the words go; their room stays, so nothing on the screen moves. */
+#winflow.past .wf-hint { visibility: hidden; }
 
 /* The piece: its kind, its name big, its line, what it does for you. Fades in as it rises. */
 #winflow .wf-item { display: flex; visibility: hidden; flex-direction: column; align-items: center; gap: 3px; margin-top: 4px; }

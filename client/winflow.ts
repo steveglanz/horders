@@ -493,6 +493,8 @@ export interface WinFlowInput {
   heroArt: HTMLCanvasElement | null;
   /** Screen shake Off in Settings: played as still as reduced motion (main.ts passes display.shake === 'off'). */
   still?: boolean;
+  /** The hero has opened a few chests: no "Tap the chest to open it" (client/mystery.ts). */
+  past?: boolean;
   /** The chest's look (default wooden, every win's chest until the loot design's chest steps land). */
   look?: ChestLook;
   /** Batch 16 step 5zzzzl: an effect's card was tapped (main.ts moves the won Key's step there and saves). */
@@ -608,6 +610,7 @@ class WinFlow {
     const boss = ENCOUNTERS[w.dungeonDef.boss]?.name.split(',')[0] ?? 'The boss';
     this.q('.wf-voice').textContent = `${boss} is broken.`;
     this.q('.wf-splash').hidden = false;
+    this.root.classList.toggle('past', !!input.past);
     this.q('.wf-loot').hidden = true;
     this.root.classList.remove('opening', 'opened', 'after', 'skipped', 'flash', 'flashbig');
     this.burst = false;

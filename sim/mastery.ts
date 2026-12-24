@@ -1,5 +1,5 @@
 import type { Player } from './world';
-import { worstMove } from './hurtrecap';
+import { hurtRecap, worstMove } from './hurtrecap';
 import type { TryMark } from './hero';
 import { ENEMIES } from './content/enemies';
 import { OMENS } from './content/omens';
@@ -8,8 +8,8 @@ import { MAX_TIER } from './content/scaling';
 /**
  * 1.0 Checkpoint 2, piece 10 (docs/design/checkpoint-2-grey-box.md): the mastery card on every end screen. It shows how
  * the hero played, not what they got: red blows dodged (x of y), casts Kicked (x of y, kick classes only), gold circles
- * made, the blow that felled them, one lesson line, and the best time for this place and tier. Never empty, on a loss
- * too: the lesson line is always there. Game voice (docs/design/world.md part 2): plain, second person, exact numbers.
+ * made, the blow that felled them, one lesson line, and the best time for this place and tier. The lesson is a
+ * newcomer's: past the first few delves the card only says what happened (docs/design/mystery.md). Game voice (docs/design/world.md part 2): plain, second person, exact numbers.
  */
 export interface MasteryInput {
   victory: boolean;
@@ -40,6 +40,9 @@ export interface MasteryInput {
   boss?: string;
   /** Batch 7 fix step 5e: the Key level of a Key run (its loss shows the closest try at that level). */
   key?: number;
+  /** The hero is past their first few delves (client/mystery.ts): no lesson, as a line that says what to do is for a
+   *  newcomer (Steve, 23 Dec 2026). They read what took their health instead (hurtrecap.ts). */
+  past?: boolean;
 }
 
 export interface MasteryTile {
@@ -53,6 +56,7 @@ export interface Mastery {
   tiles: MasteryTile[];
   /** "Felled by Ashbuck" on a loss, else ''. */
   blow: string;
+  /** For a hero past their first few delves: '' on a loss, and what hurt most on a win. */
   lesson: string;
   /** "Kiln Depths tier 2 best: 6:12" and the like, or '' for a run that sets no best time. */
   best: string;
@@ -238,8 +242,11 @@ export function mastery(m: MasteryInput): Mastery {
   const missedDodges = tells - dodges;
   const missedKicks = casts - kicks;
   let lesson = '';
+  const clean = tiles.length > 0 && tiles.every((t) => t.clean);
   const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) ?? (p.lastTankHit && p.lastBlow ? tankHitLesson(p.lastBlow, m.guard, m.healer) : undefined) ?? (p.lastSwing ? swingLesson(p.lastHurtBy) : undefined) : undefined;
-  if (felled) lesson = felled;
+  // Past the first few delves: what happened, never what to do. A loss says who hurt most above the card (#endCause).
+  if (m.past) lesson = !m.victory ? '' : clean ? 'Clean run.' : hurtRecap(p).replace(/ Last blow: .*$/, '');
+  else if (felled) lesson = felled;
   else if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
   else if (missedDodges >= LESSON_MIN && dodges / tells < LESSON_SHARE) lesson = 'Red ground lands where it shows. Walk out, or roll through it.';
   else if (missedKicks >= LESSON_MIN && kicks / casts < LESSON_SHARE) lesson = `Stop blue casts with ${m.fName}, the blue button, before the bar fills.`;
@@ -255,7 +262,6 @@ export function mastery(m: MasteryInput): Mastery {
   } else {
     // Batch L step L7c (21 Dec panel): at tier 15 there is no next tier ("Tier 15 is the top"), and a Key win's next
     // step is the next Key, so a win past the tiers points at Delver's Keys instead.
-    const clean = tiles.length > 0 && tiles.every((t) => t.clean);
     if (m.key) lesson = clean ? 'Clean run. Try a higher Key.' : 'Win a higher Key for better loot.';
     else if (m.tier >= MAX_TIER) lesson = clean ? `Clean run. Tier ${MAX_TIER} is the top: Delver's Keys go on.` : `Tier ${MAX_TIER} is the top. Delver's Keys go on, with better loot.`;
     else lesson = clean ? 'Clean run. Try the next tier.' : 'Win the next tier for better loot.';

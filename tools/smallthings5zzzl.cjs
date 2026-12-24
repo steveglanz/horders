@@ -119,7 +119,8 @@ async function one(b, [kind, [W, H], save, view, who]) {
       if (kind === 'word') {
         const r = await page.evaluate(() => ({ played: window.__old.keyLevel, chase: document.querySelector('.lootChase')?.textContent ?? '', line: [...document.querySelectorAll('#rewards .firstSight')].map((e) => e.textContent).join(' ') }));
         await shot();
-        ok(!!r.chase && /A Key is/.test(r.line) === (who === 'new'), `(${tag}) ${JSON.stringify(r)}`);
+        // Batch 16 step 5zzzzu: nobody past their first delves is told what a Key is.
+        ok(!!r.chase && !/A Key is/.test(r.line), `(${tag}) ${JSON.stringify(r)}`);
       } else {
         const at = await page.evaluate(() => ({ played: window.__old.keyLevel, end: document.getElementById('againBtn').textContent, pick: window.__ember.hero().keyPick?.kiln }));
         await page.locator('#winflow').click({ position: { x: 20, y: 20 } });

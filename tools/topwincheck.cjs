@@ -3,7 +3,7 @@
 // Kiln tier 15 delve and a Kiln Key run with the hour-10 save (tools/heroes/hero-h10-keys.json, past the caps), foes cut
 // to 1 health, then on each phone size checks:
 //  - the chest layer and its button name the chest's kind ("Your Hoard chest", "Open your Gilded chest");
-//  - the end screen's lesson never says "next tier", and points at Delver's Keys;
+//  - the end screen gives this seasoned hero no lesson, so nothing says "next tier";
 //  - no page errors. Shots of the chest and the More view for each run.
 // Usage: npm run build && node tools/topwincheck.cjs <outDir>     (VPS=390x844,320x568 SEED=4)
 const { chromium } = require('playwright');
@@ -71,7 +71,8 @@ const hero = fs.readFileSync(path.resolve('tools/heroes/hero-h10-keys.json'), 'u
     check(`${tag} run is ${key ? 'a Key run' : 'tier 15'} (tier ${run.tier}, key ${run.key})`, key ? run.key > 0 : run.tier === 15 && !run.key);
     check(`${tag} the chest layer names its kind ("${A.layer}")`, /^Your (Wooden|Iron|Gilded|Hoard) chest$/.test(A.layer ?? ''));
     check(`${tag} the chest button names its kind ("${A.btn}")`, /^Open your (Wooden|Iron|Gilded|Hoard) chest$/.test(A.btn ?? ''));
-    check(`${tag} the lesson points at Keys, not a next tier ("${A.lesson}")`, !/next tier/i.test(A.lesson) && /Key/.test(A.lesson));
+    // Batch 16 step 5zzzzu: this hero is past their first delves, so the card teaches nothing (a clean run may say so).
+    check(`${tag} no lesson, and no next tier ("${A.lesson}")`, /^(Clean run\.|Hurt (most|only) by .*)?$/.test(A.lesson));
     const box = await page.locator('#winflow .wf-chest').boundingBox();
     if (box) {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.7);

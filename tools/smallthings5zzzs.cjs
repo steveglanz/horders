@@ -143,6 +143,7 @@ async function one(b, [kind, [W, H], save, view]) {
         await page.evaluate((k) => {
           const w = window.__ember.scene().world, me = window.__ember.hero(), hud = window.__ember.scene().hud;
           me.tipsSeen = (me.tipsSeen ?? []).filter((t) => t !== 'sparkWord');
+          hud.heroRuns = () => 2; // the Spark line is for a hero's first delves only (batch 16 step 5zzzzu)
           hud.hideDraft(); w.player.level += k; w.player.pendingLevels = k; w.openDraft();
         }, n);
         await page.waitForFunction(() => !document.getElementById('draft').hidden, null, { timeout: 15000 });
