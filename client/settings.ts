@@ -173,7 +173,7 @@ export function mountDisplayOptions(box: HTMLElement): void {
 
 /**
  * Credits (docs/design/top-ten.md item 9, roadmap top-ten step 8). The music line says up front that the songs
- * are made with Suno; it also shows on the first-load title (#wake). Suno's terms don't require it (help.suno.com
+ * are made with Suno; it left the first-load title on 24 Dec 2026 (Steve's pick, batch 18 step 7). Suno's terms don't require it (help.suno.com
  * 9601665, suno.com/legal/terms, checked 11 Dec 2026): we say it because players punish finding out later.
  * Steve approves the exact wording. The art line is required by chierit's CC BY 4.0 packs (docs/art/credits.md):
  * CC BY 4.0 section 3(a)(1)(C) asks for a link to the licence, so "CC BY 4.0" links to ART_LICENCE_URL.

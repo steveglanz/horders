@@ -24,11 +24,10 @@ body.text-large #wake { --z: 1.14px; }
 #wake h1 i { font-style: normal; color: transparent; background: linear-gradient(#f6e19a 0 46%, #ffd870 46% 58%, #ff9440 58% 72%, #e0502a 72%); background-clip: text; -webkit-background-clip: text; }
 #wake h1 i:nth-child(2), #wake h1 i:nth-child(6) { translate: 0 var(--u); }
 #wake h1 i:nth-child(4) { translate: 0 calc(-1 * var(--u)); }
-#wake :is(.wake-tap, .wake-credit) { text-shadow: 2px 0 0 #140f12, -2px 0 0 #140f12, 0 2px 0 #140f12, 0 -2px 0 #140f12, 0 4px 0 #140f12; }
+#wake .wake-tap { text-shadow: 2px 0 0 #140f12, -2px 0 0 #140f12, 0 2px 0 #140f12, 0 -2px 0 #140f12, 0 4px 0 #140f12; }
 #wake .wake-tap { position: absolute; left: 0; right: 0; bottom: 13%; font-size: calc(28 * var(--z)); line-height: 1; color: #f6e19a; animation: wakeTap 2.4s steps(4, end) infinite; }
 @keyframes wakeTap { 50% { opacity: 0.55; } }
-#wake .wake-credit { position: absolute; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: calc(17 * var(--z)); line-height: 1; color: var(--ash4); transition: opacity 0.6s ease; }
-#wake:not([data-step="title"]) :is(.wake-title, .wake-credit) { opacity: 0; }
+#wake:not([data-step="title"]) .wake-title { opacity: 0; }
 
 /* Her lines: paper with a stepped pointer down to her. */
 #wake .wake-line {

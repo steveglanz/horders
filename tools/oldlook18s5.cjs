@@ -55,7 +55,7 @@ function look({ root, fit, first }) {
   if (first) { const b = document.querySelector(first).getBoundingClientRect(); if (b.top < 0 || b.bottom > vh + 0.5) f.add(`${first} is off the screen`); }
   for (const b of el.querySelectorAll('button, summary')) if (b.checkVisibility() && b.getBoundingClientRect().height < 43.5) f.add(`small button: ${b.textContent.trim().slice(0, 20)} ${Math.round(b.getBoundingClientRect().height)}`);
   if (root === '#wake') {
-    const on = [...el.querySelectorAll('h1, .wake-tap, .wake-line, .wake-credit, .wr-title, .wr-line, .wr-btn')].filter((e) => e.checkVisibility({ opacityProperty: true })).map((e) => [e.className || 'h1', e.getBoundingClientRect()]);
+    const on = [...el.querySelectorAll('h1, .wake-tap, .wake-line, .wr-title, .wr-line, .wr-btn')].filter((e) => e.checkVisibility({ opacityProperty: true })).map((e) => [e.className || 'h1', e.getBoundingClientRect()]);
     on.forEach(([a, r], i) => on.slice(i + 1).forEach(([b, q]) => { if (r.left < q.right && q.left < r.right && r.top < q.bottom - 1 && q.top < r.bottom - 1) f.add(`${a} touches ${b}`); }));
   }
   return [...f];
