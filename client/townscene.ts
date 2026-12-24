@@ -125,6 +125,8 @@ class Easel {
 
 // ---- Where things stand. ----
 const FIRE = { x: 96, y: 158 };
+/** For the title (client/wakescene.ts): the fire, and the air over the Hearthkeeper's head, where her words come from. */
+export const WAKE_SPOT = { fire: FIRE, keeper: { x: FIRE.x + 27, y: FIRE.y - 27 } };
 const HALL = { x: 59, foot: 101 }, STALL = { x: -13, foot: 126 }, TOWER = { x: 145, foot: 126 }, FORGE = { x: -7, foot: 184 }, GATE = { x: 63, foot: 242 };
 const ANVIL = { x: 64, y: 184 }, BOARD = { x: 136, y: 150 };
 const LAMPS = [{ x: 71, y: 121 }, { x: 137, y: 121 }] as const;
@@ -520,7 +522,7 @@ export class TownPainter {
     if (key !== this.key) {
       this.key = key;
       paintStill(this.still, st);
-      const ls = lights(st), r = [0, 74, 88, 102, 116][st.heat];
+      const ls = lights(st), r = [52, 74, 88, 102, 116][st.heat];
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const X = x - padX, Y = y - padTop, i = y * w + x;
         // Things on the hill and in the sky keep the night; the ground's light falls off faster up the screen than across.

@@ -26,8 +26,9 @@ import { SETS, SET_TUNING } from '../sim/content/sets';
 import { castJob, castLine, quenchReady } from './abnote';
 import { JAR_BANNER } from '../sim/content/sealedjar';
 import { effectText, setBonusText, setShare } from '../sim/content/ruletext';
-import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
+import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, BRANCH_ICON, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { pix } from './pixicons';
+import { relicPix } from './relicpix';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
 import { hasHealer, myGuard, myRole, quenchedWord } from './herowords';
@@ -1739,6 +1740,7 @@ export class Hud {
       cards.innerHTML = '<div class="muted" style="padding:24px;text-align:center">Waiting for the rest of your party to catch their Sparks.</div>';
       $('draftLevel').textContent = 'Level up';
       $('draftTitle').textContent = 'Waiting for your party';
+      $('draftHint').textContent = '';
       $('draft').hidden = false;
       return;
     }
@@ -1752,7 +1754,7 @@ export class Hud {
         const mark = this.bpMark(c.relic!);
         // Top ten step 5: the Sealed Jar's swap deals the Relic held first; picking it keeps it.
         const kept = !!w.player.relicSwap && c.relic === w.player.relic;
-        btn.innerHTML = `<div class="key">${i + 1}</div><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Lasts this delve'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm"${tipAttr(mark === 'Blueprint' ? BLUEPRINT_WORD : CHIP_TIPS.newCard)}>${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
+        btn.innerHTML = `<div class="key">${i + 1}</div><span class="gtile tglyph">${relicPix(def.id)}</span><div class="branch"><span class="bn">${kept ? 'Keep your Relic' : 'Lasts this delve'}</span></div><div class="name">${def.name}${mark ? `<span class="bpm"${tipAttr(mark === 'Blueprint' ? BLUEPRINT_WORD : CHIP_TIPS.newCard)}>${mark}</span>` : ''}</div><div class="text">${def.text}</div>`;
         btn.addEventListener('click', () => this.handlers?.onPick(i));
         setTip(btn, () => `<b>${def.name}</b><br>${def.text}<br><span class="tip-m">Yours for the rest of this delve.${mark ? ' Unlocked by a Blueprint you found.' : ''}</span>`);
         cards.appendChild(btn);
@@ -1785,7 +1787,7 @@ export class Hud {
       btn.style.setProperty('--branch', color);
       // Batch 16 step 5e (kid, 19 Dec: "Rank 1 of 3" unread): a first rank says it can be taken again.
       const rank = had(c.id) ? `Taken · again for ${def.maxRank < 99 ? `rank ${c.nextRank}` : 'more'}` : def.maxRank < 99 && def.maxRank > 1 ? `Rank ${c.nextRank} of ${def.maxRank}${c.nextRank === 1 ? (this.fresh ? ' · take again for more' : '') : !/Rank \d/.test(def.text) ? ' · adds more' : ''}` : '';
-      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 34, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm"${tipAttr(mark === 'Blueprint' ? BLUEPRINT_WORD : CHIP_TIPS.newCard)}>${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
+      btn.innerHTML = `<div class="key">${i + 1}</div>${talentTile(def.branch, color, change, 60, false, false)}<div class="branch"><span class="bn">${BRANCH_DOES[def.branch]}</span>${change ? '<span class="cap">Changes play</span>' : fused ? '<span class="cap">Fusion</span>' : ''}</div><div class="name">${def.name}${mark ? `<span class="bpm"${tipAttr(mark === 'Blueprint' ? BLUEPRINT_WORD : CHIP_TIPS.newCard)}>${mark}</span>` : ''}</div><div class="text">${def.text}</div>${fuseLine ? `<div class="fuse">${fuseLine}</div>` : ''}<div class="meta"><div class="rank">${rank}</div></div>`;
       if (had(c.id)) btn.classList.add('taken');
       // A double tap on a card takes it once: the same card listens again after a moment.
       btn.addEventListener('click', () => { if (same && c.id === took && performance.now() - shownAt < 400) return; if (this.draftRun) this.draftRun.took = def.name; this.handlers?.onPick(i); });
@@ -1943,10 +1945,10 @@ export class Hud {
     const spark = (id: TalentId) => {
       const def = TALENTS[id];
       const n = w.talents[id] ?? 0;
-      return `${def.name}${def.maxRank > 1 && n > 1 ? ` ${def.maxRank >= 99 ? 'x' : ''}${n}` : ''}`;
+      return `<span class="ps" style="--gc:${BRANCH_COLOR[def.branch]}">${pix(BRANCH_ICON[def.branch], 24)}<b>${def.name}</b>${def.maxRank > 1 && n > 1 ? ` <em>${def.maxRank >= 99 ? 'x' : ''}${n}</em>` : ''}</span>`;
     };
-    box.innerHTML = (relic ? `<div class="po-h">Relic</div><div class="po"><span><b>${relic.name}</b><i>${relic.text}</i></span></div>` : '')
-      + (ids.length ? `<div class="po-h">Sparks this delve</div><div class="po"><span><i>${ids.map(spark).join(' · ')}</i></span></div>` : '');
+    box.innerHTML = (relic ? `<div class="po-h">Relic</div><div class="po">${relicPix(relic.id, 32)}<span><b>${relic.name}</b><i>${relic.text}</i></span></div>` : '')
+      + (ids.length ? `<div class="po-h">Sparks this delve</div><div class="ps-list">${ids.map(spark).join(' ')}</div>` : '');
   }
 
   /** The rest of the current banner chain (what shows after this banner), if any. */

@@ -13,6 +13,7 @@ import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { CLASS_IDS } from '../sim/content/classes';
 import type { ClassId } from '../sim/content/emberwright';
 import { sealed } from '../sim/content/freepart';
+import { paintWake } from './wakescene';
 
 /** The Hearthkeeper's two lines, shown one at a time on the dark scene. */
 export const WAKE_LINES = [
@@ -68,6 +69,8 @@ export function showWake(root: HTMLElement, onGo: () => void, retry?: RetryCard)
   let at: WakeStep = 'title';
   let timer = 0;
   let live = true;
+  root.hidden = false;
+  const stopTown = paintWake(root);
   const render = () => {
     root.dataset.step = String(at);
     if (at === 0 || at === 1) {
@@ -82,6 +85,7 @@ export function showWake(root: HTMLElement, onGo: () => void, retry?: RetryCard)
     if (!live) return;
     live = false;
     clearTimeout(timer);
+    stopTown();
     root.hidden = true;
     root.removeEventListener('pointerup', advance);
     window.removeEventListener('keydown', key, true);
@@ -105,7 +109,6 @@ export function showWake(root: HTMLElement, onGo: () => void, retry?: RetryCard)
     e.preventDefault();
     advance();
   }
-  root.hidden = false;
   render();
   root.addEventListener('pointerup', advance);
   window.addEventListener('keydown', key, true);
