@@ -45,7 +45,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
             const t = document.getElementById('heatText'); const s = t.querySelector('span'); const b = t.querySelector('b'); const bar = document.getElementById('heat');
             const rs = s.getBoundingClientRect(), rb = b.getBoundingClientRect(), rr = bar.getBoundingClientRect();
             // The words' own ink: the span may be clipped, so measure its text range.
-            const rg = document.createRange(); rg.selectNodeContents(s); const ink = rg.getBoundingClientRect();
+            const rg = document.createRange(); rg.selectNodeContents(s.firstChild); /* the word in the bar; what it is for stands over the bar (batch 18 step 5) */ const ink = rg.getBoundingClientRect();
             return { text: t.textContent, gap: Math.round(rb.left - Math.min(rs.right, ink.right)), inkOver: Math.round(ink.right - rs.right), left: Math.round(rs.left - rr.left), right: Math.round(rr.right - rb.right) };
           });
           await page.screenshot({ path: path.join(out, `${cls}-${W}${large ? '-large' : ''}.png`), clip: await page.evaluate(() => { const r = document.getElementById('heat').getBoundingClientRect(); return { x: Math.max(0, r.x - 10), y: Math.max(0, r.y - 20), width: r.width + 20, height: r.height + 30 }; }) });
@@ -58,7 +58,7 @@ const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if
             const t = document.getElementById('heatText'); t.innerHTML = '<span>Momentum<i>skill fuel</i></span><b>100</b>';
             const s = t.querySelector('span'); const b = t.querySelector('b'); const bar = document.getElementById('heat');
             const rs = s.getBoundingClientRect(), rb = b.getBoundingClientRect(), rr = bar.getBoundingClientRect();
-            const rg = document.createRange(); rg.selectNodeContents(s); const ink = rg.getBoundingClientRect();
+            const rg = document.createRange(); rg.selectNodeContents(s.firstChild); /* the word in the bar; what it is for stands over the bar (batch 18 step 5) */ const ink = rg.getBoundingClientRect();
             return { gap: Math.round(rb.left - Math.min(rs.right, ink.right)), inkOver: Math.round(ink.right - rs.right), right: Math.round(rr.right - rb.right) };
           });
           check(m.gap >= 4 && m.inkOver <= 0 && m.right >= -1, `momentum ${W}x${H} Large text: words end ${m.gap} px before the number (ink past its box ${m.inkOver}, right ${m.right})`);

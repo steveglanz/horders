@@ -24,8 +24,6 @@ Words are the same but for dots between facts (now lines) and "Hold a piece for 
 
 Check: `npm run build && node tools/oldlook18s5b.cjs <out>` (about three minutes; KINDS and VPS split it). 14 states on 10 screens: own fonts, 16 px or more, nothing cut, 44 px buttons, no round corner or soft shadow, the Key slider holds still.
 
-Left: the fight display, once PR 1502 is settled.
-
 # The First Seal and pause's Settings (part 3)
 
 Pictures: `seal.jpg` (the sheet, sealed then broken), `seal-row-pause.jpg` (its row on the Delve sheet, pause's Settings); 390x844, before on the left of each pair.
@@ -37,3 +35,13 @@ Pictures: `seal.jpg` (the sheet, sealed then broken), `seal-row-pause.jpg` (its 
 Words, price and what the Seal holds are the same; only "Credits" is new. The type is bigger, so the sheet scrolls further; Break the Seal (with its price) and Not now stay on the screen, as Resume does on pause.
 
 Check: `npm run build && node tools/sealhand.cjs <out>` (under a minute). 11 states on 10 screens.
+
+# The display during a fight (part 4, the last)
+
+Pictures: `fight.jpg` (a named foe with loot, then the boss), `fight-party.jpg` (between fights, then a party); 390x844, before on the left of each pair.
+
+- **Look** (`client/fighthand.css`). The foe's name stands on the scene with an ink edge; the box round its frame is gone. Bars, buttons and rows have pixel corners. Heat's word and number are in its bar. Loot shows the piece on its rarity's colour, and a friend's class picture stands on the class colour, in place of the stripes down the left. The thumb stick and the way-on arrow are stepped shapes. No round corner, blur or glow. Signal colours, the dashed Interrupt edge and the button sizes on phones are unchanged.
+- **Less on it.** Gone for everyone: the kill count, and "Boss fight" while the boss's own bar is up. Gone after a hero's first 5 delves (`newcomer()`): the words "Run Lv" and "Omens" (a tap still explains both) and "Phase 1 of 3" where the notches on the boss's bar say it.
+- **Letters** are 11 px or more; they went down to 8.
+
+Check: `npm run build && node tools/fighthand18s5c.cjs <out>` (about a minute; KINDS=, VPS=, DIST= for another build, LOOK=3d). 8 states on 11 screens: own fonts, nothing cut, no part on another, no round corner or soft shadow. It also prints the share of the screen the display's boxes cover: 22% to 20% with a party, 19% to 18% at the boss (390x844).

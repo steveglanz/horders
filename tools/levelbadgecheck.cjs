@@ -43,7 +43,9 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0 && document.getElementById('hd2dLoad').hidden, null, { timeout: 180000 });
     await page.waitForTimeout(1200);
     // Hold the fight still so nothing else (a draft, a banner) moves the badge while it is checked.
-    await page.evaluate(() => { window.__ember.scene().warp = 0; });
+    // The badge says "Run Lv" on a hero's first delves only (batch 18 step 5).
+    await page.evaluate(() => { const s = window.__ember.scene(); s.warp = 0; s.hud.heroRuns = () => 2; });
+    await page.waitForTimeout(300);
     const b = await page.evaluate(() => {
       const el = document.getElementById('level'), r = el.getBoundingClientRect();
       const be = getComputedStyle(el, '::before'), ins = parseFloat(be.top) || 0;

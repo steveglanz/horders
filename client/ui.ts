@@ -827,9 +827,11 @@ export class Hud {
     // it: that one is the widest and a longer one squeezed the health bar at 320 px.
     $('timer').textContent = w.keyLevel > 0 && !w.stress ? `Key +${w.keyLevel} · ${fmt(w.time)}` : fmt(w.time);
     $('kills').textContent = String(w.kills);
-    // Halls (keep it simple, Steve 25 Nov): a dungeon you walk through counts packs, not kills, so the top row drops
-    // "· N slain" on the map; the boss arena after the door shows it again.
-    $('killsBit').hidden = w.hallsOn;
+    // Halls (keep it simple, Steve 25 Nov): a delve counts fights, not kills. Batch 18 step 5 ("keep the ui tight"): the
+    // boss arena drops "· N slain" too; only the stress test counts.
+    $('killsBit').hidden = !w.stress;
+    // Past a hero's first delves the level and the Omens chip show without their word (a tap still says it).
+    $('hud').classList.toggle('past', !this.fresh);
     $('killsLabel').textContent = w.stress ? 'kills' : 'slain';
     let next = '';
     if (w.stress) next = 'Stress test';
@@ -844,7 +846,8 @@ export class Hud {
     else if (w.phase === 'intro') next = fightSoon(w.fightNow(), w.fightTally().of, w.phaseT);
     else if (w.inShadow) next = `World boss shadow: ${Math.ceil(w.shadowLeft)}s left`;
     else if (w.boilSteps > 0) next = 'Finish the boss!';
-    else next = fightWord(w.fightNow(), w.fightTally().of);
+    // Batch 18 step 5: with the boss's own name and bar up, "Boss fight" says nothing.
+    else if (w.bossIndex < 0 || $('target').hidden) next = fightWord(w.fightNow(), w.fightTally().of);
     setText($('next'), next);
     // Batch 16 step 5l (5 testers did not know "Door guard"): the goal line answers a tap with what it means.
     const goal = w.hallsOn && w.phase !== 'fight' && !w.stress && !w.rush ? goalTip(next) : '';
@@ -1281,7 +1284,8 @@ export class Hud {
     const plan = shadow ? null : furyPlan(w, e);
     const clock = e.def.rank === 'boss' && (w.boilSteps > 0 || bossClock(w, e, '') !== '');
     const showNext = this.teach && !!plan?.next && !clock;
-    const phaseLine = showNext || phases <= 1 ? '' : `Phase ${w.bossPhase} of ${phases}`;
+    // Batch 18 step 5: past the first delves her bar's notches say where the next step is.
+    const phaseLine = showNext || phases <= 1 || (plan && !this.fresh) ? '' : `Phase ${w.bossPhase} of ${phases}`;
     const state = e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? 'Two flames · one health' : e.def.rank === 'boss' ? (w.boilSteps > 0 ? boilState(w.boilSteps) : bossClock(w, e, phaseLine))  : e.stunT > 0 ? 'Stunned' : '';
     const healed = i === this.healedFoe && w.time < this.healedUntil ? this.healedWord : '';
     // Join with a dot ("Stunned · Break its shield", "Phase 2 of 3 · Armor ×3").
@@ -1566,7 +1570,7 @@ export class Hud {
     el.style.setProperty('--rc', RARITY[it.rarity].color);
     // Phones show the short form on one line (".ts"); the rarity is in the colour.
     const cost = equipped && hpLoss > 0 ? ` <span class="cost">-${hpLoss} health</span>` : '';
-    el.innerHTML = `<b>${it.name}</b> <span class="sub tr">${RARITY[it.rarity].name}</span>`
+    el.innerHTML = `${lootPic(it)}<b>${it.name}</b> <span class="sub tr">${RARITY[it.rarity].name}</span>`
       + `<div class="sub tl">${equipped ? `Equipped, upgrade +${delta}${cost}` : 'Sent to your bags'}</div>`
       + `<span class="sub ts">${equipped ? `\u25B2 +${delta}${cost}` : 'to bags'}</span>`;
     const box = $('toasts');

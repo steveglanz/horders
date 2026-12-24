@@ -1,0 +1,181 @@
+/*
+ * The display on the screen during a fight, in the win screen's hand (batch 18 step 5, the last old look). Loaded after
+ * clay.css (the glaze palette) and before lettering.css (the letters). The fight is the picture here, so every part is as
+ * small as it reads: letters stand on the scene with an ink edge where they can, and only what you touch or time by has a
+ * plate. Plates have pixel corners (--px, as in runhand.css): no round corner, blur or colour stripe down a side.
+ * The signal colours are the ones clay.css keeps: health red, cast gold, Interrupt blue and dashed, danger, rarity, class.
+ */
+:is(#hud, #actionbar, #banner, #ipop, #coach, #hallsMapBtn, #hallsMap, #hallsSealTag) {
+  --ink0: #140f12; --ink1: #241b1f; --ash0: #2c2427; --ash1: #4a4044; --ash4: #c9bcb2; --ash5: #efe5d6; --gold2: #a8792c; --gold3: #ddb255; --gold4: #f6e19a;
+  --px: 0 -2px 0 var(--ink0), 0 2px 0 var(--ink0), -2px 0 0 var(--ink0), 2px 0 0 var(--ink0);
+  --lip: inset 0 2px 0 var(--ash1), inset 0 -2px 0 #1a1417;
+  --slab: rgba(29, 22, 25, 0.9);
+  /* A letter's ink edge, all the way round, for words with no plate under them. */
+  --edge: 1px 0 0 var(--ink0), -1px 0 0 var(--ink0), 0 1px 0 var(--ink0), 0 -1px 0 var(--ink0), 1px 1px 0 var(--ink0), -1px 1px 0 var(--ink0), 1px -1px 0 var(--ink0), -1px -1px 0 var(--ink0), 0 2px 0 var(--ink0);
+}
+
+/* ======== Top row: level, health, clock, pause. ======== */
+#hud .xpbar { height: 4px; box-shadow: none; }
+#hud #level { width: 40px; height: 40px; margin: 2px; border: 0; border-radius: 0; box-shadow: var(--px), inset 0 0 0 2px var(--gold2); text-shadow: var(--edge); }
+#hud #level::before { border-radius: 0; }
+#hud #level b { font-size: 20px; font-weight: 700; color: var(--gold4); }
+/* The first delves say whose number it is; after that a tap does. */
+#hud #level small { font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: 1; margin: 0; white-space: nowrap; color: var(--ash5); }
+#hud:not(.past) #level b { font-size: 16px; }
+#hud.past #level small { display: none; }
+#hud .hp { height: 20px; border: 0; border-radius: 0; background: #2a0f10; box-shadow: var(--px); }
+#hud #hpFill { background: linear-gradient(#ff9a78 0 2px, #f0563c 2px calc(100% - 5px), #b02a26 calc(100% - 5px)); }
+#hud #hpText { font-size: 13px; text-shadow: var(--edge); }
+/* A phone on its side has no room for who is coming; the banner says it. */
+@media (orientation: landscape) and (max-width: 700px) { #hud #hpText .hpwho { display: none; } }
+#hud .stat { color: var(--ash5); text-shadow: var(--edge); }
+#hud .stat b { text-shadow: var(--edge); }
+#hud #next { color: var(--gold3); }
+#hud #pauseBtn { border: 0; border-radius: 0; font-size: 0; margin: 2px; background: linear-gradient(var(--ash5), var(--ash5)) calc(50% - 5px) 50% / 6px 16px no-repeat, linear-gradient(var(--ash5), var(--ash5)) calc(50% + 5px) 50% / 6px 16px no-repeat, var(--slab); box-shadow: var(--px), var(--lip); }
+#hud #pauseBtn:active, #hallsMapBtn:active { transform: translateY(2px); box-shadow: var(--px); }
+#hud .snd-toggle { border: 0; border-radius: 0; background: var(--slab); box-shadow: var(--px), var(--lip); }
+#hallsMapBtn { margin-top: 5px; border: 0; border-radius: 0; background: var(--slab); font-size: 14px; font-weight: 400; color: var(--gold4); box-shadow: var(--px), var(--lip); }
+#hallsMap { border: 0; border-radius: 0; box-shadow: var(--px); }
+
+/* ======== What is on you: words on a small dark strip, its colour in the letters and one line under them. ======== */
+#hud #buffs { gap: 6px 7px; padding: 2px; }
+#hud #buffs > .buff { padding: 1px 6px 2px; border: 0; border-radius: 0; font-size: 12px; background: var(--slab); box-shadow: inset 0 -2px 0 var(--bc, var(--ash1)); }
+#hud #buffs > .buff.debuff { color: var(--gold4); box-shadow: 0 0 0 2px var(--gold3); }
+#hud #buffs > .buff.felled { box-shadow: 0 0 0 2px var(--bc); }
+#hud #buffs > .buff.warmth { animation: none; }
+#hud #buffs > .buff.warmth .em i { border-radius: 0; }
+#hud #buffs > .buff.warmth.full { background: #6b3210; box-shadow: 0 0 0 2px #ffd28a; }
+#hud #omenChips { padding: 2px; }
+#hud #omenChips button { border: 0; border-radius: 0; background: var(--slab); box-shadow: inset 0 -2px 0 var(--ash1); }
+#hud #omenChips .omen-word { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--ash5); margin-right: 3px; }
+#hud.past #omenChips .omen-word { display: none; }
+
+/* ======== The foe: name on the scene, a health bar and, while it casts, the cast under it. No box. ======== */
+#hud #target { padding: 0 4px 4px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+#hud #target .tname { font-size: 17px; font-weight: 400; line-height: 1.1; color: color-mix(in srgb, var(--tcolor, #ffd0c0) 72%, #fff); text-shadow: var(--edge); }
+/* Something speaks over the name: it stands on the bar meanwhile (ui.ts sayHead). */
+#hud #target.said .tname { visibility: hidden; }
+#hud #target.said #tPct::before { color: #fffbea; }
+#hud :is(#tTitle, #tPhase) { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--gold4); text-shadow: var(--edge); }
+#hud #target .bar { height: 14px; margin-top: 4px; border-radius: 0; background: #2b0d18; box-shadow: var(--px); }
+#hud #tFill { background: linear-gradient(color-mix(in srgb, var(--danger) 55%, #fff) 0 2px, var(--danger) 2px calc(100% - 4px), #8e1838 calc(100% - 4px)); }
+#hud #tPct { font-size: 12px; border-radius: 0; background: none; text-shadow: var(--edge); }
+/* Over a shield's pale stripes the number needs its own dark strip. */
+#hud #tWard:not([hidden]) ~ #tPct { background: rgba(12, 9, 11, 0.8); }
+#hud #tNotches i { background: var(--ink0); box-shadow: none; }
+#hud #tNotches i.next { background: var(--gold3); box-shadow: 0 0 0 1px var(--ink0); }
+#hud #tNext { font-size: 12px; text-shadow: var(--edge); }
+#hud #tCast { height: 16px; margin-top: 6px; border: 0; border-radius: 0; background: #2e210c; box-shadow: var(--px); }
+#hud #tCastFill { background: linear-gradient(var(--gold4) 0 2px, #e0a32e 2px calc(100% - 4px), #a8701a calc(100% - 4px)); }
+#hud #tCastName { font-size: 13px; text-shadow: var(--edge); }
+/* A cast you can stop: blue, and a dashed ring that beats. */
+#hud #tCast.kick { border: 0; outline: 2px dashed #8fd8ff; outline-offset: 2px; background: #0f2536; animation: fightKick 0.5s steps(1) infinite alternate; }
+#hud #tCast.kick #tCastFill { background: linear-gradient(#c8ecff 0 2px, #5db4e8 2px calc(100% - 4px), #2a6fb0 calc(100% - 4px)); }
+@keyframes fightKick { from { outline-color: #8fd8ff; } 50%, to { outline-color: #e6f7ff; } }
+@media (prefers-reduced-motion: reduce) { #hud #tCast.kick { animation: none; } }
+
+/* ======== Friends: the class's picture on its own colour, the name, the health. ======== */
+#hud .pf { border: 0; border-radius: 0; background: rgba(29, 22, 25, 0.78); box-shadow: var(--st, 0 0 #0000); }
+#hud .pf .gtile { border-radius: 0; background: color-mix(in srgb, var(--gc) 38%, var(--ink0)); box-shadow: none; }
+#hud .pf .pfbot { border: 0; border-radius: 0; background: var(--ink0); }
+#hud .pfn { font-size: 12px; text-shadow: var(--edge); }
+#hud .pfn b { font-weight: 400; }
+#hud .pfn i { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+#hud .pfr { border-radius: 0; font-size: 11px; letter-spacing: 0; text-transform: none; }
+#hud .pfd { border-radius: 0; font-size: 11px; text-shadow: none; }
+#hud .pfbar { height: 6px; border-radius: 0; background: #10241a; }
+#hud .pfbar div { background: linear-gradient(#a8f2ba 0 2px, #55c878 2px); }
+#hud .pf.low { --st: 0 0 0 2px #ff4d3d; animation: fightLow 0.5s steps(1) infinite alternate; }
+@keyframes fightLow { from { box-shadow: 0 0 0 2px #ff4d3d; } 50%, to { box-shadow: 0 0 0 2px #7a1f1c; } }
+#hud .pf.reviving { --st: 0 0 0 2px #9fe8a8; box-shadow: var(--st); }
+#hud .pf.decree { --st: 0 0 0 2px #ff8a3d; animation: none; }
+#hud .pf.pressed { --st: 0 0 0 2px #ff4d3d; }
+#hud .pf.rally:not(.down, .low, .decree, .aimed) { box-shadow: 0 0 0 2px #ffd27a; }
+#hud .pf.aimed { box-shadow: 0 0 0 2px #b8ffc8; animation: none; }
+#hud .pf.fell { animation: fightFell 0.9s steps(3) 1; }
+@keyframes fightFell { from { box-shadow: 0 0 0 3px #ff4d3d; } to { box-shadow: 0 0 0 0 #ff4d3d; } }
+@media (prefers-reduced-motion: reduce) { #hud .pf.fell { animation: none; } #hud .pf.low { animation: none; box-shadow: var(--st); } }
+#hud .pfrev { padding: 2px 6px 2px 2px; border: 0; border-radius: 0; font-size: 12px; font-weight: 400; background: rgba(29, 22, 25, 0.78); box-shadow: none; text-shadow: var(--edge); }
+#hud .pfrev .rvg { border-radius: 0; }
+
+/* ======== Loot: the piece on its rarity's colour, as in the Bags. ======== */
+#hud .toast { position: relative; min-height: 32px; padding: 3px 8px 3px 40px; border: 0; border-radius: 0; background: var(--slab); box-shadow: var(--px); }
+#hud .toast .it-pic { position: absolute; left: 0; top: 0; bottom: 0; width: 32px; height: auto; margin: 0; box-shadow: none; background: color-mix(in srgb, var(--rc) 42%, var(--ink0)); }
+#hud .toast .it-pic svg { position: absolute; left: 4px; top: calc(50% - 12px); width: 24px; height: 24px; }
+#hud .toast b { font-weight: 400; font-size: 13px; line-height: 1.05; text-shadow: none; }
+#hud .toast .sub { font-size: 12px; font-weight: 400; color: var(--ash4); }
+#hud .toast.up .sub { color: #8fe08a; }
+#hud .toast .cost { color: #ffb8a0; }
+
+/* ======== The route on a wide screen: words only. ======== */
+#hud #quests { text-shadow: var(--edge); }
+#hud #quests .q.now { padding: 2px 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+
+/* ======== Action bar: the resource with its name and number in it, and iron keys. ======== */
+#actionbar #heat { height: 18px; margin-top: 0; overflow: visible; border: 0; border-radius: 0; background: #2a150c; box-shadow: var(--px); }
+#actionbar #heatFill { border-radius: 0; background: linear-gradient(rgba(255, 240, 200, 0.55) 0 2px, transparent 2px calc(100% - 4px), rgba(60, 12, 4, 0.45) calc(100% - 4px)), #d9551f; }
+#actionbar #heat.over { box-shadow: var(--px), 0 0 0 4px #ffe2a0; }
+#actionbar #heat.over #heatFill { background: linear-gradient(#fff 0 2px, #ffc65a 2px calc(100% - 4px), #e07a1f calc(100% - 4px)); }
+#actionbar #heatMark { top: 0; bottom: 0; box-shadow: none; }
+#actionbar #heatText { inset: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 5px; padding: 0 6px; font-size: 13px; font-weight: 400; line-height: 1; letter-spacing: 0; text-transform: none; color: #fff3df; background: none; text-shadow: var(--edge); }
+#actionbar #heatText > span { min-width: 0; overflow: visible; }
+#actionbar #heatText b { font-size: 13px; font-weight: 700; letter-spacing: 0; }
+/* What the resource is for (first delves) and what Overheat gives stand over the bar, on the scene. */
+#actionbar #heatText i { position: absolute; left: 0; right: 0; bottom: calc(100% + 3px); margin: 0; font-size: 12px; text-align: center; opacity: 1; color: var(--gold4); }
+#actionbar #heat:has(i) { margin-top: 18px; }
+
+#actionbar .ab {
+  --face: color-mix(in srgb, var(--ac, var(--ember)) 20%, var(--ink1)); --lit: color-mix(in srgb, var(--ac, var(--ember)) 58%, var(--ash1));
+  border: 0; border-radius: 0; background: var(--face); box-shadow: var(--px), inset 0 2px 0 var(--lit), inset 0 -4px 0 color-mix(in srgb, var(--ac, var(--ember)) 12%, #120d0f);
+}
+#actionbar .ab svg { filter: none; }
+#actionbar .ab:active { transform: translateY(2px); box-shadow: var(--px), inset 0 2px 0 var(--lit); }
+#actionbar .ab .n { font-size: 11px; font-weight: 400; letter-spacing: 0; line-height: 1; color: #fffbea; text-shadow: var(--edge); }
+#actionbar .ab .k { font-size: 12px; font-weight: 400; color: var(--gold4); text-shadow: var(--edge); }
+#actionbar .ab .cd { background: conic-gradient(rgba(12, 9, 11, 0.78) calc(var(--p, 0) * 1turn), transparent 0); text-shadow: var(--edge); }
+#actionbar .ab .ftag { border-radius: 0; font-size: 11px; font-weight: 400; letter-spacing: 0; line-height: 13px; background: none; color: #c8ecff; text-shadow: var(--edge); }
+#actionbar .ab .newtag { border-radius: 0; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+#actionbar .ab[data-new] { box-shadow: var(--px), 0 0 0 4px #ffd27a; }
+/* A mouse's keys: a long name takes two lines there as on phones. */
+@media (min-width: 561px) and (min-height: 521px) { #actionbar .ab { width: 66px; height: 66px; } #actionbar .ab .n { padding: 0 2px; white-space: normal; } #actionbar .ab svg { margin-top: 5px; } }
+/* Kick keeps its dashed edge (the colour-blind shape rule), inside the key; stun is brass. */
+#actionbar .ab.kick { border: 0; outline: 2px dashed #8fd8ff; outline-offset: -4px; }
+#actionbar .ab.stun { outline: 2px solid #9c7a3c; outline-offset: -4px; }
+#actionbar .ab.hot { --face: #1f5580; outline: 3px solid #8fd8ff; outline-offset: 2px; }
+#actionbar .ab.stun.hot { --face: #6e4a1c; outline-color: #ffa040; }
+#actionbar .ab.holdable::after { border-radius: 0; width: 5px; height: 5px; border: 0; background: var(--ac, var(--ember)); }
+@media (max-width: 560px) and (orientation: portrait) {
+  #actionbar #heat { width: calc(var(--ab) * 2 + var(--abgap)); }
+  #actionbar .ab .n { bottom: 6px; }
+  #actionbar .ab.roll .n { font-size: 14px; }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 561px) {
+  #actionbar .ab .n { bottom: 6px; }
+  #hud #target .tname { font-size: 15px; }
+  #hud #target .bar { height: 10px; }
+}
+
+/* ======== What speaks: one plate for a line, big words straight on the scene. ======== */
+#banner#banner:is(.line, .warn, .head), #hud #ding.head { border: 0; border-radius: 0; background: rgba(29, 22, 25, 0.94); box-shadow: var(--px); }
+#banner #bannerTitle { font-weight: 400; color: var(--gold4); text-shadow: 0 2px 0 var(--ink0); }
+#banner #bannerSub { color: var(--ash5); text-shadow: none; }
+#banner.line #bannerSub, #banner.warn #bannerSub { font-size: 13px; }
+#hud #ding { text-shadow: 0 2px 0 var(--gold2), 0 4px 0 var(--ink0), 2px 0 0 var(--ink0), -2px 0 0 var(--ink0), 0 -2px 0 var(--ink0); }
+#hud #ding.head { text-shadow: 0 2px 0 var(--ink0); }
+#ipop b { font-family: var(--serif); font-weight: 400; letter-spacing: 0; text-shadow: 2px 0 0 var(--ink0), -2px 0 0 var(--ink0), 0 -2px 0 var(--ink0), 0 4px 0 var(--ink0); }
+#ipop.gold b { color: var(--gold3); text-shadow: 2px 0 0 var(--ink0), -2px 0 0 var(--ink0), 0 -2px 0 var(--ink0), 0 4px 0 var(--ink0); }
+#ipop span { padding: 2px 9px 3px; border-radius: 0; font-weight: 400; background: rgba(29, 22, 25, 0.9); }
+#coach span { border: 0; border-radius: 0; font-weight: 400; background: rgba(29, 22, 25, 0.94); box-shadow: var(--px), inset 0 -2px 0 var(--gold3); }
+#coach:is([data-kind="kick"], [data-kind="quench"]) span { box-shadow: var(--px), inset 0 -2px 0 #8fd8ff; }
+#coach[data-kind="fire"] span { box-shadow: var(--px), inset 0 -2px 0 #ff8a3d; }
+#hallsSealTag { border: 0; border-radius: 0; font-size: 12px; font-weight: 400; background: rgba(29, 22, 25, 0.9); box-shadow: inset 0 -2px 0 #ff4d3d; }
+#hallsSealTag.in { box-shadow: inset 0 -2px 0 #6fe08a; }
+#hallsSealTag.job { box-shadow: inset 0 -2px 0 #ffc861; }
+
+/* ======== The thumb stick and the ways on: stepped shapes, as the letters are. ======== */
+#stickBase, #stickKnob { border: 0; border-radius: 0; clip-path: polygon(30% 0, 70% 0, 70% 6%, 82% 6%, 82% 18%, 94% 18%, 94% 30%, 100% 30%, 100% 70%, 94% 70%, 94% 82%, 82% 82%, 82% 94%, 70% 94%, 70% 100%, 30% 100%, 30% 94%, 18% 94%, 18% 82%, 6% 82%, 6% 70%, 0 70%, 0 30%, 6% 30%, 6% 18%, 18% 18%, 18% 6%, 30% 6%); }
+#stickBase { background: rgba(239, 229, 214, 0.16); }
+#stickKnob { background: rgba(239, 229, 214, 0.5); }
+#hallsArrow::before { width: 28px; height: 22px; border: 0; background: #ffc861; filter: none; clip-path: polygon(0 0, 25% 0, 25% 14%, 50% 14%, 50% 28%, 75% 28%, 75% 42%, 100% 42%, 100% 58%, 75% 58%, 75% 72%, 50% 72%, 50% 86%, 25% 86%, 25% 100%, 0 100%); }
+#hallsArrow.sealed::before { background: #cfc6bd; }
+#hallsArrow.in::before { background: #6fe08a; }
