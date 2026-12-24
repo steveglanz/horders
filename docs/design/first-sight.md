@@ -1049,6 +1049,15 @@ Checks: `npm run build && node tools/smallthings5zzzzv.cjs <out>` (`KINDS=party,
 | Equip best leaves a higher-iLvl ring | It judges by strength and never said so | One line under it: "Sulphur Ring stays in the bag. Higher iLvl, weaker stats." Only while Equip best is up or the piece is new since the last look |
 | A gold ring with a red "!" | On purpose: empty | (call) Gold means come, red means go. An empty vent's badge is a gold arrow pointing in, and its dashes are gold; a green tick once someone stands there. The Pressworks' plate the same. Ysmeret's lone flames still turn red, since they are about to burn |
 
+## Batch 16 step 5zzzzzb (24 Dec 2026): the whole party fell
+
+Checks: `npm run build && node tools/partyfell5zzzzzb.cjs <out>` (`KINDS=onyou,fell`, `SIZES=390x844,320x568`, `DIST=`; 320 with Large text; about a minute; main fails both) and `tests/lossflow.test.ts`. No fight number changed. Words open to Steve's veto.
+
+| Finding (5zzzzy panel, both casuals) | Cause | Change |
+|---|---|---|
+| "Edda is on the way", then YOU FELL | A party's run is lost only when all are down, and nothing said so | The loss screen counts everyone: "You all fell", "You both fell" for two, "The Tide took you all" in the Foundry, "You all fell in fight 2 of 3." Alone it stays "You fell". "On the way" goes the moment the last one is down |
+| "On you" alone in a box over the boss's bar | A phone's warning dropped the blow's name when the cast bar had it | The name always stands with it: "Anvilfall! On you". The Downstroke's "Your turn" too. Only the opening's lines, whole sentences, still leave the name to the cast bar |
+
 ## Batch 16 step 5zzzzzc (24 Dec 2026): find yourself under the boss
 
 Checks: `npm run build && node tools/heroclear5zzzzzc.cjs <out>` (`SIZES=`, `PLACES=`, `SEEDS=`, `CLS=`, `DIST=`) and `tests/boss-room.test.ts`. Calls open to Steve's veto.

@@ -699,33 +699,43 @@ class WinFlow {
     b?.click();
   }
 
+  /** Whether the player has tapped one of the cards: until then the win only waits on the marked one. */
+  private steerTapped = false;
+
   /** Batch 16 step 5zzzzl: a tap on an effect's card sends this win there; the win is on the marked one until then. */
   private steer(id: FxId): void {
-    if (id === this.pick?.steer?.picked) return;
-    this.input?.onSteer?.(id);
+    const moves = id !== this.pick?.steer?.picked;
+    if (!moves && this.steerTapped) return;
+    this.steerTapped = true;
+    if (moves) this.input?.onSteer?.(id);
     this.steerCards();
     this.q(`[data-fx="${id}"]`).focus({ preventScroll: true });
   }
 
-  /** The effects' cards: what each does now and next, and how many of its wins are in, this one lit. */
+  /**
+   * The effects' cards: what each does now and next, how many of its wins are in, and what this win would make of it.
+   * Batch 16 step 5zzzzza: the win can still move, so no card says "Learned" and none is ticked before a tap (5zzzzy's
+   * veteran took the marked trick as banked and tapped the other as a second prize). A lone card has nowhere to move to.
+   */
   private steerCards(): void {
     const box = this.q('.wf-steer'), st = this.pick?.steer;
     box.hidden = !st;
     if (!st) { box.innerHTML = ''; return; }
+    const lone = st.cards.length < 2;
     const card = (c: KeyCard) => {
-      const on = c.id === st.picked, trick = 'trick' in c;
+      const on = c.id === st.picked, sure = on && (this.steerTapped || lone), trick = 'trick' in c;
       const name = trick ? TALENTS[c.id].name : RING_FX[c.id].name;
       const fx = trick ? undefined : fxShort(c.id, c.now, keyFxValue(c));
       const does = fx ? `${fx.what}: <span class="sn">${fx.num}</span>` : TRICKS[c.id as TalentId]!.short;
-      const pips = Array.from({ length: KEYS.fxWins }, (_, k) => `<i class="${k < c.had ? 'in' : k === c.had && on ? 'now' : ''}"></i>`).join('');
-      // Only the picked card counts this win: 5zzzzt's veteran read "1 of 5 wins" on both as held already.
-      const goal = !on ? `${c.had} of ${KEYS.fxWins} wins` : cardDone(c) ? (trick ? 'Learned' : `Rank ${c.rank} now`) : `${c.had + 1} of ${KEYS.fxWins} wins`;
-      return `<button type="button" data-fx="${c.id}" data-sfx="select" aria-pressed="${on}"><b>${on ? '<span aria-hidden="true">✓ </span>' : ''}${name}</b>`
+      const pips = Array.from({ length: KEYS.fxWins }, (_, k) => `<i class="${k < c.had ? 'in' : k > c.had ? '' : sure ? 'now' : 'next'}"></i>`).join('');
+      const gain = cardDone(c) ? (trick ? 'learned' : `rank ${c.rank}`) : `${c.had + 1} of ${KEYS.fxWins}`;
+      const goal = lone ? gain.replace(/^./, (ch) => ch.toUpperCase()) : `Would be ${gain}`;
+      return `<button type="button" data-fx="${c.id}" data-sfx="select" aria-pressed="${on}"><b>${sure ? '<span aria-hidden="true">✓ </span>' : ''}${name}</b>`
         + `<span class="sw">${does}</span><span class="sp" role="img" aria-label="${goal}">${pips}</span>`
         + `<span class="sg" aria-hidden="true">${goal}</span></button>`;
     };
     const tricks = st.cards.filter((c) => 'trick' in c).length;
-    const head = st.cards.length < 2 ? `The last ${tricks ? 'trick' : 'effect'} to work on` : tricks > 1 ? 'Pick a skill trick to learn' : tricks ? 'Pick a trick or an effect' : 'Pick an effect to work on';
+    const head = lone ? `The last ${tricks ? 'trick' : 'effect'} to work on` : 'Put this win on one';
     box.innerHTML = `<p id="wfSteer">${head}</p><div class="sr">${st.cards.map(card).join('')}</div>`;
   }
 
@@ -813,6 +823,7 @@ class WinFlow {
     this.q('.wf-line').textContent = p.line ?? '';
     this.q('.wf-line').hidden = !p.line;
     this.q('.wf-up').textContent = p.up ?? '';
+    this.steerTapped = false;
     this.steerCards();
     this.q('.wf-hp').textContent = p.hp ?? '';
     this.q('.wf-also').textContent = p.also ?? '';

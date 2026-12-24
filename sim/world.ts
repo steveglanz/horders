@@ -15947,6 +15947,20 @@ export const EARLY_BOSS_HP: Partial<Record<DungeonId, Record<number, number>>> =
 export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
 
 /**
+ * 24 Dec 2026: the class share of a raid boss (ENTRY_BOSS `lead`, `leadHit`) at the tiers a raid door offers under 15. Raid
+ * doors open at levels 15-18, so the hero who picks a lower tier is that same hero: with heroes of the door's own level
+ * an Emberwright's boss died in 24-41 s there, a Bulwark's in 36-66 s and a Cutwick's in 43-67 s, while the Lumen's and
+ * the Slagbinder's ran 53-86 s. After, on fresh seeds, each class pools at 65-83 s in every raid. One share per place, since the gap was the same at every tier. Table: docs/design/balance.md
+ * "Raid bosses under tier 15".
+ */
+const RAID_LEAD = {
+  crucible: { lead: { emberwright: 2.25, bulwark: 1.6, duskblade: 1.2 }, leadHit: { emberwright: 0.65, bulwark: 0.8, duskblade: 0.9 } },
+  hoard: { lead: { emberwright: 2.9, bulwark: 2.2, duskblade: 1.6 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9 } },
+  smeltery: { lead: { emberwright: 2.4, bulwark: 2, duskblade: 1.5 }, leadHit: { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 } },
+  flue: { lead: { emberwright: 2.8, bulwark: 1.95, duskblade: 1.7 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } },
+} satisfies Partial<Record<DungeonId, { lead: Partial<Record<ClassId, number>>; leadHit: Partial<Record<ClassId, number>> }>>;
+
+/**
  * Roadmap batch 4 step 2 (15 Dec 2026): boss fights 60-90 s at each solo place's entry tier and the two after it. At
  * those tiers the bosses died in 15-55 s (average skill, hero-t4/t6). `hp` is her health share on top of PLACE_HP,
  * EARLY_BOSS_HP and FOUNDRY_BOSS_HP; `hit` scales every hit in her fight, so the longer fight costs the hero about the
@@ -15998,7 +16012,7 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // wins 62 / 61 / 64 -> 62 / 69 / 70 of 72.
   hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.65 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 1.85 } },
     7: { hp: 0.88, hit: 0.48, party: { emberwright: 1.98 } }, 8: { hp: 0.88, hit: 0.48, party: { emberwright: 1.95 } }, 9: { hp: 0.86, hit: 0.48, party: { emberwright: 2 } },
-    10: { hp: 0.9, hit: 0.6, party: { emberwright: 1.7 } }, 11: { hp: 0.8, hit: 0.6, party: { emberwright: 1.75 } }, 12: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 13: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 14: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 15: { hp: 0.8, hit: 0.6, party: { emberwright: 1.6 } } },
+    10: { hp: 0.9, hit: 0.6, party: { emberwright: 1.7 } }, 11: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 12: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 13: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 14: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 15: { hp: 0.8, hit: 0.6, party: { emberwright: 1.6 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
   // Pressworks 6/8 at t10 and 7/8 at t15 (every loss in his fight). Rows from t10 up; t16 reads t15's. Pressworks t15-16 are step 3's bot-fill row (0.75/0.8).
@@ -16069,10 +16083,10 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // player, heroes of the door's own level, seeds 1-16: every lead 61-89 s now. Only tier 15, and only one real hero;
   // parties of real players keep the row. Table: docs/design/fight-danger.md "Batch 17 step 11m".
   // EMBER_REACH (24 Dec 2026): the Crucible's Emberwright lead 2.1 -> 1.95; with her shorter reach the fight ran 91 s (gate), now 86.
-  crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6, lead: { emberwright: 1.95 }, leadHit: { emberwright: 0.65, bulwark: 0.75 } }, 16: { hp: 2.5, hit: 0.45 } },
-  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.4, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
-  smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4, lead: { emberwright: 2, bulwark: 1.35, duskblade: 1.3 }, leadHit: { emberwright: 0.58, bulwark: 0.55, duskblade: 0.75, slagbinder: 0.8 } }, 16: { hp: 2, hit: 0.27 } },
-  flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37, lead: { emberwright: 2, bulwark: 1.4, duskblade: 1.2 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } }, 16: { hp: 2.5, hit: 0.28 } },
+  crucible: { 8: { hp: 5.5, hit: 0.75, ...RAID_LEAD.crucible }, 9: { hp: 4.6, hit: 0.72, ...RAID_LEAD.crucible }, 10: { hp: 3.8, hit: 0.68, ...RAID_LEAD.crucible }, 11: { hp: 3.5, hit: 0.66, ...RAID_LEAD.crucible }, 12: { hp: 3.3, hit: 0.65, ...RAID_LEAD.crucible }, 13: { hp: 2.8, hit: 0.6, ...RAID_LEAD.crucible }, 14: { hp: 2.5, hit: 0.6, ...RAID_LEAD.crucible }, 15: { hp: 2.5, hit: 0.6, lead: { emberwright: 1.95 }, leadHit: { emberwright: 0.65, bulwark: 0.75 } }, 16: { hp: 2.5, hit: 0.45 } },
+  hoard: { 9: { hp: 5.5, hit: 0.95, ...RAID_LEAD.hoard }, 10: { hp: 5, hit: 0.95, ...RAID_LEAD.hoard }, 11: { hp: 4.4, hit: 0.9, ...RAID_LEAD.hoard }, 12: { hp: 3.9, hit: 0.85, ...RAID_LEAD.hoard }, 13: { hp: 3.3, hit: 0.85, ...RAID_LEAD.hoard }, 14: { hp: 3.3, hit: 0.8, ...RAID_LEAD.hoard }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.4, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
+  smeltery: { 10: { hp: 3.2, hit: 0.37, ...RAID_LEAD.smeltery }, 11: { hp: 2.9, hit: 0.35, ...RAID_LEAD.smeltery }, 12: { hp: 2.6, hit: 0.33, ...RAID_LEAD.smeltery }, 13: { hp: 2.3, hit: 0.37, ...RAID_LEAD.smeltery }, 14: { hp: 2, hit: 0.37, ...RAID_LEAD.smeltery }, 15: { hp: 2, hit: 0.4, lead: { emberwright: 2, bulwark: 1.35, duskblade: 1.3 }, leadHit: { emberwright: 0.58, bulwark: 0.55, duskblade: 0.75, slagbinder: 0.8 } }, 16: { hp: 2, hit: 0.27 } },
+  flue: { 11: { hp: 3.3, hit: 0.39, ...RAID_LEAD.flue }, 12: { hp: 2.8, hit: 0.39, ...RAID_LEAD.flue }, 13: { hp: 2.5, hit: 0.39, ...RAID_LEAD.flue }, 14: { hp: 2.5, hit: 0.37, ...RAID_LEAD.flue }, 15: { hp: 2.5, hit: 0.37, lead: { emberwright: 2, bulwark: 1.4, duskblade: 1.2 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } }, 16: { hp: 2.5, hit: 0.28 } },
 };
 
 /**

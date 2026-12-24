@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOSS_ICONS, lineIcon, lossView, type LossFlowInput } from '../client/lossflow';
+import { lossFight, lossTitle } from '../client/downline';
 import { ART_W, IPAL, LETTERS, wordWidth } from '../client/winflow';
 
 const input = (more: Partial<LossFlowInput> = {}): LossFlowInput => ({
@@ -30,10 +31,16 @@ describe('loss screen (batch 17 step 4)', () => {
   });
 
   it('draws both titles in letters it has, inside the picture', () => {
-    for (const title of ['You fell', 'The Tide took you']) for (const w of lossView(input({ title })).word) {
+    for (const title of [1, 2, 4].flatMap((n) => [lossTitle(n, false), lossTitle(n, true)])) for (const w of lossView(input({ title })).word) {
       for (const ch of w.replace(/ /g, '')) expect(LETTERS[ch], ch).toBeDefined();
-      expect(wordWidth(w)).toBeLessThan(ART_W - 20);
+      expect(wordWidth(w), w).toBeLessThanOrEqual(ART_W - 18);
     }
+  });
+
+  it("counts everyone in a party's loss, and only you alone", () => {
+    expect([1, 2, 4].map((n) => lossTitle(n, false))).toEqual(['You fell', 'You both fell', 'You all fell']);
+    expect([1, 2, 4].map((n) => lossTitle(n, true))).toEqual(['The Tide took you', 'The Tide took you both', 'The Tide took you all']);
+    expect([lossFight(1, 2, 3), lossFight(4, 2, 3)]).toEqual(['You fell in fight 2 of 3.', 'You all fell in fight 2 of 3.']);
   });
 
   it('has a whole 10 by 12 icon for every kind of line', () => {

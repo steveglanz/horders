@@ -3143,6 +3143,8 @@ export class GameScene extends Phaser.Scene {
           if (ev.hero === w.acting) this.hud.ding('Chest opened!');
           break;
         case 'end':
+          // Batch 16 step 5zzzzzb: the whole party is down, so "Edda is on the way" no longer holds.
+          if (!ev.victory && this.world.heroes.length > 1) this.hud.clearBanner();
           // A fallen boss gets its moment before the end screen covers it. Real time, not the scene clock: Phaser caps
           // each frame's step, so on a slow frame rate (3.5 fps in QA's software-GPU 3D run) a 1.7 s game-clock wait took 40 s.
           { const w = this.world; window.setTimeout(() => { if (this.world === w && this.sys.isActive()) this.onEnd(w); }, this.bossFell ? 1700 : 700); }

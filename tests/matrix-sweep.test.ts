@@ -45,6 +45,13 @@ describe('nightly tier sweep', () => {
       expect(h.level).toBeLessThanOrEqual(10);
     }
   });
+  // 24 Dec 2026: the raid doors open at levels 15-18; hero-t13 (gear 22-28) is nobody who can walk in.
+  it('plays every raid tier with a hero of the door\'s own level, for every class', () => {
+    for (const [p, l] of [['crucible', 15], ['hoard', 16], ['smeltery', 17], ['flue', 18]] as const) {
+      expect(new Set(sweepCells(undefined, [p]).map((c) => c.hero))).toEqual(new Set([`hero-l${l}`]));
+      for (const cls of CLASSES) expect(JSON.parse(readFileSync(`tools/heroes/matrix/${cls}/hero-l${l}.json`, 'utf8')).level).toBe(l);
+    }
+  });
   // Batch 17 step 12f: FIRST=1 plays a first visit to tier 15 with a hero who has just opened it.
   it('plays a first visit to tier 15 with climb-t15', () => {
     expect(firstTopCells().map((c) => [c.place, c.tier, c.hero])).toEqual(['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline'].map((p) => [p, 15, 'climb-t15']));

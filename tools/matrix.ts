@@ -79,7 +79,7 @@ export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: Cla
 /**
  * Batch 17 step 11m: the raids where a player first meets them. Their doors open by hero level (15-18) and a hero of that
  * level holds tier 15, so each raid also plays one Emberwright-led bot party there, with a hero of the door's own level
- * (hero-l15 to l18: tools/progression.ts played to that level). The class differs from the row in PLACES, so a cell's
+ * (hero-l15 to l18: tools/progression.ts played to that level). Every class has these files; the sweep plays them all (raidHero). The class differs from the row in PLACES, so a cell's
  * place/class key stays its own.
  */
 export const RAID_TOP: typeof PLACES = [
@@ -127,6 +127,12 @@ const lateHero = (tier: number, floor?: string): string | undefined => {
   return n(floor) > n(t) ? floor : t;
 };
 /**
+ * 24 Dec 2026: the raids' sweep plays each class at the door's own level (RAID_TOP's file: hero-l15 to l18) at every tier.
+ * hero-t13 is gear 22-28 there, no hero who can open the door (gear 30-34), and read the Emberwright's tier 15 bosses at
+ * 125-142 s (really 67-70) and her lower tiers' at 48-71 s (really 24-41).
+ */
+const raidHero = (place: DungeonId): string | undefined => RAID_TOP.find((r) => r.place === place)?.hero;
+/**
  * Batch 13 step 3: a group place joins the sweep only when PLACES names it. Each class then leads its own party as the
  * gate plays that place: the Hammerdeep with the classes fillClasses gives it, each in its own hero file; a bot-party
  * place (a `lead` row: Ashvents, Pressworks, raids) with Fill with bots (`bots`).
@@ -136,7 +142,7 @@ export function sweepCells(tiers?: number[], only?: DungeonId[]): { place: Dunge
   for (const p of PLACES) {
     const group = !!p.lead || DUNGEONS[p.place].style === 'group';
     if (only ? !only.includes(p.place) : group) continue;
-    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? lateHero(t, p.hero) : soloHero(p.place, t), ...(p.lead ? { bots: true } : {}) });
+    for (let t = DUNGEONS[p.place].unlockTier; t <= MAX_TIER; t++) if (!tiers || tiers.includes(t)) out.push({ place: p.place, tier: t, hero: p.lead ? raidHero(p.place) ?? lateHero(t, p.hero) : soloHero(p.place, t), ...(p.lead ? { bots: true } : {}) });
   }
   return out;
 }

@@ -5,7 +5,7 @@ import { like, type EnemyKind } from '../sim/content/enemies';
 import { RELICS } from '../sim/content/relics';
 import { HEAT_FLOOR_NOTE } from './heatlook';
 import { noRescueWhy, rescuerOf } from '../sim/bot';
-import { downstrokeLine, downTitle, heroDown, NO_RESCUE, phaseTitle } from './downline';
+import { downstrokeLine, downTitle, heroDown, lossFight, lossTitle, NO_RESCUE, phaseTitle } from './downline';
 import { newcomer, teaching } from './mystery';
 import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TOGETHER, PLANT, OVERHEAT, EMBER_JOB } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
@@ -1987,7 +1987,9 @@ export class Hud {
     if (heroDown(this.world)) return; // no orders to a downed hero (batch 16 step 5zzzx)
     if (!sub && this.onCastBar(title)) return;
     this.warnNext = this.compact;
-    this.warnSaid = this.compact && !!sub && this.onCastBar(title);
+    // Batch 16 step 5zzzzzb (5zzzzy panel, both casuals: "On you" alone over the boss's bar, "On me what?"): only the
+    // opening's lines, whole sentences, may leave the name to the cast bar.
+    this.warnSaid = this.compact && !!sub && this.teach && this.onCastBar(title);
     this.warnFrom = true;
     this.banner(title, sub, false, next);
     this.bannerCast = cast;
@@ -2025,7 +2027,7 @@ export class Hud {
 
   /**
    * Batch 16 step 5zzo (casual, 5zzl panel, would take off "the mid-screen banner that repeats the top warning"): true
-   * while the target frame's cast bar already names this attack, so a phone's warning says only what to do about it.
+   * while the target frame's cast bar already names this attack, so a phone's warning with nothing to add stays away.
    */
   onCastBar(title: string): boolean {
     const w = this.world, i = w ? this.targetIndex(w) : -1;
@@ -2781,7 +2783,7 @@ export class Hud {
     $('end').classList.toggle('win', s.victory);
     $('end').classList.toggle('loss', !s.victory);
     // The Tide is the Foundry's rising water; anywhere else a loss is plainly a fall (QA playtest, 23 Nov).
-    $('endTitle').textContent = s.victory ? 'Victory' : w.dungeonId === 'foundry' ? 'The Tide took you' : 'You fell';
+    $('endTitle').textContent = s.victory ? 'Victory' : lossTitle(w.heroes.length, w.dungeonId === 'foundry');
     $('endSub').textContent = s.victory
       ? `${ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0]} falls. Wick will hear of this.`
       : w.bossSpawned
@@ -2790,7 +2792,7 @@ export class Hud {
         // names who did the damage ("Hurt most by Ashbuck"). The headline says where; the line below says who.
         // Batch 6 fix step 6b: one line on a 320 px phone (the second sentence made a first-fight loss 4 lines; the Grit
         // line below says what the loss kept).
-        : `You fell in fight ${w.fightNow()} of ${w.fightTally().of}.`;
+        : lossFight(w.heroes.length, w.fightNow(), w.fightTally().of);
     // What took this hero's health in the fight they fell in, so a loss says what to watch for next time.
     // 1.0 CP2 mastery card. applyRun has already stored a new best, so the old one comes from the rewards.
     const bk = hero ? bestKey(s) : '';

@@ -76,6 +76,7 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow .wf-steer .sp { display: flex; gap: 4px; margin-top: auto; }
 #winflow .wf-steer i { width: 15px; height: 9px; background: #140f12; border: 2px solid #6a5c60; }
 #winflow .wf-steer i.in { background: #a8792c; border-color: #a8792c; }
+#winflow .wf-steer i.next { border-color: #ffd870; }
 #winflow .wf-steer i.now { background: #ffd870; border-color: #ffd870; }
 #winflow .wf-steer .sg { font: 400 15px/1.15 'Wick Body', sans-serif; color: #c9bcb2; }
 #winflow.found-fx .wf-ledger { display: none; }
