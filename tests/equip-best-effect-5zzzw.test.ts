@@ -64,7 +64,7 @@ describe('5zzzw Equip best weighs a weapon effect by what it does', () => {
     expect(effectLed(h, tongs(), { ...glass(), ilvl: 60 })).toBe(true);
     expect(higherButWeaker(h, h.inventory.find((i) => i.id === 'glass')!)).toBe('Higher iLvl, but you lose an effect');
     const back = keyHero({ ...glass(), ilvl: 60 }, [tongs()]);
-    expect(chestPick({ heroXp: 10, items: [tongs()], levelsGained: 0, embersGained: 30 }, back).up).toBe('Stronger effect than your worn weapon, but iLvl 60 to 54');
+    expect(chestPick({ heroXp: 10, items: [tongs()], levelsGained: 0, embersGained: 30 }, back).up).toBe('A stronger effect than your weapon, but 6 iLvl lower');
   });
 
   it('Salvage all never breaks what Equip best would put on', () => {
