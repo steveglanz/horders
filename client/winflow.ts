@@ -23,7 +23,7 @@ import { cardDone, type FxId, type KeyCard, type KeyFxSteer } from '../sim/keyfx
 import { TALENTS, type TalentId } from '../sim/content/emberwright';
 import { TRICKS } from '../sim/content/tricks';
 import { KEYS } from '../sim/content/keys';
-import { addMoves, copyWords, gearUpgrades, effectLed, statUpgrades, rollWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { addMoves, copyWords, gearUpgrades, effectLed, rarityWords, statUpgrades, rollWords, wearCost, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { fxShort, ITEM_LINES, keyFxValue, RARITY, RING_FX, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
@@ -364,10 +364,12 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   const order = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
   const rarest = (a: Item, b: Item) => Number(!!b.treasure) - Number(!!a.treasure) || order.indexOf(b.rarity) - order.indexOf(a.rarity) || b.ilvl - a.ilvl;
   const kindOf = (it: Item) => `${it.treasure ? 'Treasure' : RARITY[it.rarity].name} ${SLOT_WORD[it.slot]}`;
+  /** Batch 16 step 5zzzzzg: a better piece you would pay for in health or damage says so before you wear it. */
+  const price = (it: Item) => { const c = hero && wearCost(hero, it); return c ? `, but ${c}` : ''; };
   /** What is for you: ready to wear first (it waits on a tap), then what is on you already; the best of each first. */
   const forYou = [...all.filter((i) => ups.some((u) => u.item.id === i.id)).sort(rarest), ...all.filter(isWorn).sort(rarest)];
   const heldOf = (n: TreasureNote) => hero?.inventory.find((i) => i.treasure === n.treasure);
-  const raises = (n: TreasureNote) => !!n.ilvl || n.embers === undefined;
+  const raises = (n: TreasureNote) => !!n.ilvl || !!n.rarity || n.embers === undefined;
   /** The worn Treasures copies raised, one note each (two copies: from the first's level to the last's), best news first. */
   const wornUp: TreasureNote[] = [];
   for (const n of notes) {
@@ -376,6 +378,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const had = wornUp.find((x) => x.treasure === n.treasure);
     if (!had) { wornUp.push({ ...n }); continue; }
     had.ilvl = n.ilvl ? [had.ilvl?.[0] ?? n.ilvl[0], n.ilvl[1]] : had.ilvl;
+    if (n.rarity) had.rarity = [had.rarity?.[0] ?? n.rarity[0], n.rarity[1]];
     had.rank = Math.max(had.rank, n.rank);
     // Both a rank and a roll: the roll is said (it is the last thing the held one took).
     had.roll = n.roll ?? had.roll;
@@ -383,12 +386,12 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   }
   /** The copies no line here tells: they only ranked a spare up, or broke down for embers. */
   const untold = notes.filter((n) => !(raises(n) && wornUp.some((x) => x.treasure === n.treasure)));
-  const news = (n: TreasureNote) => (n.ilvl ? 0 : n.roll ? 2 : 1);
+  const news = (n: TreasureNote) => (n.ilvl || n.rarity ? 0 : n.roll ? 2 : 1);
   wornUp.sort((a, b) => news(a) - news(b));
   /** The rank a Treasure had before this run's copies. */
   const rankWas = (n: TreasureNote) => (notes.find((x) => x.treasure === n.treasure)?.rank ?? n.rank) - 1;
   /** A worn piece that went up, when another piece leads: "your weapon, iLvl 54 to 55". */
-  const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n, true)}` : n.roll ? `better roll (${rollWords(n, true)})` : `rank ${rankWas(n)} to ${n.rank}`}`;
+  const upShort = (n: TreasureNote) => `your ${SLOT_WORD[heldOf(n)!.slot]}, ${n.ilvl ? `iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n, true)}` : n.rarity ? rarityWords(n.rarity) : n.roll ? `better roll (${rollWords(n, true)})` : `rank ${rankWas(n)} to ${n.rank}`}`;
   /** Fills in everything about the run's other pieces, for the one shown (`shown`: its id, or none for a raised copy). */
   const finish = (p: ChestPick, shown?: string, noted?: TreasureNote): ChestPick => {
     const beside = wornUp.filter((n) => n.treasure !== noted?.treasure);
@@ -406,7 +409,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     // The health a named piece cost goes on its own line, so the screen gains one line, not two.
     const withOther = !!h && !!other && h.by === other.id;
     const by = h && h.by !== shown ? all.find((i) => i.id === h.by)?.name : undefined;
-    const otherLine = other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''})${others > 0 ? ` and ${others} more` : ''}` : '';
+    const otherLine = other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''}${isWorn(other) ? '' : price(other)})${others > 0 ? ` and ${others} more` : ''}` : '';
     return {
       ...p, ...(rewards?.keySteer ? { steer: rewards.keySteer } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
       chestHeld: held?.name, longRoll: longRoll || undefined,
@@ -430,7 +433,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     // Batch 16 step 5zzn: a piece the run put on says what it replaced, both ways when its item level is lower.
     const from = rewards?.wornInRun?.find((x) => x.id === it.id)?.from;
     const up = w && w.id === it.id ? `You are wearing it: ${from === undefined ? '' : from > it.ilvl ? `stronger stats, iLvl ${from} to ` : from < it.ilvl ? `iLvl ${from} to ` : 'stronger stats, same '}${from !== undefined && from !== it.ilvl ? it.ilvl : `iLvl ${it.ilvl}`}`
-      : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${asIlvl}`
+      : upgrade && w ? `Better than your worn ${SLOT_WORD[it.slot]}: iLvl ${w.ilvl} to ${asIlvl}${price(it)}`
         : upgrade ? `Fills your empty ${SLOT_WORD[it.slot]} slot: iLvl ${it.ilvl}`
           // Batch 18 step 12 (2 of 3 testers: "iLvl 13 to 11" after "but" read as filled in by a machine): both halves, said plainly.
           : stronger && w ? `${effectLed(hero!, asWorn(hero!, it), w) ? 'A stronger effect' : 'Stronger'} than your ${SLOT_WORD[it.slot]}, but ${asIlvl < w.ilvl ? `${w.ilvl - asIlvl} iLvl lower` : 'the same iLvl'}`
@@ -456,6 +459,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const spare = !!held && !!wornId && wornId !== held.id ? hero?.inventory.find((i) => i.id === wornId) : undefined;
     const up = n.ilvl && spare ? `Your spare ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]} (you wear ${spare.ilvl})`
       : n.ilvl ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n, true)}`
+      : n.rarity ? `Your ${spare ? 'spare ' : ''}${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: ${rarityWords(n.rarity)}`
       : n.roll ? `${spare ? 'Your spare one: better' : 'Better'} roll: ${rollWords(n, true)}`
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
         : held && isWorn(held) ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: rank ${rankWas(n)} to ${n.rank}`
@@ -466,7 +470,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   const forMe = (it: Item) => forYou.some((i) => i.id === it.id);
   if (newTreasure && (!wornUp.length || forMe(newTreasure))) return fromItem(newTreasure);
   if (wornUp.length) return fromNote(wornUp[0]);
-  const raised = notes.find((n) => n.ilvl) ?? notes.find((n) => n.embers === undefined);
+  const raised = notes.find((n) => n.ilvl || n.rarity) ?? notes.find((n) => n.embers === undefined);
   if (raised) return fromNote(raised);
   // The upgrades come from every piece the run found (Wear it puts them all on), but the one shown is the chest's.
   const up = ups.find((u) => items.some((i) => i.id === u.item.id));
