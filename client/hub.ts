@@ -42,7 +42,7 @@ import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craf
 import { asWorn, canTemper, canUpgrade, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { effectsLost, statSwap } from '../sim/content/words5n';
 import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
-import { bestInSlot, bisGaps, bisLine, type BestInSlot } from '../sim/bis';
+import { bestInSlot, bisGaps, bisLevelTold, bisLine, type BestInSlot } from '../sim/bis';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyFxSheetLine, keyLootLine, keyLossHeld } from '../sim/progressline';
 import { telemetry } from './telemetry';
@@ -730,6 +730,25 @@ export class Hub {
       const d = r.right > vw - edge ? vw - edge - r.right : r.left < edge ? edge - r.left : 0;
       if (d) el.style.setProperty('--nudge', `${Math.round(d)}px`);
     });
+    // Batch 16 step 5zzzzv (both small phones, 5zzzzt panel, 320 px with Large text: "Forge Ne" under the Notice Board): two
+    // signs in one row stand apart. The left one slides to the edge first; with no room left its tag stands on top of it.
+    for (const [a, b] of [['forge', 'board'], ['trade', 'journal']] as const) {
+      const at = (k: Building) => $('townPlates').querySelector<HTMLElement>(`.town-plate:is([data-b="${k}"], [data-dark="${k}"])`);
+      const l = at(a), r = at(b);
+      if (!l || !r) continue;
+      l.classList.remove('tagup');
+      const over = () => Math.ceil(l.getBoundingClientRect().right + 3 - r.getBoundingClientRect().left);
+      const slide = () => {
+        const d = Math.min(over(), Math.floor(l.getBoundingClientRect().left - edge));
+        if (d > 0) l.style.setProperty('--nudge', `${(parseFloat(l.style.getPropertyValue('--nudge')) || 0) - d}px`);
+      };
+      if (over() <= 0) continue;
+      slide();
+      if (over() <= 0 || !l.querySelector('.tb')) continue;
+      l.style.removeProperty('--nudge');
+      l.classList.add('tagup');
+      slide();
+    }
   }
 
   /** Paints the town's current frame on the canvas that fills the screen behind the plates (client/townscene.ts). */
@@ -842,7 +861,7 @@ export class Hub {
     const bis = Object.fromEntries(SLOTS.map((slot) => [slot, bestInSlot(h, slot, this.dungeon)])) as Record<Slot, BestInSlot>;
     const bisRow = (b: BestInSlot) => b.met
       ? `<span class="bis met">${townPix('tick')}Best in slot</span>`
-      : `<span class="bis">Best: <b style="color:${RARITY[b.rarity].color}">${RARITY[b.rarity].name}</b> ${b.ilvl}</span>`;
+      : `<span class="bis">Best: <b style="color:${RARITY[b.rarity].color}">${RARITY[b.rarity].name}</b>${bisLevelTold(b) ? ` ${b.ilvl}` : ''}</span>`;
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
@@ -2239,7 +2258,7 @@ export class Hub {
           return it ? tile(it) : `<span class="itile peg" role="img" aria-label="${SLOT_LABEL[s]}: nothing worn"><span class="ig">${pieceIcon(s, 32)}</span></span>`;
         }).join('')}</div>`
         + (wornItems.length ? '' : '<div class="muted small">Nothing yet. Equip loot from your bag.</div>')
-        + this.equipBestBtn(h)
+        + this.equipBestBtn(h) + this.equipLeftOut(h)
         // Batch 16 step 5r (min-maxer, 5o panel: the Forge line sat under 580 bag tiles, so nobody scrolled to it):
         // the Forge's line goes right under what you wear, above the bag grid.
         + this.forgeHere(h)
@@ -2255,7 +2274,7 @@ export class Hub {
       });
     } else {
       $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
-        + this.equipBestBtn(h) + this.craftHtml(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
+        + this.equipBestBtn(h) + this.equipLeftOut(h) + this.craftHtml(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
         const isWorn = worn.has(it.id);
         return `<div class="item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', wornSets, asWorn(h, it).ilvl)}<div class="acts">${this.itemActs(it, isWorn)}</div></div>`;
       }).join('') || '<div class="muted">Your bags are empty. Loot drops during delves.</div>';
@@ -2352,6 +2371,18 @@ export class Hub {
     // picked by heroScore, so a score here wouldn't match what the header then shows.
     const n = ups.length;
     return `<button class="sbtn ebest" data-ebest data-sfx="open" aria-label="Equip best: ${n} ${n === 1 ? 'upgrade' : 'upgrades'}">Equip best<span class="gain">${n} ${n === 1 ? 'upgrade' : 'upgrades'}</span></button>`;
+  }
+
+  /**
+   * Batch 16 step 5zzzzv (both casuals, 5zzzzt panel: "Equip best" left an iLvl 21 ring in the bag beside a worn 16, "I expected
+   * to be told why"): the highest such piece, and what it is short of. Said while Equip best is up, or while the piece is
+   * new since the last look, so a full bag isn't nagged about old rings.
+   */
+  private equipLeftOut(h: HeroProfile): string {
+    const ups = new Set(lootUpgrades(h, h.inventory).map((u) => u.item.id)), worn = new Set(Object.values(h.equipped));
+    const left = h.inventory.filter((i) => !worn.has(i.id) && !ups.has(i.id) && (ups.size > 0 || this.freshIds.has(i.id)))
+      .map((it) => ({ it, why: higherButWeaker(h, it) })).filter((q) => q.why).sort((a, b) => b.it.ilvl - a.it.ilvl)[0];
+    return left ? `<div class="hint ebest-left">${left.it.name} stays in the bag. ${left.why}.</div>` : '';
   }
 
   private salvageAllBtn(plan: { items: Item[]; embers: number }): string {

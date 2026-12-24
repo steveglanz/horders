@@ -32,6 +32,8 @@ export interface CueContext {
   islands?: readonly { t: number }[];
   myIsland?: number;
   cls: ClassId;
+  /** Co-op: every hero's class, so a friend's skill sounds as their class's, not yours (batch 16 step 5zzzzv). */
+  classes?: readonly ClassId[];
   /** The hero this screen plays (co-op: events for others are quieter or silent). */
   acting: number;
   /** Co-op: every hero's health, so the engine can hear heroes go down and get up. */
@@ -519,6 +521,7 @@ export const DROP_SOUND: Record<Rarity, SoundId> = {
 
 export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
   const mine = (hero?: number) => hero === undefined || hero === c.acting;
+  const classOf = (hero?: number): ClassId => (mine(hero) ? c.cls : c.classes?.[hero!] ?? c.cls);
   switch (ev.type) {
     case 'hit': {
       // The Smeltery: your own hits on the Colossus say which side you are on (the sim puts a hit at its target's spot).
@@ -598,11 +601,12 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'sealedJar': return ev.stage === 'ready' ? { id: 'chest' } : { id: ev.result === 'cracked' ? 'crack' : 'shatter', jitter: 0.1 };
     case 'relic': return ev.picked ? null : ev.id === 'kilnWash' ? { id: 'parry' } : { id: 'revive' };
     case 'ability': {
+      const cls = classOf(ev.hero);
       if (ev.alt) {
-        const o = ALT_OPTIONS[c.cls].find((x) => x.slot === ev.slot);
+        const o = ALT_OPTIONS[cls].find((x) => x.slot === ev.slot);
         return { id: o ? ALT_ABILITY[o.id] : 'zap', jitter: 0.04 };
       }
-      const id = ABILITY[c.cls]?.[ev.slot];
+      const id = ABILITY[cls]?.[ev.slot];
       return id ? { id, jitter: 0.04 } : null;
     }
     case 'overheat': return mine(ev.hero) ? { id: 'overheatScorch' } : null;
@@ -613,11 +617,11 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'chargedShot': return { id: 'chargedShot', vol: mine(ev.hero) ? 1 : 0.6 };
     case 'shatter': return { id: 'shatter', jitter: 0.1 };
     case 'roll': return mine(ev.hero) ? { id: 'dodgeRoll', jitter: 0.06 } : { id: 'dodgeRoll', jitter: 0.06, vol: 0.5 };
-    case 'blink': return { id: c.cls === 'lumen' ? 'lumenStep' : 'emberBlink' };
+    case 'blink': return { id: classOf(ev.hero) === 'lumen' ? 'lumenStep' : 'emberBlink' };
     case 'dash':
-      if (c.cls === 'slagbinder') return { id: 'slagLeap' };
+      if (classOf(ev.hero) === 'slagbinder') return { id: 'slagLeap' };
       if (ev.dodge) return { id: 'duskStep' };
-      return { id: c.cls === 'bulwark' ? 'bulwarkCharge' : 'duskDash' };
+      return { id: classOf(ev.hero) === 'bulwark' ? 'bulwarkCharge' : 'duskDash' };
     // Melee autos (11 Dec 2026): the Bulwark's shield blow and Cutwick's blade cut each sound their own.
     case 'swing': return { id: ev.blade ? 'bladeSwing' : 'shieldSwing', jitter: 0.15, vol: ev.spin ? 1.4 : 1 };
     // The Emberwright's auto-attack volley leaving the hand (was silent): soft, it fires about every 0.9 s.

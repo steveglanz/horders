@@ -171,6 +171,8 @@ body.tabs .hub.townmode[data-tab="town"] #placePill {
 /* Batch 16 step 5zzzza (small phone: "Large" took a sign from 103 to 107 px wide): a real step up. */
 body.text-large #title .town-plate { font-size: 24px; }
 body.text-large #title .town-plate .tn { line-height: 20px; }
+/* Two signs in one row with no room for both tags: the left one's stands on top of its sign (hub.ts nudgePlates). */
+#title .town-plate.tagup .tb { position: absolute; left: 6px; bottom: calc(100% - 3px); }
 /* The Long Hall's sign stands clear of the Trade Hall's (at x2 the hub lifts it itself: town.ts TIGHT_LIFT). */
 body.text-large #title .town-plates:not(.tight) .town-plate[data-b="long"] { margin-top: -8px; }
 body.text-large #title .town-plate .tn small { font-size: 19px; line-height: 17px; }
