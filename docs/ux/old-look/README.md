@@ -34,6 +34,6 @@ Pictures: `seal.jpg` (the sheet, sealed then broken), `seal-row-pause.jpg` (its 
 - **Its row and the "7 · Sealed" tier** on the Delve sheet are plates with the wax's red along the top, not dashed boxes.
 - **Pause's Settings** took this look in part 1. What was left: the credits stood between the settings and Sound. They are last now, under their own name.
 
-Words, price and what the Seal holds are the same; only "Credits" is new. The type is bigger, so on a 390x844 phone Break the Seal is a scroll away (it was in view before).
+Words, price and what the Seal holds are the same; only "Credits" is new. The type is bigger, so the sheet scrolls further; Break the Seal (with its price) and Not now stay on the screen, as Resume does on pause.
 
 Check: `npm run build && node tools/sealhand.cjs <out>` (under a minute). 11 states on 10 screens.

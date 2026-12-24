@@ -24,6 +24,9 @@ body #sheet[data-hand="seal"] .seal-sheet .seal-intro { color: var(--ash5); }
 #sheet[data-hand="seal"] .sl-pic { flex: none; display: grid; place-items: center; width: 28px; }
 body #sheet[data-hand="seal"] .seal-sheet .seal-promise { margin: 11px 0 13px; color: var(--ash4); }
 
+/* Break the Seal and Not now stay on the screen, as Resume does on pause; the rest scrolls behind them. */
+body #sheet[data-hand="seal"] .seal-foot { position: sticky; bottom: calc(-1 * max(18px, env(safe-area-inset-bottom))); z-index: 2; margin-bottom: 0; padding: 9px 0 12px; background: linear-gradient(var(--ink0), var(--ink0)) 0 0 / 100% 3px no-repeat, var(--ink1); }
+
 /* Break the Seal is the one gold button once it can be pressed; a sunk plate until then. */
 body #sheet[data-hand="seal"] .seal-sheet .sbtn { display: flex; width: calc(100% - 6px); min-height: 48px; }
 body #sheet[data-hand="seal"] .seal-buy { min-height: 56px; }
@@ -31,7 +34,12 @@ body #sheet[data-hand="seal"] .seal-buy[aria-disabled="true"] { cursor: default;
 body #sheet[data-hand="seal"] .seal-buy[aria-disabled="true"]:active { filter: none; translate: none; }
 body #sheet[data-hand="seal"] .seal-buy:not([aria-disabled="true"]) { padding-bottom: 6px; font: 400 calc(25 * var(--z))/1 var(--sign); color: var(--ink1); text-shadow: 0 2px 0 var(--gold4); background: var(--gold3); box-shadow: var(--pixel), var(--gild); }
 body #sheet[data-hand="seal"] .seal-sheet .seal-msg { margin: 7px 3px 9px; text-align: center; color: var(--gold4); }
-body #sheet[data-hand="seal"] .seal-no { margin-top: 12px; }
+body #sheet[data-hand="seal"] .seal-no { margin-top: 10px; }
+@media (orientation: landscape) and (max-height: 520px) {
+  body #sheet[data-hand="seal"] .seal-foot { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0 6px; padding: 6px 0 8px; }
+  body #sheet[data-hand="seal"] .seal-foot .seal-msg { grid-row: 2; grid-column: 1 / -1; }
+  body #sheet[data-hand="seal"] .seal-sheet .seal-foot .sbtn { min-height: 48px; margin: 3px; }
+}
 body #sheet[data-hand="seal"] .seal-sheet .seal-restore { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; margin-top: 8px; font-size: calc(18 * var(--z)); }
 body #sheet[data-hand="seal"] .seal-restore .linkbtn { min-height: 44px; font: inherit; color: var(--ash5); }
 #sheet[data-hand="seal"] .seal-sheet [hidden] { display: none; }

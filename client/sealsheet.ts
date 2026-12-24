@@ -96,6 +96,7 @@ export const SEAL_PROMISE = 'Everything you have stays yours, Seal or not. One p
  * The sheet behind the Seal (opened from the "7 · Sealed" tier, the Seal row, the Trade Hall's line or the end screen).
  * Its buttons: [data-seal-buy] (aria-disabled until a store answers), [data-seal-no] closes, [data-seal-restore], and
  * #sealMsg for the store's answers, right under Break the Seal (batch 10 fix 9c: at the sheet's foot it was missed).
+ * Break the Seal, its answer and Not now stand at the foot of the screen (.seal-foot) while the rest scrolls behind them.
  * Once broken (`broken`, or sealBrokenView after a buy or restore): the head says so in place of the intro, "Behind it"
  * reads "Open now" with a drawn tick on each line, the door stands open, Not now reads Close and the Restore line goes.
  */
@@ -106,9 +107,11 @@ export function sealSheetHtml(broken = false): string {
     + `<div class="seal-door" aria-hidden="true">${sealDoorSvg(broken)}</div>`
     + `<div class="sec-h"><span class="seal-list-h">${broken ? 'Open now' : 'Behind it'}</span></div><ul class="seal-list">${sealBehind().map((l, i) => `<li><span class="sl-pic" aria-hidden="true">${behindPix()[i]}</span><span>${l}</span></li>`).join('')}</ul>`
     + `<p class="seal-promise">${SEAL_PROMISE}</p>`
+    + '<div class="seal-foot">'
     + `<button class="sbtn seal-buy" data-seal-buy aria-disabled="true" data-sfx="click">Break the Seal · ${SEAL_NOT_ON_SALE}</button>`
     + '<p class="small seal-msg" id="sealMsg" aria-live="polite"></p>'
     + `<button class="sbtn seal-no" data-seal-no data-sfx="back">${broken ? 'Close' : 'Not now'}</button>`
+    + '</div>'
     + `<p class="seal-restore"${broken ? ' hidden' : ''}>Already broke it? <button class="linkbtn" data-seal-restore data-sfx="click">Restore purchases</button></p>`
     + '</div>';
 }

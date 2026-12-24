@@ -2,7 +2,8 @@
 // state (?seal=1: nothing on sale; ?store=fake: a price, Restore's answer, then broken by a real tap on Break the Seal), the
 // Seal's row and sealed tier on the Delve sheet, and pause's Settings from its first row to its last word.
 // Checks: tools/handlook.cjs (our own fonts, cut or faint words, buttons under 40 px, font-drawn marks, sideways scroll),
-// words under 16 px, round corners and soft shadows, the sheet's buttons under 44 px, and no page error.
+// words under 16 px, round corners and soft shadows, the sheet's buttons under 44 px, Break the Seal and Not now
+// on the screen as the sheet opens, and no page error.
 // Usage: npm run build && node tools/sealhand.cjs <outDir>   (KINDS=seal,pause VPS=390x844,320x568L DIST=dist DSF=1 JOBS=4)
 // Under a minute.
 const { chromium } = require('playwright');
@@ -53,8 +54,9 @@ function old(sel) {
       await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 60000 });
       await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(400);
     };
+    const still = () => page.waitForFunction(() => !document.getAnimations().some((x) => x.playState === 'running' && x.effect.getComputedTiming().iterations !== Infinity), null, { polling: 60 });
     const judge = async (name, sel, extra = []) => {
-      await page.waitForFunction(() => !document.getAnimations().some((x) => x.playState === 'running' && x.effect.getComputedTiming().iterations !== Infinity), null, { polling: 60 });
+      await still();
       const r = await page.evaluate(([src, a, p]) => (0, eval)(`(${src})`)(a, p), [look.toString(), sel, !wide]);
       const f = [...extra, ...await page.evaluate(old, sel), ...errs]; seen++;
       for (const [k, l] of Object.entries({ 'not our font': r.fonts, cut: r.cut, 'small button': r.small, 'font mark': r.marks, 'faint words': r.faint })) if (l.length) f.push(`${k}: ${l.slice(0, 6).join(' | ')}`);
@@ -64,6 +66,8 @@ function old(sel) {
       console.log(`${f.length ? 'FAIL' : 'ok  '} ${v} ${name}${f.length ? `\n       ${f.slice(0, 12).join('\n       ')}` : ''}`);
       await page.screenshot({ path: `${out}/${v}-${name}.png` });
     };
+    /** Break the Seal and Not now are whole on the screen as the sheet opens, wherever it is scrolled to. */
+    const foot = async () => { await still(); return page.evaluate(() => ['.seal-buy', '.seal-no'].filter((q) => { const r = document.querySelector(`#sheetBody ${q}`).getBoundingClientRect(), y = r.top + r.height / 2; return r.top < 0 || r.bottom > innerHeight + 0.5 || !document.elementFromPoint(r.left + r.width / 2, y)?.closest(q); }).map((q) => `${q} is not on the screen`)); };
     const at = (sel, block = 'center') => page.evaluate(([s, k]) => document.querySelector(s).scrollIntoView({ block: k }), [sel, block]);
     if (kind === 'seal') {
       await load('&seal=1');
@@ -71,14 +75,14 @@ function old(sel) {
       await at('#tiers .seal-row-btn'); await judge('delve', '#tiers .seal-row-btn');
       await at('.sealed-tier'); await judge('tier', '.sealed-tier');
       await page.evaluate(() => document.querySelector('.seal-row-btn').click());
-      await judge('sheet', '#sheet');
+      await judge('sheet', '#sheet', await foot());
       await at('#sheetBody .seal-restore', 'end'); await judge('sheet-end', '#sheet');
       await page.click('#sheetBody [data-seal-restore]');
       await at('#sealMsg'); await judge('restore', '#sheet', await page.evaluate(() => (/nothing to restore/.test(document.getElementById('sealMsg').textContent) ? [] : ['Restore says nothing'])));
       await load('&seal=1&store=fake');
       await page.evaluate(() => window.__ember.hub().openSeal());
       await page.waitForFunction(() => document.querySelector('#sheetBody .seal-buy').getAttribute('aria-disabled') === 'false');
-      await at('#sheetBody .seal-buy'); await judge('price', '#sheet');
+      await judge('price', '#sheet', await foot());
       await page.click('#sheetBody .seal-buy');
       await page.waitForSelector('#sheetBody .seal-sheet.broken');
       await judge('broken', '#sheet', await page.evaluate(() => (/Every door is open/.test(document.querySelector('.seal-opened').textContent) ? [] : ['no news that it broke'])));
