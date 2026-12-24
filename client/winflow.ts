@@ -27,6 +27,7 @@ import { addMoves, copyWords, gearUpgrades, effectLed, statUpgrades, rollWords, 
 import { fxShort, ITEM_LINES, keyFxValue, RARITY, RING_FX, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
+import { pieceKey, WEAPON_PIX } from './weaponpix';
 import { candleFlames, CHEST_W, chestArt, ground, SEAM, Shaft, vault, VAULT_FLOOR, type ChestLook } from './chestart';
 
 /** The pixel grid's width; every art position below is in these pixels. */
@@ -67,6 +68,8 @@ export const ICONS: Record<string, string[]> = {
   head: ['.....kkkkkk.....', '...kkBBBBBbkk...', '..kBBbbbbbbbbk..', '.kBbbbbbbbbbbdk.', '.kBbbbbbbbbbbdk.', 'kBbbbkkkkkkbbbdk', 'kBbbk......kbbdk', 'kBbbkkk..kkkbbdk', 'kBbbbbk..kbbbbdk', 'kBbbbbk..kbbbbdk', '.kbbbbk..kbbbdk.', '..kkkkk..kkkkk..'],
   chest: ['..kkk......kkk..', '.kBBbk....kBbdk.', 'kBBbbbkkkkbbbbdk', 'kBbbbbbbbbbbbbdk', 'kBbbbbbbbbbbbbdk', '.kBbbbggggbbbdk.', '.kBbbbgddgbbbdk.', '.kBbbbbbbbbbbdk.', '.kBbbbbbbbbbbdk.', '..kBbbbbbbbbdk..', '..kBbbbbbbbbdk..', '...kkkkkkkkkk...'],
   hands: ['....kk.kk.kk....', '...kBkkBkkBkk...', '...kBkkBkkBkbk..', '...kBkkBkkBkbk..', 'kk.kBbbbbbbbbk..', 'kBkkBbbbbbbbbk..', 'kBbkBbbbbbbbdk..', '.kBbbbbbbbbbdk..', '..kBbbbbbbbdk...', '...kggggggggk...', '...kgddddddgk...', '...kkkkkkkkkk...'],
+  // A weapon wears the kind its name says (weaponpix.ts pieceKey); `weapon` is the empty slot's.
+  ...WEAPON_PIX,
   trinket: ['...kk......kk...', '...kgk....kgk...', '....kgk..kgk....', '.....kgkkgk.....', '......kggk......', '.....kkkkkk.....', '....kcCCCcck....', '...kcCCcccccdk..', '...kcCccccccdk..', '...kccccccccdk..', '....kccccccdk...', '.....kkkkkk.....'],
 };
 export const IPAL: Record<string, string> = {
@@ -436,7 +439,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     return finish({
       heading: t ? 'TREASURE' : rare.toUpperCase(),
       kind: `${kindOf(it)}${found ? ', found on a foe' : ''}`,
-      name: it.name, icon: it.slot, rarity: it.rarity, line: ITEM_LINES[it.name], up,
+      name: it.name, icon: pieceKey(it.slot, it.name), rarity: it.rarity, line: ITEM_LINES[it.name], up,
       found: found || undefined, more: 0, copies: untold.length,
     }, it.id);
   };
@@ -457,7 +460,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
       : n.embers !== undefined ? `Yours is already rank 3: it broke down for ${n.embers} embers`
         : held && isWorn(held) ? `Your ${SLOT_WORD[slot]} ${slot === 'hands' ? 'go' : 'goes'} up: rank ${rankWas(n)} to ${n.rank}`
           : `A second copy: yours is now rank ${n.rank}`;
-    return finish({ heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: slot, rarity: held?.rarity, line: ITEM_LINES[name], up, more: 0, copies: untold.filter((x) => x !== n).length, copy: true }, undefined, n);
+    return finish({ heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: pieceKey(slot, name), rarity: held?.rarity, line: ITEM_LINES[name], up, more: 0, copies: untold.filter((x) => x !== n).length, copy: true }, undefined, n);
   };
   const newTreasure = items.find((i) => i.treasure);
   const forMe = (it: Item) => forYou.some((i) => i.id === it.id);

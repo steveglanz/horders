@@ -11,6 +11,7 @@ import type { ClassId } from '../sim/content/emberwright';
 import { Item, RARITY, SLOTS, Slot, TREASURES, TREASURE_MAX_RANK } from '../sim/content/items';
 import { BOT_BADGE, CLASS_ICON } from './icons';
 import { gridSvg, pix } from './pixicons';
+import { pieceKey } from './weaponpix';
 import { ICONS as PIECES, IPAL } from './winflow';
 import { roleOf } from './net/lobby';
 
@@ -76,7 +77,7 @@ export function inspectHtml(h: InspectHero): string {
     + `<span class="ins-gs"><b>${pieceText(pieceScore(worn))}</b><i>Gear score</i></span></div>`;
   const rows = SLOTS.map((s) => {
     const p = bySlot.get(s);
-    const pic = `<span class="it-pic" aria-hidden="true">${gridSvg(PIECES[s], 32, IPAL, false)}</span>`;
+    const pic = `<span class="it-pic" aria-hidden="true">${gridSvg(PIECES[pieceKey(s, p?.name)], 32, IPAL, false)}</span>`;
     if (!p) return `<div class="ins-row empty">${pic}<span class="ins-slot">${SLOT_LABEL[s]}</span><span class="ins-nm">Nothing worn</span></div>`;
     const c = RARITY[p.rarity].color;
     const t = p.treasure ? `<em class="ins-tre">Treasure · rank ${p.rank}</em>` : '';

@@ -256,12 +256,9 @@
   @media (max-width: 359px) { #omenChips button:has(> span:nth-of-type(5)) .omen-word { display: none; } }
   /* Batch 16 step 5zd (small phone panel, 20 Dec, 320 px with Large text and three Omen glyphs: with the map open its
      Close button is wider than Map, and "Combustion ready" ran past its own chip; with normal text, under the button).
-     Under 360 px wide, while the map is open, the Omen chip shows its glyphs only (the map hides the fight anyway; the
-     word comes back when it closes), and a chip may wrap its words. */
-  @media (max-width: 359px) {
-    body:has(#hallsMap.big:not([hidden])) #omenChips .omen-word { display: none; }
-    body:has(#hallsMap.big:not([hidden])) #buffs > .buff { white-space: normal; }
-  }
+     Batch 16 step 5zzzzzd (5zzzzy small phone: Close "jammed" against the chips): under 360 px wide the chips step aside
+     while the map is open. It opens only out of a fight, and they are back when it closes. */
+  @media (max-width: 359px) { body.hallsMapOpen #fxRow { visibility: hidden; } }
   .buff { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: rgba(0,0,0,0.55); border: 1px solid var(--bc, var(--line)); color: var(--bc, var(--ink)); white-space: nowrap; }
   .buff.warmth { display: inline-flex; align-items: center; gap: 4px; color: #c9a37c; border-color: #6b4a2e; transition: color .2s, border-color .2s, box-shadow .2s; }
   .buff.warmth svg { flex: none; }
@@ -1997,12 +1994,17 @@
   /* Batch 16 step 5zzq (5zzl small phone, sp-026: at 320 the tier row sat below the fold and nothing said so). On a
      phone held upright the tiers are one more row of the picker ("Tier", as "Solo" and "Raid"), and that row stays at
      the sheet's bottom edge until you scroll to its own place, so it is in sight for every hero and text size. */
-  .tierbar > .dg-rowh { display: none; }
+  .tierbar > .dg-rowh, .tierbar > .tiercut[hidden] { display: none; }
   @media (max-width: 560px) and (orientation: portrait) {
     body.tabs .hub:not(.home1) .tiersec:not(.solo-tier) { display: contents; }
     body.tabs .hub:not(.home1) .tiersec > .sec-h { display: none; }
     body.tabs .hub:not(.home1) .tierbar { position: sticky; bottom: -14px; z-index: 2; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 6px; margin: 2px 0 0; padding: 6px 0; background: var(--ink1); }
     body.tabs .hub:not(.home1) .tierbar > .dg-rowh { display: block; padding: 0; }
+    /* Batch 16 step 5zzzzzd (5zzzzy small phone, 320 Large: a sliver of a cut row over the tiers): until you scroll, the
+       bar also covers the row it would cut (hub.ts coverCut measures it), and a gold arrow says there is more below. */
+    .tierbar > .tiercut { position: absolute; left: 0; right: 0; bottom: 100%; height: var(--cut); background: var(--ink1); pointer-events: none; transition: opacity 0.15s; }
+    .tierbar > .tiercut::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 18px; height: 9px; margin-left: -9px; background: var(--gold); clip-path: polygon(0 0, 100% 0, 100% 33%, 83% 33%, 83% 66%, 67% 66%, 67% 100%, 33% 100%, 33% 66%, 17% 66%, 17% 33%, 0 33%); }
+    .tierbar > .tiercut.off { opacity: 0; }
   }
   .jr-soon ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 3px; }
   .jr-soon li { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }

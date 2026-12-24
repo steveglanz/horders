@@ -59,6 +59,7 @@ import { newcomer } from './mystery';
 import { FIRST_SIGHT, HELP } from '../sim/content/help';
 import { BOOK_ICON, BOT_ICON, CLASS_ICON, medalTile, MYTHIC_ICON, SET_COLOR, SET_ICON, WEAPON_FX_ICON, heatTile, omenTile, seenIcon } from './icons';
 import { gridSvg, pix, PIX, type PixId } from './pixicons';
+import { pieceKey } from './weaponpix';
 import { ICONS as PIECES, IPAL } from './winflow';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -146,12 +147,12 @@ function roleTile(cls: 'bulwark' | 'lumen', size: number): string {
 }
 
 /** A gear slot's picture in the bags: the same piece that rises out of the win screen's chest. */
-function pieceIcon(slot: Slot, size: number): string {
-  return gridSvg(PIECES[slot], size, IPAL, false);
+function pieceIcon(slot: Slot, size: number, name?: string): string {
+  return gridSvg(PIECES[pieceKey(slot, name)], size, IPAL, false);
 }
 
 /** Batch 17 step 6b: an item card's picture, on a plate of its rarity's colour. */
-const piecePic = (it: Item): string => `<span class="it-pic" aria-hidden="true">${pieceIcon(it.slot, 48)}</span>`;
+const piecePic = (it: Item): string => `<span class="it-pic" aria-hidden="true">${pieceIcon(it.slot, 48, it.name)}</span>`;
 
 /** The shared bottom sheet (docs/design/mobile-ux.md §3.6). Content is game data only. */
 export function openSheet(title: string, html: string, hand?: 'item' | 'salvage' | 'journal' | 'reset' | 'board' | 'omens' | 'key' | 'seal'): void {
@@ -443,7 +444,7 @@ export class Hub {
     $('bag').querySelector('.coin')!.innerHTML = townPix('flame');
     document.querySelectorAll('.sheet-x').forEach((b) => { b.innerHTML = townPix('close'); });
     // The plates are measured (nudgePlates), so measure them again once their font is in.
-    document.fonts?.addEventListener?.('loadingdone', () => this.layoutTown());
+    document.fonts?.addEventListener?.('loadingdone', () => { this.layoutTown(); this.coverCut(); });
     $('townBack').addEventListener('click', () => this.go('town'));
     // Batch 15 step 13d: on the home hub the pill did nothing (new player, kid). The Hearthkeeper says when it opens.
     $('placePill').addEventListener('click', () => {
@@ -752,6 +753,25 @@ export class Hub {
     }
   }
 
+  /**
+   * Batch 16 step 5zzzzzd: on a phone the tier row stands over the places' list (index.html .tierbar) and cut a row in two
+   * at 320 with Large text. Until the list is scrolled, the bar covers up to the last whole row.
+   */
+  private coverCut(): void {
+    const bar = $('tiers').querySelector<HTMLElement>('.tierbar'), cut = bar?.querySelector<HTMLElement>('.tiercut');
+    if (!bar || !cut) return;
+    const top = bar.getBoundingClientRect().top, list = bar.closest<HTMLElement>('.hub-grid');
+    const rows = [...$('tiers').querySelectorAll('.dungeons.rows .dg')].map((e) => e.getBoundingClientRect()).filter((r) => r.height);
+    const whole = Math.max(...rows.filter((r) => r.bottom <= top).map((r) => r.bottom));
+    cut.hidden = !Number.isFinite(whole) || !rows.some((r) => r.bottom > top + 1);
+    if (cut.hidden || !list) return;
+    // (3 px: the last row's own drawn edge.)
+    cut.style.setProperty('--cut', `${Math.max(0, Math.round(top - whole - 3))}px`);
+    const moved = (): void => { cut.classList.toggle('off', list.scrollTop > 2); };
+    moved();
+    list.onscroll = moved;
+  }
+
   /** Paints the town's current frame on the canvas that fills the screen behind the plates (client/townscene.ts). */
   private paintTown(): void {
     const st0 = this.townSt, painter = this.townPainter;
@@ -866,7 +886,7 @@ export class Hub {
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="it-pic" aria-hidden="true">${pieceIcon(slot, 32)}</span><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
+        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="it-pic" aria-hidden="true">${pieceIcon(slot, 32, it.name)}</span><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
         : `<button type="button" class="slot empty" data-slot="${slot}" data-sfx="click"><span class="it-pic" aria-hidden="true">${pieceIcon(slot, 32)}</span><span class="sl"><span>${SLOT_LABEL[slot]}</span></span><span class="nm">Empty</span>${bisRow(bis[slot])}</button>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
@@ -1125,7 +1145,7 @@ export class Hub {
     $('tiers').innerHTML = `<div class="dungeons${home ? '' : ' rows'}">${dungeons}</div>`
       // One tier unlocked: nothing to choose yet, so the row waits until tier 2 (tab mode hides it via .solo-tier).
       + `<div class="tiersec${h.maxTier === 1 ? ' solo-tier' : ''}"><div class="sec-h"><span>Difficulty</span><span class="muted">Tier ${this.tier}${nOmens ? ` · ${nOmens} ${nOmens === 1 ? 'Omen' : 'Omens'}` : ''}</span></div>`
-      + `<div class="tierbar"><span class="dg-rowh" aria-hidden="true">Tier</span><div class="tierrow">${tiers.join('')}</div></div>` + this.tierRuleLine()
+      + `<div class="tierbar"><span class="dg-rowh" aria-hidden="true">Tier</span><div class="tierrow">${tiers.join('')}</div><i class="tiercut" aria-hidden="true" hidden></i></div>` + this.tierRuleLine()
       // Batch 6 fix step 6c: one line naming the place worth going back to (its door says "Fire built up").
       + (grown ? `<div class="hint firstwin-hint">Fire has built up in ${DUNGEONS[grown].name.replace(/^The /, 'the ')}: win there${fireNow ? '' : ` at tier ${keyTier(h.maxTier)}`} or with a Key for +${grownEmbers(h)} embers.</div>` : '')
       + (firstWin.places.length && this.tier === firstWin.tier ? `<div class="hint firstwin-hint">First win: a sure ${firstWinRarity}.</div>` : '')
@@ -1134,6 +1154,7 @@ export class Hub {
       + (h.maxTier > 1 && newcomer(h.runs ?? 0) ? `<div class="hint">${h.maxTier > MAX_TIER ? `Tier ${MAX_TIER} is the top. Delver's Keys keep going.` : `${FIRST_SIGHT.tier} Win your top tier to open the next.`}</div>` : '') + '</div>'
       + (h.maxTier === 1 ? `<div class="hint">${newcomer(h.runs ?? 0) ? `${FIRST_SIGHT.tier} ` : ''}Beat the Kiln Mother to unlock tier 2 and the Drowned Foundry.</div>` : '')
       + this.partyLine() + this.gritLine() + this.prepChips(omens);
+    requestAnimationFrame(() => this.coverCut()); // (once the pane is laid out)
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-d]').forEach((b) =>
       b.addEventListener('click', () => {
         const id = b.dataset.d as DungeonId;
@@ -1643,7 +1664,7 @@ export class Hub {
       return `<button class="sbtn cache-pick" data-cache="blueprint" data-sfx="equip">${pic(relic ? relicPix(c.id as RelicId, 32) : pix('scroll', 32))}<b>${name}</b><span>${relic ? 'A new Relic door guards can offer' : 'A new Spark for your level-ups'}</span></button>`;
     }
     const it = c.item;
-    return `<button class="sbtn cache-pick" data-cache="item" data-sfx="equip" style="--rc:${RARITY[it.rarity].color}">${pic(pieceIcon(it.slot, 32))}<b style="color:var(--rc)">${it.name}</b><span>${RARITY[it.rarity].name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}</span></button>`;
+    return `<button class="sbtn cache-pick" data-cache="item" data-sfx="equip" style="--rc:${RARITY[it.rarity].color}">${pic(pieceIcon(it.slot, 32, it.name))}<b style="color:var(--rc)">${it.name}</b><span>${RARITY[it.rarity].name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}</span></button>`;
   }
 
   /**
@@ -2370,7 +2391,7 @@ export class Hub {
     const rank = it.treasure ? Math.min(TREASURE_MAX_RANK, it.rank ?? 1) : 0;
     const pips = rank ? `<span class="itr" aria-hidden="true">${Array.from({ length: TREASURE_MAX_RANK }, (_, k) => `<i${k < rank ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
     return `<${tag} class="itile${isWorn ? ' worn' : ''}${rank ? ' tr' : ''}"${tap ? ` data-i="${it.id}"` : ` data-ti="${it.id}" role="img"`} style="--rc:${r.color}" aria-label="${it.name}, ${r.name} ${SLOT_LABEL[it.slot]}, item level ${it.ilvl}${rank ? `, Treasure rank ${rank} of ${TREASURE_MAX_RANK}` : ''}${it.set ? `, ${SETS[it.set].name} set piece` : ''}${isWorn ? ', equipped' : ''}">`
-      + `<span class="ig">${pieceIcon(it.slot, 32)}</span><span class="il">${it.ilvl}</span>${pips}`
+      + `<span class="ig">${pieceIcon(it.slot, 32, it.name)}</span><span class="il">${it.ilvl}</span>${pips}`
       + (it.set ? `<span class="is" style="color:${SET_COLOR}">${pix(SET_ICON[it.set], 16)}</span>` : '')
       + (isWorn ? '<span class="ie">E</span>' : '') + (tap && this.freshIds.has(it.id) ? '<i class="inew" aria-hidden="true"></i>' : '') + `</${tag}>`;
   }
