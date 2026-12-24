@@ -109,11 +109,40 @@ def limb(like, x0, y0, x1, y1, r, ramp):
     return o
 
 
-def crescent(like, cx, cy, r, inner, off, a0, a1, col):
-    """A flat brush-stroke of a swing, like the pack's own: a disc less a shifted disc, between two angles (degrees)."""
+def stroke(like, cx, cy, r, thick, a0, a1, cols, gone=0.0, seed=1):
+    """The light a swung blade leaves, from a0 (its tail) to a1 (its front), in degrees: white-hot at the front, then each
+    colour of `cols` behind it, thinning to a tail that breaks into streaks along the swing. `gone` (0-1) is how much of
+    it has burnt out. (Until batch 18 row 11 it was a flat crescent of one pale colour, like the packs' own.)"""
     h, w = like.shape[:2]; yy, xx = np.mgrid[0:h, 0:w]; d = np.hypot(xx - cx, yy - cy)
-    ang = np.rad2deg(np.arctan2(yy - cy, xx - cx)); m = (d <= r) & (np.hypot(xx - cx - off[0], yy - cy - off[1]) > inner) & (ang >= a0) & (ang <= a1)
-    return paint(like, m, col)
+    ang = np.rad2deg(np.arctan2(yy - cy, xx - cx)); t = (a1 - ang) / (a1 - a0); rr = np.random.default_rng(seed)
+    lane = np.clip(d.astype(int), 0, 199); part = np.clip((t * 7).astype(int), 0, 6)
+    streak = rr.random((200, 7))[lane, part]; speck = rr.random((h, w)); wide = thick * np.minimum(1, 0.4 + t * 4) * (1 - 0.7 * t)
+    m = (t >= 0) & (t <= 1) & (d <= r) & (d > r - wide) & (streak > (t - 0.3 + gone) * 1.2) & (speck > (t - 0.5 + gone) * 0.8)
+    step = np.clip(np.floor((t + gone * 0.6) * 3.2 + (r - d) / thick * 0.9 + (streak - 0.5) * 0.7), 0, len(cols) - 1).astype(int)
+    o = np.zeros_like(like)
+    for k, c in enumerate(cols): o[m & (step == k)] = tuple(c) + (255,)
+    return o
+
+
+def wave(like, cx, cy, r, half, cols, gone=0.0, seed=1):
+    """A shield's shove through the air: a short front that is hottest in its middle and tears at both ends."""
+    up, down = stroke(like, cx, cy, r, 6, -half, 4, cols, gone, seed), stroke(like, cx, cy, r, 6, half, -4, cols, gone, seed + 1)
+    return np.where(up[..., 3:] > 0, up, down)
+
+
+# The colours of the light: the same as client/hd2d/smears.ts, front to tail.
+hexes = lambda *cs: [tuple(int(c[k:k + 2], 16) for k in (0, 2, 4)) for c in cs]
+SHEARS, SHIELD = hexes('fff0fa', 'ff86c6', 'b8439c', '4f2a78'), hexes('fff4d2', 'ffd073', 'b98a45', '5d5a66')
+
+
+def biggest(o):
+    """The largest joined-up group of pixels: the figure without what the artist drew loose round it."""
+    im = Image.fromarray((o[..., 3] > 0).astype(np.uint8) * 255); best = None
+    for y, x in zip(*np.nonzero(o[..., 3])):
+        if im.getpixel((int(x), int(y))) != 255: continue
+        ImageDraw.floodfill(im, (int(x), int(y)), 100); m = np.array(im) == 100; im.paste(1, mask=Image.fromarray(m))
+        if best is None or m.sum() > best.sum(): best = m
+    return np.where(best[..., None], o, 0).astype(np.uint8)
 
 
 def rim(im, col):
@@ -134,12 +163,20 @@ def spin(ball, feet, cx, steps, hop=None):
     return out
 
 
+def lit(figure, light):
+    """Light goes behind the figure and gets no ink line round it."""
+    return np.where(figure[..., 3:] > 0, figure, light).astype(np.uint8)
+
+
 def seq(name, frames): return {f'{name}{i}': f for i, f in enumerate(frames)}
 
 
 def bulwark():
     K = 'BW_KIT'; g = frame(K, 'guard'); a = frame(K, 'atk0'); f = {}
     feet = 78
+    # The blow itself: the pack's frame without the grey scribble it draws in the air (smears.ts draws the light, and knows
+    # which way the blow goes). The same key as the pack's frame, so it takes its place.
+    f['strike0'] = f['atk0'] = biggest(frame(K, 'strike0'))
     edge = box(g, 93, 22, 100, 58); body = minus(g, edge)                       # the shield seen edge on, and the man
     face = box(a, 90, 27, 109, 62)                                             # the shield seen face on
     up, legs = box(body, 50, 10, 95, 51), box(body, 50, 50, 95, 82)
@@ -152,8 +189,8 @@ def bulwark():
     f |= seq('roll', [stack(put(legs, 0, hip), lean(24, 2, 3, stack(up, edge)))] + spin(ball, feet, 80, [20, 110, 200, 290], [1, 3, 3, 0]) + [stack(put(legs, sy=0.8, at=(82, feet)), lean(16, 0, 5, stack(up, edge)))])
     # Q Rim Smash: the shield drawn back to the shoulder, then driven out at arm's length.
     push = lambda dx: stack(legs, limb(g, 86, 36, 92 + dx, 40, 2.2, RG['cobalt']), lean(12, 3, 1, minus(up, box(g, 87, 28, 95, 41))), put(edge, 6, (96, 40), dx + 5, 2))
-    burst = lambda x, r, c: crescent(g, x - r, 42, r + 3, r, (-4, 0), -70, 70, c)
-    f |= seq('q', [stack(legs, put(edge, -12, (96, 40), -10, -1), lean(-10, -2)), stack(burst(119, 18, RG['cobalt'][4]), push(9)), stack(burst(124, 22, RG['ash'][5]), push(11)), stack(burst(129, 26, RG['cobalt'][3]), push(8)), g])
+    burst = lambda x, r, gone: wave(g, x - r, 42, r + 3, 68, SHIELD, gone, int(x))
+    f |= seq('q', [stack(legs, put(edge, -12, (96, 40), -10, -1), lean(-10, -2)), lit(push(9), burst(119, 18, 0)), lit(push(11), burst(124, 22, 0.15)), lit(push(8), burst(129, 26, 0.4)), g])
     # E Charge: head down behind the shield, legs at a run.
     run = lambda k: put(box(frame(K, k), 50, 59, 82, 82), dx=9)
     waist = minus(box(body, 66, 10, 95, 58), sword)
@@ -188,10 +225,14 @@ def cutwick():
     slip = stack(box(i0, 70, 55, 106, 72), put(box(i0, 68, 8, 108, 57), -20, (93, 56)))
     over = lambda b, t: np.where(t[..., 3:] > 0, t, b).astype(np.uint8)
     f |= seq('e', [over(ghost(i0, 6, RG['plum'][2]), slip), over(ghost(i0, 12, RG['plum'][2]), slip), over(ghost(i0, 16, RG['plum'][1]), ink(put(i0, -8, (93, feet))))])
+    # The blow itself: the pack's frame is half hidden by a flat pale crescent wider than he is ("a paper cut-out", three of
+    # three testers, batch 18 row 11). So his own lunge with the blade out in front takes its place; smears.ts draws the light.
+    lunge = minus(a, poly(a, (88, 10), (94, 10), (108, 32), (101, 34)))
+    f['strike0'] = f['atk0'] = stack(lunge, blade(111, 42, 137, 50))
     # R Execution: both hands high, up off the floor, then the blade straight down through it.
-    hi = frame(K, 'wind0'); low = minus(a, poly(a, (88, 10), (94, 10), (108, 32), (101, 34)))
-    cut = lambda c, r0: crescent(i0, 108, 37, 34, 30 - r0, (-7 - r0, 5), -88, 70, c)
-    f |= seq('r', [ink(put(hi, dx=2)), ink(put(hi, 5, (88, 66), 5, 0)), stack(cut(bone, 6), low, blade(112, 44, 134, 64)), stack(cut(bone, 1), low, blade(112, 44, 134, 65)), stack(low, blade(112, 44, 134, 65)), a])
+    hi = frame(K, 'wind0'); low = lunge
+    cut = lambda gone: stroke(i0, 104, 38, 33, 13, -92, 66, SHEARS, gone, 5)
+    f |= seq('r', [ink(put(hi, dx=2)), ink(put(hi, 5, (88, 66), 5, 0)), lit(stack(low, blade(112, 44, 134, 64)), cut(0)), lit(stack(low, blade(112, 44, 134, 65)), cut(0.35)), stack(low, blade(112, 44, 134, 65)), a])
     # F Kick: weight back on one leg, the other out straight.
     top = put(box(i0, 68, 8, 108, 55), -22, (92, 56)); stand = box(i0, 83, 52, 92, 72)
     kick = lambda d, dx: stack(stand, put(poly(i0, (90, 50), (102, 50), (102, 72), (91, 72)), d, (94, 53), dx, 0), top)
