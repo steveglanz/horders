@@ -846,6 +846,7 @@ export class Hud {
     // Step 5zx: count the fights the map holds (fightTally), not the route's slots (a two-fight map said "Fight 5 of 5").
     else if (w.phase === 'intro') next = fightSoon(w.fightNow(), w.fightTally().of, w.phaseT);
     else if (w.inShadow) next = `World boss shadow: ${Math.ceil(w.shadowLeft)}s left`;
+    else if (this.bossFell) next = ''; // Batch 16 step 5zzzzv: "Finish the boss!" stayed up over her last words.
     else if (w.boilSteps > 0) next = 'Finish the boss!';
     // Batch 18 step 5: with the boss's own name and bar up, "Boss fight" says nothing.
     else if (w.bossIndex < 0 || $('target').hidden) next = fightWord(w.fightNow(), w.fightTally().of);
@@ -1576,6 +1577,9 @@ export class Hud {
       + `<span class="sub ts">${equipped ? `\u25B2 +${delta}${cost}` : 'to bags'}</span>`;
     const box = $('toasts');
     box.prepend(el);
+    // Batch 16 step 5zzzzv (320 px, Large text: "The Hearthkeepe"): a word wider than its box takes the picture's room too.
+    const nm = el.querySelector('b')!;
+    if (nm.scrollWidth > nm.clientWidth + 1 || el.scrollWidth > el.clientWidth + 1) el.classList.add('wide');
     while (box.children.length > 4) box.lastChild!.remove();
     // Batch 17 step 7: it is hidden while a Spark pick is up (index.html), so that time doesn't count: a drop that came
     // with the pick was gone before anyone could read it.
@@ -1699,6 +1703,7 @@ export class Hud {
     const d = $('ding');
     const b = $('banner');
     d.style.visibility = '';
+    d.classList.toggle('under', b.classList.contains('show'));
     if (!b.classList.contains('show')) { d.style.top = beside === undefined ? '' : `${Math.round(beside)}px`; return; }
     const br = b.getBoundingClientRect();
     let top = br.bottom + (beside === undefined ? 16 : 6);
@@ -2686,7 +2691,7 @@ export class Hud {
         const d = keyTo - rewards.keyFrom;
         // A key pill that reads up, flat or down at a glance. Batch 6 step 3: in words ("Delver's Key kept at +1"), not
         // "+1 → +1", which the 15 Dec casual couldn't parse after a loss. Batch 12 step 6: with the time against par.
-        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}"><span aria-hidden="true">⚿</span> ${keyParLine(s.time, rewards.keyFrom, keyTo, s.victory, keyPar(s.dungeon), rewards.keyFloorBest, rewards.keyOwn).full}${rewards.keyOwn && rewards.keyOwn > keyTo ? ` · your own Key here stays +${rewards.keyOwn}` : ''}</span>`);
+        notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${pix('key', 16)} ${keyParLine(s.time, rewards.keyFrom, keyTo, s.victory, keyPar(s.dungeon), rewards.keyFloorBest, rewards.keyOwn).full}${rewards.keyOwn && rewards.keyOwn > keyTo ? ` · your own Key here stays +${rewards.keyOwn}` : ''}</span>`);
         // Batch 16 step 5zzv (min-maxer, 5zzr panel: "+136 embers" alone under "kept the 20 embers you carried").
         if (rewards.keyEmbers) notes.push(`<b>The Key paid +${rewards.keyEmbers} embers</b>`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.

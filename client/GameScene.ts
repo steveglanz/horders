@@ -918,6 +918,7 @@ export class GameScene extends Phaser.Scene {
           floor: () => (this.bridge ? { canvas: this.bridge.canvas, span: this.bridge.span, stamp: this.bridge.stamp, x: this.bridge.cx, y: this.bridge.cy } : null),
           kindTex: (kind) => this.enemyTex({ kind } as Enemy, 0),
           framedFoe: () => this.hud.targetShown,
+          bossFell: () => this.bossFell,
           echoAt: () => this.echoAt,
           // The shake moves the 3D camera too (it never did before CP2's feel kit).
           focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.bandY + this.shakeY }),
@@ -2179,6 +2180,7 @@ export class GameScene extends Phaser.Scene {
     this.swapShown = swap;
     audio.events(events, {
       cls: w.cls,
+      classes: w.heroes.length > 1 ? w.heroes.map((h) => h.cls) : undefined,
       acting: w.acting,
       hp: w.heroes.length > 1 ? w.heroes.map((_, i) => w.heroData(i).player.hp) : undefined,
       boss: w.bossIndex >= 0 ? w.enemies[w.bossIndex]?.kind : undefined,
@@ -2346,26 +2348,30 @@ export class GameScene extends Phaser.Scene {
           this.addShape({ kind: 'pillar', x: lp.x, y: lp.y, x2: 0, y2: 0, r: 26, angle: 0, color: 0xffd27a, life: 0.9 });
           break;
         }
-        case 'ability':
+        case 'ability': {
+          // Batch 16 step 5zzzzv (casual, 5zzzzt panel: "Anvil Skin" over the Cutwick): drawn as the caster's class. Only your
+          // own skill says its name and shakes the screen; a friend's shows its shape.
+          const by = ev.hero !== undefined && ev.hero < w.heroes.length ? ev.hero : w.acting, own = by === w.acting;
+          const cls = own ? w.cls : w.heroes[by].cls;
           if (ev.alt) {
             this.altCast(ev.x, ev.y, ev.r, ev.slot, ev.angle, ev.hero);
-          } else if (w.cls === 'lumen' && (ev.slot === 0 || ev.slot === 2)) {
+          } else if (cls === 'lumen' && (ev.slot === 0 || ev.slot === 2)) {
             this.addShape({ kind: 'ring', x: ev.x, y: ev.y, x2: 0, y2: 0, r: ev.r, angle: 0, color: ev.slot === 0 ? 0xfff2b0 : 0xffd27a, life: 0.4 });
-            if (ev.slot === 2) this.floatText(ev.x, ev.y - 36, w.abilities[2].name, '#ffe9a8', 18);
-          } else if (w.cls === 'slagbinder') {
+            if (ev.slot === 2 && own) this.floatText(ev.x, ev.y - 36, w.abilities[2].name, '#ffe9a8', 18);
+          } else if (cls === 'slagbinder') {
             // Cooling Shell: a cold ring out to what it covers. Plating and Interpose have their own events.
             if (ev.slot === 2) {
               this.ring(ev.x, ev.y, ev.r + 30, SLAG_COOL, 0.5);
               this.addShape({ kind: 'ring', x: ev.x, y: ev.y, x2: 0, y2: 0, r: ev.r, angle: 0, color: SLAG_COOL, life: 0.5 });
               for (let k = 0; k < 6; k++) this.steam(ev.x + (Math.random() - 0.5) * 40, ev.y + (Math.random() - 0.5) * 20, 0.6 + Math.random() * 0.4);
-              this.floatText(ev.x, ev.y - 36, w.abilities[2].name, '#cfe0ea', 18);
+              if (own) this.floatText(ev.x, ev.y - 36, w.abilities[2].name, '#cfe0ea', 18);
             }
-          } else if (w.cls === 'bulwark' && ev.slot === 0) {
+          } else if (cls === 'bulwark' && ev.slot === 0) {
             this.addShape({ kind: 'cone', x: ev.x, y: ev.y, x2: 0, y2: 0, r: ev.r, angle: ev.angle, color: 0xdfe7f2, life: 0.25 });
-            this.shake = Math.max(this.shake, 0.12);
-          } else if (w.cls === 'bulwark' && ev.slot === 2) {
+            if (own) this.shake = Math.max(this.shake, 0.12);
+          } else if (cls === 'bulwark' && ev.slot === 2) {
             this.addShape({ kind: 'ring', x: ev.x, y: ev.y, x2: 0, y2: 0, r: ev.r, angle: 0, color: 0xffd27a, life: 0.5 });
-            this.floatText(ev.x, ev.y - 36, w.abilities[2].name, '#ffd27a', 18);
+            if (own) this.floatText(ev.x, ev.y - 36, w.abilities[2].name, '#ffd27a', 18);
           } else if (ev.slot === 0) {
             this.addShape({ kind: 'cone', x: ev.x, y: ev.y, x2: 0, y2: 0, r: ev.r, angle: ev.angle, color: 0xff8a3d, life: 0.3 });
             // Flames licking out along the wave front.
@@ -2379,11 +2385,13 @@ export class GameScene extends Phaser.Scene {
             this.ring(ev.x, ev.y, ev.r * 1.1, 0xffb347, 0.45);
             this.burst(ev.x, ev.y, 18);
             this.addShape({ kind: 'ring', x: ev.x, y: ev.y, x2: 0, y2: 0, r: ev.r, angle: 0, color: 0xffb347, life: 0.4 });
-            this.shake = Math.max(this.shake, 0.25);
+            if (own) this.shake = Math.max(this.shake, 0.25);
           } else if (ev.slot === 3) {
-            this.addShape({ kind: 'line', x: w.player.x, y: w.player.y, x2: ev.x, y2: ev.y, r: 0, angle: 0, color: 0x8fd8ff, life: 0.25 });
+            const from = w.heroData(by).player;
+            this.addShape({ kind: 'line', x: from.x, y: from.y, x2: ev.x, y2: ev.y, r: 0, angle: 0, color: 0x8fd8ff, life: 0.25 });
           }
           break;
+        }
         case 'swing':
           this.addShape({ kind: 'cone', x: ev.x, y: ev.y, x2: 0, y2: 0, r: ev.r, angle: ev.angle, arc: ev.arc, color: ev.spin ? 0xe0465a : 0xd9c8ff, life: 0.16 });
           break;
@@ -6504,11 +6512,10 @@ export class GameScene extends Phaser.Scene {
       g.globalAlpha = 1;
     }
     // Ysmeret's (and Grandmother Slag's) vents: the badge over each, a green tick while a hero covers it and a blinking
-    // red "!" while it is empty, as 2D's ventMark (its rings are floor marks the bridge carries).
+    // gold arrow while it is empty, as 2D's ventMark (its rings are floor marks the bridge carries).
     if (w.dungeonId === 'ashvents' || w.dungeonId === 'crucible') {
       const now = this.time.now;
-      const dg = '#' + DANGER.toString(16).padStart(6, '0');
-      for (const t of w.telegraphs) {
+      for (const t of this.bossFell ? [] : w.telegraphs) {
         if (!t.alive || t.kind !== 'soak' || t.owner !== -2) continue;
         let covered = false;
         for (let k = 0; k < w.heroes.length && !covered; k++) {
@@ -6520,17 +6527,12 @@ export class GameScene extends Phaser.Scene {
         const bx = bp.x, by = bp.y - 14 * zb, r = 11 * zb;
         const f = Math.min(1, Math.max(0, t.t / Math.max(0.01, t.dur)));
         const blink = 0.5 + 0.5 * Math.sin(now / (f > 0.6 ? 60 : 140));
-        g.fillStyle = covered ? 'rgba(16,32,15,0.85)' : 'rgba(32,10,14,0.85)';
+        if (!covered) { this.comeMark3d(g, bx, by, zb, blink); continue; }
+        g.fillStyle = 'rgba(16,32,15,0.85)';
         g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill();
         g.lineCap = 'round';
-        if (covered) {
-          g.strokeStyle = '#9fe8a8'; g.lineWidth = 2 * zb; g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.stroke();
-          g.lineWidth = 3 * zb; g.beginPath(); g.moveTo(bx - 5 * zb, by); g.lineTo(bx - 1 * zb, by + 4 * zb); g.lineTo(bx + 6 * zb, by - 4 * zb); g.stroke();
-        } else {
-          g.globalAlpha = 0.6 + 0.4 * blink; g.strokeStyle = dg; g.lineWidth = 2 * zb;
-          g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
-          g.fillStyle = dg; g.fillRect(bx - 1.5 * zb, by - 7 * zb, 3 * zb, 9 * zb); g.fillRect(bx - 1.5 * zb, by + 4 * zb, 3 * zb, 3 * zb);
-        }
+        g.strokeStyle = '#9fe8a8'; g.lineWidth = 2 * zb; g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.stroke();
+        g.lineWidth = 3 * zb; g.beginPath(); g.moveTo(bx - 5 * zb, by); g.lineTo(bx - 1 * zb, by + 4 * zb); g.lineTo(bx + 6 * zb, by - 4 * zb); g.stroke();
         g.lineCap = 'butt';
       }
     }
@@ -6801,20 +6803,21 @@ export class GameScene extends Phaser.Scene {
         g.fillRect(x - 5 * zb, y + 5 * zb, 10 * zb, 1.6 * zb);
       }
       const bp = plate ? view.project(plate.x, plate.y - plate.r) : null;
-      if (plate && bp && onScreen(bp)) {
+      if (plate && bp && onScreen(bp) && !crushed && !ok) {
+        const f = Math.min(1, Math.max(0, plate.t / Math.max(0.01, plate.dur)));
+        this.comeMark3d(g, bp.x, bp.y - 14 * zb, zb, 0.5 + 0.5 * Math.sin(now / (f > 0.6 ? 60 : 140)));
+      } else if (plate && bp && onScreen(bp)) {
         const bx = bp.x, by = bp.y - 14 * zb, r = 11 * zb;
         const f = Math.min(1, Math.max(0, plate.t / Math.max(0.01, plate.dur)));
         const blink = 0.5 + 0.5 * Math.sin(now / (f > 0.6 ? 60 : 140));
-        g.fillStyle = crushed || !ok ? 'rgba(32,10,14,0.85)' : 'rgba(16,32,15,0.85)';
+        g.fillStyle = crushed ? 'rgba(32,10,14,0.85)' : 'rgba(16,32,15,0.85)';
         g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.fill();
         g.lineCap = 'round';
-        if (crushed || !ok) {
+        if (crushed) {
           g.globalAlpha = 0.6 + 0.4 * blink; g.strokeStyle = dg; g.lineWidth = 2 * zb;
           g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
-          if (crushed) {
-            g.lineWidth = 3 * zb; g.beginPath();
-            g.moveTo(bx - 5 * zb, by - 5 * zb); g.lineTo(bx + 5 * zb, by + 5 * zb); g.moveTo(bx - 5 * zb, by + 5 * zb); g.lineTo(bx + 5 * zb, by - 5 * zb); g.stroke();
-          } else { g.fillStyle = dg; g.fillRect(bx - 1.5 * zb, by - 7 * zb, 3 * zb, 9 * zb); g.fillRect(bx - 1.5 * zb, by + 4 * zb, 3 * zb, 3 * zb); }
+          g.lineWidth = 3 * zb; g.beginPath();
+          g.moveTo(bx - 5 * zb, by - 5 * zb); g.lineTo(bx + 5 * zb, by + 5 * zb); g.moveTo(bx - 5 * zb, by + 5 * zb); g.lineTo(bx + 5 * zb, by - 5 * zb); g.stroke();
         } else {
           g.strokeStyle = '#9fe8a8'; g.lineWidth = 2 * zb; g.beginPath(); g.arc(bx, by, r, 0, Math.PI * 2); g.stroke();
           g.lineWidth = 3 * zb; g.beginPath(); g.moveTo(bx - 5 * zb, by); g.lineTo(bx - 1 * zb, by + 4 * zb); g.lineTo(bx + 6 * zb, by - 4 * zb); g.stroke();
@@ -7316,7 +7319,7 @@ export class GameScene extends Phaser.Scene {
 
   /**
    * The Ashvents' Twin Vents: a grate in each gold circle with flame licking up through it.
-   * A vent with a hero in it shows a check and a steady ring; an empty one flashes "!",
+   * A vent with a hero in it shows a check and a steady ring; an empty one flashes a gold arrow,
    * so the party can see at a glance which vent still needs someone.
    */
   /**
@@ -9089,9 +9092,7 @@ export class GameScene extends Phaser.Scene {
       o.lineStyle(2, 0x9fe8a8, 1).strokeCircle(bx, by, 11);
       o.lineStyle(3, 0x9fe8a8, 1).beginPath().moveTo(bx - 5, by).lineTo(bx - 1, by + 4).lineTo(bx + 6, by - 4).strokePath();
     } else {
-      o.fillStyle(0x200a0e, 0.85).fillCircle(bx, by, 11);
-      o.lineStyle(2, DANGER, 0.6 + 0.4 * blink).strokeCircle(bx, by, 11);
-      o.fillStyle(DANGER, 1).fillRect(bx - 1.5, by - 7, 3, 9).fillRect(bx - 1.5, by + 4, 3, 3);
+      this.comeMark(bx, by, blink);
     }
   }
 
@@ -9139,6 +9140,27 @@ export class GameScene extends Phaser.Scene {
     o.fillRect(x - 5, y + 5, 10, 1.6);
   }
 
+  /**
+   * Batch 16 step 5zzzzv (both casuals, 5zzzzt panel: a gold ring with a red "!" read as "come" and "keep off" at once): the
+   * badge over a gold ring that still needs someone is gold too, an arrow pointing into it. Red is for what hurts you.
+   */
+  private comeMark(bx: number, by: number, blink: number): void {
+    const o = this.overFx;
+    o.fillStyle(0x24180a, 0.85).fillCircle(bx, by, 11);
+    o.lineStyle(2, SOAK, 0.6 + 0.4 * blink).strokeCircle(bx, by, 11);
+    o.fillStyle(SOAK, 1).fillRect(bx - 1.5, by - 7, 3, 7).fillTriangle(bx - 6, by, bx + 6, by, bx, by + 7);
+  }
+
+  /** comeMark on the 3D view's overlay (`zb`: its scale). */
+  private comeMark3d(g: CanvasRenderingContext2D, bx: number, by: number, zb: number, blink: number): void {
+    const gold = '#' + SOAK.toString(16).padStart(6, '0');
+    g.fillStyle = 'rgba(36,24,10,0.85)'; g.beginPath(); g.arc(bx, by, 11 * zb, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 0.6 + 0.4 * blink; g.strokeStyle = gold; g.lineWidth = 2 * zb;
+    g.beginPath(); g.arc(bx, by, 11 * zb, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = gold; g.fillRect(bx - 1.5 * zb, by - 7 * zb, 3 * zb, 7 * zb);
+    g.beginPath(); g.moveTo(bx - 6 * zb, by); g.lineTo(bx + 6 * zb, by); g.lineTo(bx, by + 7 * zb); g.closePath(); g.fill();
+  }
+
   private ventMark(g: Phaser.GameObjects.Graphics, t: World['telegraphs'][number], f: number, now: number): void {
     const w = this.world;
     const o = this.overFx;
@@ -9165,7 +9187,7 @@ export class GameScene extends Phaser.Scene {
     const bx = t.x;
     const by = t.y - t.r - 16;
     if (!covered) this.emptyVents.push({ x: t.x, y: t.y });
-    // The covered gold ring and an empty vent's red dashes are floor marks (main graphics, so the bridge shows them in
+    // The covered gold ring and an empty vent's gold dashes are floor marks (main graphics, so the bridge shows them in
     // 3D); the badge over the vent stays above the sprites, and the 3D overlay draws its own (drawLabels3d).
     if (covered) {
       g.lineStyle(4, SOAK, 0.95).strokeCircle(t.x, t.y, t.r);
@@ -9174,14 +9196,12 @@ export class GameScene extends Phaser.Scene {
       o.lineStyle(3, 0x9fe8a8, 1).beginPath().moveTo(bx - 5, by).lineTo(bx - 1, by + 4).lineTo(bx + 6, by - 4).strokePath();
     } else {
       const blink = 0.5 + 0.5 * Math.sin(now / (f > 0.6 ? 60 : 140));
-      g.lineStyle(3, DANGER, 0.4 + 0.5 * blink);
+      g.lineStyle(3, SOAK, 0.4 + 0.5 * blink);
       for (let d = 0; d < 16; d++) {
         const a0 = (d * Math.PI * 2) / 16 - now / 2000;
         g.beginPath().arc(t.x, t.y, t.r + 8, a0, a0 + 0.22, false).strokePath();
       }
-      o.fillStyle(0x200a0e, 0.85).fillCircle(bx, by, 11);
-      o.lineStyle(2, DANGER, 0.6 + 0.4 * blink).strokeCircle(bx, by, 11);
-      o.fillStyle(DANGER, 1).fillRect(bx - 1.5, by - 7, 3, 9).fillRect(bx - 1.5, by + 4, 3, 3);
+      this.comeMark(bx, by, blink);
     }
   }
 

@@ -1303,9 +1303,9 @@ export type SimEvent =
   | { type: 'relic'; id: RelicId; hero: number; x: number; y: number; picked?: boolean }
   /** Top ten step 5, the Sealed Jar: 'ready' when the door guard's room is clear, 'broken' with what came out. */
   | { type: 'sealedJar'; stage: 'ready' | 'broken'; x: number; y: number; result?: JarResult; omen?: OmenId }
-  | { type: 'ability'; slot: number; x: number; y: number; angle: number; r: number; /** The hero's ability option (ALT_ABILITIES), not the class's own. */ alt?: boolean; /** Who cast the option (World.acting), so a screen draws it as that hero's class and from that hero. */ hero?: number }
-  | { type: 'blink'; x1: number; y1: number; x2: number; y2: number }
-  | { type: 'dash'; x1: number; y1: number; x2: number; y2: number; dodge: boolean }
+  | { type: 'ability'; slot: number; x: number; y: number; angle: number; r: number; /** The hero's ability option (ALT_ABILITIES), not the class's own. */ alt?: boolean; /** Who cast it (World.acting), so a screen draws and sounds it as that hero's class, from that hero. */ hero?: number }
+  | { type: 'blink'; x1: number; y1: number; x2: number; y2: number; /** Who moved (World.acting), for its class's sound; as in 'dash'. */ hero?: number }
+  | { type: 'dash'; x1: number; y1: number; x2: number; y2: number; dodge: boolean; hero?: number }
   | { type: 'swing'; x: number; y: number; angle: number; r: number; arc: number; spin: boolean; /** Cutwick's blades (its own cut sound); absent for the Bulwark's shield. */ blade?: true }
   /** The Emberwright's auto-attack: a volley of n orbs leaves the hero (its own sound; the orbs land as hits). */
   | { type: 'volley'; x: number; y: number; n: number; hero: number }
@@ -6506,7 +6506,7 @@ export class World {
         this.addZone(p.x + dcos(ang) * k, p.y + dsin(ang) * k, 34, 10 * inferno * this.dmgMult, 3);
       }
     }
-    this.events.push({ type: 'ability', slot: 0, x: p.x, y: p.y, angle: ang, r });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 0, x: p.x, y: p.y, angle: ang, r });
   }
 
   /** Brush Fire (Fusion): the wave sets its foe burning; one that was already burning bursts onto the foes around it. */
@@ -6553,7 +6553,7 @@ export class World {
       }
       p.lanceT = 0;
     }
-    this.events.push({ type: 'blink', x1, y1, x2: p.x, y2: p.y });
+    this.events.push({ type: 'blink', hero: this.acting, x1, y1, x2: p.x, y2: p.y });
   }
 
   /** Combustion goes for the target that matters most: healers, then named foes. */
@@ -6607,7 +6607,7 @@ export class World {
     if (banked) this.addHeat(this.treasureNum('bankedHeart') * kills);
     const pyro = this.rank('pyroclasm');
     if (pyro > 0) this.addZone(x, y, 90, 14 * pyro * this.dmgMult, 4);
-    this.events.push({ type: 'ability', slot: 2, x, y, angle: 0, r });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 2, x, y, angle: 0, r });
   }
 
   /**
@@ -6669,7 +6669,7 @@ export class World {
       const kb = this.setCount('kilnbreaker');
       if (kb >= 2) p.kbT = SET_TUNING.kbTime;
       if (kb >= 3) e.exposedT = SET_TUNING.kbExposedTime;
-      this.events.push({ type: 'ability', slot: 3, x: e.x, y: e.y, angle: 0, r: 40 });
+      this.events.push({ type: 'ability', hero: this.acting, slot: 3, x: e.x, y: e.y, angle: 0, r: 40 });
       if (this.cls === 'slagbinder' && this.hasMythic('clinkerCrown')) this.crownBounce(t);
       if (this.cls === 'bulwark' && this.hasMythic('tetheredShield')) {
         // Tethered Shield: the shield bounces on to two more casters, and Charge can follow it.
@@ -6721,7 +6721,7 @@ export class World {
     const a = this.heroPlayer(k);
     a.slag = 0;
     this.events.push({ type: 'cleanse', x: a.x, y: a.y });
-    this.events.push({ type: 'ability', slot: 3, x: a.x, y: a.y, angle: 0, r: 40 });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 3, x: a.x, y: a.y, angle: 0, r: 40 });
     return true;
   }
 
@@ -6735,7 +6735,7 @@ export class World {
     const p = this.player;
     if (dist2(p.x, p.y, e.x, e.y) > sq(GROUP_TOOLS.callOutRange + e.def.radius)) return false;
     taunt(this.threat[b], this.heroes[this.acting].id);
-    this.events.push({ type: 'ability', slot: 3, x: e.x, y: e.y, angle: 0, r: 40 });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 3, x: e.x, y: e.y, angle: 0, r: 40 });
     this.kinCover(k, true);
     this.broadBack(k);
     return true;
@@ -7361,14 +7361,14 @@ export class World {
         if (e.alive && !e.def.stationary) e.stunT = Math.max(e.stunT, SLAG_KIT.tideStun);
       }
     });
-    this.events.push({ type: 'dash', x1, y1, x2: p.x, y2: p.y, dodge: true });
+    this.events.push({ type: 'dash', hero: this.acting, x1, y1, x2: p.x, y2: p.y, dodge: true });
   }
 
   /** Cooling Shell: the Slagbinder hardens; in a party it covers heroes close by. */
   private coolingShell(): void {
     const p = this.player;
     p.shellUntil = this.time + SLAG_KIT.shellTime + this.rank('hardened') + (p.stance === 'anvil' ? SLAG_KIT.anvilShell : 0);
-    this.events.push({ type: 'ability', slot: 2, x: p.x, y: p.y, angle: 0, r: this.heroes.length > 1 ? SLAG_KIT.shellRadius + PARTY_CARDS.shellRadius * this.rank('wideShell') : 50 });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 2, x: p.x, y: p.y, angle: 0, r: this.heroes.length > 1 ? SLAG_KIT.shellRadius + PARTY_CARDS.shellRadius * this.rank('wideShell') : 50 });
   }
 
   /** Co-op Clinker with nothing to interrupt: the boss goes Brittle, and an Anvil takes it back. */
@@ -7382,7 +7382,7 @@ export class World {
     if (p.stance === 'anvil' && this.threat[b]) taunt(this.threat[b], this.heroes[this.acting].id);
     this.damageEnemy(b, 30 * this.dmgMult, true);
     if (this.hasMythic('clinkerCrown')) this.crownBounce(b);
-    this.events.push({ type: 'ability', slot: 3, x: e.x, y: e.y, angle: 0, r: 40 });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 3, x: e.x, y: e.y, angle: 0, r: 40 });
     return true;
   }
 
@@ -7889,7 +7889,7 @@ export class World {
       p.sanctX = p.x;
       p.sanctY = p.y;
     }
-    this.events.push({ type: 'ability', slot: 0, x: p.x, y: p.y, angle: 0, r });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 0, x: p.x, y: p.y, angle: 0, r });
   }
 
   private glimmerStep(input: Input): void {
@@ -7909,7 +7909,7 @@ export class World {
       p.poolX = p.x;
       p.poolY = p.y;
     }
-    this.events.push({ type: 'blink', x1, y1, x2: p.x, y2: p.y });
+    this.events.push({ type: 'blink', hero: this.acting, x1, y1, x2: p.x, y2: p.y });
   }
 
   private sanctuary(canopy = false): void {
@@ -7919,7 +7919,7 @@ export class World {
     p.sanctX = p.x;
     p.sanctY = p.y;
     p.sanctTick = 0;
-    this.events.push({ type: 'ability', ...(canopy ? { alt: true, hero: this.acting } : {}), slot: 2, x: p.x, y: p.y, angle: 0, r: this.sanctuaryRadius });
+    this.events.push({ type: 'ability', hero: this.acting, ...(canopy ? { alt: true } : {}), slot: 2, x: p.x, y: p.y, angle: 0, r: this.sanctuaryRadius });
   }
 
   // ---------------------------------------------------------------- bulwark
@@ -8129,7 +8129,7 @@ export class World {
         this.clampArena(e, e.def.radius);
       }
     });
-    this.events.push({ type: 'ability', slot: 0, x: p.x, y: p.y, angle: ang, r });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 0, x: p.x, y: p.y, angle: ang, r });
   }
 
   private shieldSlam(): void {
@@ -8217,7 +8217,7 @@ export class World {
       p.cds[0] = 0;
       p.rushT = FUSION.rushTime;
     }
-    this.events.push({ type: 'dash', x1, y1, x2: p.x, y2: p.y, dodge: false });
+    this.events.push({ type: 'dash', hero: this.acting, x1, y1, x2: p.x, y2: p.y, dodge: false });
   }
 
   private bastion(): void {
@@ -8237,7 +8237,7 @@ export class World {
       });
       this.events.push({ type: 'explode', x: p.x, y: p.y, r });
     }
-    this.events.push({ type: 'ability', slot: 2, x: p.x, y: p.y, angle: 0, r: 70 });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 2, x: p.x, y: p.y, angle: 0, r: 70 });
   }
 
   // ---------------------------------------------------------------- duskblade
@@ -8384,7 +8384,7 @@ export class World {
     if (this.rank('shearSpin') > 0) p.swings += 3 - (p.swings % 4);
     // Land swinging.
     p.volleyT = Math.min(p.volleyT, 0.05);
-    this.events.push({ type: 'dash', x1, y1, x2: p.x, y2: p.y, dodge: false });
+    this.events.push({ type: 'dash', hero: this.acting, x1, y1, x2: p.x, y2: p.y, dodge: false });
   }
 
   private sidestep(input: Input): void {
@@ -8438,7 +8438,7 @@ export class World {
       const n = this.nearestEnemies(p.x, p.y, 1, this.swingReach + 40)[0];
       if (n !== undefined) this.damageEnemy(n, 60 * this.dmgMult, true);
     }
-    this.events.push({ type: 'dash', x1, y1, x2: p.x, y2: p.y, dodge: true });
+    this.events.push({ type: 'dash', hero: this.acting, x1, y1, x2: p.x, y2: p.y, dodge: true });
   }
 
   private execution(): void {
@@ -8479,7 +8479,7 @@ export class World {
       const o = this.enemies[i];
       if (dist2(cx, cy, o.x, o.y) <= sq(90 + o.def.radius)) this.damageEnemy(i, 60 * this.dmgMult, true);
     });
-    this.events.push({ type: 'ability', slot: 2, x: cx, y: cy, angle: 0, r: 90 });
+    this.events.push({ type: 'ability', hero: this.acting, slot: 2, x: cx, y: cy, angle: 0, r: 90 });
   }
 
   /** Orbit radius: Choir of Dawn's wisps circle wider than Ring of Ash, out past the Lumen's standoff. */

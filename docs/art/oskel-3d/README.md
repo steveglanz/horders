@@ -30,7 +30,7 @@ inhale, and (since #757) the empty-vent edge arrow. Still hidden in 3D (GameScen
 | Where | What is hidden | Why it matters |
 |---|---|---|
 | Revive, all group content (`render`, G6) | the bobbing "+" over a downed hero, the rescuer's tether, the revive progress arc and its dot, and the grey struck-through cross when a boss allows no revive | the floor circle shows, but not who is calling for help, or that a revive is running |
-| Ashvents vents, Ysmeret (`ventMark`) | the badge over each vent (green tick when covered, red "!" when empty), the gold covered ring and the red turning dashes on an empty vent | it is on for players; you can't see at a glance which vent is empty |
+| Ashvents vents, Ysmeret (`ventMark`) | the badge over each vent (green tick when covered, gold arrow when empty; a red "!" until 24 Dec 2026), the gold covered ring and the gold turning dashes on an empty vent | it is on for players; you can't see at a glance which vent is empty |
 | Hammerdeep, Ondrel (`ondrelCast`) | Anvilfall's closing red reticle and the falling anvil (its growing shadow does show) | Ondrel v2 is now on by default |
 | Ashvents, Ysmeret Scatter (`ysmeretCast`) | the red tie line between two heroes standing too close (the rings show) | it tells a stacked pair why their rings are red |
 | The Flue, Regent (`flueMarks`) | the Decree seal over the holder and its countdown ring (gold, then red), and the cold Spent seal with its grey arc | the 3D crown has no timer, and nothing shows who is Spent |

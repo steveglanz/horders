@@ -4018,12 +4018,13 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       inhMat.opacity = inh === 2 ? 0.95 : 0.6;
     }
 
-    // Telegraphs.
+    // Telegraphs. (Once the boss has fallen its last wind-up never lands, so it goes, as in 2D.)
+    const tgs = A.bossFell?.() ? [] : w.telegraphs;
     syncTelPalette();
     // ti counts every mark drawn (their heights and pulses step with it, as before the batch); tix is the next tel() mesh.
     let ti = 0, tix = 0;
     telRoundN = 0;
-    for (const g of w.telegraphs) {
+    for (const g of tgs) {
       if (!g.alive) continue;
       ti++;
       if (g.shape !== 'cone' && telRoundN < TEL_CAP) {
@@ -4082,7 +4083,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     // it, and a raid boss's hits (RAID_BOSS) can take most of your health. The ring says "this lands on you" either way.
     {
       const me = w.heroData(0)?.player;
-      const d = me && me.hp > 0 && (me.swallowT ?? 0) <= 0 ? dangerAt(me, w.enemies, w.telegraphs) : 0;
+      const d = me && me.hp > 0 && (me.swallowT ?? 0) <= 0 ? dangerAt(me, w.enemies, tgs) : 0;
       dangerRing.visible = d > 0;
       if (d > 0) {
         dangerRing.position.set(cx, FLOOR + 0.034, cz);
@@ -4108,7 +4109,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
 
     // Tithe dishes (the Regent's gold soak circle, owner -5).
     let tdi = 0;
-    for (const g of w.telegraphs) {
+    for (const g of tgs) {
       if (!g.alive || g.kind !== 'soak' || g.owner !== -5) continue;
       const d = dish(tdi++), r = g.r * S, prog = Math.min(1, Math.max(0, g.t / Math.max(0.01, g.dur)));
       d.g.visible = true; d.g.position.set(g.x * S, FLOOR, g.y * S);

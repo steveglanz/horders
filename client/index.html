@@ -386,6 +386,9 @@
   #ding.head { right: auto; display: flex; align-items: center; justify-content: center; opacity: 0; padding: 1px 8px; font-size: 18px; line-height: 1.1; text-wrap: balance; text-shadow: none; }
   body.text-large #ding.head { font-size: 20px; }
   #ding.head.show { animation-name: dingHead; }
+  /* Batch 16 step 5zzzzv: with a banner over it the word fades where it stands; rising, it ran in under the banner. */
+  #ding.under.show { animation-name: dingUnder; }
+  @keyframes dingUnder { 0% { opacity: 0; transform: scale(0.6); } 15% { opacity: 1; transform: scale(1.12); } 30% { transform: scale(1); } 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
   @keyframes dingHead { 0% { opacity: 0; } 8%, 85% { opacity: 1; } 100% { opacity: 0; } }
   @keyframes ding { 0% { opacity: 0; transform: scale(0.6); } 15% { opacity: 1; transform: scale(1.12); } 30% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }
 
