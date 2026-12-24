@@ -33,7 +33,7 @@ export interface LossArt {
 }
 
 export interface LossFlowInput extends LossArt {
-  /** The end screen's title and headline ("You fell", "You fell in fight 2 of 3."). */
+  /** The end screen's title and headline ("You fell", "You fell in fight 2 of 3."; a party's: downline.ts lossTitle). */
   title: string;
   sub: string;
   /** "Felled by Ground Pound (Morrowfang)", when the headline doesn't already name the foe. */
@@ -127,9 +127,9 @@ const KEEP_LINES = 2;
  * there once; the embers and the pieces always are, since they are what a loss keeps.
  */
 export function lossView(i: LossFlowInput): LossView {
-  // The Foundry's "The Tide took you" is too wide for one line of the drawn letters.
+  // The Foundry's "The Tide took you" (or "you all") is too wide for one line of the drawn letters.
   const up = i.title.toUpperCase();
-  const word = up === 'THE TIDE TOOK YOU' ? ['THE TIDE', 'TOOK YOU'] : [up];
+  const word = up.startsWith('THE TIDE ') ? ['THE TIDE', up.slice(9)] : [up];
   const rows: LossRow[] = [];
   i.lines.forEach((l, k) => { if (l !== i.blow) rows.push({ icon: lineIcon(l), text: l, spare: k >= KEEP_LINES }); });
   if (i.embers) {
