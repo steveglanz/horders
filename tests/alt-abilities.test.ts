@@ -207,8 +207,8 @@ describe('ability options', () => {
     // The mortar picks the big foe over a nearer small one, and hits what stands beside it.
     for (const i of [front, behind]) w.enemies[i].alive = false;
     const small = inner.spawn('slagling', w.player.x + 100, w.player.y);
-    const big = inner.spawn('cinderBrute', w.player.x + 400, w.player.y);
-    const beside = inner.spawn('slagling', w.player.x + 450, w.player.y);
+    const big = inner.spawn('cinderBrute', w.player.x + 320, w.player.y);
+    const beside = inner.spawn('slagling', w.player.x + 370, w.player.y);
     for (const i of [small, big, beside]) w.enemies[i].hp = w.enemies[i].maxHp = 1e6;
     inner.rebuildHash();
     inner.castAlt({ x: 0, y: 0 }, 2);

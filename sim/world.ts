@@ -384,6 +384,12 @@ export const EMBER_SPARKS = { quickHaste: 1.5, extraOrbDmg: 0.65, burnDps: 10 };
  */
 export const EMBER_REACH = { reach: 340 };
 /**
+ * The same rule for the Lumen (24 Dec 2026): Sunmote, Prism's extra hits, Sunlance and High Noon's beam only go to foes this near
+ * (500 before, and 540-580 with Long Note), so nothing is struck off screen. Her heals still reach friends out to
+ * lumenRange. The Slagbinder's ranges are in SLAG_KIT (cannonRange, lobRange) and ALT_KIT (mortarRange, pitRange).
+ */
+export const LUMEN_REACH = { reach: 340 };
+/**
  * 1.0 CP2 signature verb, Cutwick (duskblade) Snip (id backstab; "Backstab" is a WoW Rogue ability, rename-map section 4): its direct hits on a foe from behind (outside `front` radians of
  * the way the foe faces) always crit, and a killing blow from behind readies Rending Dash at once. Foes face the way
  * they move, else their target, turning at `turn` rad/s (`bossTurn` for bosses), so a dash through a pack lands behind it.
@@ -581,11 +587,14 @@ const OPEN_WOUNDS_TIME = 3;
 /** Resolve a Bulwark spends to smother a Sluice Crawler's bloom. */
 const SMOTHER_COST = 10;
 /** Lumen: Sunmote reach and the most Brilliance (stored overheal) it can hold. */
+/** Long Note: extra Sunmote damage per rank (0.1 until 24 Dec 2026, when it also stretched her attack's reach). */
+const LONG_NOTE_DMG = 0.15;
+/** How far the Lumen's heals reach a friend. Her attacks stop at LUMEN_REACH. */
 const LUMEN_RANGE = 500;
 const LUMEN_MAX_BRILLIANCE = 200;
 /** The Slagbinder, the fifth class: an off-tank and support hybrid (docs/skills.md). */
 export const SLAG_KIT = {
-  lobEvery: 0.7, lobRange: 360, lobDamage: 20, lobSplash: 14, lobSplashR: 50, lobSlag: 4,
+  lobEvery: 0.7, lobRange: 340, lobDamage: 20, lobSplash: 14, lobSplashR: 50, lobSlag: 4,
   slagPerDamage: 0.5,
   plateShare: 0.15, plateTime: 6, plateBurst: 40, plateBurstR: 90, plateRange: 300,
   interposeLeap: 150, interposeRange: 450, interposeTime: 3, interposeShare: 0.6, interposeCut: 0.3,
@@ -617,7 +626,7 @@ export const SLAG_KIT = {
    * The Slag Lob becomes a slow Cannon shot that pierces in a line, the Anvil stance goes (the Bulwark is the only tank),
    * Interpose is a self leap (Recoil), and the gunner has less health. The gunner uses gunnerSoloDmg alone instead of soloDmg.
    */
-  cannonEvery: 1.6, cannonRange: 460, cannonDamage: 62, cannonWidth: 22, cannonPierce: 0.5, cannonSlag: 9, gunnerHp: 35,
+  cannonEvery: 1.6, cannonRange: 340, cannonDamage: 62, cannonWidth: 22, cannonPierce: 0.5, cannonSlag: 9, gunnerHp: 35,
   /**
    * Solo only: the gunner's damage when alone (classes, 26 Nov). With its tree it won 198-199 of 200 at one hard tier per
    * solo dungeon (heroes-r2, 40 seeds), against 171-185 for the Lumen and Emberwright; at 0.88 it is 188-194, delves
@@ -632,7 +641,7 @@ export const ALT_KIT = {
   hamstringDamage: 55, hamstringBleed: 12, hamstringRadius: 120, hamstringTime: 4, slowNormal: 0.5, slowBig: 0.2,
   cryTime: 5, cryCut: 0.25, cryRadius: 200, cryHeal: 0.15,
   wellTime: 6, wellRadius: 90, wellHeal: 3,
-  pitTime: 5, pitRadius: 80, pitDps: 10, pitSlowNormal: 0.4, pitRange: 360,
+  pitTime: 5, pitRadius: 80, pitDps: 10, pitSlowNormal: 0.4, pitRange: 340,
   /** Wide Cut (Duskblade R, level 12) and Quicken (Duskblade E, level 16). */
   wideCutDamage: 110, wideCutRadius: 150, wideCutBleed: 10, quickenTime: 5, quickenHaste: 0.4,
   /** Clout (Bulwark Q, level 12) and Gather (Bulwark E, level 16). */
@@ -647,7 +656,7 @@ export const ALT_KIT = {
    * Molten Plating's thickness. Slag Mortar (Slagbinder R, level 16): a shell that lands on a foe in reach.
    */
   sprayDamage: 75, sprayReach: 240, sprayHalf: 35, sprayShove: 50, sprayPlate: 0.5,
-  mortarDamage: 110, mortarRadius: 110, mortarRange: 500, mortarStun: 1,
+  mortarDamage: 110, mortarRadius: 110, mortarRange: 340, mortarStun: 1,
 };
 
 /** 1.0 CP4: the Blueprints a hero brings, kept to its own class's BLUEPRINTS ids (undefined when none). */
@@ -6908,7 +6917,7 @@ export class World {
     }
     if (id === 'sunlance') {
       // Sunlance: one lance of light at the target; Radiant Burst's single-target answer. Pulse (tree) works on it.
-      const t = this.bladeTarget(this.lumenRange);
+      const t = this.bladeTarget(LUMEN_REACH.reach);
       if (t < 0) return;
       const e = this.enemies[t];
       p.facing = datan2(e.y - p.y, e.x - p.x);
@@ -7379,8 +7388,7 @@ export class World {
 
   /** Clinker Crown: the clinker bounces on to the nearest other foe and cracks it. */
   private crownBounce(from: number): void {
-    const e = this.enemies[from];
-    const n = this.nearestEnemies(e.x, e.y, 2, 300).find((j) => j !== from);
+    const n = this.nearInReach(from, 1, 300, SLAG_KIT.lobRange)[0];
     if (n === undefined) return;
     this.damageEnemy(n, 30 * this.dmgMult, true);
     this.makeBrittle(n);
@@ -7441,8 +7449,7 @@ export class World {
     this.lob(t);
     if (this.rank('shatterpoint') > 0 && p.lobs % SLAG_KIT.hailEvery === 0) this.makeBrittle(t);
     if (hail) {
-      const e = this.enemies[t];
-      for (const j of this.nearestEnemies(e.x, e.y, 3, 220)) if (j !== t && this.enemies[j].alive) this.lob(j);
+      for (const j of this.nearInReach(t, 2, 220, range)) if (this.enemies[j].alive) this.lob(j);
       if (this.enemies[t].alive) this.lob(t);
     }
   }
@@ -7556,7 +7563,7 @@ export class World {
   get maxBrilliance(): number {
     return LUMEN_MAX_BRILLIANCE + 30 * this.rank('lanternHeart');
   }
-  /** Lumen: Long Note stretches the reach of Sunmotes and the Sunbeam. */
+  /** Lumen: how far her heals reach a friend (Long Note stretches it). Her attacks stop at LUMEN_REACH. */
   get lumenRange(): number {
     return LUMEN_RANGE + 40 * this.rank('longNote');
   }
@@ -7733,13 +7740,13 @@ export class World {
       p.noonT -= dt;
       if (p.noonT <= 0) {
         p.noonT = LUMEN_CAPS.noonEvery;
-        if (this.bladeTarget(this.lumenRange) >= 0) this.sunbeam();
+        if (this.bladeTarget(LUMEN_REACH.reach) >= 0) this.sunbeam();
       }
     }
     this.updateOrbit(dt);
     p.volleyT -= dt;
     if (p.volleyT > 0) return;
-    let t = this.bladeTarget(this.lumenRange);
+    let t = this.bladeTarget(LUMEN_REACH.reach);
     if (t < 0) {
       p.volleyT = 0;
       return;
@@ -7753,15 +7760,15 @@ export class World {
     // Bosses pull focus, as they do for the Emberwright's orbs.
     if (this.bossIndex >= 0) {
       const boss = this.enemies[this.bossIndex];
-      if (boss.alive && boss.def.rank === 'boss' && !(this.kmStage === 2 && boss.kind === 'kilnMother') && dist2(p.x, p.y, boss.x, boss.y) < this.lumenRange * this.lumenRange) t = this.bossIndex;
-      if (this.crawIn(this.lumenRange) >= 0) t = this.crawIn(this.lumenRange);
+      if (boss.alive && boss.def.rank === 'boss' && !(this.kmStage === 2 && boss.kind === 'kilnMother') && dist2(p.x, p.y, boss.x, boss.y) < sq(LUMEN_REACH.reach + boss.def.radius)) t = this.bossIndex;
+      if (this.crawIn(LUMEN_REACH.reach) >= 0) t = this.crawIn(LUMEN_REACH.reach);
     }
     // Sunmote is a single bolt with no spread, so unlike orbs or swings it never touches the
     // acolytes on its own: light seeks out an acolyte that is healing a wounded boss first.
     if (this.bossIndex >= 0) {
       const boss = this.enemies[this.bossIndex];
       if (boss.alive && boss.hp < boss.maxHp) {
-        let best = this.lumenRange * this.lumenRange;
+        let best = sq(LUMEN_REACH.reach);
         for (let i = 0; i < this.enemies.length; i++) {
           const e = this.enemies[i];
           if (!e.alive || e.kind !== 'acolyte' || e.aux2 !== this.bossIndex) continue;
@@ -7783,7 +7790,7 @@ export class World {
     const p = this.player;
     const bonus = Math.min(p.brilliance, 10);
     p.brilliance -= bonus;
-    const dmg = (22 * (1 + ONE_THING.radiance * this.rank('searingRadiance') + 0.1 * this.rank('lanternHeart') + 0.1 * this.rank('longNote')) + bonus) * (1 + TREE.shineMote * this.tree('shine')) * this.dmgMult;
+    const dmg = (22 * (1 + ONE_THING.radiance * this.rank('searingRadiance') + 0.1 * this.rank('lanternHeart') + LONG_NOTE_DMG * this.rank('longNote')) + bonus) * (1 + TREE.shineMote * this.tree('shine')) * this.dmgMult;
     const hit = (i: number, k: number) => {
       const e = this.enemies[i];
       this.events.push({ type: 'mote', x1: p.x, y1: p.y, x2: e.x, y2: e.y });
@@ -7819,17 +7826,17 @@ export class World {
     }
     const extra = this.rank('prism');
     if (extra > 0) {
-      for (const j of this.nearestEnemies(e0.x, e0.y, extra + 1, 260)) if (j !== t && this.enemies[j].alive) hit(j, 0.6);
+      for (const j of this.nearInReach(t, extra, 260, LUMEN_REACH.reach)) if (this.enemies[j].alive) hit(j, 0.6);
     }
   }
 
   /** High Noon: all stored Brilliance at once, as a piercing beam. */
   private sunbeam(): void {
     const p = this.player;
-    const t = this.bladeTarget(this.lumenRange);
+    const t = this.bladeTarget(LUMEN_REACH.reach);
     const ang = t >= 0 ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
-    const x2 = p.x + dcos(ang) * 520;
-    const y2 = p.y + dsin(ang) * 520;
+    const x2 = p.x + dcos(ang) * LUMEN_REACH.reach;
+    const y2 = p.y + dsin(ang) * LUMEN_REACH.reach;
     const lance = this.lances.find((l) => !l.alive);
     if (lance) Object.assign(lance, { alive: true, x1: p.x, y1: p.y, x2, y2, life: 0.25 });
     const dmg = (LUMEN_CAPS.noonBase + p.brilliance * LUMEN_CAPS.noonPer) * this.dmgMult;
@@ -7876,7 +7883,7 @@ export class World {
       }
     }
     // Noon Flash (Fusion): the burst also fires the High Noon sunbeam (its own 4s timer runs on).
-    if (this.rank('noonFlash') > 0 && this.bladeTarget(this.lumenRange) >= 0) this.sunbeam();
+    if (this.rank('noonFlash') > 0 && this.bladeTarget(LUMEN_REACH.reach) >= 0) this.sunbeam();
     // Lamp Walk (Fusion): the burst calls your Sanctuary to where you stand.
     if (this.rank('lampWalk') > 0 && p.sanctT > 0) {
       p.sanctX = p.x;
@@ -15172,6 +15179,14 @@ export class World {
     return best.sort((a, b) => a.d - b.d).map((b) => b.i);
   }
 
+  /** Up to `n` foes nearest to foe `t` within `near` of it that are also within `reach` of the acting hero: an attack that jumps on from `t` stays on screen. */
+  private nearInReach(t: number, n: number, near: number, reach: number): number[] {
+    const e = this.enemies[t], p = this.player;
+    return this.nearestEnemies(e.x, e.y, this.enemies.length, near)
+      .filter((j) => j !== t && dist2(p.x, p.y, this.enemies[j].x, this.enemies[j].y) <= sq(reach + this.enemies[j].def.radius))
+      .slice(0, n);
+  }
+
   private randomEnemyNear(x: number, y: number, maxDist: number): number {
     const cands: number[] = [];
     const m2 = maxDist * maxDist;
@@ -15754,14 +15769,16 @@ export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.
 // 28% health in her fight; 0.5 -> 0.6 and her hits 1.3 -> 1.1 (KILN_EASE_IN_HIT): 15/16 on both ease-in delves, low 49-54%.
 // EMBER_REACH (24 Dec 2026): her orbs no longer land from off screen, so 0.6 -> 0.65 and her hits 1.1 -> 1 keep delve 2 as it was
 // (runsDone 1, seeds 1-128: average 125 wins, her fight 49 s, before and after; casual 100 -> 98 wins).
-export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.65, lumen: 0.8, bulwark: 0.75, duskblade: 0.8 };
+// LUMEN_REACH (24 Dec 2026): the same for the Lumen, 0.8 -> 0.85 and her hits 1.6 -> 1.5. Casual bot, seeds 1-192, delves 2 and 3:
+// 349 of 384 wins before, 311 with the reach alone, 353 with this. The Slagbinder needed nothing (113 -> 111 of 128).
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.65, lumen: 0.85, bulwark: 0.75, duskblade: 0.8 };
 /**
  * Steve's 20 Dec playtest: her hits on the ease-in, by class.
  * The class pick (23 Dec 2026): players now meet her as any class on delve 2, and a casual bot (reactBot 0.5 s, forgets
  * 90%) won 6 of 24 as the Bulwark and 14 of 24 as the Cutwick, against 21-24 for the others. Softer hits on both, and the
  * Bulwark's damage 0.6 -> 0.75: casual 20-23 of 24, average 24/24, her fight 61-74 s (the Bulwark's was 89).
  */
-export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1, lumen: 1.6, bulwark: 0.6, duskblade: 0.55 };
+export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1, lumen: 1.5, bulwark: 0.6, duskblade: 0.55 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
@@ -15862,8 +15879,10 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.45, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.2 } } },
   // Batch 17 step 1b (22 Dec 2026): t4 hit 0.67 -> 0.45. Between t3's 0.35 and t5's 0.5 it was a spike: 35 of the casual's
   // 38 losses in 80 runs came at the Glass Heir. Table: docs/design/fight-danger.md "Batch 17 step 1b".
-  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
-  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
+  // LUMEN_REACH and the cannon's 340 (24 Dec 2026): Slagbinder shares at Glarewell 7 (new, 0.95) and Coldmarrow 10 (1.13 -> 1.05), as his fights ran
+  // 97 and 91 s on the gate seeds; seeds 1-24 now 67 and 72 s (68 and 79 before). Hoard 15's Emberwright lead 2.25 -> 2.4 (59 s on the gate, now 61).
+  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06, slagbinder: 0.95 }, clsHit: { emberwright: 0.45 } } },
+  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.05 } } },
   // Batch F4 (21 Dec 2026): on the two-fight Wrackline map Lumen's t13 Hessa fight ran 108 s on the fast gate at 0.8 (main 73). 0.74: gate 87 s, gwrun probe seeds 1-12 65 s (main 92).
   // Batch 17 step 12b (23 Dec 2026): t13's class shares (1.5 / 1.29 / 0.88 / 0.74 / 1 before) re-fitted to a hero a player has
   // there (level 9-11; hero-t13 is level 13-19), see SOLO_TIER_SHARE. A party's health and every hit are unchanged.
@@ -15956,7 +15975,7 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // parties of real players keep the row. Table: docs/design/fight-danger.md "Batch 17 step 11m".
   // EMBER_REACH (24 Dec 2026): the Crucible's Emberwright lead 2.1 -> 1.95; with her shorter reach the fight ran 91 s (gate), now 86.
   crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6, lead: { emberwright: 1.95 }, leadHit: { emberwright: 0.65, bulwark: 0.75 } }, 16: { hp: 2.5, hit: 0.45 } },
-  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.25, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
+  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.4, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
   smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4, lead: { emberwright: 2, bulwark: 1.35, duskblade: 1.3 }, leadHit: { emberwright: 0.58, bulwark: 0.55, duskblade: 0.75, slagbinder: 0.8 } }, 16: { hp: 2, hit: 0.27 } },
   flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37, lead: { emberwright: 2, bulwark: 1.4, duskblade: 1.2 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } }, 16: { hp: 2.5, hit: 0.28 } },
 };
@@ -16283,9 +16302,9 @@ export const SITE_CARDS = {
   stoneDr: 0.07,
   glareStoneDr: 0.04,
   stoneStun: 0.3,
-  /** Reaching Light: Spitter reach = base + per rank (px); Hush seconds back per rank on a Spitter. */
-  reachBase: 240,
-  reachPerRank: 80,
+  /** Reaching Light: Spitter reach = base + per rank (px), 340 (LUMEN_REACH) at rank 2; Hush seconds back per rank on a Spitter. */
+  reachBase: 280,
+  reachPerRank: 30,
   hushRefund: 2.5,
   /** Slag Wade: lava burn cut per rank (rank 2 is lava-proof), damage per rank while in lava. */
   wadeBurn: 0.5,
