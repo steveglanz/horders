@@ -22,7 +22,7 @@
 | A half-hidden sun drawing behind "Back to town" (3); the villager's crate floats above their head (2); all rafts are one disc with two sticks (2); "else." alone on a line and "Stronger stats than your worn ring, but iLvl 13 to 11" (2); attacks that share a picture (2); blurred lumps past the floor's edge (2) | 2-3 | 12 |
 | Omens, Dares and "More about this delve" are stacks of the same dark box with long text | 2 | 13 |
 | The Colossus and Uncle Glut don't read as creatures (3); sprites look like cut-outs on the 3D floor (3) | 3 | Parked with the models |
-| "Made with Suno, an AI music tool" on the title makes them look for what else is generated | 2 | Steve's call |
+| "Made with Suno, an AI music tool" on the title makes them look for what else is generated | 2 | Moved off the title 24 Dec (Steve's pick); Settings > Credits and the store text keep it |
 
 ## Checked, and what changed
 - **"Props cover the fight" (3 of 3) is partly the set-up.** `places2.cjs` puts the party right behind the prop. The game already cuts a window over your hero, the boss and the foe in the target frame (`seethrough.ts`); it shows in the testers' own pictures. Friends and other foes can still be hidden, so row 10 keeps that part.

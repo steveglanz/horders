@@ -51,7 +51,7 @@ import { hd2dModule, hd2dMounted, hd2dWanted, hd2dWarmMs, loadHd2d, lookWanted, 
 import { startTextures } from './textures';
 import { makePropArtLater } from './propart';
 import { prewarm3d } from './prewarm3d';
-import { display, mountCredits, mountDisplayOptions, MUSIC_CREDIT, onDisplayChange } from './settings';
+import { display, mountCredits, mountDisplayOptions, onDisplayChange } from './settings';
 import { setCbWords } from './cbwords';
 import { lightNow } from './gfxauto';
 import { cloud, cloudBackOnline, queueCloudSave, SUPABASE } from './cloud';
@@ -1211,7 +1211,6 @@ mountDisplayOptions(el('pauseOpts'));
 mountDisplayOptions(el('hubOpts'));
 mountCredits(el('pauseCredits'));
 mountCredits(el('hubCredits'));
-el('wakeCredit').textContent = MUSIC_CREDIT;
 
 // Batch 11 step 7 (client/bugreport.ts): Settings > About shows the build; Copy bug report copies one block and sends
 // nothing. In the store apps the line adds the app's own build number once @capacitor/app answers.
