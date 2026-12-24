@@ -15,7 +15,7 @@ import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpar
 import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
-import { chestPick, hideWinFlow } from './winflow';
+import { chestPick, hideWinFlow, ICONS as PIECES, IPAL } from './winflow';
 import { hideLossFlow, showEndCard, showLossFlow, type LossArt } from './lossflow';
 import { deeperView, homeView, openingView, rushView } from './endcards';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
@@ -27,7 +27,7 @@ import { castJob, castLine, quenchReady } from './abnote';
 import { JAR_BANNER } from '../sim/content/sealedjar';
 import { effectText, setBonusText, setShare } from '../sim/content/ruletext';
 import { ABILITY_GLYPH, ALT_GLYPH, BOT_BADGE, botName, BRANCH_ICON, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, ROLL_GLYPH, SET_COLOR, SET_ICON, glyph, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
-import { pix } from './pixicons';
+import { gridSvg, pix } from './pixicons';
 import { relicPix } from './relicpix';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
@@ -124,6 +124,9 @@ export function setAmuletSkills(h: HeroProfile): void {
 
 /** Item cards say Amulet for the trinket slot (Batch L step L4). */
 const SLOT_WORD: Partial<Record<Item['slot'], string>> = { trinket: 'Amulet' };
+
+/** A loot row's picture: the piece that rises out of the win screen's chest, on a plate of its rarity (batch 18 step 5). */
+const lootPic = (it: Item): string => `<span class="it-pic" aria-hidden="true">${gridSvg(PIECES[it.slot], 32, IPAL, false)}</span>`;
 
 /** `worn`: the hero's set piece counts, so the card can light the bonuses already active. */
 export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, number>>, onYou = it.ilvl): string {
@@ -2504,7 +2507,7 @@ export class Hud {
       const worn = setsWorn(hero);
       $('rewards').querySelectorAll<HTMLElement>('.item').forEach((el, k) => {
         const it = rewards.items[k];
-        if (it) el.innerHTML = itemHtml(it, on.has(it.id) ? '<span class="tagE">Equipped</span>' : '', worn);
+        if (it) el.innerHTML = lootPic(it) + itemHtml(it, on.has(it.id) ? '<span class="tagE">Equipped</span>' : '', worn);
       });
       const n = rewards.items.length;
       const wornN = rewards.items.filter((it) => on.has(it.id)).length;
@@ -2705,7 +2708,7 @@ export class Hud {
       const tagOf = (it: Item) => equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : better.has(it.id) ? '<span class="tagE tagB">Better</span>' : lowTag(it);
       // Only the pieces worth wearing name the level they'd have on you, as the chest card does (client/winflow.ts fromItem).
       const onYou = (it: Item) => better.has(it.id) || strongerIds.has(it.id) ? asWorn(hero, it).ilvl : it.ilvl;
-      const rows = rewards.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${itemHtml(it, tagOf(it), setsWorn(hero), onYou(it))}</div>`).join('');
+      const rows = rewards.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${lootPic(it)}${itemHtml(it, tagOf(it), setsWorn(hero), onYou(it))}</div>`).join('');
       // Batch 12 step 6: past the caps (pastCaps: level 20 and every tier beaten) the loot is iLvl 38-40 pieces that
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
@@ -2823,10 +2826,10 @@ export class Hud {
     $('endShape').querySelectorAll<HTMLElement>('.shape').forEach((el, k) => setTip(el, () => shape[k].tip + (isNew(shape[k]) ? (hero && journalOpen(hero) ? ' (new in your Journal)' : ' (new)') : '')));
     // Clarity pass 4 (kid + casual panel, 12 Dec): the row of card names had no label, so it read as more run tags.
     const picked = Object.keys(s.talents) as TalentId[];
-    $('endTalents').innerHTML = (picked.length ? '<span class="lbl">Your Sparks:</span>' : '') + picked
+    $('endTalents').innerHTML = (picked.length ? '<span class="lbl">Your Sparks</span>' : '') + picked
       .map((id) => {
         const def = TALENTS[id];
-        return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;
+        return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${pix(BRANCH_ICON[def.branch], 24)}${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;
       })
       .join('');
     this.endParty(w);

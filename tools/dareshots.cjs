@@ -36,7 +36,7 @@ let bad = 0;
     console.log(tag, 'tier 3 not won: Dares hidden', !early); if (early) bad++;
     await setHero(5);
     await page.goto(url); await page.waitForTimeout(800);
-    const tabs = await page.evaluate(() => document.body.classList.contains('tabs'));
+    const tabs = true; // every screen opens these from a chip (batch 18 step 5)
     if (tabs) {
       await page.evaluate(() => { const c = document.querySelector('[data-prep="dares"]'); c?.scrollIntoView({ block: 'center' }); });
       await page.screenshot({ path: path.join(out, `${tag}-dares-chip.png`) });

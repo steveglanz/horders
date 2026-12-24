@@ -1,0 +1,162 @@
+/*
+ * The Notice Board and the chips' sheets (the twist, Omens, Dares, the Delver's Key) in the win screen's hand (batch 18
+ * step 5, part 2). Loaded after bagshand.css, whose sheet[data-hand] rules give them their plate, title, letters and
+ * --z sizes. hub.ts openPrep picks the hand: 'board', 'omens' or 'key'. No smooth gradient, glow or round corner.
+ */
+#sheet:is([data-hand="board"], [data-hand="omens"], [data-hand="key"]) { --gild: inset 0 4px 0 var(--gold4), inset 0 -5px 0 var(--gold2); }
+/* The one gold button of each part: what it starts. */
+body #sheet:is([data-hand="board"], [data-hand="key"]) .sbtn.gold {
+  flex: none; min-height: 50px; padding: 2px 16px 6px; font: 400 calc(24 * var(--z))/1 var(--sign); white-space: nowrap; color: var(--ink1); text-shadow: 0 2px 0 var(--gold4); background: var(--gold3); box-shadow: var(--pixel), var(--gild);
+}
+/* Names and times: a ledger. */
+body #sheet[data-hand] #sheetBody .key-board { margin-top: 14px; font-size: calc(19 * var(--z)); line-height: 1; }
+#sheet[data-hand] .key-board ol { margin-top: 0; }
+#sheet[data-hand] .key-board li { font-size: inherit; padding: 6px 2px 7px; border: 0; background: linear-gradient(var(--rule, var(--ash0)), var(--rule, var(--ash0))) 0 100% / 100% 2px no-repeat; }
+#sheet[data-hand] .key-board li b { min-width: 0; overflow-wrap: anywhere; }
+#sheet[data-hand] .key-board :is(.kr, .kt, .kl) { opacity: 1; font-weight: 400; }
+
+/* ======== The Notice Board: planks between two posts, a paper pinned up for each run, the week's store under them. ======== */
+#sheet[data-hand="board"] { --rule: #cdb994; --pen: #241b1f; --pencil: #5d4a40; --red: #8a3418; }
+body #sheet[data-hand="board"] .sheet-panel {
+  box-shadow: inset 0 3px 0 #9c6a3f, inset 3px 0 0 #83532f, inset -3px 0 0 #3b2416;
+  background: linear-gradient(#83532f 0 3px, #6e4326 3px 47px, #4a2b18 47px 50px) 0 0 / 100% 50px;
+}
+body #sheet[data-hand="board"] .sheet-panel::before { background: #3b2416; box-shadow: 0 2px 0 #9c6a3f; }
+body #sheet[data-hand="board"] .sheet-head { background: #6e4326; box-shadow: 0 3px 0 #4a2b18; }
+#sheet[data-hand="board"] #sheetBody { padding-top: 12px; }
+#sheet[data-hand="board"] .board { display: grid; gap: 21px; margin: 0; }
+/* Her line, on the strip of paper she uses in the town. */
+body #sheet[data-hand="board"] .hint.keeper { margin: 0; padding: 8px 11px 10px; font-size: calc(19 * var(--z)); line-height: 1; color: var(--pen); background: var(--ash5); box-shadow: inset 0 -3px 0 #d8c7ab; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px)); }
+
+/* A paper: two nails, one corner that curls, its shadow on the planks. No two hang the same. */
+body #sheet[data-hand="board"] .box {
+  position: relative; margin: 0 3px; padding: 21px 14px 15px; border: 0; border-radius: 0; color: var(--pen); font-size: calc(19 * var(--z)); line-height: 1;
+  background:
+    linear-gradient(#2a180e, #2a180e) 10px 8px / 6px 6px no-repeat, linear-gradient(#a9b2ba, #a9b2ba) 10px 6px / 6px 5px no-repeat,
+    linear-gradient(#2a180e, #2a180e) calc(100% - 10px) 8px / 6px 6px no-repeat, linear-gradient(#a9b2ba, #a9b2ba) calc(100% - 10px) 6px / 6px 5px no-repeat,
+    linear-gradient(135deg, transparent 50%, #cdb994 50%) 100% 100% / 15px 15px no-repeat,
+    #efe5d6;
+  box-shadow: none; filter: drop-shadow(0 4px 0 #3b2416);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 15px), calc(100% - 3px) calc(100% - 15px), calc(100% - 3px) calc(100% - 12px), calc(100% - 6px) calc(100% - 12px), calc(100% - 6px) calc(100% - 9px), calc(100% - 9px) calc(100% - 9px), calc(100% - 9px) calc(100% - 6px), calc(100% - 12px) calc(100% - 6px), calc(100% - 12px) calc(100% - 3px), calc(100% - 15px) calc(100% - 3px), calc(100% - 15px) 100%, 0 100%);
+}
+body #sheet[data-hand="board"] .box.rush { margin: 0 9px 0 0; background-color: #e3d3b8; }
+body #sheet[data-hand="board"] .box .lbl { display: block; margin: 0; padding: 0; font: 400 calc(21 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--red); }
+body #sheet[data-hand="board"] .box .hint { margin: 9px 0 0; color: var(--pencil); font-size: calc(18 * var(--z)); }
+body #sheet[data-hand="board"] .ttl { display: flex; align-items: center; gap: 10px; margin: 9px 0 0; font: 400 calc(27 * var(--z))/0.95 var(--sign); color: var(--pen); }
+#sheet[data-hand="board"] .ttl svg { flex: none; }
+body #sheet[data-hand="board"] .tsub { margin-top: 5px; color: var(--pencil); }
+body #sheet[data-hand="board"] .tw { text-wrap: pretty; gap: 11px; margin-top: 11px; font-size: calc(19 * var(--z)); line-height: 1; color: var(--pencil); }
+body #sheet[data-hand="board"] .tw b { color: var(--pen); }
+body #sheet[data-hand="board"] .tw .gtile { width: 38px !important; height: 38px !important; border-radius: 0; background: color-mix(in srgb, var(--gc) 24%, #241b1f); box-shadow: inset 0 3px 0 color-mix(in srgb, var(--gc) 65%, #241b1f); }
+#sheet[data-hand="board"] .tw .gtile svg { width: 32px; height: 32px; }
+body #sheet[data-hand="board"] .row2 { gap: 12px; margin: 13px 0 0; font-size: calc(19 * var(--z)); line-height: 1.1; color: var(--pencil); }
+body #sheet[data-hand="board"] .row2 :is(b, .muted) { color: inherit; }
+body #sheet[data-hand="board"] .row2 b { color: var(--pen); }
+body #sheet[data-hand="board"] .pay { font-weight: 400; white-space: nowrap; color: #a3370f; }
+body #sheet[data-hand="board"] .key-board .lbl { padding: 0 0 5px; font-size: calc(20 * var(--z)); background: linear-gradient(var(--rule), var(--rule)) 0 100% / 100% 3px no-repeat; }
+#sheet[data-hand="board"] .key-board :is(.kr, .kt) { color: var(--pencil); }
+#sheet[data-hand="board"] .key-board li.you { color: var(--red); }
+#sheet[data-hand="board"] .key-board li.you :is(.kr, .kt) { color: inherit; }
+
+/* The Weekly Cache is a crate on the shelf, not a paper: three wax seals, and what you may take out of it. */
+body #sheet[data-hand="board"] .box.cache {
+  margin: 0 3px; padding: 13px 13px 14px; color: var(--ash5); clip-path: none; filter: none;
+  background: linear-gradient(#4a2b18, #4a2b18) 0 0 / 100% 3px no-repeat, #2f1c11; box-shadow: var(--pixel), inset 0 0 0 3px #5c3720;
+}
+body #sheet[data-hand="board"] .cache > .lbl:is(:first-child, .keeper + .lbl) { display: flex; align-items: baseline; justify-content: space-between; padding: 0; font: 400 calc(25 * var(--z))/1 var(--sign); color: var(--gold4); }
+body #sheet[data-hand="board"] .cache .lbl { padding: 0; color: var(--gold3); }
+body #sheet[data-hand="board"] .cache .wq-count { padding: 0; border: 0; border-radius: 0; background: none; font: 400 calc(20 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ash4); }
+body #sheet[data-hand="board"] .cache .hint:not(.keeper) { color: var(--ash4); }
+body #sheet[data-hand="board"] .cache .hint.keeper { margin: 0 0 13px; }
+body #sheet[data-hand="board"] .cache-marks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin: 13px 3px 15px; }
+body #sheet[data-hand="board"] .cache-mark { min-height: 36px; padding: 9px 0 0; border: 0; border-radius: 0; text-align: center; font: 400 calc(20 * var(--z))/1 var(--sans); color: var(--ash4); background: #1c100a; box-shadow: inset 0 3px 0 #120a06; }
+body #sheet[data-hand="board"] .cache-mark.on { color: #ffe3d6; background: var(--clay2); box-shadow: var(--pixel), inset 0 3px 0 var(--clay4), inset 0 -3px 0 var(--clay1); }
+body #sheet[data-hand="board"] .cache-done { margin: 0 0 12px; padding: 9px 10px 10px; border: 0; border-radius: 0; font: 400 calc(20 * var(--z))/1 var(--sans); color: var(--cel4); background: #1d3a32; box-shadow: inset 0 3px 0 var(--cel2); }
+#sheet[data-hand="board"] .cache-done > span { color: var(--cel3); font-weight: 400; }
+body #sheet[data-hand="board"] .cache-picks { gap: 11px; margin: 10px 0 12px; }
+body #sheet[data-hand="board"] .sbtn.cache-pick {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr); align-content: center; justify-items: start; gap: 2px 12px; width: calc(100% - 6px); min-height: 56px; margin: 0 3px; padding: 0 10px 0 0; text-align: left; background: var(--ash0);
+}
+.cp-pic { grid-row: 1 / 3; align-self: stretch; display: grid; place-items: center; width: 48px; background: linear-gradient(color-mix(in srgb, var(--rc, #ff9440) 80%, #140f12) 0 3px, color-mix(in srgb, var(--rc, #ff9440) 26%, #1d1619) 3px); }
+#sheet[data-hand="board"] .cache-pick b { align-self: end; margin-top: 7px; font-size: calc(22 * var(--z)); line-height: 0.95; }
+body #sheet[data-hand="board"] .cache-pick span { margin-bottom: 9px; font: 400 calc(18 * var(--z))/1 var(--sans); color: var(--ash4); }
+
+/* ======== The twist, Omens and Dares: a ledger, each rule beside its picture. ======== */
+body #sheet[data-hand="omens"] .omens { gap: 0; }
+body #sheet[data-hand="omens"] .omens.dares { margin-top: 6px; gap: 11px; }
+body #sheet[data-hand="omens"] .box.omen { align-items: flex-start; gap: 13px; margin: 0; padding: 11px 2px 12px 3px; border: 0; border-radius: 0; background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; box-shadow: none; }
+#sheet[data-hand="omens"] .omen .gtile { width: 44px !important; height: 44px !important; border-radius: 0; background: linear-gradient(color-mix(in srgb, var(--gc) 80%, #140f12) 0 3px, color-mix(in srgb, var(--gc) 26%, #1d1619) 3px calc(100% - 3px), color-mix(in srgb, var(--gc) 12%, #140f12) calc(100% - 3px)); box-shadow: var(--pixel); }
+#sheet[data-hand="omens"] .omen .gtile svg { width: 32px; height: 32px; }
+body #sheet[data-hand="omens"] .omen b { font: 400 calc(23 * var(--z))/1 var(--sans); color: var(--gold4); }
+body #sheet[data-hand="omens"] .omen div div { margin-top: 4px; font-size: calc(19 * var(--z)); line-height: 1; color: var(--ash4); }
+body #sheet[data-hand="omens"] #sheetBody > .hint { margin: 12px 0 0; font-size: calc(18 * var(--z)); }
+body #sheet[data-hand="omens"] #sheetBody > .hint:first-child { margin: 0 0 12px; font-size: calc(19 * var(--z)); color: var(--ash5); }
+/* A Dare is a plate you turn over: iron while it is off, lit red with its price in gold once it is on. */
+body #sheet[data-hand="omens"] button.box.dare { width: calc(100% - 6px); min-height: 66px; margin: 0 3px; padding: 11px 11px 12px 12px; opacity: 1; text-align: left; background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
+/* Its price stands beside its name, so what it does has the plate's width. */
+#sheet[data-hand="omens"] button.box.dare { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 0 13px; }
+#sheet[data-hand="omens"] button.box.dare > div { display: contents; }
+#sheet[data-hand="omens"] .dare .gtile { grid-row: 1 / 3; }
+#sheet[data-hand="omens"] .dare b { align-self: center; }
+#sheet[data-hand="omens"] .dare > div > div { grid-column: 2 / 4; }
+#sheet[data-hand="omens"] .dare .dare-st { grid-area: 1 / 3; }
+body #sheet[data-hand="omens"] button.box.dare:active:not(:disabled) { filter: brightness(1.15); translate: 0 2px; }
+body #sheet[data-hand="omens"] button.box.dare.on { background: #5e2420; box-shadow: var(--pixel), inset 0 3px 0 #a3443b, inset 0 -4px 0 #3d1614; }
+body #sheet[data-hand="omens"] button.box.dare.on div div { color: #f0cfc2; }
+body #sheet[data-hand="omens"] .dare .dare-st { align-self: center; font: 400 calc(18 * var(--z))/1.05 var(--sans); letter-spacing: 0; text-transform: none; text-align: right; color: var(--good); }
+body #sheet[data-hand="omens"] .dare.on .dare-st { padding: 3px 6px 5px; color: var(--ink1); background: var(--gold3); box-shadow: inset 0 3px 0 var(--gold4), inset 0 -3px 0 var(--gold2); }
+/* What this delve carries anyway is no plate: nothing there to press. */
+body #sheet[data-hand="omens"] button.box.dare:disabled { min-height: 0; background: #1b1417; box-shadow: inset 0 0 0 2px var(--ash0); }
+body #sheet[data-hand="omens"] .dare:disabled b { color: var(--ash4); }
+body #sheet[data-hand="omens"] .dare:disabled .dare-st { color: var(--ash4); }
+
+/* ======== The Delver's Key: the key on its plate, what the run is, then one gold button. ======== */
+body #sheet[data-hand="key"] .box.key { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+body #sheet[data-hand="key"] #sheetBody > .hint { margin: 0; font-size: calc(20 * var(--z)); color: var(--ash5); }
+body #sheet[data-hand="key"] .key-pick { gap: 12px; margin: 4px 0 14px; }
+body #sheet[data-hand="key"] .key-pick .sbtn { width: 48px; min-height: 48px; margin: 3px; padding: 0 0 4px; font-size: calc(30 * var(--z)); }
+#sheet[data-hand="key"] .key-pick input { appearance: none; -webkit-appearance: none; height: 48px; background: linear-gradient(#120e10, #120e10) 0 50% / 100% 10px no-repeat; cursor: pointer; }
+#sheet[data-hand="key"] .key-pick input:focus-visible { outline: 3px solid var(--ash5); outline-offset: -3px; }
+#sheet[data-hand="key"] .key-pick input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 24px; height: 34px; border: 3px solid var(--ink0); border-radius: 0; background: var(--gold3); box-shadow: inset 0 3px 0 var(--gold4), inset 0 -3px 0 var(--gold2); }
+#sheet[data-hand="key"] .key-pick input::-moz-range-thumb { width: 18px; height: 28px; border: 3px solid var(--ink0); border-radius: 0; background: var(--gold3); box-shadow: inset 0 3px 0 var(--gold4), inset 0 -3px 0 var(--gold2); }
+body #sheet[data-hand="key"] .key-head { align-items: flex-start; gap: 15px; margin: 3px 3px 0; }
+body #sheet[data-hand="key"] .key-badge { width: 72px; height: 78px; border: 0; border-radius: 0; gap: 3px; background: linear-gradient(#c9a2ff 0 3px, #55386f 3px calc(100% - 4px), #33204a calc(100% - 4px)); box-shadow: var(--pixel); }
+#sheet[data-hand="key"] .key-badge .kg { line-height: 0; }
+#sheet[data-hand="key"] .key-badge .kg svg { width: 42px; height: auto; }
+body #sheet[data-hand="key"] .key-badge b { font: 400 calc(26 * var(--z))/1 var(--sans); color: #fffbea; text-shadow: 0 2px 0 var(--ink0); }
+#sheet[data-hand="key"] .key-run { flex: 1; }
+body #sheet[data-hand="key"] .key-run .ttl { margin: 0 0 8px; font: 400 calc(27 * var(--z))/0.95 var(--sign); color: #fffbea; }
+body #sheet[data-hand="key"] :is(.key-sub, .key-from) { gap: 9px 10px; font-size: calc(18 * var(--z)); line-height: 1; color: var(--ash4); }
+body #sheet[data-hand="key"] .key-from { margin-top: 9px; }
+body #sheet[data-hand="key"] .key-omens { gap: 5px 3px; margin: 3px; padding: 6px 6px 7px; border: 0; border-radius: 0; font-size: calc(19 * var(--z)); color: var(--ash5); background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
+#sheet[data-hand="key"] .key-omens .gtile { border-radius: 0; background: none; box-shadow: none; }
+/* Its three numbers, as the end screen sets a run's. */
+body #sheet[data-hand="key"] .key-stats { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 10px; margin: 15px 0 13px; padding: 9px 2px 11px; background: linear-gradient(var(--ash1), var(--ash1)) 0 0 / 100% 3px no-repeat, linear-gradient(var(--ash1), var(--ash1)) 0 100% / 100% 3px no-repeat; }
+body #sheet[data-hand="key"] .key-stats span { padding: 0; border: 0; border-radius: 0; background: none; font-size: calc(18 * var(--z)); line-height: 1; color: var(--ash4); }
+body #sheet[data-hand="key"] .key-stats b { display: block; margin-top: 3px; font-size: calc(26 * var(--z)); color: var(--ash5); }
+body #sheet[data-hand="key"] .key .hint { margin: 8px 0 0; font-size: calc(18 * var(--z)); }
+body #sheet[data-hand="key"] .key .key-loot { font-size: calc(21 * var(--z)); }
+body #sheet[data-hand="key"] .key .key-loot b { color: var(--good); }
+body #sheet[data-hand="key"] .key-ladder { gap: 7px 16px; margin: 12px 0 0; font-size: calc(19 * var(--z)); line-height: 1; }
+#sheet[data-hand="key"] .key-ladder :is(.up1, .up2) { color: var(--good); }
+#sheet[data-hand="key"] .key-ladder .dn { color: #ff9a7c; }
+body #sheet[data-hand="key"] .key .row2 { gap: 12px; margin-top: auto; padding: 15px 3px 5px; font-size: calc(21 * var(--z)); line-height: 1; }
+body #sheet[data-hand="key"] .key .pay { font-weight: 400; color: var(--emb4); }
+body #sheet[data-hand="key"] .key .row2 .sbtn.gold { flex: 1 1 auto; max-width: 260px; min-height: 56px; font-size: calc(27 * var(--z)); }
+body #sheet[data-hand="key"] .key-board .lbl { display: block; padding-bottom: 5px; font: 400 calc(23 * var(--z))/1 var(--sign); letter-spacing: 0; text-transform: none; color: var(--ash5); background: linear-gradient(var(--ash1), var(--ash1)) 0 100% / 100% 3px no-repeat; }
+#sheet[data-hand="key"] .key-board :is(.kr, .kt) { color: var(--ash4); }
+#sheet[data-hand="key"] .key-board li.you, #sheet[data-hand="key"] .key-board li.you :is(.kr, .kt) { color: var(--gold3); }
+
+@media (max-width: 374px) {
+  #sheet[data-hand="omens"] button.box.dare { grid-template-rows: auto; }
+  #sheet[data-hand="omens"] .dare .gtile { grid-row: 1 / 4; }
+  #sheet[data-hand="omens"] .dare b { grid-column: 2 / 4; }
+  #sheet[data-hand="omens"] .dare .dare-st { grid-area: 3 / 2; justify-self: start; margin-top: 7px; }
+  body #sheet[data-hand="board"] .row2 { flex-wrap: wrap; }
+  body #sheet[data-hand="board"] .ttl { font-size: calc(23 * var(--z)); }
+  body #sheet[data-hand="board"] .box:not(.cache) { padding-left: 11px; padding-right: 11px; }
+  body #sheet:is([data-hand="board"], [data-hand="key"]) .sbtn.gold { padding: 2px 11px 5px; font-size: calc(21 * var(--z)); }
+  body #sheet[data-hand="key"] .key .row2 .sbtn.gold { font-size: calc(23 * var(--z)); }
+  body #sheet[data-hand="key"] .key-run .ttl { font-size: calc(23 * var(--z)); }
+  body #sheet[data-hand="key"] .key-badge { width: 60px; }
+}

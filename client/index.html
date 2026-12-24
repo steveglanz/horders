@@ -988,16 +988,6 @@
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) :is(#endMore, #menuBtn)::after { content: attr(data-short); font-size: 15px; }
     #end:not(.home, .rush, .deeper, .openloss) .end-foot:not(:has(#lowerBtn:not([hidden]))) #againBtn { flex: 1 1 auto; max-width: none; }
   }
-  /* Batch 16 step 5zzk (5zze small phone, 320 with Large text: "Back to town" cut to "Back to towr" beside "Try tier 3"):
-     on a narrow phone the three-button row says "Town", the word the row without "Try tier N" already uses. */
-  @media (max-width: 359px) and (orientation: portrait) {
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn { font-size: 0; }
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn:not([hidden])) #menuBtn::after { content: attr(data-short); font-size: 14px; }
-    /* Batch 16 step 5zzp: "Try Key +30" and "Key +39 again" side by side: Town takes only its word. */
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) #menuBtn { flex: 0 0 auto; }
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) :is(#lowerBtn, #againBtn) { flex: 1 1 auto; padding: 0 4px; }
-    #end:not(.home, .rush, .deeper, .openloss) .end-foot:has(#lowerBtn[data-key]:not([hidden])) #againBtn { font-size: 15px; }
-  }
   @media (max-width: 560px), (max-height: 520px) {
     /* 13 Dec small-phone panel: at 320x568 the button sat ~1,000 px down, under the loot. It now lives in the sticky
        button row (its own slim line above Main menu / Delve again on portrait phones, in the row on landscape ones), so
@@ -1365,7 +1355,7 @@
     /* Batch 16 step 5zzzzj: what the swap cost stays whole; it drops under the arrow when a narrow toast can't hold both. */
     .toast .cost { display: inline-block; white-space: nowrap; }
     #rewards .item .info > .st ~ .st { display: none; }
-    #rewards .top span::after { content: " · hold for stats"; }
+    #rewards .top span::after { content: "Hold a piece for its stats"; }
     .snd-panel .row input[type=checkbox] { width: 24px; height: 24px; }
     #pause .snd-panel input[type=range] { min-height: 40px; }
     #pause .panel button { min-height: 48px; }
@@ -1694,8 +1684,6 @@
   #coach.hold span::before { content: 'Paused: '; color: var(--gold); }
   @keyframes coachPulse { from { box-shadow: 0 0 0 0 rgba(255,200,97,0.0); } to { box-shadow: 0 0 0 6px rgba(255,200,97,0.55); } }
   /* Delve tab: dungeons scroll sideways, prep (Omens, potion, bounty) folds into chips that open sheets. */
-  .prep { display: none; }
-  body.tabs .prep-full { display: none; }
   /* A prep sheet's title already names the box ("Weekly quests" twice), so the box label steps aside there. */
   #sheet[data-prep] .box > .lbl:first-child { display: none; }
   /* The Notice Board sheet holds three boxes (Quick Delve, Boss Rush, Weekly Cache): their names stay. */
@@ -1705,8 +1693,7 @@
   .weekly .kv > span:last-child { white-space: nowrap; flex: none; }
   .weekly .kv { gap: 10px; }
   /* Chips wrap instead of scrolling sideways: a hidden 5th chip (Key, Weekly) had no hint it was there. */
-  body.tabs .prep { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  body.tabs .prep::-webkit-scrollbar { display: none; }
+  .prep { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .prep-chip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid var(--card-line); background: var(--card-solid); color: var(--ink); font: 600 13px var(--sans); white-space: nowrap; }
   .prep-chip.on { border-color: rgba(255,200,97,0.5); }
   .prep-chip b { color: var(--gold); }
