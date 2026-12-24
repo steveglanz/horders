@@ -1436,7 +1436,7 @@ export class Hub {
     const omWord = `${om.length} ${om.length === 1 ? 'Omen' : 'Omens'}`;
     const from = keyOmenWords(tier, level, mk);
     const best = h.keyBest?.[this.dungeon];
-    const sc = keyScale(level);
+    const sc = keyScale(level, this.dungeon, this.partyClasses.length > 1 ? undefined : h.cls ?? 'emberwright');
     // Batch 12 fix 9b: par per place, shown as a clock ("4:45"), as the end screen's line shows it.
     const parT = keyPar(this.dungeon);
     const par = clock(parT);

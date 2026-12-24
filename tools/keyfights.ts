@@ -4,6 +4,7 @@
 // Omens, no Heat, no Grit). Room = one awake pack; the door guard is a room. Boss times are won runs only, as the gate's.
 // Every hero is `cls` of the save, else CLS, else the Emberwright. Prints one table row per place and Key.
 // BOSS=<n> tries another boss health share, BOSS_HIT=<n> another share of its hits, HPL / DMGL other KEYS growth.
+// GROW=coldmarrow:1.3:2 tries a place's KEYS.growBy row for the hero's class (health : damage), TRICK=brushFire wears a skill trick.
 // SHARE=1 instead prints, per row, the wins and median boss seconds only (for fitting).
 import { readFileSync } from 'fs';
 import { World } from '../sim/world';
@@ -21,6 +22,7 @@ if (env.BOSS_HIT) KEYS.bossHit = Number(env.BOSS_HIT);
 if (env.DMGL) KEYS.dmgPerLevel = Number(env.DMGL);
 const hero: HeroProfile & { cls?: ClassId } = JSON.parse(readFileSync(env.HERO!, 'utf8'));
 const cls = (hero.cls ?? env.CLS ?? 'emberwright') as ClassId;
+if (env.GROW) for (const g of env.GROW.split(',')) { const [d, hp, dmg] = g.split(':'); (KEYS.growBy[cls] ??= {})[d as DungeonId] = { hp: Number(hp), dmg: Number(dmg) }; }
 const places = (env.PLACES ?? SOLO_DUNGEON_IDS.join(',')).split(',') as DungeonId[];
 const n = Number(env.SEEDS ?? 8), s0 = Number(env.S0 ?? 1), who = env.WHO ?? 'avg';
 const med = (a: number[]) => { const b = [...a].sort((x, y) => x - y); return b.length ? (b[(b.length - 1) >> 1] + b[b.length >> 1]) / 2 : NaN; };
@@ -36,7 +38,7 @@ for (const place of places) {
       const w = new World({
         seed, dungeon: place, tier, cls, halls: true, omens: keyOmens(tier, Number(env.WEEK ?? 2972), level), rules: toolRules(tier),
         keyLevel: level, grit: 0, firstClear: false, gear: equippedItems(hero), passives: hero.passives, heroLevel: hero.level,
-        nextItemId: hero.nextItemId, unlockLevel: hero.level, runsDone: hero.runs ?? 0,
+        nextItemId: hero.nextItemId, unlockLevel: hero.level, trick: env.TRICK || undefined, runsDone: hero.runs ?? 0,
       } as never);
       const drive = who === 'casual' ? reactBot(0.5, 0.5, { forget: 0.9, stepErr: 0.5, salt: seed }) : reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: seed });
       const open = new Map<number, number>();
