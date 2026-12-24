@@ -1291,3 +1291,38 @@ Files: project files horders/design/batch17-step12g/ (logs, reports, hour-20 her
 **Look again if** a later 20-hour set has more than one late stretch a run on average, or any late stretch of four delves or more.
 
 **Not measured:** other classes, a casual player. Stretch counts in the sections before this one used the old count, so a few may be one too high. The recounts of sections 35, 37 and 42 came out the same.
+
+## 45. Step 5zzzzx (24 Dec 2026): a Key prize that changes a skill, options for Steve
+
+Both of the 5zzzzt panel's veterans understood the choice section 39 built and called it small ("13% to 16%"); their pull to go again was 6 and 5 of 10. Both asked for effects that change how a button plays, as Wanderer's Wake does. **A card is with Steve; nothing here is built.**
+
+**What the game already has.** Each class has two Treasure powers that change a skill, and the panel's save already wears both of the Emberwright's, so handing those out would give that hero nothing new. Each class also has two Fusions ([fusions.md](fusions.md)). A Fusion's own effect always changes a pressed skill, and today it only turns up inside a run.
+
+**What each prize does to wins.** Kiln, average bot, one save a class, one fixed Key each, 36 seeds a cell. "Effect" is the Fusion's own effect alone from the start; "whole" is the effect with both its Sparks.
+
+| Save, Key | As it is | Effect 1 | Effect 2 | Whole 1 | Whole 2 |
+|---|---|---|---|---|---|
+| Emberwright +30 (Brush Fire, Poker Step) | 14 | 13 | 12 | 8 | 31 |
+| Cutwick +33 (Red Spill, Shear Spin) | 28 | 27 | 29 | 27 | 31 |
+| Bulwark +24 (Rim Rush, Spike Bloom) | 35 | 34 | 35 | 36 | 34 |
+| Lumen +37 (Noon Flash, Lamp Walk) | 32 | 32 | 32 | 32 | 31 |
+| Slagbinder +19 (Crack Line, Hot Coat) | 28 | 33 | 32 | 36 | 36 |
+
+36 seeds is about +-16 points at even odds, so no effect alone is clearly stronger than today. The whole Fusions are uneven: Poker Step more than doubles the Emberwright's wins, and Lamp Walk makes the Lumen's median runs about 5 minutes (about 3.5 today).
+
+**The options on the card**
+
+1. **Change how a skill plays (recommended).** 5 wins teach one of the class's two Fusion effects for good. You wear one at a time and swap in town. Today's four effects are offered after them. The effects exist; the prize, the place to wear one and the words are new. It is 10 wins of content a class.
+2. **Write new tricks with a trade-off.** About six a class, each giving something up. It lasts far longer, and each one needs its own names, checks and balance.
+3. **Start each Key with a full Fusion.** The biggest jump, but it settles the delve's one play-changing Spark at the door, and Key foes need setting again.
+4. **Keep today's prize.**
+
+**If option 1 is picked:**
+- Settle what the draft shows when the worn effect's Fusion comes up; its card would add nothing.
+- Brush Fire's burn and Spike Bloom's extra damage grow with a Spark's rank, so alone they do less. Check that each still reads as a change on screen.
+- The Slagbinder rose 4 and 5 wins of 36, the most of any class. Look there first.
+- Key wins sit at 74.6% of a 55-75% band (section 43), so run the 20-hour check after it.
+
+**Not measured:** a person playing any of these, other places, a casual player, long runs, or whether any option lifts a tester's Keep. The Bulwark and Lumen Keys were nearly always won, so they would not show a gain.
+
+Files: project files horders/design/batch16-step5zzzzx/ (`twist.ts`: copy into tools/ to run; `out-*.txt`).
