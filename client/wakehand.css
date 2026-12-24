@@ -1,0 +1,74 @@
+/*
+ * The title and the opening's first two lines (batch 18 step 5): Wick at night with nothing lit but the Hearth's last coal
+ * (client/wakescene.ts paints it), the game's name in the sky, and the Hearthkeeper's lines on her own paper, as in the
+ * town. --kx and --ky are where she stands. The letters are in lettering.css.
+ */
+/* The leave ask (client/appback.ts) can open over the title, so it sits above it. */
+#sheet[data-leave] { z-index: 50; }
+#wake {
+  --z: 1px; --pixel: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0);
+  z-index: 45; padding: 0; overflow: hidden; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation; background: #0d0e1c;
+  font: 400 calc(20 * var(--z))/1.05 'Wick Text', monospace; color: var(--ash5); font-feature-settings: 'liga' 0, 'clig' 0;
+}
+body.text-large #wake { --z: 1.14px; }
+#wake .wake-scene { position: absolute; inset: 0; overflow: hidden; }
+#wake .wake-town { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* The name: cut letters, lit from the fire below, and no two sit quite level. */
+#wake .wake-title { --u: clamp(2px, 0.72vw, 5px); position: absolute; inset: 0; text-align: center; transition: opacity 0.6s ease; }
+#wake h1 {
+  position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 4.5%); display: flex; justify-content: center;
+  font-size: calc(var(--u) * 26); line-height: 1; font-weight: 400; letter-spacing: 0.03em; text-transform: uppercase;
+  filter: drop-shadow(0 var(--u) 0 #7c3b22) drop-shadow(0 var(--u) 0 #4f2417) drop-shadow(var(--u) 0 0 #140f12) drop-shadow(calc(-1 * var(--u)) 0 0 #140f12) drop-shadow(0 var(--u) 0 #140f12);
+}
+#wake h1 i { font-style: normal; color: transparent; background: linear-gradient(#f6e19a 0 46%, #ffd870 46% 58%, #ff9440 58% 72%, #e0502a 72%); background-clip: text; -webkit-background-clip: text; }
+#wake h1 i:nth-child(2), #wake h1 i:nth-child(6) { translate: 0 var(--u); }
+#wake h1 i:nth-child(4) { translate: 0 calc(-1 * var(--u)); }
+#wake :is(.wake-tap, .wake-credit) { text-shadow: 2px 0 0 #140f12, -2px 0 0 #140f12, 0 2px 0 #140f12, 0 -2px 0 #140f12, 0 4px 0 #140f12; }
+#wake .wake-tap { position: absolute; left: 0; right: 0; bottom: 13%; font-size: calc(28 * var(--z)); line-height: 1; color: #f6e19a; animation: wakeTap 2.4s steps(4, end) infinite; }
+@keyframes wakeTap { 50% { opacity: 0.55; } }
+#wake .wake-credit { position: absolute; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: calc(17 * var(--z)); line-height: 1; color: var(--ash4); transition: opacity 0.6s ease; }
+#wake:not([data-step="title"]) :is(.wake-title, .wake-credit) { opacity: 0; }
+
+/* Her lines: paper with a stepped pointer down to her. */
+#wake .wake-line {
+  --w: min(330px, 100vw - 30px);
+  position: absolute; width: var(--w); left: clamp(15px, var(--kx) - var(--w) * 0.62, 100vw - 15px - var(--w)); bottom: calc(100% - var(--ky) + 12px); margin: 0; padding: 11px 14px 10px; text-align: left;
+  font-size: calc(26 * var(--z)); line-height: 1; color: var(--ink1); background: var(--ash5); box-shadow: var(--pixel), inset 0 -3px 0 #d8c7ab; opacity: 0;
+}
+#wake .wake-line::before {
+  content: ''; position: absolute; bottom: -12px; left: calc(var(--kx) - clamp(15px, var(--kx) - var(--w) * 0.62, 100vw - 15px - var(--w)) - 9px); width: 18px; height: 12px;
+  background: var(--ash5); clip-path: polygon(0 0, 100% 0, 100% 25%, 83% 25%, 83% 50%, 67% 50%, 67% 75%, 50% 75%, 50% 100%, 33% 100%, 33% 50%, 17% 50%, 17% 25%, 0 25%);
+}
+#wake .wake-line.in { animation: wakeLine 0.3s steps(4, end) forwards; }
+@keyframes wakeLine { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+#wake[data-step="title"] .wake-line { display: none; }
+/* Clarity (12 Dec, the kid didn't know a tap moves the lines on): said once each line has been read. The empty alt keeps it from a screen reader. */
+#wake .wake-line::after { content: "Tap to go on." / ""; display: block; margin-top: 8px; font-size: calc(19 * var(--z)); color: #8a3418; opacity: 0; }
+#wake .wake-line.in::after { animation: wakeNext 0.4s steps(3, end) 1.1s forwards; }
+@keyframes wakeNext { to { opacity: 1; } }
+
+/* After a lost opening (client/opening.ts retryCard): a plate over the town instead of the name and her lines. */
+#wake.retry .wake-title { display: none; }
+#wake .wake-retry { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 8%); width: min(360px, 100% - 30px); margin: 0 auto; text-align: center; }
+#wake .wr-title { font: 400 calc(32 * var(--z))/1 var(--sign); color: #ffb59c; text-shadow: 0 3px 0 #4f1a12, 2px 0 0 #140f12, -2px 0 0 #140f12, 0 6px 0 #140f12; text-wrap: balance; }
+#wake .wr-line { margin: 14px 3px; padding: 11px 12px 12px; line-height: 1.05; text-wrap: balance; background: var(--ink1); box-shadow: var(--pixel), inset 0 3px 0 var(--ash1); }
+#wake .wr-line b { font-weight: 400; color: #ffd870; }
+#wake .wr-btn {
+  display: flex; align-items: center; justify-content: center; min-height: 58px; font: 400 calc(30 * var(--z))/1 var(--sign); color: #241b1f; text-shadow: 0 2px 0 #f6e19a; background: #ddb255; border: 3px solid #140f12;
+  box-shadow: inset 0 4px 0 #f6e19a, inset 0 -5px 0 #a8792c; clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  #wake .wake-title { --u: 2.5px; right: 45%; }
+  #wake h1 { top: 24%; }
+  #wake .wake-tap { bottom: 34%; }
+  #wake .wake-retry { top: 10px; right: auto; left: max(14px, env(safe-area-inset-left)); width: min(360px, 60%); }
+  #wake .wr-title { font-size: calc(26 * var(--z)); }
+  #wake .wr-line { margin: 10px 3px; font-size: calc(18 * var(--z)); }
+  #wake .wr-btn { min-height: 50px; }
+}
+@media (min-width: 900px) and (min-height: 600px) {
+  #wake .wake-title { --u: 5px; }
+}
+@media (prefers-reduced-motion: reduce) { #wake .wake-tap { animation: none; } #wake .wake-line.in { animation: none; opacity: 1; } #wake .wake-line.in::after { animation: none; opacity: 1; } }

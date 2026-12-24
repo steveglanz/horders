@@ -7,8 +7,8 @@
  * shadows, no blur and no glow), no full-screen warm wash, ember only for fire, embers and danger.
  *
  * Loaded after client/index.html's own styles (imported from main.ts) and scoped by screen. Group 2 (the in-run HUD,
- * action bar, banners, pause and the Spark draft) is after it; group 4 (the end screens, the opening's wake screen and
- * the 3D loading card) is last.
+ * action bar, banners, pause and the Spark draft's colours) is after it; group 4 (the end screens and the 3D loading card) is last. The opening's
+ * title is in wakehand.css, pause and the Spark cards in runhand.css.
  */
 
 /* The ramps reach the in-run HUD too (group 2); the token re-points below stop at the menus, the pause and the draft,
@@ -265,55 +265,9 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #banner #bannerSub { text-shadow: 1px 1px 0 var(--ink0); }
 #banner.line { border-radius: 3px; border: 2px solid var(--ink0); background: rgba(20, 15, 18, 0.92); box-shadow: var(--bevel), 0 2px 0 rgba(12, 9, 11, 0.7); }
 
-/* ---- Pause and draft: a glazed panel over a dim ink screen. ---- */
-:is(#pause, #draft).overlay { background: rgba(12, 9, 11, 0.72); }
-:is(#pause, #draft) .panel {
-  border: 2px solid var(--ink0); border-radius: 6px; background: var(--ink1);
-  box-shadow: inset 0 2px 0 rgba(239, 229, 214, 0.1), inset 0 -2px 0 rgba(12, 9, 11, 0.5), 0 4px 0 var(--k0);
-}
-:is(#pause, #draft) h2 { text-shadow: 0 2px 0 var(--ink0); }
-#draft .eyebrow { color: var(--cel3); }
-#pause .pab, #pause .po, #pause .psettings > summary { border: 2px solid var(--ink0); border-radius: 3px; background: var(--ash0); box-shadow: var(--bevel), var(--drop); }
-#pause .pab svg { filter: drop-shadow(1px 1px 0 var(--ink0)); }
-#pause .psettings > summary::after { border-color: var(--ash3); }
-#pause .primary {
-  border: 2px solid var(--ink0); border-radius: 4px; background: var(--btn); color: var(--ink0);
-  text-shadow: 0 1px 0 rgba(235, 178, 131, 0.55); box-shadow: inset 0 -3px 0 var(--clay2), var(--drop), 0 3px 0 var(--k0);
-}
-#pause .primary:hover { transform: none; box-shadow: inset 0 -3px 0 var(--clay2), var(--drop), 0 3px 0 var(--k0); filter: brightness(1.06); }
-#pause .primary:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 var(--clay2), 0 1px 0 var(--k0); }
-#pause .ghost { border: 2px solid var(--ink0); border-radius: 4px; background: var(--ash0); box-shadow: var(--bevel), var(--drop); }
-#pause .ghost:active { transform: translateY(2px); box-shadow: var(--bevel); }
-/* Settings inside pause: the same wells and slabs as the hub's Settings sheet. */
-#pause :is(.seg, .tierrow) { border: 2px solid var(--ink0); border-radius: 3px; background: var(--ink1); box-shadow: inset 0 2px 0 rgba(12, 9, 11, 0.6); }
-#pause :is(.seg, .tierrow) button { border-radius: 2px; }
-#pause :is(.seg, .tierrow) button.on { color: var(--ink0); box-shadow: inset 0 -2px 0 var(--clay2), 0 0 0 2px var(--ink0); }
-#pause :is(.snd-toggle, .setb, .pill) { border: 2px solid var(--ink0); border-radius: 3px; background-color: var(--ash0); box-shadow: var(--bevel), var(--drop); }
-
-/* Spark cards: glazed tiles, the branch colour as a 4 px top rule and a 2 px inner ring when picked or hovered. */
-#draft .card {
-  border: 2px solid var(--ink0); border-top: 4px solid var(--branch); border-radius: 4px;
-  background: linear-gradient(color-mix(in srgb, var(--branch) 10%, var(--ash0)), var(--ash0) 70%);
-  box-shadow: var(--bevel), var(--drop);
-}
-#draft .card:hover, #draft .card:focus-visible {
-  transform: translateY(-2px); background: color-mix(in srgb, var(--branch) 14%, var(--ash0));
-  box-shadow: inset 0 0 0 2px var(--branch), 0 4px 0 var(--k0);
-}
-#draft .card:active { transform: translateY(1px); box-shadow: inset 0 0 0 2px var(--branch), 0 1px 0 var(--k0); }
-#draft .card .text { color: var(--ash4); }
-/* Play-changers (deep) and capstones: hard gold or branch rings, the shimmer stays (motion, not glow). */
-#draft .card.deep { background: linear-gradient(color-mix(in srgb, var(--branch) 18%, var(--ash0)), var(--ash0) 70%); border-bottom: 2px solid var(--ink0); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--branch) 60%, var(--ink0)), var(--bevel), var(--drop); }
-#draft .card.capstone { box-shadow: inset 0 0 0 2px var(--branch), var(--bevel), var(--drop); }
-#draft .card .tglyph { border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(12, 9, 11, 0.5), 0 0 0 1px var(--ink0); }
-#draft .card .tglyph.deep { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--gc) 70%, var(--ink0)), 0 0 0 1px var(--ink0), 0 0 0 3px color-mix(in srgb, var(--gc) 45%, var(--ink0)); }
-#draft .card .tglyph.cap { border-radius: 3px; box-shadow: 0 0 0 2px var(--gc), 0 0 0 3px var(--ink0); }
-#draft .card .tglyph .pbadge { border-radius: 2px; box-shadow: 0 0 0 1px var(--gold3), 0 0 0 2px var(--ink0); }
-#draft .card .deeptag, #draft .card .bpm { border-radius: 2px; }
-
 /* ======================================================================================================== */
-/* Group 4: the end screens (win, loss, the opening's Home and lost-opening cards, Boss Rush), the opening's  */
-/* wake screen and the 3D loading card. Same rules: ink frames, glaze slabs, hard steps, no blur and no glow. */
+/* Group 4: the end screens (win, loss, the opening's Home and lost-opening cards, Boss Rush) and the 3D       */
+/* loading card. Same rules: ink frames, glaze slabs, hard steps, no blur and no glow. */
 /* Kept exactly: rarity on loot (left edge, name colour, the Epic+ shine), the loss title's pink, danger red  */
 /* (world boss, her health left, the blow), XP celadon, gold best times, Spark branch and run-shape colours.  */
 /* ======================================================================================================== */
@@ -368,18 +322,6 @@ body.tabs #tabbar:not([hidden]) { background: var(--ink1); border-top: 2px solid
 #end .primary:active { transform: translateY(2px); box-shadow: inset 0 -1px 0 var(--clay2), 0 1px 0 var(--k0); }
 #end :is(.ghost, #endDeeper .dd-btns button:not(.primary)) { border: 2px solid var(--ink0); border-radius: 4px; background: var(--ash0); color: var(--ash5); box-shadow: var(--bevel), var(--drop); }
 #end .ghost:active { transform: translateY(2px); box-shadow: var(--bevel); }
-
-/* ---- The opening's wake screen: ink sky, the kiln skyline, a stepped hearth (fire may glow, so it keeps its
-   flicker, but in hard rings), and the title in glazed clay letters. ---- */
-#wake .wake-sky { background: linear-gradient(180deg, #0e0b0d 0 72%, #1a1417 72% 82%, #241b1f 82%); }
-#wake .wake-sky::after { background: var(--ink0); }
-#wake .wake-hearth i {
-  background: radial-gradient(circle, var(--emb4) 0 3%, var(--emb3) 3% 6%, rgba(224, 80, 42, 0.7) 6% 10%, rgba(224, 80, 42, 0.22) 10% 18%, rgba(163, 34, 27, 0.1) 18% 30%, transparent 30%);
-}
-#wake h1 { color: var(--clay5); text-shadow: 0 2px 0 var(--clay2), 0 4px 0 var(--ink0), 2px 4px 0 var(--ink0); }
-#wake .wake-tap { color: var(--ash4); }
-#wake .wake-line { color: var(--ash5); text-shadow: 1px 1px 0 var(--ink0); }
-#wake .wake-line::after { color: var(--ash4); }
 
 /* ---- The 3D loading card: an ink panel on the flat screen, a square ink well, a stepped ember bar. ---- */
 #hd2dLoad { background: repeating-conic-gradient(#1a1417 0 25%, #161013 0 50%) 0 0 / 4px 4px; }

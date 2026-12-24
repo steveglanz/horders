@@ -37,7 +37,8 @@ export function hearthHeat(maxTier: number): Heat {
 
 export interface TownState {
   lit: Record<Building, boolean>;
-  heat: Heat;
+  /** 0 is the title's town (client/wakescene.ts): one coal left. */
+  heat: Heat | 0;
   /** Your hero, who stands at the Hearth in their trade's cloth. */
   cls?: ClassId;
 }
