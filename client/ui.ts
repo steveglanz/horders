@@ -268,6 +268,7 @@ export type BannerNext = { title: string; sub: string; next?: BannerNext } & Ban
 /** The More screen's line on the effect a won Key went to: how far it is, and what it does (now, or once it's there). */
 function steerNote(st: KeyFxSteer): string {
   const c = steered(st);
+  if ('trick' in c) return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${TALENTS[c.id].text}`;
   return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${keyFxLine(c).replace(/^[^:]*: /, '')}`;
 }
 

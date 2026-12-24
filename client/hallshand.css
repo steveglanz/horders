@@ -176,3 +176,5 @@ body #sheet[data-hand="reset"] .sheet-acts .rs-go { flex-grow: 1.6; }
 @media (orientation: landscape) and (max-height: 520px) and (max-width: 740px) {
   #title #coop .seats { grid-template-columns: minmax(0, 1fr); }
 }
+/* Batch 16 step 5zzzzx: what each skill trick does, under its name. */
+#title #classes .stance .trk { display: block; margin-top: 3px; font: 400 calc(16 * var(--z))/1.1 var(--sans); letter-spacing: 0; text-transform: none; color: #84c2a0; }

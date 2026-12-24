@@ -113,7 +113,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     const h = window.__ember.hero();
     const worn = Object.values(h.equipped).map((id) => h.inventory.find((i) => i.id === id)).filter(Boolean);
     return { level: h.level, embers: h.embers, items: h.inventory.length, nextItemId: h.nextItemId, blueprints: (h.blueprints ?? []).length,
-      treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), tRanks: h.inventory.filter((i) => i.treasure).reduce((a, i) => a + (i.rank ?? 1), 0), fx: h.inventory.reduce((a, i) => a + (i.keyFx?.rank ?? 0), 0),
+      treasures: h.inventory.filter((i) => i.treasure).map((i) => i.treasure), tRanks: h.inventory.filter((i) => i.treasure).reduce((a, i) => a + (i.rank ?? 1), 0), fx: h.inventory.reduce((a, i) => a + (i.keyFx?.rank ?? 0), 0) + (h.tricks?.known.length ?? 0),
       gear: worn.length ? Math.round((worn.reduce((a, i) => a + i.ilvl, 0) / worn.length) * 10) / 10 : 0, // as the hub shows it (one decimal)
       rarities: [...new Set(h.inventory.map((i) => i.rarity))], maxTier: h.maxTier, runs: h.runs, rushBest: JSON.stringify(h.rushBest ?? {}),
       keys: { ...(h.keys ?? {}) }, keyTop: Math.max(0, ...Object.values(h.keys ?? {})), keyBest: Math.max(0, ...Object.values(h.keyBest ?? {})) };

@@ -19,10 +19,12 @@
 import './winflow.css';
 import type { World } from '../sim/world';
 import { asWorn } from '../sim/forge';
-import { cardDone, type KeyFxCard, type KeyFxSteer } from '../sim/keyfx';
+import { cardDone, type FxId, type KeyCard, type KeyFxSteer } from '../sim/keyfx';
+import { TALENTS, type TalentId } from '../sim/content/emberwright';
+import { TRICKS } from '../sim/content/tricks';
 import { KEYS } from '../sim/content/keys';
 import { addMoves, copyWords, gearUpgrades, effectLed, statUpgrades, rollWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
-import { fxShort, ITEM_LINES, keyFxValue, RARITY, RING_FX, TREASURES, type Item, type Rarity, type RingFxId, type Slot } from '../sim/content/items';
+import { fxShort, ITEM_LINES, keyFxValue, RARITY, RING_FX, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
 import { candleFlames, CHEST_W, chestArt, ground, SEAM, Shaft, vault, VAULT_FLOOR, type ChestLook } from './chestart';
@@ -498,7 +500,7 @@ export interface WinFlowInput {
   /** The chest's look (default wooden, every win's chest until the loot design's chest steps land). */
   look?: ChestLook;
   /** Batch 16 step 5zzzzl: an effect's card was tapped (main.ts moves the won Key's step there and saves). */
-  onSteer?: (id: RingFxId) => void;
+  onSteer?: (id: FxId) => void;
   /** The chest burst open (main.ts plays the loot sounds the end screen's deal-in used to). */
   onOpen?: (p: ChestPick) => void;
 }
@@ -584,7 +586,7 @@ class WinFlow {
       if (t.closest('.wf-back')) return this.press('#menuBtn');
       if (t.closest('.wf-more')) return this.close(true);
       if (t.closest('.wf-wear')) return this.wear();
-      const fx = t.closest<HTMLElement>('[data-fx]')?.dataset.fx as RingFxId | undefined;
+      const fx = t.closest<HTMLElement>('[data-fx]')?.dataset.fx as FxId | undefined;
       if (fx) return this.steer(fx);
       if (this.phase === 'splash') return this.toChest();
       if (this.phase === 'chest' || this.phase === 'open') return this.open();
@@ -698,7 +700,7 @@ class WinFlow {
   }
 
   /** Batch 16 step 5zzzzl: a tap on an effect's card sends this win there; the win is on the marked one until then. */
-  private steer(id: RingFxId): void {
+  private steer(id: FxId): void {
     if (id === this.pick?.steer?.picked) return;
     this.input?.onSteer?.(id);
     this.steerCards();
@@ -710,15 +712,21 @@ class WinFlow {
     const box = this.q('.wf-steer'), st = this.pick?.steer;
     box.hidden = !st;
     if (!st) { box.innerHTML = ''; return; }
-    const card = (c: KeyFxCard) => {
-      const on = c.id === st.picked, { what, num } = fxShort(c.id, c.now, keyFxValue(c));
-      const pips = Array.from({ length: KEYS.fxWins }, (_, k) => `<i class="${k < c.had ? 'in' : k === c.had ? 'now' : ''}"></i>`).join('');
-      const goal = cardDone(c) ? `Rank ${c.rank} now` : `${c.had + 1} of ${KEYS.fxWins} wins`;
-      return `<button type="button" data-fx="${c.id}" data-sfx="select" aria-pressed="${on}"><b>${on ? '<span aria-hidden="true">✓ </span>' : ''}${RING_FX[c.id].name}</b>`
-        + `<span class="sw">${what}: <span class="sn">${num}</span></span><span class="sp" role="img" aria-label="${goal}">${pips}</span>`
+    const card = (c: KeyCard) => {
+      const on = c.id === st.picked, trick = 'trick' in c;
+      const name = trick ? TALENTS[c.id].name : RING_FX[c.id].name;
+      const fx = trick ? undefined : fxShort(c.id, c.now, keyFxValue(c));
+      const does = fx ? `${fx.what}: <span class="sn">${fx.num}</span>` : TRICKS[c.id as TalentId]!.short;
+      const pips = Array.from({ length: KEYS.fxWins }, (_, k) => `<i class="${k < c.had ? 'in' : k === c.had && on ? 'now' : ''}"></i>`).join('');
+      // Only the picked card counts this win: 5zzzzt's veteran read "1 of 5 wins" on both as held already.
+      const goal = !on ? `${c.had} of ${KEYS.fxWins} wins` : cardDone(c) ? (trick ? 'Learned' : `Rank ${c.rank} now`) : `${c.had + 1} of ${KEYS.fxWins} wins`;
+      return `<button type="button" data-fx="${c.id}" data-sfx="select" aria-pressed="${on}"><b>${on ? '<span aria-hidden="true">✓ </span>' : ''}${name}</b>`
+        + `<span class="sw">${does}</span><span class="sp" role="img" aria-label="${goal}">${pips}</span>`
         + `<span class="sg" aria-hidden="true">${goal}</span></button>`;
     };
-    box.innerHTML = `<p id="wfSteer">${st.cards.length > 1 ? 'Pick an effect to work on' : 'The last effect to work on'}</p><div class="sr">${st.cards.map(card).join('')}</div>`;
+    const tricks = st.cards.filter((c) => 'trick' in c).length;
+    const head = st.cards.length < 2 ? `The last ${tricks ? 'trick' : 'effect'} to work on` : tricks > 1 ? 'Pick a skill trick to learn' : tricks ? 'Pick a trick or an effect' : 'Pick an effect to work on';
+    box.innerHTML = `<p id="wfSteer">${head}</p><div class="sr">${st.cards.map(card).join('')}</div>`;
   }
 
   private wear(): void {

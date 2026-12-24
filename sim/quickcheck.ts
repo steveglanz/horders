@@ -64,7 +64,7 @@ export type QuickResult =
 
 const OK_KEYS = new Set<keyof WorldOptions>([
   'seed', 'heroName', 'gear', 'passives', 'heroLevel', 'nextItemId', 'route', 'tier', 'cls', 'stance', 'alt', 'alts',
-  'blueprints', 'unlockLevel', 'week', 'day', 'omens', 'bossOmen', 'worldBoss', 'dungeon', 'grit', 'firstClear',
+  'blueprints', 'trick', 'unlockLevel', 'week', 'day', 'omens', 'bossOmen', 'worldBoss', 'dungeon', 'grit', 'firstClear',
   'runsDone', 'bounty', 'halls', 'stress', 'invulnerable', 'firstDelve', 'looks',
 ]);
 

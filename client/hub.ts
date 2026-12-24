@@ -4,7 +4,7 @@ import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
   HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
-  grantBossReward, BOSS_SHARE, bossRewards, bossShare, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
+  grantBossReward, BOSS_SHARE, bossRewards, bossShare, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsOn, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
 import { TREE_KEYSTONE_POINTS, TREE_NODES, TreeNodeId, branchPoints, canTakeNode, treeOf } from '../sim/content/trees';
@@ -24,7 +24,8 @@ import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealBrokenView, sealButtonFor, sea
 import { SEAL_WORDS } from './seal';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, coopBotLine, fillClasses } from '../sim/content/botfill';
-import type { ClassId } from '../sim/content/emberwright';
+import type { ClassId, TalentId } from '../sim/content/emberwright';
+import { TRICKS, trickMissing } from '../sim/content/tricks';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, keyOmenWords, omenMakeup, omensFor, tierOmenWords, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt } from '../sim/content/tierrules';
@@ -1021,8 +1022,14 @@ export class Hub {
           }).join('')}</div>`;
         }).join('');
         // Before its level a plain note, not a button: "Muster · Lv 8" on a disabled button read as a mystery label (Steve, 25 Nov).
+        // Batch 16 step 5zzzzx: the skill tricks won Keys taught, once there is one; the pressed one is worn.
+        const alts = altsOn(cls, h);
+        const tricks = h.tricks ? `<p class="altlock">Skill trick</p><div class="stance" role="group" aria-label="Skill trick">${h.tricks.known.map((id) => {
+          const off = trickMissing(cls, id, alts), on = h.tricks!.on === id;
+          return `<button data-trick="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${TALENTS[id].name}: ${TALENTS[id].text}">${TALENTS[id].name}<span class="trk">${off ? `Needs ${off}` : TRICKS[id]!.short}</span></button>`;
+        }).join('')}</div>` : '';
         const note = next ? `<p class="altlock" title="${next.def.name}: ${next.def.text}"><b>Level ${next.level}:</b> swap ${CLASSES[cls].abilities[next.slot].name} for ${next.def.name}</p>` : '';
-        return rows + note;
+        return rows + tricks + note;
       })();
     $('classes').querySelectorAll<HTMLButtonElement>('[data-alt]').forEach((b) =>
       b.addEventListener('click', () => {
@@ -1032,6 +1039,14 @@ export class Hub {
         delete h.alt;
         // Play event log: which ability options people use ('base' is the class's own ability).
         telemetry.track('ability_option', { cls, slot: ALT_OPTIONS[cls].find((o) => o.id === id)?.slot ?? -1, option: b.dataset.on === '1' ? id : 'base' });
+        this.save();
+        this.render();
+      }));
+    $('classes').querySelectorAll<HTMLButtonElement>('[data-trick]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const id = b.dataset.trick as TalentId;
+        if (!h.tricks || h.tricks.on === id) return;
+        h.tricks.on = id;
         this.save();
         this.render();
       }));

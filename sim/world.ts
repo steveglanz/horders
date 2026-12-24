@@ -16,6 +16,7 @@ import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './c
 import { keyBoss, keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
+import { trickFor } from './content/tricks';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, heroScore, loadoutFrom, rollDrop } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
@@ -1043,6 +1044,8 @@ export interface Player {
   blueprints?: TalentId[];
   /** 1.0 CP4 step 4: the Relic Blueprints this hero's account holds; each adds a Relic to the Relic pick's pool. */
   relicBps?: RelicId[];
+  /** Batch 16 step 5zzzzx: the skill trick this hero wears (content/tricks.ts): that Fusion's own effect, all run. */
+  trick?: TalentId;
   /** Character level that sets which action-bar slots this hero has unlocked (SLOT_UNLOCK in content/classes.ts). Unset means all 4. */
   unlockLevel?: number;
   /** Slots open whatever unlockLevel says (WorldOptions.bonusSlots: the opening's Forge upgrade). */
@@ -1408,6 +1411,8 @@ export interface HeroOptions {
   alts?: AltId[];
   /** 1.0 CP4: Blueprints held (BLUEPRINTS and RELIC_BLUEPRINTS ids), which add Sparks to this hero's draft pool and Relics to its Relic pick. */
   blueprints?: BlueprintId[];
+  /** Batch 16 step 5zzzzx: the skill trick worn (content/tricks.ts); another class's is dropped. */
+  trick?: string;
   /** This hero's character level, for ability unlocks (SLOT_UNLOCK); unset means all 4 slots. */
   unlockLevel?: number;
   gear?: Item[];
@@ -1482,6 +1487,8 @@ export interface WorldOptions {
   alts?: AltId[];
   /** 1.0 CP4: Blueprints held (BLUEPRINTS and RELIC_BLUEPRINTS ids), which add Sparks to this hero's draft pool and Relics to its Relic pick. */
   blueprints?: BlueprintId[];
+  /** Batch 16 step 5zzzzx: the skill trick worn (content/tricks.ts); another class's is dropped. */
+  trick?: string;
   /** The main hero's character level, for ability unlocks (SLOT_UNLOCK); unset means all 4 slots (tools and tests). */
   unlockLevel?: number;
   /**
@@ -2318,6 +2325,7 @@ export class World {
     this.player.alts = altsFor(this.cls, opts);
     this.player.blueprints = blueprintsFor(this.cls, opts.blueprints);
     this.player.relicBps = relicBpsFor(opts.blueprints);
+    this.player.trick = trickFor(this.cls, opts.trick, this.player.alts);
     if (opts.unlockLevel !== undefined && opts.unlockLevel < UNLOCK_LEVEL_KEPT) this.player.unlockLevel = opts.unlockLevel;
     if (opts.bonusSlots?.length) this.player.bonusSlots = [...opts.bonusSlots];
     if (this.cls === 'slagbinder') {
@@ -2482,6 +2490,7 @@ export class World {
     player.alts = altsFor(cls, h);
     player.blueprints = blueprintsFor(cls, h.blueprints);
     player.relicBps = relicBpsFor(h.blueprints);
+    player.trick = trickFor(cls, h.trick, player.alts);
     player.unlockLevel = h.unlockLevel !== undefined && h.unlockLevel < UNLOCK_LEVEL_KEPT ? h.unlockLevel : undefined;
     if (player.stance === 'anvil') { player.maxHp += SLAG_KIT.anvilHp; player.hp = player.maxHp; }
     if (cls === 'slagbinder' && this.gunner) { player.maxHp -= SLAG_KIT.gunnerHp; player.hp = player.maxHp; }
@@ -2696,7 +2705,7 @@ export class World {
   // ---------------------------------------------------------------- talents
 
   rank(id: TalentId): number {
-    return this.talents[id] ?? 0;
+    return this.talents[id] ?? (this.player.trick === id ? 1 : 0);
   }
 
   /** Plain Sparks the acting hero holds at their last rank (MAXED_SPARK). */

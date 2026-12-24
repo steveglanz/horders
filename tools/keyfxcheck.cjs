@@ -12,7 +12,8 @@ const http = require('http'), fs = require('fs'), path = require('path');
 const out = path.resolve(process.argv[2] || '/tmp/keyfx');
 fs.mkdirSync(out, { recursive: true });
 const SEED = process.env.SEED || '5';
-const NAMES = /(Second Firing|Thick Glaze|First Score|Hot Rim)/;
+// Step 5zzzzx: a hero with no trick yet is offered the class's two skill tricks; one with both, the effects.
+const EFFECTS = /(Second Firing|Thick Glaze|First Score|Hot Rim)/, TRICKS = /(Brush Fire|Poker Step)/;
 const hero = (raise, wear) => {
   const h = JSON.parse(fs.readFileSync(path.join(__dirname, 'heroes/hero-h10-keys.json'), 'utf8'));
   h.keys = { ...h.keys, kiln: 46 }; h.keyBest = { ...h.keyBest, kiln: 45 };
@@ -22,6 +23,7 @@ const hero = (raise, wear) => {
     const k = ['weapon', 'head', 'chest', 'hands'].indexOf(it.slot);
     if (raise && k >= 0) it.keyFx = { id: ['secondFiring', 'thickGlaze', 'firstScore', 'hotRim'][k], rank: 1 };
   }
+  if (raise) h.tricks = { known: ['brushFire', 'pokerStep'], on: 'pokerStep' };
   if (raise) h.fxWork = { secondFiring: 4, thickGlaze: 4, firstScore: 4, hotRim: 4 };
   if (wear) {
     // The lowest worn piece is a plain helm, so the win's piece is one to put on: the chest screen gets its Wear button.
@@ -63,7 +65,7 @@ const srv = http.createServer((q, r) => {
     await page.waitForTimeout(400);
     const sheet = await page.evaluate(() => document.querySelector('#sheetBody .key-fxline')?.innerText ?? '');
     await shot('1-sheet');
-    ok(/^Every win: pick an effect to work on/.test(sheet) && /Yours: .*1\/3 \(4 of 5 wins\)/.test(sheet) === raise, `(${tag}) sheet: "${sheet}"`);
+    ok((raise ? /^Every win: pick an effect to work on/ : /^Every win: pick a skill trick to work on/).test(sheet) && /Yours: .*1\/3 \(4 of 5 wins\)/.test(sheet) === raise, `(${tag}) sheet: "${sheet}"`);
     await page.locator('#sheetBody [data-key]').tap();
     await page.waitForFunction(() => {
       const s = window.__ember.scene(); const w = s?.world; if (!w) return false;
@@ -86,7 +88,7 @@ const srv = http.createServer((q, r) => {
     });
     const chest = await look();
     await shot('2-chest');
-    ok(chest.cards.length === 2 && chest.cards.filter((c) => c.on).length === 1 && chest.cards.every((c) => NAMES.test(c.text) && (raise ? /Rank 2 now/ : /1 of 5 wins/).test(c.text)), `(${tag}) cards: ${JSON.stringify(chest.cards)}`);
+    ok(chest.cards.length === 2 && chest.cards.filter((c) => c.on).length === 1 && chest.cards.every((c) => (raise ? EFFECTS : TRICKS).test(c.text) && (raise ? (c.on ? /Rank 2 now/ : /4 of 5 wins/) : (c.on ? /1 of 5 wins/ : /0 of 5 wins/)).test(c.text)), `(${tag}) cards: ${JSON.stringify(chest.cards)}`);
     ok(!chest.cut.length && chest.wear === !!wear, `(${tag}) chest screen: Wear button ${chest.wear}, cut: ${JSON.stringify(chest.cut)}`);
     const from = chest.cards.find((c) => c.on)?.id, to = chest.cards.find((c) => !c.on)?.id;
     await page.locator(`#winflow [data-fx="${to}"]`).tap({ timeout: 3000 }).catch(() => {});
@@ -95,7 +97,7 @@ const srv = http.createServer((q, r) => {
     await shot('2b-picked');
     const saved = await page.evaluate(() => { const h = JSON.parse(localStorage.getItem('horders.hero.v1')); return { work: h.fxWork ?? {}, ranks: Object.fromEntries(h.inventory.filter((i) => i.keyFx).map((i) => [i.keyFx.id, i.keyFx.rank])) }; });
     ok(moved.cards.find((c) => c.on)?.id === to && !moved.cut.length && (raise ? saved.ranks[to] === 2 && saved.ranks[from] === 1 && saved.work[from] === 4 && !saved.work[to] : saved.work[to] === 1 && !saved.work[from]), `(${tag}) tap moves the win ${from} -> ${to}, saved: ${JSON.stringify(saved)}`);
-    const name = { secondFiring: 'Second Firing', thickGlaze: 'Thick Glaze', firstScore: 'First Score', hotRim: 'Hot Rim' }[to];
+    const name = { secondFiring: 'Second Firing', thickGlaze: 'Thick Glaze', firstScore: 'First Score', hotRim: 'Hot Rim', brushFire: 'Brush Fire', pokerStep: 'Poker Step' }[to];
     await page.locator('#winflow .wf-more').click();
     await page.waitForTimeout(600);
     const end = await page.evaluate(() => ({

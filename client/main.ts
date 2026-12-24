@@ -536,6 +536,7 @@ function startRun(bounty = false, key = false): void {
     alts: altsOn(hero.cls ?? 'emberwright', hero),
     // 1.0 CP4: Blueprints add Sparks to the draft pool (the sim keeps this class's own).
     blueprints: hero.blueprints,
+    trick: hero.tricks?.on,
     // Abilities unlock over the first character levels (SLOT_UNLOCK, class progression 25 Nov).
     unlockLevel: hero.level,
     // Only count boss hits triple when the world boss is actually reachable.
@@ -708,7 +709,7 @@ function rushLeg(): void {
   const opts = rushOptions({
     seed: r.seed, stress: false, invulnerable: params.has('god'), gear: equippedItems(hero), passives: hero.passives,
     heroLevel: hero.level, nextItemId: hero.nextItemId, week: weekOf(Date.now()), day: dayOf(Date.now()), cls,
-    stance: hero.stance, alts: altsOn(cls, hero), blueprints: hero.blueprints, unlockLevel: hero.level, bonusSlots: bonusSlots(hero),
+    stance: hero.stance, alts: altsOn(cls, hero), blueprints: hero.blueprints, trick: hero.tricks?.on, unlockLevel: hero.level, bonusSlots: bonusSlots(hero),
   }, r.places, r.leg, r.carry, (c) => ({ passives: botTree(c, hero.level - 1), unlockLevel: hero.level }));
   if (r.leg === 0) telemetry.startRun({ dungeon: opts.dungeon ?? 'kiln', tier: opts.tier ?? 1, cls, heroes: 1, bots: 0, mode: 'rush', omens: [], opening: false, craft: craftRank(hero) });
   liveOpts = opts;
@@ -1301,7 +1302,7 @@ function wornTrail(h: HeroProfile): HeroCard['trail'] {
 
 function myCard(): HeroCard {
   const cls = hero.cls ?? 'emberwright';
-  return { name: `${CLASSES[cls].name} ${hero.level}`, cls, stance: cls === 'slagbinder' ? hero.stance : undefined, alt: altsOn(cls, hero).includes(ALT_OPTIONS[cls][0].id), alts: altsOn(cls, hero), blueprints: hero.blueprints, level: hero.level, gear: equippedItems(hero), passives: { ...hero.passives }, title: hero.wear?.title, glow: hero.wear?.glow, trail: wornTrail(hero), pid: playerId() };
+  return { name: `${CLASSES[cls].name} ${hero.level}`, cls, stance: cls === 'slagbinder' ? hero.stance : undefined, alt: altsOn(cls, hero).includes(ALT_OPTIONS[cls][0].id), alts: altsOn(cls, hero), blueprints: hero.blueprints, trick: hero.tricks?.on, level: hero.level, gear: equippedItems(hero), passives: { ...hero.passives }, title: hero.wear?.title, glow: hero.wear?.glow, trail: wornTrail(hero), pid: playerId() };
 }
 
 /** This device's player id, kept in storage so a dropped guest can rejoin their delve (CoopSession.resume). */

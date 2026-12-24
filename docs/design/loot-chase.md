@@ -1294,7 +1294,7 @@ Files: project files horders/design/batch17-step12g/ (logs, reports, hour-20 her
 
 ## 45. Step 5zzzzx (24 Dec 2026): a Key prize that changes a skill, options for Steve
 
-Both of the 5zzzzt panel's veterans understood the choice section 39 built and called it small ("13% to 16%"); their pull to go again was 6 and 5 of 10. Both asked for effects that change how a button plays, as Wanderer's Wake does. **A card is with Steve; nothing here is built.**
+Both of the 5zzzzt panel's veterans understood the choice section 39 built and called it small ("13% to 16%"); their pull to go again was 6 and 5 of 10. Both asked for effects that change how a button plays, as Wanderer's Wake does. **Steve picked option 1 (24 Dec 07:27Z); it is built, see the end of this section.**
 
 **What the game already has.** Each class has two Treasure powers that change a skill, and the panel's save already wears both of the Emberwright's, so handing those out would give that hero nothing new. Each class also has two Fusions ([fusions.md](fusions.md)). A Fusion's own effect always changes a pressed skill, and today it only turns up inside a run.
 
@@ -1326,3 +1326,30 @@ Both of the 5zzzzt panel's veterans understood the choice section 39 built and c
 **Not measured:** a person playing any of these, other places, a casual player, long runs, or whether any option lifts a tester's Keep. The Bulwark and Lumen Keys were nearly always won, so they would not show a gain.
 
 Files: project files horders/design/batch16-step5zzzzx/ (`twist.ts`: copy into tools/ to run; `out-*.txt`).
+
+### Built (24 Dec 2026)
+
+- **A won own Key past the caps teaches the class's two skill tricks first** (`offerKeyFx`, sim/keyfx.ts; words and rules in sim/content/tricks.ts). 5 wins (`KEYS.fxWins`) teach one. With one learned, its card gives way to an effect; with both, two effects as before. The marked card, the tap that moves the win and the rarer offer on a lower Key all work as in section 39.
+- **You wear one at a time.** The first one learned is worn at once. The Trade Hall shows a "Skill trick" row under the class's skills once there is one, and a tap swaps. Tricks are kept per class (`hero.tricks`).
+- **It plays in every run**, not only Keys, and in co-op each hero brings their own. In the sim it is that Fusion at rank 1 (`World.rank`) without counting as a Spark, so nothing about drafts or Maxed Sparks changes.
+- **The worn trick's Fusion card stays out of the draft**, as it would add nothing; an ordinary Spark takes its place. The class's other Fusion still comes up.
+- **A trick needs its skill.** With that skill swapped for an ability option the trick does nothing, the row says "Needs Blink", and its Fusion is drafted as usual.
+- **Only the picked card counts this win now** (effects too). 5zzzzt's veteran read "1 of 5 wins" on both as already held.
+- Design calls open to Steve's veto: the name "skill trick", tricks playing outside Keys, an effect on the second card once one trick is learned, and the words.
+
+**Keys stay about as hard.** Each save after 10 more won Keys under the old rule and the new one, same places and Keys as the table above, 36 seeds (`after10.ts`):
+
+| Save | Old rule | Wearing trick 1 | Wearing trick 2 |
+|---|---|---|---|
+| Emberwright | 15 | 18 (Brush Fire) | 12 (Poker Step) |
+| Cutwick | 28 | 25 (Red Spill) | 30 (Shear Spin) |
+| Bulwark | 34 | 35 (Rim Rush) | 35 (Spike Bloom) |
+| Lumen | 29 | 30 (Noon Flash) | 30 (Lamp Walk) |
+| Slagbinder | 29 | 35 (Crack Line) | 32 (Hot Coat) |
+| All (of 180) | 135 | 143 | 139 |
+
+So Key foes were left alone. The Slagbinder gained the most again.
+
+**Not run:** the 20-hour Key check. The ten wins the tricks take delay the effects, and late Key wins were at 74.6% of a 55-75% band, so run it (seeds 7, 8 and 1007) before any more power goes in. No person has played a trick outside its Fusion.
+
+Checks: tests/skill-tricks-5zzzzx.test.ts, `tools/keyfxcheck.cjs` (chest, end screen and Key sheet at eight sizes), `tools/tricks5zzzzx.cjs` (Trade Hall for all five classes, then a run).

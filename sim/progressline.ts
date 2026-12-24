@@ -13,7 +13,8 @@
  */
 import { equippedItems, gearScore, gearText, gearUpgrades, wornPreview, type HeroProfile, type RunRewards } from './hero';
 import { canUpgrade, pastCaps, refireOpen } from './forge';
-import { cardDone, heldFx, keyFxOdds, steered, type KeyFxFind, type KeyFxSteer } from './keyfx';
+import { FUSIONS, TALENTS } from './content/emberwright';
+import { cardDone, heldFx, keyFxOdds, steered, tricksOpen, type FxId, type KeyFxFind, type KeyFxSteer } from './keyfx';
 import { KEY_FX_RANKS, RING_FX, RING_FX_IDS, SLOTS, type Item, type Slot } from './content/items';
 import { keyLevelOf, keyPlayed, topKeyWon } from './hero';
 import { SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
@@ -183,16 +184,22 @@ export function keyLootLine(h: HeroProfile, place: DungeonId, level: number): st
  */
 export function keyFxSheetLine(h: HeroProfile, place: DungeonId, level: number): string {
   const odds = keyFxOdds(h, place, level);
+  const wins = (id: FxId) => (odds && h.fxWork?.[id] ? ` (${h.fxWork[id]} of ${KEYS.fxWins} wins)` : '');
+  const open = tricksOpen(h);
+  const tricks = FUSIONS[h.cls ?? 'emberwright'].filter((id) => wins(id)).map((id) => `${TALENTS[id].name}${wins(id)}`);
   const ranks = new Map(heldFx(h).map((f) => [f.id, f.rank]));
-  const held = RING_FX_IDS.filter((id) => ranks.has(id) || (odds && h.fxWork?.[id]))
-    .map((id) => `${RING_FX[id].name} ${ranks.get(id) ?? 0}/${KEY_FX_RANKS}${odds && h.fxWork?.[id] ? ` (${h.fxWork[id]} of ${KEYS.fxWins} wins)` : ''}`).join(', ');
-  const find = odds ? `${odds >= 100 ? 'Every win' : `About ${odds} in 100 wins`}: pick an effect to work on. ${KEYS.fxWins} wins add it or raise it.` : '';
+  const held = [...tricks, ...RING_FX_IDS.filter((id) => ranks.has(id) || (odds && h.fxWork?.[id]))
+    .map((id) => `${RING_FX[id].name} ${ranks.get(id) ?? 0}/${KEY_FX_RANKS}${wins(id)}`)].join(', ');
+  const what = open.length > 1 ? `pick a skill trick to work on. ${KEYS.fxWins} wins teach it.`
+    : open.length ? `pick a skill trick or an effect to work on, ${KEYS.fxWins} wins each.` : `pick an effect to work on. ${KEYS.fxWins} wins add it or raise it.`;
+  const find = odds ? `${odds >= 100 ? 'Every win' : `About ${odds} in 100 wins`}: ${what}` : '';
   return [find, held ? `Yours: ${held}.` : ''].filter(Boolean).join(' ');
 }
 
 /** The end screen's short line for the effect a won Key went to: found or raised, else how far along it is. */
 export function steerLine(st: KeyFxSteer): string {
   const c = steered(st);
+  if ('trick' in c) return cardDone(c) ? `Learned: ${TALENTS[c.id].name}` : `${TALENTS[c.id].name}: ${c.had + 1} of ${KEYS.fxWins} wins`;
   return cardDone(c) ? keyFxFindLine(c) : `${RING_FX[c.id].name}: ${c.had + 1} of ${KEYS.fxWins} to rank ${c.rank}`;
 }
 
