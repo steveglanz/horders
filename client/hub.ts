@@ -42,6 +42,7 @@ import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craf
 import { asWorn, canTemper, canUpgrade, maxForgeLevel, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
 import { effectsLost, statSwap } from '../sim/content/words5n';
 import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
+import { bestInSlot, bisGaps, bisLine, type BestInSlot } from '../sim/bis';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
 import { forgeReady, keyFxSheetLine, keyLootLine, keyLossHeld } from '../sim/progressline';
 import { telemetry } from './telemetry';
@@ -127,6 +128,14 @@ function readSeen(): Record<string, string[]> {
   } catch { return {}; }
 }
 const SLOT_LABEL: Record<Slot, string> = { weapon: 'Weapon', head: 'Head', chest: 'Chest', hands: 'Hands', ring: 'Ring', trinket: 'Amulet' };
+
+/** Batch L step L5: the best-in-slot block of a Hero tab slot's tip: which piece, where it drops, what is missing. */
+function bisTipHtml(b: BestInSlot, slotWord: string): string {
+  const gaps = bisGaps(b);
+  return `<div class="info bis-tip" style="--rc:${RARITY[b.rarity].color}"><div class="st"><b>${bisLine(b, slotWord)}</b></div>`
+    + `<div class="st">From ${b.where}.</div>${b.needs ? `<div class="st">${b.needs}.</div>` : ''}`
+    + `<div class="st ${b.met ? 'bis-ok' : 'bis-gap'}">${b.met ? '✓ You wear your best in slot.' : `Still needs: ${gaps.join(', ')}.`}</div></div>`;
+}
 
 /** A role's class glyph in a small tinted tile (the Bulwark is the tank, the Lumen the healer). */
 function roleTile(cls: 'bulwark' | 'lumen', size: number): string {
@@ -827,11 +836,17 @@ export class Hub {
 
     // Hero card: level and XP, the six gear slots, and talent points.
     const items = equippedItems(h);
+    // Batch L step L5 (loot-chase.md 2c): under each slot, the best piece this hero can get there (sim/bis.ts), or a mark
+    // when the worn piece already is it. A tap or hold on the slot says which piece, where it drops and what is missing.
+    const bis = Object.fromEntries(SLOTS.map((slot) => [slot, bestInSlot(h, slot, this.dungeon)])) as Record<Slot, BestInSlot>;
+    const bisRow = (b: BestInSlot) => b.met
+      ? `<span class="bis met"><i aria-hidden="true">✓</i> Best in slot</span>`
+      : `<span class="bis">Best: <b style="color:${RARITY[b.rarity].color}">${RARITY[b.rarity].name}</b> ${b.ilvl}</span>`;
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span></button>`
-        : `<div class="slot empty"><div class="sl"><span>${SLOT_LABEL[slot]}</span></div><div class="nm">Empty</div></div>`;
+        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
+        : `<button type="button" class="slot empty" data-slot="${slot}" data-sfx="click"><span class="sl"><span>${SLOT_LABEL[slot]}</span></span><span class="nm">Empty</span>${bisRow(bis[slot])}</button>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
     const nodes = treeOf(cls);
@@ -884,11 +899,11 @@ export class Hub {
       b.addEventListener('click', () => toggleTip(b));
     });
     $('heroCard').querySelectorAll<HTMLElement>('.slot[data-slot]').forEach((el) => {
-      const it = items.find((i) => i.slot === el.dataset.slot);
-      if (!it) return;
-      setTip(el, () => itemHtml(it, '', worn2));
+      const slot = el.dataset.slot as Slot;
+      const it = items.find((i) => i.slot === slot);
+      setTip(el, () => (it ? itemHtml(it, '', worn2) : '') + bisTipHtml(bis[slot], SLOT_LABEL[slot]));
       // Batch 16 step 5zzv (min-maxer, 5zzr panel: "tapping a gear tile showed nothing"): a tap shows its card, as the
-      // stats and talents beside it do.
+      // stats and talents beside it do. Batch L step L5: and under it the slot's best in slot, an empty slot too.
       el.addEventListener('click', () => toggleTip(el));
     });
     // Delve tab's hero strip: class, level and XP in one row; tap for the Hero tab.

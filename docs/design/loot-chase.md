@@ -284,6 +284,21 @@ Five ranks bought in order with embers on the Forge (`CRAFT_RANKS` in sim/conten
 
 So rank 1 lands around the climb's middle (tier 16, level 15), and the whole track is about 12,400 embers, roughly 35-45 delves of income past the caps, where Refire was the only sink. It is a real choice against Refire, not a side purchase. A Key-playing hero earns more (8 embers a Key level a win), so finishes sooner. L7's 20-hour check should look at both together.
 
+## 13. Step L5 built (20 Dec 2026): best in slot on the Hero tab
+
+- **The line.** Under each gear slot on the Hero tab: "Best: **Mythic** 43" (rarity in its colour, then the item level), or "✓ Best in slot" in green when the worn piece already is it. Empty slots show it too.
+- **A tap (or hold) on a slot** shows the worn piece's card and, under it: "Best for you: The Kiln Mother's Mitts, Mythic, iLvl 37." / "From Hoard chests in The Kiln Depths, tier 4, or very rarely a boss." / what else best asks for (Treasure rank 3; a ring: "A Hoard chest's own ring: 1.6x stats"; an amulet: "A skill buff of 12-15%") / "Still needs: Mythic, iLvl 37." or "✓ You wear your best in slot."
+- **What best is** (sim/bis.ts, read off the drop tables):
+  - Rarity: Mythic. Only a Hoard chest rolls it (plus a boss's very small Mythic share from tier 3); a Mythic ring only as a Hoard's own ring, always strong.
+  - Item level: the middle of a won chest's roll (it rolls this, one less or one more) at the hero's top tier, or, in a solo place with Keys open, at the Key the hero plays there next (`keyLevelOf`) when that drops higher. The highest over the open places. A Forge-raised piece above it still counts.
+  - Which piece: the slot's Treasure for the hero's class from a place that drops that item level, the place picked on the Delve tab first (every Epic+ piece from a place with Treasures is one of them). A ring names no Treasure (half a Hoard's rings are effect rings).
+  - Marked when worn: Mythic, item level at least best's, a Treasure at rank 3, a plain ring strong, an amulet with its skill buff.
+- **Design calls (open to Steve's veto):** best is "any Mythic at that item level", not one named Treasure over another (their rules suit different builds, so the game doesn't rank them); a Treasure is named only to say what the piece will be in that place. Rolls (L2b better rolls, an amulet's 12 vs 15%) are not part of the mark: the tip says the band instead.
+- **Not done:** the end screen's "new best in slot" tag (section 6) belongs to the loot win screen thread; it can call `bestInSlot(h, slot).met` on the piece.
+
+Done-when: tests/bis-l5.test.ts checks the line against the drop tables (only a Hoard rolls Mythic; a boss only from `LOOT.mythicFromTier`; 4,000 won chests at three hero/tier points roll exactly best's item level -1/0/+1 and reach Mythic; a lower tier never beats it; a Key run at `keyLevelOf` drops best's level and a party place is never named past the caps; named Treasures fit slot, class and an open place; the worn mark). Phone shots at 390x844 and 320x568, a tier-4 hero and the hour-10 Key hero: `node tools/bisshots.cjs <out>` (checks every slot has a line, none cut off, the tap's tip, no page errors). At 320 the line drops to 9 px and may wrap to two lines. Shots: project files horders/design/loot-chase-20dec/l5/.
+
+
 
 ## 14. Step L7 run (21 Dec 2026): 20 hours with chests, and the panel
 
