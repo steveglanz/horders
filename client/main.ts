@@ -5,6 +5,7 @@ import './townhand.css';
 import './bagshand.css';
 import './wakehand.css';
 import './runhand.css';
+import './hallshand.css';
 import './lettering.css';
 import { easierKey, keyOmens, keyTier } from '../sim/content/keys';
 import { bountyFor, dayOf } from '../sim/content/bounty';

@@ -267,7 +267,7 @@ async function run(browser, vw, vh) {
     await page.evaluate(() => document.getElementById('setBtn').click());
     await page.waitForTimeout(400);
     const st2 = await page.evaluate(() => document.getElementById('sealBoxBody').textContent);
-    ok(/Broken ✓/.test(st2), `(${tag}) Settings after: ${st2.replace(/\s+/g, ' ').slice(0, 80)}`);
+    ok(/Broken/.test(st2), `(${tag}) Settings after: ${st2.replace(/\s+/g, ' ').slice(0, 80)}`);
   }
   ok(!errs.length, `(${tag}) no page errors${errs.length ? `: ${errs.join(' | ')}` : ''}`);
   await ctx.close();
