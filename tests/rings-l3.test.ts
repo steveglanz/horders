@@ -78,14 +78,11 @@ describe('rings (batch L step L3)', () => {
 
   it('a better roll from a strong ring copy keeps the 1.6 share on the main stat', () => {
     const held = { ...makeItem(new Rng(1), 'i1', 'ring', 'mythic', 40, 'lumen', 'kiln', TREASURES.tastersRing), rank: 3 };
-    let hit = 0;
-    for (let k = 2; k < 80; k++) {
-      const r = betterRoll(makeItem(new Rng(k), `i${k}`, 'ring', 'mythic', 40, 'lumen', 'kiln', TREASURES.tastersRing), held, {});
-      if (!r) continue;
-      hit++;
-      expect(r.stats[0].value).toBe(held.stats[0].value);
-    }
-    expect(hit).toBeGreaterThan(0);
+    // The same stats rolled higher, at another item level (step 5zzzzzg: a roll that lowers a stat is never taken).
+    const copy = { ...held, id: 'i2', rank: 1, ilvl: 35, stats: held.stats.map((x, k) => ({ ...x, value: Math.round(x.value * (k ? 1.1 : 1) * 10) / 10 })) };
+    const r = betterRoll(copy, held, {});
+    expect(r).toBeDefined();
+    expect(r!.stats[0].value).toBe(held.stats[0].value);
   });
 
   it('a ring rolls 1.6 times the stats, and the Forge keeps the share', () => {

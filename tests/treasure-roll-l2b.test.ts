@@ -17,6 +17,9 @@ function treasureItem(id: TreasureId, itemId: string, rarity: Item['rarity'], il
   }
   throw new Error('no treasure');
 }
+/** `held`'s own roll, copied at `ilvl` with every bonus stat `by` times as good (step 5zzzzzg: a roll that lowers a stat is never taken). */
+const rolled = (held: Item, id: string, ilvl: number, by: number): Item =>
+  ({ ...held, id, rank: 1, ilvl, stats: held.stats.map((x, k) => ({ stat: x.stat, value: Math.round(x.value * ((ilvl + 5) / (held.ilvl + 5)) * (k ? by : 1) * 10) / 10 })) });
 const run = (): RunSummary => ({ victory: false, fightsCleared: 1, tier: 1, dungeon: 'kiln', time: 60 } as unknown as RunSummary);
 const bare = (it: Item) => itemScore({ ...it, treasure: undefined, mythic: undefined });
 
@@ -24,8 +27,8 @@ describe('L2b better roll', () => {
   it('scales the copy to the held item level and only takes it when clearly better', () => {
     const held = { ...treasureItem('tastersRing', 'i1', 'mythic', 47), rank: 3 };
     let found = 0;
-    for (let s = 1; s < 60; s++) {
-      const copy = treasureItem('tastersRing', 'i2', 'mythic', 40, s);
+    for (const by of [0.9, 1, 1.05, 1.2]) {
+      const copy = rolled(held, 'i2', 40, by);
       const r = betterRoll(copy, held, {});
       if (!r) continue;
       found++;
@@ -33,7 +36,7 @@ describe('L2b better roll', () => {
       expect(after).toBeGreaterThanOrEqual(bare(held) * (1 + TREASURE_ROLL.min) - 1e-9);
       expect(r.stats[0].value).toBe(held.stats[0].value); // main stat set by the held item level
     }
-    expect(found).toBeGreaterThan(0);
+    expect(found).toBe(2);
     // A less rare copy (fewer bonus stats) never gives a roll.
     expect(betterRoll(treasureItem('tastersRing', 'i3', 'epic', 60), held, {})).toBeUndefined();
   });
@@ -44,11 +47,10 @@ describe('L2b better roll', () => {
     h.inventory.push(held);
     h.equipped.ring = held.id;
     h.nextItemId = 2;
-    let copy: Item | undefined;
-    for (let s = 1; s < 200 && !copy; s++) { const c = treasureItem('tastersRing', 'i2', 'mythic', 45, s); if (betterRoll(c, held, {})) copy = c; }
-    const want = betterRoll(copy!, held, {})!;
+    const copy = rolled(held, 'i2', 45, 1.2);
+    const want = betterRoll(copy, held, {})!;
     const before = h.embers;
-    const r = applyRun(h, 9, run(), false, [copy!], []);
+    const r = applyRun(h, 9, run(), false, [copy], []);
     expect(held.stats).toEqual(want.stats);
     expect(held.ilvl).toBe(47);
     expect(held.rarity).toBe('mythic');

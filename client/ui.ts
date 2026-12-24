@@ -44,7 +44,7 @@ import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { asShown } from './cbwords';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor, rollWords } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor, rarityWords, rollWords } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
@@ -1564,19 +1564,15 @@ export class Hud {
     setTip(more, () => `<b>${CHIP_TIPS.more}</b>${tips.map((t) => `<br>${esc(t)}`).join('')}`);
   }
 
-  /**
-   * Loot toast: what dropped and whether it was worn right away.
-   * Batch 16 step 5zzzzj (small phone: "Bed Warmer ▲ +5" while max health fell 259 to 238): `hpLoss` is said beside the arrow.
-   */
-  toast(it: Item, equipped: boolean, delta: number, hpLoss = 0): void {
+  /** Loot toast: what dropped and whether it was worn right away (never at a cost in health or damage, World.pickUp). */
+  toast(it: Item, equipped: boolean, delta: number): void {
     const el = document.createElement('div');
     el.className = 'toast' + (equipped ? ' up' : '');
     el.style.setProperty('--rc', RARITY[it.rarity].color);
     // Phones show the short form on one line (".ts"); the rarity is in the colour.
-    const cost = equipped && hpLoss > 0 ? ` <span class="cost">-${hpLoss} health</span>` : '';
     el.innerHTML = `${lootPic(it)}<b>${it.name}</b> <span class="sub tr">${RARITY[it.rarity].name}</span>`
-      + `<div class="sub tl">${equipped ? `Equipped, upgrade +${delta}${cost}` : 'Sent to your bags'}</div>`
-      + `<span class="sub ts">${equipped ? `\u25B2 +${delta}${cost}` : 'to bags'}</span>`;
+      + `<div class="sub tl">${equipped ? `Equipped, upgrade +${delta}` : 'Sent to your bags'}</div>`
+      + `<span class="sub ts">${equipped ? `\u25B2 +${delta}` : 'to bags'}</span>`;
     const box = $('toasts');
     box.prepend(el);
     // Batch 16 step 5zzzzv (320 px, Large text: "The Hearthkeepe"): a word wider than its box takes the picture's room too.
@@ -2656,9 +2652,9 @@ export class Hud {
       // Batch 14 fix 7c: a copy that raised the held one's item level says so first (the drop that beat worn gear).
       // Batch L step L2b: a copy that gave the held one a better roll says so (it pays no embers when the Treasure is maxed).
       const where = (n: { treasure: keyof typeof TREASURES }) => wornT(n) ? `Your ${tName(n)}` : `${tName(n)} (Bags)`;
-      bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.roll || n.embers === undefined)
-        .map((n) => n.ilvl ? `${where(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n)}` : n.roll ? `${where(n)}: better roll, ${rollWords(n)}` : `Your ${tName(n)} is now rank ${n.rank}`);
-      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl && !n.roll).map((n) => ({ name: tName(n), embers: n.embers! }));
+      bi.treasures = (rewards.treasures ?? []).filter((n) => n.ilvl || n.rarity || n.roll || n.embers === undefined)
+        .map((n) => n.ilvl ? `${where(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n)}` : n.rarity ? `${where(n)}: ${rarityWords(n.rarity)}` : n.roll ? `${where(n)}: better roll, ${rollWords(n)}` : `Your ${tName(n)} is now rank ${n.rank}`);
+      bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl && !n.rarity && !n.roll).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
       for (const l of treasureLines(rewards.treasures ?? [], hero)) notes.push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');

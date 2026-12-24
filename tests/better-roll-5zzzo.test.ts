@@ -23,11 +23,10 @@ const more = (crit: number, vit: number): Item['stats'] => [{ stat: 'power', val
 describe('5zzzo a better roll is better for its hero', () => {
   it('counts crit only up to 100%', () => {
     const held = tongs('i1', 55, was());
-    // Attack speed up as well: a roll must raise more stats than it lowers (step 5zzzzr).
-    const copy = tongs('i9', 55, more(20, 120).map((s) => (s.stat === 'haste' ? { ...s, value: 25 } : s)));
+    const copy = tongs('i9', 55, more(20, 139));
     // Crit still counts for a hero at 25%...
     expect(betterRoll(copy, held, hero(20, held))).toBeDefined();
-    // ...and for one who always crits the same copy only costs health.
+    // ...and for one who always crits the same copy does nothing.
     expect(critRoom(hero(95, held), held)).toBe(0);
     expect(betterRoll(copy, held, hero(95, held))).toBeUndefined();
     // With 10 points of room, 10 of its 20 count.
@@ -62,8 +61,8 @@ describe('5zzzo a better roll is better for its hero', () => {
     expect(addMoves(n.moves, [{ stat: 'haste', by: 6.3 }, { stat: 'vitality', by: 20 }]).map((m) => `${m.stat} ${m.by}`)).toEqual(['swiftness 12.5', 'vitality 7', 'power 1', 'reach -48.9']);
   });
 
-  // Batch 16 step 5zzzzr: three panels' veterans read "better roll" on this weapon as a downgrade. The rolls they got:
-  it('never takes a roll that lowers as many stats as it raises, or more', () => {
+  // Batch 16 steps 5zzzzr and 5zzzzzg: three panels' veterans read "better roll" on this weapon as a downgrade. The rolls they got:
+  it('never takes a roll that lowers a stat', () => {
     const tongs54 = () => tongs('i1', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 136.8 }, { stat: 'crit', value: 13 }, { stat: 'reach', value: 48.9 }, { stat: 'haste', value: 24.3 }]);
     const copyOf = (vit: number, crit: number, haste: number, swift: number, ilvl = 54): Item =>
       tongs('i9', ilvl, [{ stat: 'power', value: ilvl === 54 ? 56.6 : 57.6 }, { stat: 'vitality', value: vit }, { stat: 'crit', value: crit }, { stat: 'haste', value: haste }, { stat: 'swiftness', value: swift }]);
@@ -87,66 +86,95 @@ describe('5zzzo a better roll is better for its hero', () => {
     expect(note.ilvl).toEqual([54, 55]);
     expect(held.stats.find((s) => s.stat === 'reach')!.value).toBeGreaterThanOrEqual(48.9);
     expect(note.moves!.every((m) => m.by > 0)).toBe(true);
-    // Every roll that is taken, over many copies, raises more stats than it lowers.
-    let taken = 0;
-    for (let s = 1; s <= 400; s++) {
-      const r = betterRoll(makeItem(new Rng(s * 7919), 'i9', 'weapon', 'mythic', 54, 'emberwright', 'kiln', TREASURES.stokersLastTongs), tongs54(), hero(115, tongs54()));
-      if (!r) continue;
-      taken++;
-      const words = rollWords(r, true).split(', ');
-      expect(words.filter((x) => x[0] === '+').length).toBeGreaterThan(words.filter((x) => x[0] === '-').length);
-    }
-    expect(taken).toBeGreaterThan(0);
   });
 
-  // Batch 16 step 5zzzze (5zzzzb veteran): the chest said "+11.0% move speed, -6.1% attack speed" and left -48.9% pickup
-  // range to "More about this delve".
-  it('the chest names every stat a roll lowers, whichever line tells it', () => {
-    const held = tongs('i1', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 137 }, { stat: 'crit', value: 13 }, { stat: 'reach', value: 48.9 }, { stat: 'haste', value: 24.3 }]);
+  // Batch 16 step 5zzzzzg (veteran: "goes up: iLvl 54 to 55 (+14.2% move speed, ... -9.4% attack speed, -33 health)").
+  it('no copy, of any rarity, level or roll, lowers a stat of the worn piece it raises', () => {
+    const rarities = ['epic', 'legendary', 'mythic'] as const;
+    let raised = 0, rarer = 0;
+    for (const [id, slot, cls] of [['stokersLastTongs', 'weapon', 'emberwright'], ['tastersRing', 'ring', 'emberwright'], ['heirsPrism', 'trinket', 'emberwright']] as const) {
+      for (let s = 1; s <= 600; s++) {
+        const t = TREASURES[id];
+        const roll = (n: number, item: string, ilvl: number) => makeItem(new Rng(n * 7919), item, slot, rarities[n % 3], ilvl, cls, t.place, t);
+        const held = { ...roll(s, 'i1', 30), rank: 3 };
+        const copy = roll(s * 31 + (s % 7), 'i9', 26 + (s % 9));
+        // Now and then the copy rolled for another slot than the one the worn piece sits in.
+        if (s % 5 === 0) copy.slot = 'head';
+        const h = newHero();
+        h.inventory.push(held, copy);
+        h.equipped = { [slot]: held.id };
+        const had = structuredClone(held);
+        const [note] = rankUpTreasures(h, [copy]);
+        const now = new Map(held.stats.map((x) => [x.stat, x.value]));
+        for (const x of had.stats) expect(now.get(x.stat) ?? 0, `${id} ${s} ${x.stat}`).toBeGreaterThanOrEqual(x.value);
+        expect(held.ilvl).toBeGreaterThanOrEqual(had.ilvl);
+        expect(h.equipped[slot]).toBe(held.id);
+        expect((note.moves ?? []).every((m) => m.by > 0)).toBe(true);
+        if (note.ilvl) raised++;
+        if (note.rarity) { rarer++; expect(held.stats).toHaveLength(5); }
+      }
+    }
+    expect(raised).toBeGreaterThan(100);
+    expect(rarer).toBeGreaterThan(100);
+  });
+
+  it('a rarer copy at a lower item level keeps the level, adds its extra stat and says so', () => {
+    const held: Item = { ...tongs('i1', 30, [{ stat: 'power', value: 33.6 }, { stat: 'vitality', value: 60 }, { stat: 'haste', value: 10 }, { stat: 'crit', value: 8 }]), rarity: 'epic' };
+    const h = hero(20, held);
+    const copy = tongs('i9', 25, [{ stat: 'power', value: 28.8 }, { stat: 'vitality', value: 40 }, { stat: 'haste', value: 8 }, { stat: 'crit', value: 6 }, { stat: 'swiftness', value: 6 }]);
+    h.inventory.push(copy);
+    const [note] = rankUpTreasures(h, [copy]);
+    expect(held).toMatchObject({ ilvl: 30, rarity: 'mythic' });
+    expect(held.stats.slice(0, 4).map((x) => x.value)).toEqual([33.6, 60, 10, 8]);
+    expect(held.stats[4]).toEqual({ stat: 'swiftness', value: 7 });
+    expect(note.rarity).toEqual(['epic', 'mythic']);
+    expect(treasureLine(note, h)).toBe("Your Stoker's Last Tongs took a rarer copy: Epic to Mythic, +50 embers.");
+    const p = chestPick({ items: [], treasures: [note], embersGained: 0, heroXp: 0, levelsGained: 0 } as unknown as RunRewards, h);
+    expect(p.up).toBe('Your weapon goes up: Epic to Mythic');
+  });
+
+  it('the chest names what a better roll raised, whichever line tells it', () => {
+    const held = tongs('i1', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 137 }, { stat: 'crit', value: 13 }, { stat: 'haste', value: 24.3 }]);
     const h = hero(115, held);
-    const copy = tongs('i9', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 182 }, { stat: 'crit', value: 21 }, { stat: 'haste', value: 24.3 }, { stat: 'swiftness', value: 11 }]);
+    const copy = tongs('i9', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 182 }, { stat: 'crit', value: 5 }, { stat: 'haste', value: 24.3 }]);
     h.inventory.push(copy);
     const [note] = rankUpTreasures(h, [copy]);
     const run = (treasures: TreasureNote[]) => chestPick({ items: [], treasures, embersGained: 0, heroXp: 0, levelsGained: 0 } as unknown as RunRewards, h);
-    const lead = run([note]);
-    expect(lead.up).toBe('Better roll: +11.0% move speed, +45 health, -48.9% pickup range');
+    expect(run([note]).up).toBe('Better roll: +45 health');
     // Under a worn piece whose item level rose.
     const amulet: Item = { id: 'i3', slot: 'trinket', rarity: 'epic', ilvl: 54, name: "The Heir's Prism", stats: [{ stat: 'power', value: 55 }], treasure: 'heirsPrism', ...TREASURES.heirsPrism.rule, rank: 3 };
     h.inventory.push(amulet);
     h.equipped.trinket = 'i3';
     const both = run([note, { treasure: 'heirsPrism', rank: 3, ilvl: [53, 54] }]);
     expect(both.up).toBe('Your amulet goes up: iLvl 53 to 54');
-    expect(both.also).toBe('Also up: your weapon, better roll (+11.0% move speed, +45 health, -48.9% pickup range)');
+    expect(both.also).toBe('Also up: your weapon, better roll (+45 health)');
   });
 
-  // Batch 16 step 5zzzzj (veteran: "took a better copy: iLvl 53 to 54" while crit fell from 127.9% to 111.0%).
-  it('a higher copy that brings its own roll names what fell, and only then', () => {
-    const held = tongs('i1', 54, [{ stat: 'power', value: 56.6 }, { stat: 'vitality', value: 40 }, { stat: 'haste', value: 10 }]);
-    const h = hero(20, held);
-    const copy = tongs('i9', 55, [{ stat: 'power', value: 57.6 }, { stat: 'vitality', value: 40 }, { stat: 'swiftness', value: 20 }]);
-    h.inventory.push(copy);
-    const [note] = rankUpTreasures(h, [copy]);
-    expect(note.moves).toEqual([{ stat: 'swiftness', by: 20 }, { stat: 'power', by: 1 }, { stat: 'haste', by: -10 }]);
-    expect(treasureLine(note, h)).toMatch(/^Your Stoker's Last Tongs took a better copy: iLvl 54 to 55 \(\+20\.0% move speed, \+1\.0% damage, -10\.0% attack speed\), \+\d+ embers\.$/);
-    const p = chestPick({ items: [], treasures: [note], embersGained: 0, heroXp: 0, levelsGained: 0 } as unknown as RunRewards, h);
-    expect(p.up).toBe('Your weapon goes up: iLvl 54 to 55 (+20.0% move speed, +1.0% damage, -10.0% attack speed)');
-    expect(p.longRoll).toBe(true);
-    // The held roll kept and raised: nothing fell, so the item level says it all.
-    const same = tongs('i10', 56, [{ stat: 'power', value: 58.6 }]);
-    h.inventory.push(same);
-    const [n2] = rankUpTreasures(h, [same]);
-    expect(treasureLine(n2, h)).toMatch(/iLvl 55 to 56, \+\d+ embers\.$/);
-  });
-
-  // Batch 16 step 5zzzzj (small phone: "Bed Warmer ▲ +5" while max health went 259 to 238).
-  it('a piece the run puts on carries the max health it cost', () => {
+  // Batch 16 step 5zzzzzg (small phones: 259 to 238 and 259 to 241 from pieces that put themselves on).
+  it('a run never puts on a piece that costs health or damage; the chest asks, with the price', () => {
     const coat = (id: string, stats: Item['stats']): Item => ({ id, slot: 'chest', rarity: 'rare', ilvl: 10, name: id, stats });
-    const w = new World({ seed: 1, dungeon: 'kiln', tier: 2, cls: 'emberwright', gear: [coat('old', [{ stat: 'vitality', value: 21 }])] });
-    const wear = (it: Item) => { const n = w.events.length; (w as unknown as { pickUp(i: Item): void }).pickUp(it); return w.events[n] as { equipped: boolean; hpLoss?: number }; };
+    const old = () => coat('old', [{ stat: 'vitality', value: 21 }, { stat: 'haste', value: 5 }]);
+    const w = new World({ seed: 1, dungeon: 'kiln', tier: 2, cls: 'emberwright', gear: [old()] });
+    const wear = (it: Item) => { const n = w.events.length; (w as unknown as { pickUp(i: Item): void }).pickUp(it); return (w.events[n] as { equipped: boolean }).equipped; };
     const hp = w.player.maxHp;
-    expect(wear(coat('new', [{ stat: 'power', value: 60 }]))).toMatchObject({ equipped: true, hpLoss: 21 });
-    expect(w.player.maxHp).toBe(hp - 21);
-    expect(wear(coat('newer', [{ stat: 'power', value: 60 }, { stat: 'vitality', value: 30 }])).hpLoss).toBeUndefined();
+    expect(wear(coat('no health', [{ stat: 'power', value: 60 }]))).toBe(false);
+    expect(wear(coat('less damage', [{ stat: 'vitality', value: 90 }]))).toBe(false);
+    expect(w.player.maxHp).toBe(hp);
+    expect(w.runDrops).toHaveLength(2);
+    expect(wear(coat('better', [{ stat: 'power', value: 60 }, { stat: 'vitality', value: 30 }]))).toBe(true);
+    // An empty slot is always filled.
+    expect(wear({ ...coat('hat', [{ stat: 'power', value: 1 }]), slot: 'head' })).toBe(true);
+
+    const h = newHero();
+    const drop = { ...coat('new', [{ stat: 'power', value: 60 }]), ilvl: 12 };
+    h.inventory.push(old(), drop);
+    h.equipped = { chest: 'old' };
+    const ask = () => chestPick({ items: [drop], embersGained: 0, heroXp: 0, levelsGained: 0 } as unknown as RunRewards, h).up;
+    expect(ask()).toBe('Better than your worn chest piece: iLvl 10 to 12, but -21 health');
+    drop.stats = [{ stat: 'vitality', value: 90 }];
+    expect(ask()).toMatch(/iLvl 10 to 12, but -4\.8% damage$/);
+    drop.stats = [{ stat: 'power', value: 60 }, { stat: 'vitality', value: 30 }];
+    expect(ask()).toBe('Better than your worn chest piece: iLvl 10 to 12');
   });
 
   it('the chest names the piece before the health it cost', () => {
