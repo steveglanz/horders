@@ -887,3 +887,24 @@ So the shorter reach plainly slowed the Wrackline t6 and Kiln t10 fights; most o
 **Hammerdeep.** Four leads bring a party with an Emberwright, and it shares one number per tier. All four leads pooled, seeds 1-18: t6 91 s (62/72), t12 97 s (61/72), t15 90 s (64/72; Emberwright and Lumen leads 94 and 100 s). `party.emberwright` 2 -> 1.85, 1.8 -> 1.55, 1.8 -> 1.6: now 82 (62/72), 82 (69/72), 80 s (70/72). Tiers 5, 7, 9, 11 and 14 pooled at 83-90 s and are unchanged; t11, at 90 s, is the next to look at.
 
 No Ashvents or Pressworks boss ran over 85 s. The four raids were not replayed; the gate covers them at t12, and the nightly sweep plays every tier.
+
+## Raid bosses under tier 15 (24 Dec 2026)
+The check the section above left open: the raids, and the Hammerdeep at t11. Average bot, `tools/matrix.ts` playRun.
+
+**The sweep played the wrong hero.** Its raid rows used hero-t13 (gear 22-28). Raid doors open at levels 15-18, and a hero of that level wears gear 30-34. So the nightly read the Emberwright's tier 15 Strongroom and Flue bosses at 125 and 142 s; with hero-l16 and hero-l18 they run 70 and 67 s. The sweep now plays hero-l15 to l18 for every class (`raidHero`). The gate's t12 rows still play hero-t13.
+
+**Tier 15 needs no change.** Seeds 1-24, five leads, four raids: medians 55-82 s, none long. The Bulwark's Strongroom (55 s) and Smeltery (59 s) sit just under 60.
+
+**Tiers 8-14 were too short**, not too long: #1603 gave its class shares to tier 15 only. `RAID_LEAD` gives one share per class and raid to every tier under 15, for the one real hero of a Fill with bots run. Boss median s (wins), all of a raid's tiers under 15 pooled; before on seeds 1-6, after on seeds 13-18, which no fit used:
+
+| Lead | Crucible | Strongroom | Smeltery | Flue |
+|---|---|---|---|---|
+| Emberwright | 35 (42/42) -> 74 (42/42) | 28 (36/36) -> 81 (36/36) | 40 (30/30) -> 71 (24/30) | 31 (24/24) -> 83 (24/24) |
+| Bulwark | 58 (42/42) -> 82 (38/42) | 42 (36/36) -> 83 (36/36) | 47 (30/30) -> 77 (25/30) | 39 (24/24) -> 65 (23/24) |
+| Cutwick | 59 (41/42) -> 70 (39/42) | 52 (36/36) -> 74 (35/36) | 52 (30/30) -> 72 (27/30) | 50 (24/24) -> 71 (22/24) |
+| Lumen, no share | 62 (42/42) | 60 (36/36) | 62 (30/30) | 58 (23/24) |
+| Slagbinder, no share | 81 (39/42) | 82 (36/36) | 72 (23/30) | 60 (24/24) |
+
+By single tier (6 seeds each) the changed cells run 58-92 s. Not measured: casual players, and parties of two or more real heroes, who keep the row.
+
+**Hammerdeep t11.** On fresh seeds 19-42 the Cutwick's party ran 94 s, the Emberwright's 88, the Lumen's 86, the Bulwark's 82. `party.emberwright` 1.75 -> 1.55, the t12 share: 82, 80, 77 and 77 s on the same seeds, wins 90 of 96 before and after.
