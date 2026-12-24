@@ -15933,15 +15933,11 @@ export const QUICK_RUN = { bossHp: 3, bossHit: 0.6 };
  * an Emberwright's boss died in 24-41 s there, a Bulwark's in 36-66 s and a Cutwick's in 43-67 s, while the Lumen's and
  * the Slagbinder's ran 53-86 s. After, on fresh seeds, each class pools at 65-83 s in every raid. One share per place, since the gap was the same at every tier. Table: docs/design/balance.md
  * "Raid bosses under tier 15".
- * Later that day, for the casual player (roomfeel): the Crucible Bulwark's health 1.6 -> 1.3 (it won 74 of 112, boss 93 s),
- * the Crucible Slagbinder a softer row (5 of 16 at t8), the Strongroom's shares down about 14% (91-97 s), and the Smeltery a
- * little softer for the Bulwark and Slagbinder. Table: the same
- * section, "Casual players".
  */
 const RAID_LEAD = {
-  crucible: { lead: { emberwright: 2.25, bulwark: 1.3, duskblade: 1.2, slagbinder: 0.92 }, leadHit: { emberwright: 0.65, bulwark: 0.8, duskblade: 0.9, slagbinder: 0.85 } },
-  hoard: { lead: { emberwright: 2.5, bulwark: 1.9, duskblade: 1.38 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9 } },
-  smeltery: { lead: { emberwright: 2.4, bulwark: 1.8, duskblade: 1.5 }, leadHit: { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8, slagbinder: 0.8 } },
+  crucible: { lead: { emberwright: 2.25, bulwark: 1.6, duskblade: 1.2 }, leadHit: { emberwright: 0.65, bulwark: 0.8, duskblade: 0.9 } },
+  hoard: { lead: { emberwright: 2.9, bulwark: 2.2, duskblade: 1.6 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9 } },
+  smeltery: { lead: { emberwright: 2.4, bulwark: 2, duskblade: 1.5 }, leadHit: { emberwright: 0.6, bulwark: 0.6, duskblade: 0.8 } },
   flue: { lead: { emberwright: 2.8, bulwark: 1.95, duskblade: 1.7 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } },
 } satisfies Partial<Record<DungeonId, { lead: Partial<Record<ClassId, number>>; leadHit: Partial<Record<ClassId, number>> }>>;
 
