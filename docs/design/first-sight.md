@@ -130,7 +130,7 @@ every line is open to his veto. Check: `node tools/chiptaps.cjs` (Kiln, Coldmarr
 | Warmth | Its old hover line (Warmth n of 5: +x% damage...) |
 | A gear power (Banked Heart, Giant's Bane...) | (Name) (from your gear): its card line |
 | "+N" (narrow phones) | "More effects on you now:" and each folded chip's line |
-| Gold circle chips (Kiln Brand, vents, Tithe, rings) | Gold circles hit hard when they land without enough heroes inside. Standing in one is safe. |
+| Gold circle chips (Kiln Brand, vents, Tithe, rings) | Gold circles hit hard when they land without enough heroes inside. |
 | Pressed / Downstroke | Pressed: you took the last Downstroke. Stay out of the next one. |
 | Decree / Spent / Swallowed / spread mark / Summons / islands | One line each on what happens if you don't (chiptips.ts) |
 | OMENS chip | Unchanged: lists each Omen with its line (batch 15 step 3) |
@@ -198,7 +198,7 @@ Each a fix, a proven reason, or left open (said so); words and layout calls are 
 | Foe name cut at the left edge, "st Weaver" (small phone, 014-room3) | 2D foe names are kept whole on the screen (clamped 4 px inside the camera's view), the bar stays over the foe |
 | "RESOLVE skills spend it100" (casual, cas-008-stuck) | Measured: on every portrait phone the words ended 0 px before the number and the number ran 7 px past the bar. Tighter caps (0.04em), a 5 px gap, the line words at 0.88em; Momentum (8 letters) says "skill fuel" (the Spark cards' word) instead. Every class's words now end 7-46 px before the number, nothing past the bar |
 | First draft header read "A SPARK SPARKS ARE POWER-UPS..." (new player, nmp-009) | It was two lines, both green caps. The opening's line ("Sparks are power-ups for this delve. Pick one.") is now plain words under the caps, like 5r's reset note |
-| "Win at Key +22 here" with no Key explained (veteran, min-maxer) | The first time a hero sees the Key chase line, one lit line under it: "A Key is a Delver's Key: a harder run of this place, from the Key chip under Difficulty. A win inside its par time raises it." (FIRST_SIGHT.key, seen-key keyWord) |
+| "Win at Key +22 here" with no Key explained (veteran, min-maxer) | The first time a hero sees the Key chase line, one lit line under it: "A Key is a Delver's Key: a harder run of this place, from the Key chip under Difficulty. A win inside its par time raises it." (FIRST_SIGHT.key, seen-key keyWord). Removed 24 Dec 2026 ([mystery.md](mystery.md)) |
 | "Taster's Ring copy" (veteran) | One maxed copy reads "+35 embers: extra Stoker's Last Tongs" ("copy" before); two still "x2" |
 | "Your Kiln Mother's Mitts: iLvl 27 to 33" while Bags showed gloves at 47 (min-maxer) | Traced on the panel's save (hero-h10-keys): the Mitts (iLvl 27, Treasure) sat in the bag; the worn gloves were The Bargee's Gloves, iLvl 47. A Treasure that isn't worn now reads "Kiln Mother's Mitts (Bags): iLvl 27 to 33" |
 | Hub hero chip "opened Bags", no place for Blink (new player) | Not reproduced: on the home hub (before the Trade Hall wakes) the chip only shows the Hearthkeeper's line (`KINDS=chip node tools/smallfixshots.cjs kid-ember-l9.json`, 320 and 430: the line shows, the Bags stay shut). Her line now says where new skills are: "New skills sit on your bar. Your hero page opens after your next delve." (14 words) |
@@ -834,7 +834,7 @@ Check: `npm run build && node tools/smallthings5zzzs.cjs <out>` (320x568 with La
 | "Took Conflagration" over the open Map at 320 | No banner speaks over the open Map, as the big mid-screen words already didn't |
 | "Max health 1029 → 823" over the Sealed Jar's odds | The words stand clear of the jar's sign, 2D and 3D |
 | "Reviving 3.7" cut at the screen's edge | It slides in until it is whole, 2D and 3D |
-| "none better", then "Gear score +0.4" on the same piece in Bags | The piece is tagged "Higher iLvl, weaker stats" on the end screen, and Bags adds "gear score counts iLvl only" |
+| "none better", then "Gear score +0.4" on the same piece in Bags | The piece is tagged "Higher iLvl, weaker stats" on the end screen, and Bags adds "gear score counts iLvl only" (first five delves only since 24 Dec 2026) |
 | Town signs 26 px tall at 320 | No change: the board is 26 px, but it answers a tap over 52 px (61 px at 430), more than the 44 a thumb needs. The tester read the board's size |
 
 ## Batch 16 step 5zzzv (23 Dec 2026): how to live through the big hit

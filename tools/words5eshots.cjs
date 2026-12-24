@@ -61,6 +61,8 @@ const KINDS = process.env.KINDS ? process.env.KINDS.split(',') : ['omens', 'draf
       ok(few, `(${tag}) two Omens: the word shows`);
     } else if (kind === 'draft') {
       await startRun();
+      // The Blueprint line is for a hero's first delves only (batch 16 step 5zzzzu).
+      await page.evaluate(() => { window.__ember.scene().hud.heroRuns = () => 2; });
       const show = (ids) => page.evaluate((x) => {
         const s = window.__ember.scene(); const w = s.world; s.paused = true; w.state = 'draft';
         w.choices = x.map((id) => ({ id, nextRank: 1 })); s.hud.draftShownFor = -1; s.hud.showDraft(w);

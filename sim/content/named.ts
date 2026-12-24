@@ -48,7 +48,7 @@ export type Affix = (typeof AFFIXES)[number];
 export const AFFIX_TIP: Record<Affix, string> = {
   Swift: 'It runs fast.',
   Warded: 'It shields itself below half health.',
-  Vengeful: 'It bursts where it falls: step away from the kill.',
+  Vengeful: 'It bursts where it falls.',
   Brood: 'Its pack comes out of it when it falls.',
-  Smoldering: 'It leaves fire where it stands: keep it moving.',
+  Smoldering: 'It leaves fire where it stands.',
 };

@@ -24,7 +24,7 @@ export const CHIP_TIPS = {
   /** Pressworks: Pressed (was the chip's title). */
   pressed: 'Pressed: you took the last Downstroke.',
   /** A soak circle (Kiln Brand, vents, Tithe, a TOGETHER ring): hurts when it lands without enough heroes inside. */
-  soak: 'Gold circles hit hard when they land without enough heroes inside. Standing in one is safe.',
+  soak: 'Gold circles hit hard when they land without enough heroes inside.',
   /** The Hoard's Craw. */
   /** Carry the ember (World.weaponsTick, moveSpeed): what holding one costs, and what still works. */
   ember: 'Set every ember in the gold ring. In a fight, stand on one for a second to take it. Holding one you walk slower, with no basic attack; skills and Roll still work.',

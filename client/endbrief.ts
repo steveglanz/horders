@@ -274,8 +274,8 @@ export function fightSoon(now: number, of: number, left: number): string {
   return `${fightWord(now, of)} in ${Math.max(1, Math.ceil(left))}`;
 }
 
-/** Batch 16 step 5zzd: the draft's one-time line for a skill new on the bar: its name and its text's first sentence. */
+/** Batch 16 step 5zzd: the draft's one-time line for a skill new on the bar: its name and its text's first sentence (no text: the name alone). */
 export function newSkillLine(name: string, text: string): string {
   const first = (/^.*?[.!?](\s|$)/.exec(text)?.[0] ?? text).trim();
-  return `New skill on your bar: ${name}. ${first}`;
+  return `New skill on your bar: ${name}. ${first}`.trimEnd();
 }
