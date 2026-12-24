@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "9208b32",
+  "commit": "05a3058 + uncommitted changes",
   "date": "2026-12-24",
-  "command": "UPDATE=1 PLACES=hammerdeep,glarewell,foundry,crucible npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=glarewell npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -338,15 +338,15 @@
    "wins": 6,
    "median": {
     "trash": null,
-    "named": 36,
-    "boss": 73
+    "named": 38,
+    "boss": 76
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 174
+   "delve": 175
   },
   {
    "place": "glarewell",
@@ -357,14 +357,14 @@
    "median": {
     "trash": null,
     "named": 19,
-    "boss": 61
+    "boss": 86
    },
    "n": {
     "trash": 0,
     "named": 6,
     "boss": 6
    },
-   "delve": 130
+   "delve": 143
   },
   {
    "place": "coldmarrow",

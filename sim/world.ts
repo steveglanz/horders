@@ -15769,14 +15769,16 @@ export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.
 // 28% health in her fight; 0.5 -> 0.6 and her hits 1.3 -> 1.1 (KILN_EASE_IN_HIT): 15/16 on both ease-in delves, low 49-54%.
 // EMBER_REACH (24 Dec 2026): her orbs no longer land from off screen, so 0.6 -> 0.65 and her hits 1.1 -> 1 keep delve 2 as it was
 // (runsDone 1, seeds 1-128: average 125 wins, her fight 49 s, before and after; casual 100 -> 98 wins).
-export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.65, lumen: 0.8, bulwark: 0.75, duskblade: 0.8 };
+// LUMEN_REACH (24 Dec 2026): the same for the Lumen, 0.8 -> 0.85 and her hits 1.6 -> 1.5. Casual bot, seeds 1-192, delves 2 and 3:
+// 349 of 384 wins before, 311 with the reach alone, 353 with this. The Slagbinder needed nothing (113 -> 111 of 128).
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.65, lumen: 0.85, bulwark: 0.75, duskblade: 0.8 };
 /**
  * Steve's 20 Dec playtest: her hits on the ease-in, by class.
  * The class pick (23 Dec 2026): players now meet her as any class on delve 2, and a casual bot (reactBot 0.5 s, forgets
  * 90%) won 6 of 24 as the Bulwark and 14 of 24 as the Cutwick, against 21-24 for the others. Softer hits on both, and the
  * Bulwark's damage 0.6 -> 0.75: casual 20-23 of 24, average 24/24, her fight 61-74 s (the Bulwark's was 89).
  */
-export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1, lumen: 1.6, bulwark: 0.6, duskblade: 0.55 };
+export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1, lumen: 1.5, bulwark: 0.6, duskblade: 0.55 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
@@ -15877,8 +15879,10 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   foundry: { 2: { hp: 2.0, hit: 0.44, cls: { emberwright: 0.71, slagbinder: 0.9 } }, 3: { hp: 2.1, hit: 0.41, cls: { emberwright: 0.8 } }, 4: { hp: 1.6, hit: 0.45, cls: { emberwright: 0.8, slagbinder: 0.8, lumen: 1.2 } } },
   // Batch 17 step 1b (22 Dec 2026): t4 hit 0.67 -> 0.45. Between t3's 0.35 and t5's 0.5 it was a spike: 35 of the casual's
   // 38 losses in 80 runs came at the Glass Heir. Table: docs/design/fight-danger.md "Batch 17 step 1b".
-  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06 }, clsHit: { emberwright: 0.45 } } },
-  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.13 } } },
+  // LUMEN_REACH and the cannon's 340 (24 Dec 2026): Slagbinder shares at Glarewell 7 (new, 0.95) and Coldmarrow 10 (1.13 -> 1.05), as his fights ran
+  // 97 and 91 s on the gate seeds; seeds 1-24 now 67 and 72 s (68 and 79 before). Hoard 15's Emberwright lead 2.25 -> 2.4 (59 s on the gate, now 61).
+  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06, slagbinder: 0.95 }, clsHit: { emberwright: 0.45 } } },
+  coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.05 } } },
   // Batch F4 (21 Dec 2026): on the two-fight Wrackline map Lumen's t13 Hessa fight ran 108 s on the fast gate at 0.8 (main 73). 0.74: gate 87 s, gwrun probe seeds 1-12 65 s (main 92).
   // Batch 17 step 12b (23 Dec 2026): t13's class shares (1.5 / 1.29 / 0.88 / 0.74 / 1 before) re-fitted to a hero a player has
   // there (level 9-11; hero-t13 is level 13-19), see SOLO_TIER_SHARE. A party's health and every hit are unchanged.
@@ -15971,7 +15975,7 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // parties of real players keep the row. Table: docs/design/fight-danger.md "Batch 17 step 11m".
   // EMBER_REACH (24 Dec 2026): the Crucible's Emberwright lead 2.1 -> 1.95; with her shorter reach the fight ran 91 s (gate), now 86.
   crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6, lead: { emberwright: 1.95 }, leadHit: { emberwright: 0.65, bulwark: 0.75 } }, 16: { hp: 2.5, hit: 0.45 } },
-  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.25, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
+  hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.4, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
   smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4, lead: { emberwright: 2, bulwark: 1.35, duskblade: 1.3 }, leadHit: { emberwright: 0.58, bulwark: 0.55, duskblade: 0.75, slagbinder: 0.8 } }, 16: { hp: 2, hit: 0.27 } },
   flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37, lead: { emberwright: 2, bulwark: 1.4, duskblade: 1.2 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } }, 16: { hp: 2.5, hit: 0.28 } },
 };

@@ -180,7 +180,7 @@ describe('Slagbinder gunner (Steve 25 Nov: a slow cannon that hits hard)', () =>
     w.player.x = 0;
     w.player.y = 0;
     const a = inner.spawn('cinderBrute', 200, 0);
-    const b = inner.spawn('cinderBrute', 380, 5);
+    const b = inner.spawn('cinderBrute', 320, 5);
     const c = inner.spawn('cinderBrute', 200, 160);
     inner.rebuildHash();
     for (const i of [a, b, c]) w.enemies[i].hp = w.enemies[i].maxHp = 10000;
