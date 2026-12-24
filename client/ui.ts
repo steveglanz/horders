@@ -2511,8 +2511,8 @@ export class Hud {
       // Retag the loot cards and the header count in place (a fresh render would replay the deal-in).
       const on = new Set(Object.values(hero.equipped));
       const worn = setsWorn(hero);
-      $('rewards').querySelectorAll<HTMLElement>('.item').forEach((el, k) => {
-        const it = rewards.items[k];
+      $('rewards').querySelectorAll<HTMLElement>('.item').forEach((el) => {
+        const it = rewards.items[Number(el.dataset.i)];
         if (it) el.innerHTML = lootPic(it) + itemHtml(it, on.has(it.id) ? '<span class="tagE">Equipped</span>' : '', worn);
       });
       const n = rewards.items.length;
@@ -2590,6 +2590,8 @@ export class Hud {
     $('target').hidden = true;
     let xp = '';
     let loot = '';
+    let cleared = '';
+    $('end').classList.toggle('past', !this.fresh);
     // Batch 6 step 3: what the short phone screen says under its headline (endbrief.ts picks the top two).
     const bi: EndBriefInput = { victory: s.victory };
     if (rewards && hero) {
@@ -2600,7 +2602,9 @@ export class Hud {
       // world boss's shadow fight is a bonus, not one of the delve's fights.
       // Step 5zx: the fights the map holds (fightTally), as the goal line counted them.
       const tally = w.fightTally();
-      const notes = [`Fights cleared: ${s.victory ? tally.of : tally.cleared} of ${tally.of}`];
+      // Batch 18 step 13: the headline says how far it got, so the count waits with the run's shape (endShape).
+      cleared = `${s.victory ? tally.of : tally.cleared} of ${tally.of}`;
+      const notes: string[] = [];
       if (rewards.levelsGained) {
         // SLOT_UNLOCK: name any ability this level-up unlocked.
         // The opening's Forge upgrade (hero.openingFire) was lit before its level, so it isn't new then.
@@ -2692,7 +2696,12 @@ export class Hud {
       }
       // Batch 12 step 6 (batch 10 panel issue 7): at the level cap the XP bar only ever read "Max level", so it goes and
       // the notes stay (#endXp.capped hides the empty box on the short phone screen, where the notes wait behind More).
-      const noteHtml = `<div class="note">${notes.map((t) => `<span class="n">${endNote(t)}</span>`).join('<span class="sep"> · </span>')}</div>`;
+      // Batch 18 step 13: a note with more to say keeps its name on the page and the rest behind a tap.
+      const noteRow = (t: string) => {
+        const [name, more] = endNote(t).split('<span class="nd">');
+        return more === undefined ? `<span class="n">${name}</span>` : `<details class="n fold"><summary>${name}<i class="chev" aria-hidden="true"></i></summary><span class="nd">${more}</details>`;
+      };
+      const noteHtml = notes.length ? `<div class="note">${notes.map(noteRow).join('<span class="sep"> · </span>')}</div>` : '';
       xp = atCap ? noteHtml
         : `<div class="top"><b>Hero XP</b><span>+${rewards.heroXp.toLocaleString()}</span></div>`
         // The bar fills from where this run started (from empty after a level up).
@@ -2714,7 +2723,15 @@ export class Hud {
       const tagOf = (it: Item) => equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : better.has(it.id) ? '<span class="tagE tagB">Better</span>' : lowTag(it);
       // Only the pieces worth wearing name the level they'd have on you, as the chest card does (client/winflow.ts fromItem).
       const onYou = (it: Item) => better.has(it.id) || strongerIds.has(it.id) ? asWorn(hero, it).ilvl : it.ilvl;
-      const rows = rewards.items.map((it, k) => `<div class="item r-${it.rarity}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${lootPic(it)}${itemHtml(it, tagOf(it), setsWorn(hero), onYou(it))}</div>`).join('');
+      const row = (it: Item, k: number) => `<div class="item r-${it.rarity}" data-i="${k}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${lootPic(it)}${itemHtml(it, tagOf(it), setsWorn(hero), onYou(it))}</div>`;
+      const all = rewards.items.map((it, k) => ({ it, html: row(it, k) }));
+      const rows = all.map((r) => r.html).join('');
+      // Batch 18 step 13: only the pieces that matter stand on the page (worn, better, or a Treasure); two or more others
+      // wait behind one line.
+      const matters = (it: Item) => equipped.has(it.id) || better.has(it.id) || strongerIds.has(it.id) || !!it.treasure;
+      const rest = all.filter((r) => !matters(r.it));
+      const shortRows = rest.length < 2 ? rows : all.filter((r) => matters(r.it)).map((r) => r.html).join('')
+        + `<details class="fold lootRest"><summary><span>${rest.length === n ? `See the ${n} pieces` : `${rest.length} more, none better`}</span><i class="chev" aria-hidden="true"></i></summary>${rest.map((r) => r.html).join('')}</details>`;
       // Batch 12 step 6: past the caps (pastCaps: level 20 and every tier beaten) the loot is iLvl 38-40 pieces that
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
@@ -2728,7 +2745,7 @@ export class Hud {
       if (ilvlLine) this.markTip!('ilvl');
       loot = !n ? ''
         : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, better.size, 0, raisedWorn, stronger)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
-        : head + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '') + rows;
+        : head + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '') + shortRows;
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');
     $('endXp').innerHTML = xp;
@@ -2751,8 +2768,8 @@ export class Hud {
     // Phones show one line per item; the full card (stats, set bonuses) is a hold away.
     if (rewards && hero) {
       const worn = setsWorn(hero);
-      $('rewards').querySelectorAll<HTMLElement>('.item').forEach((el, k) => {
-        const it = rewards.items[k];
+      $('rewards').querySelectorAll<HTMLElement>('.item').forEach((el) => {
+        const it = rewards.items[Number(el.dataset.i)];
         // Once it is on, the piece itself has the level (equip raises it), so the tip works it out as it opens.
         if (it) setTip(el, () => itemHtml(it, new Set(Object.values(hero.equipped)).has(it.id) ? '<span class="tagE">Equipped</span>' : '', worn, [...gearUpgrades(hero, rewards.items), ...statUpgrades(hero, rewards.items)].some((u) => u.item.id === it.id) ? asWorn(hero, it).ilvl : undefined));
       });
@@ -2825,19 +2842,22 @@ export class Hud {
     // Phase 15 Y4: a chip whose boss version, named-foe trait, event or Heat this hero met for the first time gets a star.
     const fresh = new Set((rewards?.seenNew ?? []).map((key) => key.split(':')[1]));
     const isNew = (c: (typeof shape)[number]) => fresh.has(c.kind);
-    $('endShape').innerHTML = shape.map((c) => {
+    // Batch 18 step 13: what the run was, behind its name; the head says when something in it was new to this hero.
+    const rooms = shape.find((c) => c.kind === 'route')?.label.replace(/^Rooms: (\d+)$/, (_, k) => `${k} ${k === '1' ? 'room' : 'rooms'}`) ?? '';
+    const shapeRows = shape.map((c) => {
       const [k, ...v] = c.label.split(': ');
       return `<span class="shape${isNew(c) ? ' new' : ''}" data-shape="${c.kind}" style="--sc:${c.kind === 'heat' ? heatCol : SHAPE_COLOR[c.kind]}"><i>${isNew(c) ? '<s aria-label="New">★</s>' : ''}${k}:</i> <b>${v.join(': ')}</b></span>`;
-    }).join('');
+    }).join('') + (cleared ? `<span class="shape-n"><i>Fights cleared:</i> <b>${cleared}</b></span>` : '');
+    $('endShape').innerHTML = shapeRows && `<details class="fold"><summary class="top"><b>This delve</b><span>${shape.some(isNew) ? '<s aria-hidden="true">★</s> New' : rooms}</span><i class="chev" aria-hidden="true"></i></summary>${shapeRows}</details>`;
     $('endShape').querySelectorAll<HTMLElement>('.shape').forEach((el, k) => setTip(el, () => shape[k].tip + (isNew(shape[k]) ? (hero && journalOpen(hero) ? ' (new in your Journal)' : ' (new)') : '')));
     // Clarity pass 4 (kid + casual panel, 12 Dec): the row of card names had no label, so it read as more run tags.
     const picked = Object.keys(s.talents) as TalentId[];
-    $('endTalents').innerHTML = (picked.length ? '<span class="lbl">Your Sparks</span>' : '') + picked
+    $('endTalents').innerHTML = !picked.length ? '' : `<details class="fold"><summary class="top"><b>Your Sparks</b><span>${picked.length}</span><i class="chev" aria-hidden="true"></i></summary><div class="chips">` + picked
       .map((id) => {
         const def = TALENTS[id];
         return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${pix(BRANCH_ICON[def.branch], 24)}${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;
       })
-      .join('');
+      .join('') + '</div></details>';
     this.endParty(w);
     const home = this.homeCard(w, rewards, hero);
     $('end').hidden = false;
@@ -3009,6 +3029,8 @@ export class Hud {
     $('endMastery').querySelector('.m-tiles')?.remove();
     $('stats').innerHTML = '';
     $('endShape').innerHTML = '';
+    // Its button says "See your Sparks", so they stand open.
+    $('endTalents').querySelector('details')?.setAttribute('open', '');
     $('endMastery').insertAdjacentHTML('beforeend', `${rows ? `<ol class="rush-rows">${rows}</ol>` : ''}${best ? `<div class="m-best${res.newBest ? ' new' : ''}">${best}</div>` : ''}`);
     $('endXp').innerHTML = res.embers
       ? `<div class="rush-pay"><b>+${res.embers}</b><span>embers, ${RUSH_RUN.embersPerBoss} for each boss felled<br>You have ${hero.embers} embers for the Forge</span></div>`
