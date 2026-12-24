@@ -31,3 +31,13 @@ up and forward, off the brick. With the fight in the middle of the room the chim
 
 `flue-<width>.jpg`: before on the left, now on the right; the boss at the wall, on the old spot, in front of it.
 Before / now, of 121 spots: over the boss 4 / 0, over the floor round its feet 10 / 0. Most draws 85 / 80 (84 / 80 at 320).
+
+## The Ashvents (24 Dec 2026)
+
+The three pairs of vent cones stood part-way in (4.1 from the middle) and hid the floor behind them, Cousin Fork's red marks
+with it. Four pairs now stand round the wall (`STAND_BOSS.ashvents`, client/hd2d/standing.ts): two at the back, one either side.
+The big cones at the back wall open the see-through window too: the middle one cut her heads off when she stood at the wall.
+With the fight in the middle of the room only the floor carries the place. Not re-run with the place-naming testers.
+
+`ashvents-<width>.jpg`: before on the left of each pair, now on the right; the boss at the wall, then on the old north spot.
+Before / now, of 121 spots: over the boss 1 / 0, over the floor round its feet 8 / 0. Most draws 76, unchanged.

@@ -19,6 +19,8 @@ export const STAND_BOSS: Record<string, { x: number; z: number; size: number; tu
   hoard: [{ x: -2.9, z: -7.6, size: 3.2, turn: 0.3 }, { x: 2.9, z: -7.6, size: 3.2, turn: -0.3 }],
   hammerdeep: [{ x: -2.9, z: -7.7, size: 3.0, turn: 0.3 }, { x: 2.9, z: -7.7, size: 3.0, turn: -0.3 }],
   pressworks: [{ x: -2.9, z: -7.6, size: 2.8, turn: 0.3 }, { x: 2.9, z: -7.6, size: 2.8, turn: -0.3 }],
+  // The vent stacks stood part-way in (4.1 from the middle) and hid the floor behind them, the boss's marks with it.
+  ashvents: [{ x: -3.3, z: -7.5, size: 3.0, turn: 0 }, { x: 3.3, z: -7.5, size: 3.0, turn: 0 }, { x: -8.0, z: -1.6, size: 3.0, turn: 0 }, { x: 8.0, z: -1.6, size: 3.0, turn: 0 }],
 };
 
 /** The Strongroom: a great coffer of fired clay bound in brass, lid thrown back, heaped with gold that spills out over its front, a heap of banked coal either side. */

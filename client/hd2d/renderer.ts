@@ -1061,7 +1061,8 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     for (const q of scopeParts) q.dispose();
   } else if (id === 'ashvents') {
     // Three fumaroles: ash-rock cones with a gold vent glowing in each crater and smoke rising into the dark.
-    const ashRock = new THREE.MeshStandardMaterial({ color: '#6a5a54', roughness: 0.95, map: grain });
+    // They open a window over the boss (seethrough.ts): at the wall the middle one cut Cousin Fork's heads off.
+    const ashRock = seeThrough(new THREE.MeshStandardMaterial({ color: '#6a5a54', roughness: 0.95, map: grain }));
     const smoke = new THREE.MeshBasicMaterial({ map: puffTex(['rgba(84,72,70,0.4)', 'rgba(118,102,98,0.42)', 'rgba(150,134,126,0.45)'], 72), transparent: true, depthWrite: false });
     for (const [a, r] of [[Math.PI, 2.2], [Math.PI - 0.8, 1.6], [Math.PI + 0.8, 1.6]] as const) {
       const g = new THREE.Group(); g.position.set(Math.sin(a) * 9.5, 0, Math.cos(a) * 9.5); g.lookAt(0, 0, 0);
@@ -1499,10 +1500,9 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const lmAt = id === 'flue' ? [{ x: 0, z: -FLUE_CHIMNEY.soot.z, y: FLOOR + 0.006, yaw: 0, size: FLUE_CHIMNEY.soot.size }]
       : id === 'smeltery' ? [{ x: 0, z: -SMELT_FOOT.z, y: FLOOR + 0.006, yaw: 0, size: SMELT_FOOT.size }]
       : id === 'crucible' ? [{ x: 0, z: -CRUCIBLE_POT.spill.z, y: FLOOR + 0.006, yaw: 0, size: CRUCIBLE_POT.spill.size }]
-      // Batch 18 step 2: the Strongroom's coffers, the Hammerdeep's anvils and the press beds stand at the back wall.
+      // Batch 18 step 2: the Strongroom's coffers, the Hammerdeep's anvils and the press beds stand at the back wall, the Ashvents' vent stacks round it.
       : STAND_BOSS[id] ? STAND_BOSS[id].map((p) => ({ x: p.x, z: p.z, y: FLOOR + 0.006, yaw: p.turn, size: p.size }))
-      // Batch 9 fix 1c: the Ashvents' near piece is gone (its flat grates read as Kiln fire pits); its stacks stand on the far three.
-      : (id === 'ashvents' ? [1, 2, 3] : [0, 1, 2, 3]).map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
+      : [0, 1, 2, 3].map((k) => { const a = (k / 4) * Math.PI * 2; return { x: Math.sin(a) * LM_R, z: Math.cos(a) * LM_R, y: FLOOR + 0.006, yaw: solid ? 0 : a + (k % 2 ? 0.3 : -0.2), size: LM_SIZE }; });
     /** What stands up, where it is not on its floor piece (batch 17 steps 11k and 11q). */
     const upAt = id === 'flue' ? [{ ...lmAt[0], z: -FLUE_CHIMNEY.z, size: FLUE_CHIMNEY.size }] : lmAt;
     const lm = landmarkMesh(id, lmAt, true);
@@ -1524,7 +1524,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     // Batch 9 step 1: the Smeltery's Colossus legs, with the molten river run back to the furnace and away east.
     const sm = id === 'crucible' ? solidMesh('crucibleBoss', [{ ...lmAt[0], z: -CRUCIBLE_POT.z, size: CRUCIBLE_POT.size }], !saver)
       : id === 'smeltery' ? solidMesh('smelteryBoss', lmAt, !saver)
-      : id === 'flue' || id === 'ashvents' || STAND_BOSS[id] ? solidMesh(id, upAt, !saver)
+      : id === 'flue' || STAND_BOSS[id] ? solidMesh(id, upAt, !saver)
       : solid ? solidMesh(id, lmAt.filter((_, k) => k !== 0), !saver) : null;
     if (sm) room.add(sm);
   }
