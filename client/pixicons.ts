@@ -87,6 +87,23 @@ const GRIDS = {
     '....yyYYyy....',
     '.....yyyy.....',
   ],
+  // A cone of fire thrown out to the right (Flame Wave's row in the pause list).
+  flameCone: [
+    '...........o..',
+    '.........oor..',
+    '.......ooyoro.',
+    '.....oooyyyorr',
+    '....ooyyYYyoor',
+    '..ooyyYYYYYyor',
+    'wwyYYYwwwYYyyo',
+    'wwyYYYwwwYYyyo',
+    '..ooyyYYYYYyor',
+    '....ooyyYYyoor',
+    '.....oooyyyorr',
+    '.......ooyoro.',
+    '.........oor..',
+    '...........o..',
+  ],
   ladle: [
     '............ii',
     '...........ib.',

@@ -404,8 +404,18 @@ function paintLive(e: Easel, st: TownState, f: number): void {
   const who = (x: number, y: number, face: Face, step: number, swap: Swap, load = false, after?: () => void): void => {
     acts.push({ y, go: () => {
       const k = step < 0 ? 0 : step;
-      e.put(`${load ? 'carry' : 'walk'}_${face}${k}` as TownSpriteId, x - 8, y + 1, swap);
-      if (load) crate(e, x - 6, y - 30 + (k % 2));
+      const bob = k % 2;
+      if (load && face === 'u') crate(e, x - 6, y - 11 + bob);
+      e.put(`walk_${face}${k}` as TownSpriteId, x - 8, y + 1, swap);
+      if (load && face !== 'u') {
+        // Held against the chest, a hand on each side of it (or the near hand under it, from the side). It used to ride above
+        // the head with a gap under it, and read as a box floating there (batch 18 step 12).
+        const skin = art('walk_d0').px[10 * 16 + 4], hand = swap[skin] ?? skin, top = y - 10 + bob;
+        const left = face === 'd' ? x - 6 : face === 'r' ? x - 1 : x - 11;
+        crate(e, left, top);
+        const grip = (gx: number, gy: number): void => { e.rect(gx - 1, gy - 1, 4, 4, G.ink); e.rect(gx, gy, 2, 2, hand); };
+        if (face === 'd') { grip(left - 1, top + 4); grip(left + 11, top + 4); } else grip(face === 'r' ? left + 3 : left + 7, top + 6);
+      }
       after?.();
     } });
   };

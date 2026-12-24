@@ -201,6 +201,87 @@ function raft(): Pix {
   p.outline();
   return p;
 }
+/**
+ * Batch 18 step 12 (2 of 3 testers: "identical round wooden discs", "barrel lids or cookies rather than boats"): the other two
+ * of the three rafts, each its own make. Both fill the same circle, because standing inside it is what keeps you safe.
+ * This one: whole logs of uneven length, two ropes lashed across them.
+ */
+const BARK: Ramp = ['#1e1a18', '#41372f', '#5f5144', '#7d6d5b', '#9c8b74', '#bfae93'];
+function logRaft(): Pix {
+  const p = new Pix(RAFT, RAFT);
+  const logs = 9, lw = (DECK * 2) / logs;
+  for (let k = 0; k < logs; k++) {
+    const x0 = RC - DECK + k * lw, mid = x0 + lw / 2 - RC;
+    const half = Math.sqrt(Math.max(0, DECK * DECK - mid * mid)), top = RC - half + [2, -1, 1, 0, -1, 1, 0, 1, -1][k], end = RC + half + [-1, 1, 0, 1, -1, 0, 1, -1, 1][k];
+    for (let x = Math.round(x0); x < Math.round(x0 + lw); x++) for (let y = Math.round(top); y < end; y++) {
+      const u = (x + 0.5 - x0) / lw;
+      let t = u < 0.16 ? 2 : u < 0.5 ? 4 : u < 0.74 ? 3 : u < 0.88 ? 2 : 0;
+      if (t > 1 && hash(x, y >> 2, k) < 0.16) t -= 1;
+      if (t > 0 && k % 3 === 1) t -= 1;
+      p.set(x, y, BARK[t]);
+    }
+    // The sawn end nearest you: a pale face with a ring in it.
+    const ex = Math.round(x0 + lw / 2) - 1, ey = Math.round(end) - 2;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 1; j++) if (Math.abs(i) + Math.abs(j) < 4) p.set(ex + i, ey + j, i === 0 && j === 0 ? BARK[2] : BARK[5]);
+  }
+  for (const y of [RC - 14, RC + 11]) for (let x = 0; x < RAFT; x++) for (let j = 0; j < 4; j++) if (p.get(x, y + j)) p.set(x, y + j, j === 3 ? BARK[0] : (x + j) % 4 < 2 ? '#e0c890' : '#a88a56');
+  p.outline();
+  return p;
+}
+/** The third: a ship's hatch cover, eight-sided, a heavy frame with iron at its corners, a lifting ring and a nailed patch. */
+const HATCH: Ramp = ['#24120e', '#4d2a1e', '#6d3d2a', '#8c5338', '#a86a48', '#c78a60'];
+function hatchRaft(): Pix {
+  const p = new Pix(RAFT, RAFT), A = 29.5;
+  for (let y = 0; y < RAFT; y++) for (let x = 0; x < RAFT; x++) {
+    const dx = x + 0.5 - RC, dy = y + 0.5 - RC, ax = Math.abs(dx), ay = Math.abs(dy), d = Math.max(ax, ay, (ax + ay) * Math.SQRT1_2);
+    if (d > A) continue;
+    if (d > A - 6) {
+      // The frame, lit on its upper left; iron where two sides meet.
+      const sides = [ax, ay, (ax + ay) * Math.SQRT1_2].sort((a, b) => b - a), corner = sides[0] - sides[1] < 2.6, lit = dx + dy < 0;
+      p.set(x, y, d > A - 1 || d < A - 5 ? HATCH[0] : corner ? R.iron[lit ? 4 : 2] : HATCH[lit ? 5 : 3]);
+      continue;
+    }
+    const bw = 6, b = Math.floor((x + 1) / bw), inB = (x + 1) % bw;
+    let t = inB === 0 ? 0 : inB === 1 ? 3 : 2;
+    if (t && hash(b, y >> 1, 9) < 0.14) t -= 1;
+    if (t && b % 2) t += 1;
+    p.set(x, y, HATCH[t]);
+  }
+  // A fresh board nailed across a hole, and the iron ring it was lifted by.
+  for (let i = 0; i < 24; i++) for (let j = 0; j < 7; j++) p.set(RC - 20 + i, RC + 6 + j + (i >> 3), j === 6 ? HATCH[0] : j === 0 ? WOOD[5] : WOOD[4]);
+  for (const [x, y] of [[-18, 8], [-18, 11], [1, 10], [1, 13]]) p.set(RC + x, RC + y, R.iron[1]);
+  for (let a = 0; a < 40; a++) { const u = Math.cos(a * 0.157), v = Math.sin(a * 0.157); p.set(RC + 8 + u * 5, RC - 9 + v * 5, u + v < 0 ? R.iron[5] : R.iron[3]); p.set(RC + 8 + u * 4, RC - 9 + v * 4, R.iron[0]); }
+  p.outline();
+  return p;
+}
+
+/**
+ * The flooded part of a quay room's planks, which the rafts drift on (batch 18 step 12). On the map their rafts slid over a
+ * dry wooden floor, wood on wood, and read as lids lying on it. The boss room's harbour water, thin enough to show the
+ * boards, with a ragged edge, a wet line round it and a few ripples.
+ */
+const POOL = 248;
+function pool(): { p: Pix; a: (x: number, y: number) => number } {
+  const p = new Pix(POOL, POOL), al = new Float32Array(POOL * POOL), c = POOL / 2;
+  for (let y = 0; y < POOL; y++) for (let x = 0; x < POOL; x++) {
+    const dx = x + 0.5 - c, dy = y + 0.5 - c, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+    const edge = c - 8 + 2.6 * Math.sin(th * 5 + 1) + 1.8 * Math.sin(th * 11) + 1.2 * Math.sin(th * 23 + 2);
+    if (d > edge + 4) continue;
+    const i = y * POOL + x;
+    if (d > edge) { p.set(x, y, '#16100c'); al[i] = 0.42; continue; }
+    const foam = d > edge - 2 && hash(Math.floor(th * 26), 1, 5) < 0.62;
+    const deep = band(1 - d / edge, 3, x, y);
+    p.set(x, y, foam ? '#a9dccf' : d > edge - 4 ? '#4f9c8c' : deep > 0.6 ? '#2c665f' : deep > 0.3 ? '#33756b' : '#3b8478');
+    al[i] = foam ? 0.75 : d > edge - 4 ? 0.7 : 0.8 + 0.08 * deep;
+  }
+  // Ripples: short pale strokes, a dark one under each.
+  for (let k = 0; k < 70; k++) {
+    const a = hash(k, 3) * Math.PI * 2, r = Math.sqrt(hash(k, 7)) * (c - 22), x = Math.round(c + Math.cos(a) * r), y = Math.round(c + Math.sin(a) * r), n = 4 + Math.floor(hash(k, 11) * 6);
+    for (let i = 0; i < n; i++) { const bend = i === 0 || i === n - 1 ? 1 : 0; p.set(x + i, y + bend, '#5fae9f'); p.set(x + i, y + bend + 1, '#285d57'); }
+  }
+  return { p, a: (x, y) => al[y * POOL + x] };
+}
+
 /** Deck pixels across (the rope's middle), so GameScene scales the deck to WRACK.raftR. */
 export const RAFT3D_DECK = DECK * 2;
 
@@ -222,11 +303,12 @@ const ART: Record<string, { n: number; frames: () => { p: Pix[]; a?: (x: number,
   fpCoalLight: { n: COAL, frames: () => { const l = coalLight(); return { p: [l.p], a: l.a }; } },
   fpDriftEmber: { n: DRIFT, frames: () => ({ p: [driftEmber()] }) },
   fpDrain: { n: DRAIN, frames: () => { const l = drain(); return { p: [l.p], a: l.a }; } },
-  fpRaft: { n: RAFT, frames: () => ({ p: [raft()] }) },
+  fpRaft: { n: RAFT, frames: () => ({ p: [raft(), logRaft(), hatchRaft()] }) },
+  fpPool: { n: POOL, frames: () => { const l = pool(); return { p: [l.p], a: l.a }; } },
   fpRaftRim: { n: RAFT, frames: () => { const l = raftRim(); return { p: [l.p], a: l.a }; } },
   fpBurn: { n: BURN, frames: () => { const l = burn(); return { p: [l.p], a: l.a }; } },
 };
-export type FloorArt = 'fpLava' | 'fpPillar' | 'fpCoalLight' | 'fpDriftEmber' | 'fpDrain' | 'fpRaft' | 'fpRaftRim' | 'fpBurn';
+export type FloorArt = 'fpLava' | 'fpPillar' | 'fpCoalLight' | 'fpDriftEmber' | 'fpDrain' | 'fpRaft' | 'fpPool' | 'fpRaftRim' | 'fpBurn';
 
 /** The 3D look's floor picture `key`, drawn on first ask; returns the key. */
 export function floorTex3d(scene: Phaser.Scene, key: FloorArt): string {

@@ -756,12 +756,12 @@ function coldmarrowOccluder(c: HTMLCanvasElement, k: CanvasRenderingContext2D, W
  * The Wrackline's foreground (HD-2D step 2b for the Wrackline, 30 Nov): the near edge of the quay in silhouette, where
  * the stolen fire came ashore. The quay's dressed edge stones with black water lapping below them, a squat iron bollard
  * with its mooring rope slung over, a rowboat hauled out keel-up, a crate on a barrel, a coil of rope and a fouled
- * anchor leaning on the edge. Only the tops catch the dock lanterns, a thin line of the place's amber darkened (style.ts
- * ACCENTS.wrackline), never glow. Tiles left to right like the Kiln's.
+ * anchor leaning on the edge. Only the tops are a shade lighter, a thin cool line: an amber one blurred into a row of
+ * yellow lumps (batch 18 step 12). Tiles left to right like the Kiln's.
  */
 function wracklineOccluder(c: HTMLCanvasElement, k: CanvasRenderingContext2D, W: number, H: number, r: (a: number, b: number) => number): HTMLCanvasElement {
   // Thick shapes only (the tilt-shift blurs this strip hard; thin rope or chain blurs away, as the Foundry's pipe did).
-  const dark = '#080d10', lit = '#5a4422', wet = '#1c2a30';
+  const dark = '#080d10', lit = '#1f2a2c', wet = '#121c20';
   k.fillStyle = dark;
   // The quay edge: a flat course of dressed stones, a few a little proud or sunk; whole stones only, so the ends meet.
   const top = H - 10;
@@ -1355,6 +1355,10 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
   const spots: number[] = [];
   // Spread round the open part of the wall (at most 200 tries each, so a crowded wall can never hang the build).
   for (let k = 0; k < 8; k++) { for (let tries = 0; tries < 200; tries++) { const a = sr(0, Math.PI * 2); if (!back(a) && !spots.some((b) => Math.abs(b - a) < 0.4)) { spots.push(a); break; } } }
+  // Batch 18 step 12 (2 of 3 testers: "brown potatoes", "mush blobs that I can't identify"): a pile between the camera and
+  // the floor's near edge only ever showed as a blurred lump along the bottom of the screen, so the near side is left clear.
+  const below = (a: number) => Math.cos(a) > 0.5;
+  const piles = spots.filter((a) => !below(a));
   if (id === 'glarewell' || id === 'ashvents' || id === 'hoard' || id === 'coldmarrow' || id === 'pressworks' || id === 'smeltery') {
     // The Glarewell: clusters of pale crystal shards (glareShards). The Ashvents: cairns of flat ash stones (ashCairn).
     // The Hoard: heaps of coin (hoardPile).
@@ -1366,7 +1370,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
       : hoard ? new THREE.MeshStandardMaterial({ color: '#c09038', roughness: 0.5, metalness: 0.65, emissive: new THREE.Color('#140a02') }) : glare ? new THREE.MeshStandardMaterial({ color: '#d8d0ff', roughness: 0.15, metalness: 0.1, emissive: new THREE.Color('#2a2050'), transparent: true, opacity: 0.85 }) : new THREE.MeshStandardMaterial({ color: '#8a7a74', roughness: 1, map: grain });
     const bits = new THREE.InstancedMesh(plates ? new THREE.BoxGeometry(id === 'smeltery' ? 0.7 : 0.8, 0.14, id === 'smeltery' ? 0.3 : 0.8) : hoard ? new THREE.SphereGeometry(0.5, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2) : glare ? new THREE.OctahedronGeometry(0.3, 0) : new THREE.CylinderGeometry(0.42, 0.5, 0.18, 7), mat, 64);
     let nbt = 0;
-    for (const a of spots) {
+    for (const a of piles) {
       const r0 = sr(9.4, 9.9), cx = Math.sin(a) * r0, cz = Math.cos(a) * r0;
       // The Coldmarrow's ice chunks beside its frost shelf stand on the shelf, not buried in it.
       const lift = id === 'coldmarrow' && Math.abs(((a - Math.PI + Math.PI * 3) % (Math.PI * 2)) - Math.PI) < COLD_SHELF.span ? COLD_SHELF.h : 0;
@@ -1383,7 +1387,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     const bands = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.355, 0.355, 0.08, 12, 1, true), hoop, 48);
     const crates = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), wood, 20);
     let nb = 0, nc = 0;
-    for (const a of spots) {
+    for (const a of piles) {
       const r0 = sr(9.4, 9.9);
       const cxs = Math.sin(a) * r0, czs = Math.cos(a) * r0;
       const nB = Math.round(sr(1, 3)), nC = Math.round(sr(1, 2));
@@ -1417,6 +1421,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
     let np = 0, ng = 0, ns = 0, nl = 0, npo = 0;
     const pot = (x: number, y: number, z: number, sc: number) => { if (sr(0, 1) < 0.22 && ng < 12) put(glazed, ng++, x, y, z, sr(0, 6), sc); else if (np < 40) put(pots, np++, x, y, z, sr(0, 6), sc); };
     spots.forEach((a, k) => {
+      if (below(a)) return;
       const r0 = sr(9.5, 9.9), cx = Math.sin(a) * r0, cz = Math.cos(a) * r0, tx = Math.cos(a), tz = -Math.sin(a);
       if (k % 2 === 0 && ns < 15) {
         // A two-tier shelf along the wall, pots on each tier.
