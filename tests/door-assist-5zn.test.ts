@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { World, PLAYER_RADIUS } from '../sim/world';
 import { HallsMap, clampHalls, doorAssist, roomAt, corridorAt } from '../sim/halls';
 import { RunLog, quantize, replayRun } from '../sim/runlog';
+import { ownRoomsOff } from './ownroomsoff';
 
 const party = [{ cls: 'bulwark', name: 'b' }, { cls: 'lumen', name: 'l' }];
 // Batch F step F7: an Ashvents run opens on Spark picks at the entrance (TWO_FIGHT_TUNE sparks, offered on the first
@@ -50,6 +51,8 @@ describe('door assist (5zn)', () => {
   });
 
   it('a bot\'s push (no steer) is not slid, and the run log keeps steer so a resumed or checked run replays the same', () => {
+    // A round opening room: the Ashvents' own cave (OWN_ROOMS) narrows to its doorway, so there any push finds it.
+    const back = ownRoomsOff();
     const w = make(2, 'ashvents');
     const p = w.player, r0 = w.halls!.rooms[0];
     p.x = r0.x - 200; p.y = r0.y - 100;
@@ -62,6 +65,7 @@ describe('door assist (5zn)', () => {
     // A solo run on the same map, played live and logged, then replayed from the log (pause/resume, Quick Delve check).
     const solo = () => ready(new World({ seed: 2, dungeon: 'ashvents', tier: 9, cls: 'emberwright', halls: true, heroLevel: 12, unlockLevel: 12 } as never));
     const live = solo(), again = solo();
+    back();
     for (const v of [live, again]) { v.player.x = r0.x - 200; v.player.y = r0.y - 100; }
     const one = new RunLog();
     for (let k = 0; k < 60 * 4; k++) { const q = quantize({ x: 0, y: -1, steer: true }); one.step(q); live.step(q); }

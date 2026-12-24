@@ -1,6 +1,6 @@
 /*
  * The Trade Hall's classes, the Long Hall and Settings in the win screen's hand (batch 17 step 6e). Loaded after clay.css,
- * townhand.css and bagshand.css; the pixel fonts' @font-face rules are in winflow.css. Owned here: #classes and its
+ * townhand.css and bagshand.css; the letters are in lettering.css. Owned here: #classes and its
  * heading, #worldBoss, #coop, #settings, and the ask before a reset (openSheet's 'reset' hand, whose sheet and buttons
  * come from bagshand.css). The hero's own card under the classes (#heroCard) keeps its look.
  *
@@ -8,11 +8,11 @@
  */
 :is(#title [data-pane="hero"] > .sec-h, #classes, #worldBoss, #coop, #settings) {
   --z: 1px;
-  --sans: 'Jersey 10', monospace; --serif: 'Jersey 10', monospace;
+  --sans: 'Wick Text', monospace; --serif: 'Wick Text', monospace;
   --pixel: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0);
   --iron: inset 0 3px 0 var(--ash1), inset 0 -3px 0 #1d1619;
   --gild: inset 0 3px 0 var(--gold4), inset 0 -4px 0 var(--gold2);
-  font-family: 'Jersey 10', monospace; font-weight: 400; font-synthesis: none; letter-spacing: 0; font-size: calc(18 * var(--z)); line-height: 1;
+  font-family: 'Wick Text', monospace; font-weight: 400; font-synthesis: none; letter-spacing: 0; font-size: calc(18 * var(--z)); line-height: 1;
   font-feature-settings: 'liga' 0, 'clig' 0;
 }
 body.text-large :is(#title [data-pane="hero"] > .sec-h, #classes, #worldBoss, #coop, #settings) { --z: 1.14px; }
@@ -21,7 +21,7 @@ body.text-large :is(#title [data-pane="hero"] > .sec-h, #classes, #worldBoss, #c
 
 /* A part's name, ruled off below. */
 :is(#title [data-pane="hero"] > .sec-h, body #settings .sec-h) {
-  align-items: baseline; margin: 18px 0 9px; padding-bottom: 5px; font: 400 calc(23 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ash5);
+  align-items: baseline; margin: 18px 0 9px; padding-bottom: 5px; font: 400 calc(23 * var(--z))/1 var(--sign); letter-spacing: 0; text-transform: none; color: var(--ash5);
   background: linear-gradient(var(--ash1), var(--ash1)) 0 100% / 100% 3px no-repeat;
 }
 #title [data-pane="hero"] > .sec-h { margin-top: 6px; }
@@ -52,7 +52,7 @@ body.text-large :is(#title [data-pane="hero"] > .sec-h, #classes, #worldBoss, #c
   box-shadow: var(--pixel);
 }
 #title #classes .cls.active { box-shadow: 0 -3px 0 var(--gold3), 0 3px 0 var(--gold3), -3px 0 0 var(--gold3), 3px 0 0 var(--gold3); }
-#title #classes .cls b { order: -1; grid-column: 1 / -1; justify-self: center; max-width: none; overflow: visible; padding: 0; font: 400 calc(18 * var(--z))/1 var(--sans); letter-spacing: 0; text-shadow: 0 2px 0 var(--ink0); }
+#title #classes .cls b { order: -1; grid-column: 1 / -1; justify-self: center; max-width: none; overflow: visible; padding: 0; font: 400 calc(18 * var(--z))/1 var(--sign); letter-spacing: 0; text-shadow: 0 2px 0 var(--ink0); }
 #title #classes .cls.active b { color: var(--gold4); }
 #title #classes .cls .gtile { width: 26px !important; height: 26px !important; border-radius: 0; background: none; box-shadow: none; }
 #title #classes .cls .gtile svg { width: 24px; height: 24px; }
@@ -73,11 +73,11 @@ body.text-large :is(#title [data-pane="hero"] > .sec-h, #classes, #worldBoss, #c
   clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
 }
 #title #coop { box-shadow: none; padding-top: 0; gap: 9px; }
-#title :is(#worldBoss, #coop) .muted, #title #worldBoss :is(p, .kv, .top span:last-child) { font-size: calc(17 * var(--z)); line-height: 1; color: var(--ash4); }
+#title :is(#worldBoss, #coop) .muted, #title #worldBoss :is(p, .kv, .top span:last-child:not(.lbl)) { font-size: calc(17 * var(--z)); line-height: 1; color: var(--ash4); }
 #title #worldBoss .lbl { font: 400 calc(20 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: #ff9a7c; }
 #title #worldBoss .wb-head { gap: 11px; margin-bottom: 9px; }
 #title #worldBoss .wb-art { filter: none; }
-#title #worldBoss .ttl { margin-top: 4px; font: 400 calc(23 * var(--z))/0.95 var(--sans); color: var(--ash5); }
+#title #worldBoss .ttl { margin-top: 4px; font: 400 calc(23 * var(--z))/0.95 var(--sign); color: var(--ash5); }
 #title #worldBoss .meter { height: 12px; }
 #title #worldBoss .kv { margin-top: 6px; }
 #title #worldBoss .omen b { color: var(--gold4); }
@@ -86,7 +86,7 @@ body.text-large :is(#title [data-pane="hero"] > .sec-h, #classes, #worldBoss, #c
   border: 0; border-radius: 0; background: var(--gold3); box-shadow: var(--pixel), var(--gild);
 }
 #title #coop .top { margin: 0 -10px; padding: 9px 10px 8px; background: linear-gradient(#5f86d0 0 3px, transparent 3px calc(100% - 3px), #1c2c50 calc(100% - 3px)), #2c4577; }
-#title #coop .top .ttl { font: 400 calc(25 * var(--z))/1 var(--sans); color: #fffbea; text-shadow: 0 2px 0 #14203c; }
+#title #coop .top .ttl { font: 400 calc(25 * var(--z))/1 var(--sign); color: #fffbea; text-shadow: 0 2px 0 #14203c; }
 #title #coop .top .muted { font-size: calc(18 * var(--z)); color: #cfdcf5; }
 #title #coop .cnote { font-size: calc(18 * var(--z)); color: var(--gold4); }
 #title #coop .row2 { flex-wrap: nowrap; gap: 9px; }
@@ -123,7 +123,7 @@ body.text-large :is(#title [data-pane="hero"] > .sec-h, #classes, #worldBoss, #c
 body #settings .sheet-panel { border: 3px solid var(--ink0); border-bottom: 0; border-radius: 0; background: var(--ink1); box-shadow: inset 0 3px 0 var(--ash1); }
 body #settings .sheet-panel::before { height: 5px; }
 body #settings .sheet-head { background: var(--ink1); }
-body #settings .sheet-head b { font: 400 calc(30 * var(--z))/1 var(--sans); color: var(--gold4); text-shadow: 0 3px 0 var(--clay1); }
+body #settings .sheet-head b { font: 400 calc(30 * var(--z))/1 var(--sign); color: var(--gold4); text-shadow: 0 3px 0 var(--clay1); }
 body #settings .sheet-x { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: 3px; border: 0; border-radius: 0; background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
 body #settings .sheet-head + .sec-h { margin-top: 6px; }
 body #settings .opts { gap: 0; margin: 0; }
@@ -160,9 +160,12 @@ body #sheet[data-hand="reset"] .sheet-acts .rs-go { flex-grow: 1.6; }
   #title #classes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   #title #classes > .cls:nth-child(n) { grid-column: auto; }
 }
-/* ---- Small phones: three cloths in a row hold "Emberwright" at the normal size only. ---- */
+/* ---- A cloth too narrow for "Emberwright" in the sign hand takes the reading hand, at the normal size only. ---- */
+#title #classes .cls { container-type: inline-size; }
+@container (max-width: 106px) { #title #classes .cls b { font: 400 18px/1 var(--sans); } }
+
+/* ---- Small phones. ---- */
 @media (max-width: 374px) {
-  #title #classes .cls b { font-size: 18px; }
   #title #classes .cls .cl { font-size: 16px; }
   #title #coop .seat { gap: 1px 5px; padding: 6px 5px; }
   #title #coop .seat b { font-size: 18px; }

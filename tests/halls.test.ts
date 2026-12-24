@@ -6,8 +6,11 @@ import { DUNGEONS, EncounterId } from '../sim/content/dungeon';
 import { readFileSync } from 'node:fs';
 import { equippedItems } from '../sim/hero';
 import { harderOff } from './harderoff';
+import { ownRoomsOff } from './ownroomsoff';
 
 harderOff();
+// This file plays the full maps' shared generator (TWO_FIGHTS off, below); tests/ownrooms.test.ts plays each place's own rooms.
+ownRoomsOff();
 
 const idle = { x: 0, y: 0 };
 /** A spec coordinate at the template's scale. */

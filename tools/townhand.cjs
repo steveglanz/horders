@@ -2,7 +2,7 @@
 // three of them) and two wide screens, on a mid save (locked doors) and a late one (every door), and the town on the home hub.
 // Checks: every visible word in the town and the chooser is in a pixel font; no place, building or button name is cut
 // (its box is as wide as its words, and inside the screen); no plate touches another; no sideways scroll; the town keeps
-// a whole-number scale of x2 or more; the sound button is drawn, not the phone's emoji; no page error.
+// a scale of x1.5 or more that lands art pixels on whole screen pixels; the sound button is drawn, not the phone's emoji; no page error.
 // Usage: npm run build && node tools/townhand.cjs <outDir>   (VPS=390x844,320x568L  SAVES=mid,late,home  DIST=dist)
 const { chromium } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
@@ -22,7 +22,7 @@ let bad = 0;
 
 /** Runs in the page: the font of every visible word, and every name that is cut, in the parts step 6 owns. */
 function look(opened) {
-  const PIX = /^["']?(Jersey 10|Pixelify Sans|Silkscreen)/;
+  const PIX = /^["']?(Wick (Sign|Text|Body|Head))/;
   const roots = ['.hub-top', '#town', '.hub-foot', ...(opened ? ['#tiers', '#townBack'] : [])].map((s) => document.querySelector(s)).filter(Boolean);
   const vw = document.documentElement.clientWidth;
   const fonts = new Set(); const cut = []; let words = 0;
@@ -54,9 +54,9 @@ function look(opened) {
   const snd = document.querySelector('.hub-top .snd-toggle');
   const sheet = document.querySelector('.hub-grid');
   return {
-    words, fonts: [...fonts], cut: [...new Set(cut)], hits, wide: document.documentElement.scrollWidth > vw + 1,
+    dpr: devicePixelRatio, words, fonts: [...fonts], cut: [...new Set(cut)], hits, wide: document.documentElement.scrollWidth > vw + 1,
     tall: document.documentElement.scrollHeight - innerHeight, sheetScroll: opened ? sheet.scrollHeight - sheet.clientHeight : 0,
-    scale: document.getElementById('townCanvas').getBoundingClientRect().width / 128, emoji: !snd || /\p{Extended_Pictographic}/u.test(snd.textContent),
+    scale: document.getElementById('townCanvas').getBoundingClientRect().width / 192, emoji: !snd || /\p{Extended_Pictographic}/u.test(snd.textContent),
   };
 }
 (async () => {
@@ -87,7 +87,7 @@ function look(opened) {
       if (r.hits.length) f.push(`plates touch: ${r.hits.join()}`);
       if (r.wide) f.push('sideways scroll');
       if (r.emoji) f.push('emoji sound button');
-      if (!Number.isInteger(r.scale) || r.scale < 2) f.push(`scale x${r.scale}`);
+      if (!Number.isInteger(+(r.scale * r.dpr).toFixed(3)) || r.scale < 1.5) f.push(`scale x${r.scale}`);
       if (!r.words) f.push('no words seen');
       if (errs.length) f.push(errs[0]);
       if (f.length) bad++;

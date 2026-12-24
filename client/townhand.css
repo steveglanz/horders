@@ -1,16 +1,16 @@
 /*
  * The town of Wick and the place chooser in the win screen's hand (batch 17 step 6). Loaded after clay.css, which keeps
- * the layout; this sets the pixel fonts (their @font-face rules are in winflow.css), the shaped plates and the sizes.
+ * the layout; this sets the fonts (drawn for the game, lettering.css), the shaped plates and the sizes.
  * Owned here: the top bar, the town and its plates, the foot (her line, the delve strip, Delve) and the chooser (the
  * Delve pane). The other panes, Bags, the Forge and the Journal are in bagshand.css; the halls and Settings in hallshand.css; other sheets keep their old look.
  *
  * Plates have pixel corners: four hard ink shadows instead of a border, so nothing is clipped (a clip-path would also cut
- * the plates' wider tap areas and the bubble's pointer). Numbers and names are in Jersey 10, as on the win screen.
+ * the plates' wider tap areas and the bubble's pointer).
  */
 :is(.hub-top, #town, #townBack, .hub-foot, [data-pane="delve"]) {
-  --sans: 'Jersey 10', monospace; --serif: 'Jersey 10', monospace;
+  --sans: 'Wick Text', monospace; --serif: 'Wick Text', monospace;
   --pixel: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0);
-  font-family: 'Jersey 10', monospace; font-weight: 400; font-synthesis: none; letter-spacing: 0;
+  font-family: 'Wick Text', monospace; font-weight: 400; font-synthesis: none; letter-spacing: 0;
   font-feature-settings: 'liga' 0, 'clig' 0;
 }
 :is(.hub-top, #town, #townBack, .hub-foot, [data-pane="delve"]) button { font-family: inherit; }
@@ -189,7 +189,7 @@ body.text-large #title #startBtn { font-size: 28px; }
 body.text-large #title #townSay:not([hidden]) { font-size: 22px; line-height: 21px; }
 body.text-large #title #townSay .kp-who { font-size: 18px; }
 body.text-large #title .hub-top #heroChip { font-size: 22px; }
-body.text-large #title .dungeons.rows .dg b { font-size: 19px; }
+body.text-large #title .dungeons.rows .dg b { font-size: 18px; }
 body.text-large #title .dungeons.rows .dg .lock { font-size: 18px; }
 body.text-large #title .dg-info > span:not(.style) { font-size: 20px; line-height: 20px; }
 body.text-large #title [data-pane="delve"] :is(.hint, .grit, .homenext p) { font-size: 20px; line-height: 20px; }
@@ -198,6 +198,8 @@ body.text-large #title .hub .prep-chip { font-size: 22px; }
 /* ---- Short phones: the foot gives its height to the scene. ---- */
 @media (max-height: 700px) {
   body.tabs .hub.townmode[data-tab="town"] #townSay:not([hidden]) { padding: 3px 10px 4px; line-height: 17px; }
+  /* Most of her lines keep to two rows here, so the scene keeps its scale. */
+  #title .hub #townSay:not([hidden]) { font-size: 17px; }
   body.tabs .hub.townmode[data-tab="town"] #placePill { padding: 1px 8px 2px; line-height: 19px; }
   #title #placePill .tp-does { line-height: 15px; font-size: 16px; }
   #title #startBtn { min-height: 48px; }
@@ -208,10 +210,20 @@ body.text-large #title .hub .prep-chip { font-size: 22px; }
   body.text-large #title #placePill .tp-does { font-size: 17px; line-height: 15px; }
   body.text-large #startBtn .go-do { font-size: 36px; }
 }
-@media (max-width: 389px) {
+@media (max-width: 399px) {
   #title .hub-top { gap: 4px; }
   #title .hub-top .snd-cell { gap: 2px; }
   #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { padding: 0 7px 0 5px; gap: 5px; }
+}
+/* "Emberwright" shrinks first, then loses its end to five figures of embers; Settings never leaves the screen. */
+@media (max-width: 379px) {
+  #title .hub-top #heroChip:not([hidden]) { font-size: 18px; }
+  #title .hub-top #heroChip .lv { padding: 1px 3px; font-size: 16px; }
+}
+@media (max-width: 559px) {
+  body.tabs .hub.townmode .hub-top { grid-template-columns: auto minmax(0, auto) 1fr auto; }
+  #title .hub-top #heroChip { min-width: 0; }
+  #title .hub-top #heroChip .th-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
 }
 @media (max-width: 359px), (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
   body.tabs .hub.townmode[data-tab="town"] #placePill { gap: 0 6px; padding: 1px 4px 2px; font-size: 18px; }
@@ -221,11 +233,16 @@ body.text-large #title .hub .prep-chip { font-size: 22px; }
   #title #placePill .tp-name { font-size: 21px; }
   #title #placePill :is(.tp-omens, .tp-new) { padding: 0 4px; font-size: 17px; line-height: 17px; }
 }
+/* A small phone on its side: the bubble sits in a narrow column beside the scene. */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
+  #title .hub #townSay:not([hidden]) { font-size: 16px; }
+  #title #townSay .kp-who { margin-right: 4px; font-size: 15px; letter-spacing: 0; }
+}
 @media (max-width: 359px) {
   /* Every one of her lines fits two rows at 320 (tools/keeperfit.cjs). */
-  #title .hub #townSay:not([hidden]) { font-size: 18px; }
+  #title .hub #townSay:not([hidden]) { font-size: 16px; }
   #title #townSay .kp-who { margin-right: 4px; font-size: 15px; letter-spacing: 0; }
-  body.text-large #title #townSay:not([hidden]) { font-size: 18px; line-height: 17px; }
+  body.text-large #title #townSay:not([hidden]) { font-size: 17px; line-height: 17px; }
   /* The scene needs 268 px here to keep its scale (town.ts SKY_CROP), so the foot grows less. */
   body.text-large #title #placePill .tp-name { font-size: 22px; }
   body.text-large #title #placePill .tp-does { font-size: 17px; line-height: 16px; }
@@ -234,3 +251,12 @@ body.text-large #title .hub .prep-chip { font-size: 22px; }
   #title #startBtn { font-size: 21px; gap: 0 9px; }
   body.text-large #title #startBtn { font-size: 23px; }
 }
+/* 320 px with Large text: the pill's first row and Delve's words each keep to one line, so the scene keeps its scale. */
+@media (max-width: 360px) {
+  body.text-large #title #placePill .tp-name { font-size: 20px; }
+  body.text-large #title #placePill .tp-does { font-size: 17px; line-height: 16px; }
+  body.text-large #startBtn .go-do { font-size: 32px; }
+  body.text-large #title #startBtn { font-size: 21px; gap: 0 9px; }
+}
+/* The doors' names on a phone narrower than 390 ("Coldmarrow", "Hammerdeep"). */
+@media (max-width: 389px) { #title .dungeons.rows .dg b, body.text-large #title .dungeons.rows .dg b { font-size: 16.5px; } }

@@ -258,7 +258,7 @@ const playOut = async (page, said, shot, tag) => {
   const againText = await page.evaluate(() => document.querySelector('#againBtn').textContent.trim());
   if (againText !== 'Back to Wick') fail(`the Home card's button reads "${againText}"`);
   // The Home card's button goes to the hub (no reload needed): Delve and the Forge only.
-  await page.click('#againBtn');
+  await page.click('#lossflow .lf-go');
   await page.waitForTimeout(1500);
   // The class pick (Steve 23 Dec 2026): five rows, all on screen; one tap picks and the town shows.
   const pick = () => page.evaluate(() => {

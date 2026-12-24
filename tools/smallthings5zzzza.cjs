@@ -53,11 +53,11 @@ async function town(b, size) {
       const ps = [...document.querySelectorAll('#townPlates .town-plate')].map((e) => ({ n: e.dataset.b || e.dataset.dark || 'hearth', q: e.getBoundingClientRect(), px: parseFloat(getComputedStyle(e).fontSize), t: e.querySelector('.tn').getBoundingClientRect().width }));
       const on = [];
       ps.forEach((a, i) => ps.slice(i + 1).forEach((c) => { if (Math.min(a.q.right, c.q.right) - Math.max(a.q.left, c.q.left) > 1 && Math.min(a.q.bottom, c.q.bottom) - Math.max(a.q.top, c.q.top) > 1) on.push(`${a.n}/${c.n}`); }));
-      return { w: Object.fromEntries(ps.map((p) => [p.n, Math.round(p.q.width)])), t: Object.fromEntries(ps.map((p) => [p.n, Math.round(p.t)])), px: ps[0].px, on, off: ps.filter((p) => p.q.left < 0 || p.q.right > innerWidth).map((p) => p.n), scale: document.getElementById('townScene').getBoundingClientRect().width / 128, delve: document.getElementById('startBtn').getBoundingClientRect().bottom <= innerHeight };
+      return { w: Object.fromEntries(ps.map((p) => [p.n, Math.round(p.q.width)])), t: Object.fromEntries(ps.map((p) => [p.n, Math.round(p.t)])), px: ps[0].px, on, off: ps.filter((p) => p.q.left < 0 || p.q.right > innerWidth).map((p) => p.n), scale: document.getElementById('townScene').getBoundingClientRect().width / 192, delve: document.getElementById('startBtn').getBoundingClientRect().bottom <= innerHeight };
     });
     await page.screenshot({ path: path.join(out, `${tag.replace(/ /g, '-')}.png`) });
     seen[large] = r;
-    ok(!r.on.length && !r.off.length && r.delve && r.scale === (size[0] < 390 ? 2 : 3), `(${tag}) no sign on another or off the screen ${JSON.stringify(r)}`);
+    ok(!r.on.length && !r.off.length && r.delve && r.scale === (size[0] < 375 ? 1.5 : 2), `(${tag}) no sign on another or off the screen ${JSON.stringify(r)}`);
     const said = await page.evaluate(() => { const e = document.querySelector('[data-dark="journal"]'); if (!e) return 'no sign'; e.click(); return `${e.innerText.split('\n')[0]}: ${document.getElementById('townSay').textContent}`; });
     ok(/^Journal: .*The Journal opens when you fell/.test(said), `(${tag}) the shut Journal: ${said}`);
     ok(!errs.length, `(${tag}) no page errors ${errs.slice(0, 2).join(' | ')}`);

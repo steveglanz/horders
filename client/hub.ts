@@ -47,7 +47,8 @@ import { forgeReady, keyFxSheetLine, keyLootLine, keyLossHeld } from '../sim/pro
 import { telemetry } from './telemetry';
 import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { placePix, townPix } from './townicons';
-import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TOWN_FPS, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, drawTownBase, drawTownLive, drawTownWings, HOME_TAP_LINES, litKey, SKY_CROP, SIDE_CROP, townScale, townState, type TownState } from './town';
+import { SCENE_FPS, TownPainter } from './townscene';
+import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TIGHT, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, HOME_TAP_LINES, litKey, SKY_CROP, SIDE_CROP, townScale, townState, type TownState } from './town';
 import { hideTip, setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
@@ -407,10 +408,11 @@ export class Hub {
   /** The tab the hub rests on: the town on phones, the Delve pane beside the town on wide screens. */
   private homeTab(): HubTab { return this.wide() ? 'delve' : 'town'; }
   /** The scene's static layer, redrawn when the lit set or the Hearth's size changes. */
-  private townBase: HTMLCanvasElement | null = null;
-  private townKey = '';
+  private townPainter: TownPainter | null = null;
+  private townImage: ImageData | null = null;
   private townSt: TownState | null = null;
-  private townFrame = 0;
+  /** Starts a little way in, so the first look has the fire up and people on their way. */
+  private townFrame = 30;
   private townScaleNow = 0;
   /** Buildings lit for the first time on this visit: their plates carry "New" until tapped. */
   private townNew = new Set<Building>();
@@ -457,20 +459,20 @@ export class Hub {
       // Batch 15 step 13d: a dark building looks like a house you can tap (the kid tapped the board and the houses):
       // the Hearthkeeper says when it opens.
       if (hit) { if (st.lit[hit]) this.openBuilding(hit); else this.keeperSays(darkLine(hit, this.hero())); return; }
-      if (Math.abs(x - HEARTH_AT.x) < 12 && y > HEARTH_AT.y - 16 && y < HEARTH_AT.y + 8) {
+      if (Math.abs(x - HEARTH_AT.x) < 18 && y > HEARTH_AT.y - 28 && y < HEARTH_AT.y + 10) {
         if (homeHub(this.hero())) this.keeperSays(HOME_TAP_LINES.hearth); else this.go('delve');
       }
     });
     $('town').addEventListener('click', (e) => { if (e.target === $('town') && this.tab === 'delve') this.go('town'); });
     if (typeof ResizeObserver === 'function') new ResizeObserver(() => this.layoutTown()).observe($('town'));
-    // The fire flickers at 6 fps while the town is on screen; nothing else moves (one quiet motion per place).
+    // The town lives at SCENE_FPS while it is on screen. Reduced motion holds one frame.
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduce) {
       window.setInterval(() => {
         if ($('title').hidden || this.covered() || (!this.wide() && this.tab !== 'town' && this.tab !== 'delve') || document.hidden) return;
         this.townFrame++;
         this.paintTown();
-      }, 1000 / TOWN_FPS);
+      }, 1000 / SCENE_FPS);
     }
   }
 
@@ -571,7 +573,7 @@ export class Hub {
       this.townNew.add(b);
       this.townDarkUntil[b] = performance.now() + 250 + 350 * k++;
     }
-    if (k) for (let i = 0; i < k; i++) setTimeout(() => this.paintTown(true), 260 + 350 * i);
+    if (k) for (let i = 0; i < k; i++) setTimeout(() => this.paintTown(), 260 + 350 * i);
     // Hero chip: class glyph, class name (dropped below 360 px by CSS), level.
     const cls = h.cls ?? 'emberwright';
     const ci = CLASS_ICON[cls];
@@ -642,7 +644,7 @@ export class Hub {
       return `<button class="town-plate shut" data-dark="${b}" style="left:${sp.px * s}px;top:${plateTop(b, s)}px"><span class="tn">${BUILDING_NAME[b]}<small>Not open yet</small></span></button>`;
     }).join('') + `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
       + `<span class="tn">${HEARTH_PLATE.name}${fresh ? `<small>${HEARTH_PLATE.does}</small>` : ''}</span></button>`);
-    $('townPlates').classList.toggle('tight', s < 3);
+    $('townPlates').classList.toggle('tight', s < TIGHT);
     // Batch 6 step 2 (15 Dec panel, casual B2): with the Delve sheet up on a phone the plates sit dimmed behind it, and a
     // "Forge" tap landed on the sheet's Omens chip. The plates are inert until the town is back.
     $('townPlates').inert = !this.wide() && this.tab !== 'town';
@@ -664,15 +666,15 @@ export class Hub {
     const w = box.clientWidth, hh = box.clientHeight;
     if (!w || !hh) return;
     // Batch 16 step 5zd: an upright phone (the scene pinned to the foot) may lose some sky to keep its scale.
-    // (A phone on its side centres the scene in a full-height box, clay.css batch 14 fix 5a: no crop there.)
+    // So may a phone on its side, whose scene also stands on the bottom of its full-height box.
     const upright = !this.wide() && !matchMedia('(orientation: landscape) and (max-height: 520px)').matches;
-    const s = townScale(w, hh, upright ? SKY_CROP : 0, upright ? SIDE_CROP : 0);
+    const s = townScale(w, hh, this.wide() ? 0 : SKY_CROP, upright ? SIDE_CROP : 0, window.devicePixelRatio);
     const scene = $('townScene');
     scene.style.width = `${TOWN_W * s}px`;
     scene.style.height = `${TOWN_H * s}px`;
     if (s !== this.townScaleNow) {
       this.townScaleNow = s;
-      $('townPlates').classList.toggle('tight', s < 3); // x2 (320-375 px wide): no room for the plates' second line
+      $('townPlates').classList.toggle('tight', s < TIGHT); // 320-360 px wide: no room for the plates' second line
       $('townPlates').querySelectorAll<HTMLElement>('[data-b], [data-dark]').forEach((el) => {
         const b = (el.dataset.b ?? el.dataset.dark) as Building, sp = TOWN_SPOTS[b];
         el.style.left = `${sp.px * s}px`; el.style.top = `${plateTop(b, s)}px`;
@@ -682,13 +684,14 @@ export class Hub {
     }
     this.layoutWings(s, upright);
     this.nudgePlates();
-    this.paintTown(true);
+    this.paintTown();
   }
 
   private wingsKey = '';
   /**
-   * The night and the square past the scene's edges (town.ts drawTownWings): on a phone held upright to the screen's
-   * sides and top, behind the top bar; elsewhere to the edges of the scene's own box. Redrawn only when the room changes.
+   * The canvas the town is painted on: the scene and the night and ground past its edges. On a phone held upright it runs
+   * to the screen's sides and top, behind the top bar; elsewhere to the edges of the scene's own box. The scene's own
+   * canvas (#townCanvas) stays clear and takes the taps.
    */
   private layoutWings(s: number, upright: boolean): void {
     const cv = $('townWings') as HTMLCanvasElement;
@@ -700,10 +703,8 @@ export class Hub {
     this.wingsKey = key;
     cv.width = TOWN_W + 2 * padX; cv.height = TOWN_H + padTop;
     cv.style.cssText = `left:${-padX * s}px;top:${-padTop * s}px;width:${cv.width * s}px;height:${cv.height * s}px`;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return;
-    ctx.translate(padX, padTop);
-    drawTownWings(ctx, padX, padTop);
+    this.townPainter = new TownPainter(padX, padTop);
+    this.townImage = new ImageData(this.townPainter.rgba, cv.width, cv.height);
   }
 
   /**
@@ -721,25 +722,15 @@ export class Hub {
     });
   }
 
-  /** Draws the cached static layer plus the fire's frame. `base` redraws the static layer if the state moved on. */
-  private paintTown(base = false): void {
-    const st0 = this.townSt;
-    if (!st0) return;
+  /** Paints the town's current frame on the canvas that fills the screen behind the plates (client/townscene.ts). */
+  private paintTown(): void {
+    const st0 = this.townSt, painter = this.townPainter;
+    if (!st0 || !painter || !this.townImage) return;
     const now = performance.now();
     const st: TownState = { ...st0, lit: { ...st0.lit } };
     for (const b of BUILDINGS) if ((this.townDarkUntil[b] ?? 0) > now) st.lit[b] = false;
-    const key = JSON.stringify(st);
-    if (!this.townBase) { this.townBase = document.createElement('canvas'); this.townBase.width = TOWN_W; this.townBase.height = TOWN_H; }
-    if (base || key !== this.townKey) {
-      const bctx = this.townBase.getContext('2d');
-      if (!bctx) return;
-      drawTownBase(bctx, st);
-      this.townKey = key;
-    }
-    const ctx = ($('townCanvas') as HTMLCanvasElement).getContext('2d');
-    if (!ctx) return;
-    ctx.drawImage(this.townBase, 0, 0);
-    drawTownLive(ctx, st, this.townFrame);
+    painter.frame(st, this.townFrame);
+    ($('townWings') as HTMLCanvasElement).getContext('2d')?.putImageData(this.townImage, 0, 0);
   }
 
   /**

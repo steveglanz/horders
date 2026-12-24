@@ -1,7 +1,6 @@
 /*
- * The loss screen (client/lossflow.ts, batch 17 step 4). The win screen's hand: its fonts (the @font-face rules and
- * #end.flowing are in winflow.css, which lossflow.ts loads through winflow.ts), its shaped plates and its big button.
- * Numbers are in Jersey 10, as there.
+ * The loss screen (client/lossflow.ts, batch 17 step 4). The win screen's hand: its fonts (lettering.css; #end.flowing is in
+ * winflow.css, which lossflow.ts loads through winflow.ts), its shaped plates and its big button.
  */
 body.lf-on > :not(#lossflow, #game, #end) { visibility: hidden; }
 body.lf-on #game { filter: blur(3px) saturate(0.45); }
@@ -11,7 +10,7 @@ body.lf-on #game { filter: blur(3px) saturate(0.45); }
   overflow-y: auto; overscroll-behavior: contain; -webkit-tap-highlight-color: transparent;
   padding: max(8px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
   background: linear-gradient(rgba(38, 8, 8, 0.78), rgba(18, 10, 12, 0.95) 40%, #120c0e 62%);
-  color: #efe5d6; font: 400 20px/1.15 'Jersey 10', monospace; text-align: center;
+  color: #efe5d6; font: 400 20px/1.15 'Wick Text', monospace; text-align: center;
   outline: none; user-select: none; -webkit-user-select: none;
   font-feature-settings: 'liga' 0, 'clig' 0;
 }
@@ -27,7 +26,7 @@ body.lf-on #game { filter: blur(3px) saturate(0.45); }
 #lossflow .lf-head:empty { display: none; }
 #lossflow .lf-lead { font-size: clamp(27px, 8vw, 34px); line-height: 1; color: #ffb59c; text-shadow: 0 3px 0 #4f1a12; text-wrap: balance; overflow-wrap: anywhere; max-width: 100%; margin-top: 3px; }
 #lossflow .lf-tip { margin-top: 10px; font-size: 21px; line-height: 1.1; max-width: 36ch; text-wrap: balance; }
-#lossflow .lf-tip b { display: block; font: 400 15px/1.2 'Silkscreen', monospace; color: #ddb255; }
+#lossflow .lf-tip b { display: block; font: 400 15px/1.2 'Wick Body', monospace; color: #ddb255; }
 
 /* What you kept: a made plate, one corner cut and one chipped, as the win screen's ledger. */
 #lossflow .lf-kept {
@@ -58,7 +57,7 @@ body.lf-on #game { filter: blur(3px) saturate(0.45); }
 #lossflow.won .lf-lead { color: var(--rc, #f6e19a); text-shadow: 0 3px 0 #140f12; }
 
 #lossflow .lf-wear, #lossflow .lf-lower {
-  min-height: 44px; padding: 0 16px; font: 400 21px 'Jersey 10', monospace; color: #efe5d6; cursor: pointer; border: 3px solid #140f12;
+  min-height: 44px; padding: 0 16px; font: 400 21px 'Wick Text', monospace; color: #efe5d6; cursor: pointer; border: 3px solid #140f12;
   clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px);
 }
 #lossflow .lf-wear { margin-top: 8px; background: #3d7760; box-shadow: inset 0 3px 0 #7fbf9f, inset 0 -3px 0 #2f5c49; }
@@ -69,7 +68,7 @@ body.lf-on #game { filter: blur(3px) saturate(0.45); }
 #lossflow .lf-after { width: 100%; margin-top: auto; padding-top: 12px; }
 #lossflow .lf-go {
   width: 100%; min-height: 60px; cursor: pointer;
-  font: 400 34px/1 'Jersey 10', monospace; letter-spacing: 0.04em; color: #241b1f; text-shadow: 0 2px 0 #f6e19a; text-transform: uppercase;
+  font: 400 34px/1 'Wick Text', monospace; letter-spacing: 0.04em; color: #241b1f; text-shadow: 0 2px 0 #f6e19a; text-transform: uppercase;
   background: #ddb255; border: 3px solid #140f12; box-shadow: inset 0 4px 0 #f6e19a, inset 0 -5px 0 #a8792c;
   clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
 }
@@ -79,7 +78,7 @@ body.lf-on #game { filter: blur(3px) saturate(0.45); }
 #lossflow .lf-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; }
 #lossflow :is(.lf-back, .lf-more) {
   min-height: 44px; min-width: 0; padding: 0 4px; background: none; border: 0; cursor: pointer;
-  white-space: nowrap; font: 400 17px/1.15 'Pixelify Sans', sans-serif; color: #c9bcb2; text-decoration: underline; text-underline-offset: 4px;
+  white-space: nowrap; font: 400 17px/1.15 'Wick Body', sans-serif; color: #c9bcb2; text-decoration: underline; text-underline-offset: 4px;
 }
 #lossflow .lf-back { color: #efe5d6; text-align: left; }
 #lossflow .lf-more { text-align: right; }
@@ -101,8 +100,8 @@ body.text-large #lossflow .lf-xp { font-size: 23px; }
 body.text-large #lossflow :is(.lf-back, .lf-more) { font-size: 19px; }
 
 @media (max-width: 360px) {
-  /* Jersey 10 is the narrower hand: three ways on fit in one row. */
-  #lossflow :is(.lf-back, .lf-more) { font: 400 19px/1.15 'Jersey 10', monospace; padding: 0 2px; }
+  /* Three ways on fit in one row. */
+  #lossflow :is(.lf-back, .lf-more) { font: 400 19px/1.15 'Wick Text', monospace; padding: 0 2px; }
   #lossflow .lf-lower { padding: 0 8px; font-size: 20px; }
   #lossflow .lf-row { gap: 4px; }
 }
@@ -136,7 +135,7 @@ body.text-large #lossflow :is(.lf-back, .lf-more) { font-size: 19px; }
   #lossflow .lf-after { padding-top: 4px; }
   #lossflow .lf-go { min-height: 46px; font-size: 27px; }
   #lossflow .lf-row { margin-top: 0; gap: 4px; }
-  #lossflow :is(.lf-back, .lf-more) { font: 400 18px/1.15 'Jersey 10', monospace; padding: 0 2px; }
+  #lossflow :is(.lf-back, .lf-more) { font: 400 18px/1.15 'Wick Text', monospace; padding: 0 2px; }
   #lossflow .lf-lower { padding: 0 8px; font-size: 19px; }
   #lossflow .lf-wear { margin-top: 5px; }
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../sim/world';
 import { arrowWay, ArrowMemo, doorRoom, hallsWay, TWO_FIGHTS } from '../sim/halls';
 import { DOOR_PLACES, doorFail, doorSeed } from '../tools/doorcheck';
+import { ownRoomsOff } from './ownroomsoff';
 
 /**
  * Batch 4 step 5 (roadmap.md, "Every boss door is easy to find"): tools/doorcheck.ts in `npm test`, so CI runs it.
@@ -33,7 +34,8 @@ describe('boss door: door opens to boss room (tools/doorcheck.ts)', () => {
     const at = TWO_FIGHTS.indexOf('hammerdeep');
     if (at >= 0) TWO_FIGHTS.splice(at, 1);
     let w: World;
-    try { w = new World({ seed: 1, dungeon: 'hammerdeep', tier: 4, cls: 'emberwright', halls: true }); } finally { if (at >= 0) TWO_FIGHTS.splice(at, 0, 'hammerdeep'); }
+    const back = ownRoomsOff(); // the stone's map is from before the Hammerdeep's own first rooms
+    try { w = new World({ seed: 1, dungeon: 'hammerdeep', tier: 4, cls: 'emberwright', halls: true }); } finally { back(); if (at >= 0) TWO_FIGHTS.splice(at, 0, 'hammerdeep'); }
     const m = w.halls!;
     // Pressed on the stone at (-50, -4917): hallsWay's best nav point flips between two as the hero slides on it.
     const dr = m.rooms[doorRoom(m)];

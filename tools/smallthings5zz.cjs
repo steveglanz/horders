@@ -59,7 +59,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       await page.evaluate(async () => {
         let wf = document.getElementById('winflow'); if (!wf) { wf = document.createElement('div'); wf.id = 'winflow'; document.body.appendChild(wf); } wf.hidden = false;
         wf.innerHTML = '<p id="lgA" style="display:inline-block">firings flint</p><br><p id="lgB" style="display:inline-block;font-feature-settings:\'liga\' 1">firings flint</p>';
-        await document.fonts.load("400 17px 'Pixelify Sans'"); await document.fonts.ready;
+        await document.fonts.load("400 17px 'Wick Body'"); await document.fonts.ready;
       });
       await sleep(300);
       const a = await page.locator('#lgA').screenshot(), c = await page.locator('#lgB').screenshot();

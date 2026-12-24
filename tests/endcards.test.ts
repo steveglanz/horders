@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { deeperView, openingView, rushView, titleWords } from '../client/endcards';
+import { deeperView, homeView, openingView, rushView, titleWords } from '../client/endcards';
 import { LOSS_ICONS } from '../client/lossflow';
 import { ART_W, LETTERS, wordWidth, type ChestPick } from '../client/winflow';
-import { LOSS_LINES } from '../client/opening';
+import { HOME_LINES, LOSS_LINES } from '../client/opening';
 
 const NAMES = ['the Kiln Mother', 'Dowager Bellows', 'the Iron Uncle'];
 const pick: ChestPick = { heading: 'RARE', kind: 'Rare helm', name: 'Ashen Hood', icon: 'head', more: 0 };
 
 describe('small end screens (batch 17 step 6c)', () => {
   it('draws every title in letters it has, inside the picture', () => {
-    for (const t of ['You fell', 'The Rush ends', 'Boss Rush done', 'Deeper, and back', 'The deep took you']) for (const w of titleWords(t)) {
+    for (const t of ['You fell', HOME_LINES.title, 'The Rush ends', 'Boss Rush done', 'Deeper, and back', 'The deep took you']) for (const w of titleWords(t)) {
       for (const ch of w.replace(/ /g, '')) expect(LETTERS[ch], ch).toBeDefined();
       expect(wordWidth(w), w).toBeLessThanOrEqual(ART_W - 6);
     }
@@ -24,6 +24,14 @@ describe('small end screens (batch 17 step 6c)', () => {
     expect(v.rows.map((r) => r.text)).toEqual(['1 dodge roll, 2 blue casts stopped', 'New skill unlocked: Combustion, a big hit on one target.']);
     const again = openingView({ ...base, first: false, boiled: false, boss: undefined, rolls: 0, stops: 0 });
     expect([again.head, again.meter, again.rows.map((r) => r.text), again.voice]).toEqual(['', undefined, [LOSS_LINES.again], LOSS_LINES.keeperAgain]);
+  });
+
+  it('the opening won: she falls, what the hero gained, the embers, then the Forge', () => {
+    const v = homeView({ level: 'Hero level 2!', skills: 'New skill: Blink', spark: 'New Spark: Cinder Tide', item: { name: 'Ashen Hood', kind: 'Rare helm', color: '#5af' }, embers: 45, rolls: 2, stops: 1 });
+    expect([v.word, v.lead, v.voice]).toEqual([['VICTORY'], 'The Kiln Mother falls.', 'Back in Wick, the Forge lights. "Bring more."']);
+    expect(v.rows.map((r) => r.text)).toEqual(['Hero level 2! New skill: Blink', 'New Spark: Cinder Tide', 'Ashen Hood', HOME_LINES.embers(45), '2 dodge rolls, 1 blue cast stopped']);
+    expect(v.rows.every((r) => LOSS_ICONS[r.icon!])).toBe(true);
+    expect(homeView({ level: '', skills: '', embers: 1, rolls: 0, stops: 0 }).rows.map((r) => r.text)).toEqual([HOME_LINES.embers(1)]);
   });
 
   it('a Boss Rush: one row a boss, then the best time and the embers', () => {

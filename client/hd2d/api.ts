@@ -72,6 +72,8 @@ export interface Hd2dView {
    * or null when it is behind the camera. For overlays drawn over the 3D view (the phone edge chevrons).
    */
   project(x: number, y: number): { x: number; y: number } | null;
+  /** The art frame hero `i` was drawn with this frame, as 'bw:roll2' (tools/heromoves.cjs checks the moves show). */
+  heroPose?(i: number): string;
   /**
    * Where the top of enemy i's drawn sprite shows on screen this frame (CSS px, as project), or null when it was not
    * drawn. The overlay hangs that foe's health and cast bar here, right over the sprite (QA 23 Nov: they floated high).

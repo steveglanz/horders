@@ -53,19 +53,17 @@ which shipping them inside the game does not do.
 
 | Artist | Pack | Page | Licence (checked 11 Dec 2026) | Used for |
 |---|---|---|---|---|
-| Kenney | Tiny Town 1.1 | https://kenney.nl/assets/tiny-town (mirror https://opengameart.org/content/tiny-town, zip kenney_tiny-town.zip) | CC0 1.0, License.txt in zip: "free to use in personal, educational and commercial projects", credit not required (given anyway); hand-made pixel art | The Long Hall, Trade Hall, Journal and Forge houses: tiles cut, re-joined and mapped into the glaze ramps by `tools/kit/townkit.py` (output `client/townkit.ts`; usage at the top of the tool) |
+| ArMM1998 | Zelda-like tilesets and sprites | https://opengameart.org/content/zelda-like-tilesets-and-sprites (gfx_3.zip) | CC0 1.0 (the page's licence field, read 23 Dec 2026), credit not required (given anyway) | The houses, stall, tower, gate, props, flames and people of the town, cut by `tools/kit/townfolkkit.py` (output `client/townsprites.ts`) and lit by `client/townscene.ts` |
 
-## Fonts (the win screen, 20 Dec 2026)
+Until 23 Dec 2026 the houses were Kenney's Tiny Town (CC0).
 
-| Font | Authors | Licence (read from each file's name table, 20 Dec 2026) | Used for |
-|---|---|---|---|
-| Jersey 10 | The Soft Type Project Authors, https://github.com/scfried/soft-type-jersey | SIL Open Font License 1.1 (text in `client/fonts/OFL.txt`) | Item names, numbers and the Delve again button on the win screen (`client/winflow.css`) |
-| Pixelify Sans | The Pixelify Sans Project Authors, https://github.com/eifetx/Pixelify-Sans | SIL Open Font License 1.1 | The win screen's lines of voice and flavour |
-| Silkscreen | The Silkscreen Project Authors, https://github.com/googlefonts/silkscreen | SIL Open Font License 1.1 | The small caps line over the item name |
+## Fonts (23 Dec 2026)
 
-The three files are the latin subsets Google Fonts serves, kept in `client/fonts/` so the app works offline (no font CDN).
+Wick Sign and Wick Text are the game's own, drawn letter by letter as pixels in `tools/type/` and built by `tools/type/build.py`. They replaced Jersey 10, Pixelify Sans and Silkscreen (all OFL) and the phone's system fonts.
 
 ## Rebuilding the sprites
+
+The heroes' own moves (dodge roll, one move per button): `python3 tools/kit/heromoves.py client/hd2d/kitkiln.ts client/hd2d/heromoves.ts sheet.png` re-poses the frames already in kitkiln.ts, so it needs no packs. Run it again after kitkiln.py (docs/art/hero-moves).
 
 Better clay shapes (art direction step 5): `python3 -I tools/kit/kitshapes.py <packs> client/hd2d/kitshapes.ts sheet.png` (packs `monsters-creatures-fantasy-2` and `kalponic-golem`, the latter from `node tools/kit/itch.cjs https://kalponic-studio.itch.io/pixel-fantasy-golem-character <packs>/kalponic-golem`, unzipped into `x`) builds the Crock from the Mimic, the Urn Warden from Kalponic Studio's golem, the Censer from graphscriptdev's Halloween Pumpkin (`node tools/kit/itch.cjs https://graphscriptdev.itch.io/halloween-pumpkin-free <packs>/halloween-pumpkin-free`) and the Sherds from Camacebra Games' crab (`node tools/kit/itch.cjs https://camacebra.itch.io/crab-pixel-art <packs>/crab-pixel-art`), each unzipped into `x`.
 
