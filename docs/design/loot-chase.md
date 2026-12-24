@@ -1389,3 +1389,36 @@ Both 5zzzzy veterans met a card already ticked, all pips lit, saying "Learned". 
 - Design calls open to Steve's veto: the words, and keeping the gold edge on the waiting card before a tap.
 
 Not checked: fresh testers, and the lone card in a browser. Check: `tools/keyfxcheck.cjs` (ten set-ups, two with both tricks at 4 of 5).
+
+## 46. Step 5zzzzzg (24 Dec 2026): worn gear never gets worse unasked
+
+The 5zzzzze panel, the third in a row on this: a weapon "goes up: iLvl 54 to 55" with -9.4% attack speed and -33 health, and pieces that put themselves on took 21 and 18 health off both small phones.
+
+**Measured first** (`tools/gearfalls.ts`: careers from a new hero, average bot, Equip best and the Forge between delves; then an hour each from the hour-10, hour-15 and panel veteran's Key saves, two seeds a save). "Worse" is less max health or less damage (power, attack speed and crit together). Hours count 60 s of menus a delve, and this bot climbs faster than most people.
+
+| | Put on mid-run over another piece | Worse | A copy changed a worn Treasure | Worse |
+|---|---|---|---|---|
+| Hour 1, five classes | 48 | 23 (48%) | 28 | 9 |
+| Hour 2, five classes | 7 | 3 | 9 | 4 |
+| Key hours, three Emberwright saves | 0 | 0 | 46 | 4 |
+| **After the change, all of it** | 32 | **0** | 65 | **0** |
+
+- **The bigger cause was not the one the row named.** 13 of the 17 worse copies were **rarer** ones, which brought their own stats, and even a lower item level, with no check at all. `readsBetter` let the panel's weapon through, and only a few others.
+- Earlier steps found these swaps fight as well after as before (section 32), so this is about what a player sees, not strength.
+
+**Built (design call, open to Steve's veto):**
+
+1. **A copy only ever adds to a worn Treasure** (`mergedStats`, `takeCopy`, sim/hero.ts). It keeps its roll, raised to the higher of the two item levels. A rarer copy adds its rarity and the bonus stats that rarity has more of; a strong ring adds its share. The copy's own roll is taken only when it scores higher and lowers nothing. The piece also stays in its slot (a copy could move it over what was worn there).
+2. **A run never puts on a piece that costs max health or damage** (`swapCost`, World.pickUp). It goes to the bags. An empty slot is always filled.
+3. **The chest asks, with the price:** "Better than your worn helm: iLvl 17 to 20, but -21 health", then Wear it. The same on the "Better than yours" line.
+4. A rarer copy at no higher level now has a line: "Your weapon goes up: Epic to Mythic". It said only "broke down for embers" before.
+
+**Strength is flat.** Careers won 134 of 140 delves in the first two hours (135 of 139 before) and end on the same gear score. `pastcaps` (AVG=1 MIX=1, hour-10 save, three seeds of 16) won 32 of 48 Key-and-plain runs before and after. The fast gate passes on the Kiln, Foundry and Glarewell.
+
+**What it costs.** A better roll of a worn Treasure at the same rarity and level is now very rare: 400 made-up copies of the veteran's weapon gave none. It was 18 in 1,500 won Keys before. Those copies pay embers. About half the early finds wait for a tap.
+
+**Turned down:** asking on the chest before each copy (one more choice after most wins, for a change that can simply be a gain); refusing any fall mid-run, move speed included (bonus stats are random, so most finds would be left behind).
+
+**Left as it was:** move speed and pickup range can still fall on a mid-run swap; "and 1 more" on the chest doesn't give the third piece's price; Equip best in the Bags still goes by score (it is a tap, and the item card shows the numbers). `wornHp` and its chest line stay as a guard, but nothing should set it now. Not checked: fresh testers, a real phone, the 20-hour Key check.
+
+Checks: tests/better-roll-5zzzo.test.ts, tests/treasures.test.ts; `npx vite build`, then `PRICE=1 node tools/gearstory5zzzn.cjs <out> <hero.json>` (the price on three phone sizes, two with Large text); `CLS=lumen HOURS=1 CASES=20 npx vite-node tools/gearfalls.ts` (about 30 s an hour of play).

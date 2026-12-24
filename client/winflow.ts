@@ -292,7 +292,7 @@ export interface ChestPick {
   chestHeld?: string;
   /** Batch 16 step 5zzzn: a worn Treasure that went up leads; the Treasure new to your bags in the same chest, by name. */
   newTreasure?: string;
-  /** Batch 16 steps 5zzzze and 5zzzzr: a better roll or a higher copy here lowers a stat, so its line names that and more rises, three to five stats in all. */
+  /** Long lines here: a (spare) copy that lowers a stat names it, or two better pieces each say what they cost (step 5zzzzzg). */
   longRoll?: boolean;
   /** Batch 16 step 5zzzn: the piece shown is a Treasure you held that a copy changed, not one of the run's pieces. */
   copy?: true;
@@ -412,7 +412,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const otherLine = other ? `${isWorn(other) ? 'Also on you' : 'Better than yours'}: ${other.name} (${kindOf(other)}${withOther ? `, m${lost}` : ''}${isWorn(other) ? '' : price(other)})${others > 0 ? ` and ${others} more` : ''}` : '';
     return {
       ...p, ...(rewards?.keySteer ? { steer: rewards.keySteer } : {}), more: bags.length, foes: rewards?.chest ? bags.filter((i) => !inChest.has(i.id)).length : 0,
-      chestHeld: held?.name, longRoll: longRoll || undefined,
+      chestHeld: held?.name, longRoll: longRoll || (!!other && !isWorn(other) && !!price(other)) || undefined,
       wear: ups.length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: [alsoUp.length ? `Also up: ${alsoUp.join('; ')}` : '', otherLine].filter(Boolean).join('. ') || undefined,
       newTreasure: noted ? bags.find((i) => i.treasure && (!rewards?.chest || inChest.has(i.id)))?.name : undefined,
