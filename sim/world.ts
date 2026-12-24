@@ -375,6 +375,15 @@ export const OVERHEAT = { from: 80, mult: 2, scorch: 0.04, vent: 55 };
  */
 export const EMBER_SPARKS = { quickHaste: 1.5, extraOrbDmg: 0.65, burnDps: 10 };
 /**
+ * How far the Emberwright's orbs reach for a target (Steve's playtest, 20 Dec 2026: "mage has unlimited range it seems,
+ * should not be able to fire off the screen"). The volley reached 650 and a boss 480, while a 390x844 phone shows about
+ * 320 to either side of your hero (client/hd2d/renderer.ts VIEW 640), so orbs flew at foes nobody could see. `reach` is
+ * the half-width of that view plus a little, and applies to every target the volley picks; a boss's body counts, so
+ * one standing at the edge with its middle just off screen is still in reach. Her other aimed attacks keep to it too:
+ * Long Poker, Combustion, and Ember Dart and White Heat (ALT_KIT.emberDartRange, whiteHeatLeap).
+ */
+export const EMBER_REACH = { reach: 340 };
+/**
  * 1.0 CP2 signature verb, Cutwick (duskblade) Snip (id backstab; "Backstab" is a WoW Rogue ability, rename-map section 4): its direct hits on a foe from behind (outside `front` radians of
  * the way the foe faces) always crit, and a killing blow from behind readies Rending Dash at once. Foes face the way
  * they move, else their target, turning at `turn` rad/s (`bossTurn` for bosses), so a dash through a pack lands behind it.
@@ -632,7 +641,7 @@ export const ALT_KIT = {
   /** Sunlance (Lumen Q, level 12) and Canopy (Lumen R, level 16; reuses Sanctuary's ground, radius and timer). */
   sunlanceDamage: 95, sunlanceHeal: 15, canopyCut: 0.25, canopyBurn: 0.5,
   /** Ember Dart (Emberwright Q, level 12) and White Heat (Emberwright R, level 16). */
-  emberDartDamage: 110, emberDartBurn: 15, emberDartBurnTime: 4, emberDartRange: 400, whiteHeatDamage: 200, whiteHeatRadius: 200, whiteHeatShove: 80, whiteHeatBurn: 20, whiteHeatBurnTime: 4, whiteHeatLeap: 450,
+  emberDartDamage: 110, emberDartBurn: 15, emberDartBurnTime: 4, emberDartRange: 340, whiteHeatDamage: 200, whiteHeatRadius: 200, whiteHeatShove: 80, whiteHeatBurn: 20, whiteHeatBurnTime: 4, whiteHeatLeap: 340,
   /**
    * Slag Spray (Slagbinder Q, level 12): a cone of molten slag; the splashback plates the gunner at sprayPlate of
    * Molten Plating's thickness. Slag Mortar (Slagbinder R, level 16): a shell that lands on a foe in reach.
@@ -6546,11 +6555,11 @@ export class World {
     let bestRank = Infinity;
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
-      if (!e.alive || dist2(p.x, p.y, e.x, e.y) > 450 * 450) continue;
+      if (!e.alive || dist2(p.x, p.y, e.x, e.y) > sq(EMBER_REACH.reach + e.def.radius)) continue;
       const r = order.indexOf(like(e.kind));
       if (r >= 0 && r < bestRank) { bestRank = r; best = i; }
     }
-    return best >= 0 ? best : (this.nearestEnemies(p.x, p.y, 1, 450)[0] ?? -1);
+    return best >= 0 ? best : (this.nearestEnemies(p.x, p.y, 1, EMBER_REACH.reach)[0] ?? -1);
   }
 
   private combustion(): void {
@@ -6800,7 +6809,7 @@ export class World {
     // PLANT: on the move the volley waits, ready, and looses the moment the hero plants.
     if (p.volleyT <= 0 && this.shotMul() <= 0) {
       p.volleyT = 0;
-      if (this.nearestEnemies(p.x, p.y, 1, 650).length) this.movingShotAt[this.acting] = this.time;
+      if (this.nearestEnemies(p.x, p.y, 1, EMBER_REACH.reach).length) this.movingShotAt[this.acting] = this.time;
     }
     else if (p.volleyT <= 0) {
       // No foe in reach: hold fire (ABILITY_IMPACT step), and loose the volley the moment one comes in reach.
@@ -6827,8 +6836,8 @@ export class World {
     if (this.rank('phoenixLance') > 0) {
       p.lanceT -= dt;
       if (p.lanceT <= 0) {
-        p.lanceT += 2.5;
-        this.fireLance();
+        // No foe on screen: the poker waits, ready, and stabs the moment one comes in reach.
+        p.lanceT = this.fireLance() ? p.lanceT + 2.5 : 0;
       }
     }
 
@@ -8486,13 +8495,14 @@ export class World {
   private fireVolley(): boolean {
     const p = this.player;
     const n = this.orbCount;
-    const targets = this.nearestEnemies(p.x, p.y, n, 650);
+    const R = EMBER_REACH.reach;
+    const targets = this.nearestEnemies(p.x, p.y, n, R);
     // Bosses pull focus: the first orb always goes to a boss in range.
     if (this.bossIndex >= 0) {
       const b = this.enemies[this.bossIndex];
-      if (b.alive && b.def.rank === 'boss' && !(this.kmStage === 2 && b.kind === 'kilnMother') && dist2(p.x, p.y, b.x, b.y) < 480 * 480) targets.unshift(this.bossIndex);
+      if (b.alive && b.def.rank === 'boss' && !(this.kmStage === 2 && b.kind === 'kilnMother') && dist2(p.x, p.y, b.x, b.y) < sq(R + b.def.radius)) targets.unshift(this.bossIndex);
     }
-    if (this.crawIn(480) >= 0) targets.unshift(this.crawIn(480));
+    if (this.crawIn(R) >= 0) targets.unshift(this.crawIn(R));
     if (!targets.length) return false;
     this.events.push({ type: 'volley', x: p.x, y: p.y, n, hero: this.acting });
     for (let k = 0; k < n; k++) {
@@ -8526,11 +8536,13 @@ export class World {
     return true;
   }
 
-  private fireLance(): void {
+  /** Long Poker: stabs through the nearest foe in reach; false (nothing fired) when no foe is in reach. */
+  private fireLance(): boolean {
     const p = this.player;
-    const t = this.nearestEnemies(p.x, p.y, 1, 600)[0];
-    const ang = t !== undefined ? datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x) : p.facing;
-    const len = 520;
+    const t = this.nearestEnemies(p.x, p.y, 1, EMBER_REACH.reach)[0];
+    if (t === undefined) return false;
+    const ang = datan2(this.enemies[t].y - p.y, this.enemies[t].x - p.x);
+    const len = EMBER_REACH.reach;
     const x2 = p.x + dcos(ang) * len;
     const y2 = p.y + dsin(ang) * len;
     const lance = this.lances.find((l) => !l.alive);
@@ -8541,6 +8553,7 @@ export class World {
       if (!e.alive) continue;
       if (segDist2(e.x, e.y, p.x, p.y, x2, y2) <= sq(12 + e.def.radius)) this.damageEnemy(i, dmg, true);
     }
+    return true;
   }
 
   private updateOrbs(dt: number, owner = 0): void {
@@ -15739,14 +15752,16 @@ export const KILN_SOLO_HIT: Partial<Record<ClassId, number>> = { emberwright: 0.
  */
 // Fewer, bigger fights (21 Dec 2026): with a Spark fewer at her, the ease-in Emberwright won 10 of 16 (main 14) and fell to
 // 28% health in her fight; 0.5 -> 0.6 and her hits 1.3 -> 1.1 (KILN_EASE_IN_HIT): 15/16 on both ease-in delves, low 49-54%.
-export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.6, lumen: 0.8, bulwark: 0.75, duskblade: 0.8 };
+// EMBER_REACH (24 Dec 2026): her orbs no longer land from off screen, so 0.6 -> 0.65 and her hits 1.1 -> 1 keep delve 2 as it was
+// (runsDone 1, seeds 1-128: average 125 wins, her fight 49 s, before and after; casual 100 -> 98 wins).
+export const KILN_EASE_IN: Partial<Record<ClassId, number>> = { emberwright: 0.65, lumen: 0.8, bulwark: 0.75, duskblade: 0.8 };
 /**
  * Steve's 20 Dec playtest: her hits on the ease-in, by class.
  * The class pick (23 Dec 2026): players now meet her as any class on delve 2, and a casual bot (reactBot 0.5 s, forgets
  * 90%) won 6 of 24 as the Bulwark and 14 of 24 as the Cutwick, against 21-24 for the others. Softer hits on both, and the
  * Bulwark's damage 0.6 -> 0.75: casual 20-23 of 24, average 24/24, her fight 61-74 s (the Bulwark's was 89).
  */
-export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1.1, lumen: 1.6, bulwark: 0.6, duskblade: 0.55 };
+export const KILN_EASE_IN_HIT: Partial<Record<ClassId, number>> = { emberwright: 1, lumen: 1.6, bulwark: 0.6, duskblade: 0.55 };
 
 /**
  * Ember Foundry boss pacing (2 Dec 2026). The Dowager Bellows (maelra) died in 41-57 s at Foundry 4 for every class
@@ -15866,7 +15881,8 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // (tools/heroes/matrix hero-t7/t8/t9) he died in 29-44 s to a party with an Emberwright, and the Slagbinder's party lost
   // 24 of 36. The t10 rows' shape, seeds 1-12: lead medians 57-81 s, wins 144 -> 175 of
   // 180. Hits 0.48, not t10's 0.6: with Fill with bots 0.6 cost the parties with an Emberwright runs (76 -> 61 of 144; 0.48: 89).
-  hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.72 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 2.0 } },
+  // EMBER_REACH (24 Dec 2026): with the Emberwright's orbs held to the screen, t4 1.72 -> 1.65 (a Duskblade's party ran 90 s).
+  hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.65 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 2.0 } },
     7: { hp: 0.88, hit: 0.48, party: { emberwright: 1.98 } }, 8: { hp: 0.88, hit: 0.48, party: { emberwright: 1.95 } }, 9: { hp: 0.86, hit: 0.48, party: { emberwright: 2 } },
     10: { hp: 0.9, hit: 0.6, party: { emberwright: 1.7 } }, 11: { hp: 0.8, hit: 0.6, party: { emberwright: 1.75 } }, 12: { hp: 0.8, hit: 0.6, party: { emberwright: 1.8 } }, 13: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 14: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 15: { hp: 0.8, hit: 0.6, party: { emberwright: 1.8 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
@@ -15938,7 +15954,8 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // a Bulwark's in 47-52 s past the Crucible, while a Slagbinder's ran 73-89 s: one health for all can't fit. Casual
   // player, heroes of the door's own level, seeds 1-16: every lead 61-89 s now. Only tier 15, and only one real hero;
   // parties of real players keep the row. Table: docs/design/fight-danger.md "Batch 17 step 11m".
-  crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6, lead: { emberwright: 2.1 }, leadHit: { emberwright: 0.65, bulwark: 0.75 } }, 16: { hp: 2.5, hit: 0.45 } },
+  // EMBER_REACH (24 Dec 2026): the Crucible's Emberwright lead 2.1 -> 1.95; with her shorter reach the fight ran 91 s (gate), now 86.
+  crucible: { 8: { hp: 5.5, hit: 0.75 }, 9: { hp: 4.6, hit: 0.72 }, 10: { hp: 3.8, hit: 0.68 }, 11: { hp: 3.5, hit: 0.66 }, 12: { hp: 3.3, hit: 0.65 }, 13: { hp: 2.8, hit: 0.6 }, 14: { hp: 2.5, hit: 0.6 }, 15: { hp: 2.5, hit: 0.6, lead: { emberwright: 1.95 }, leadHit: { emberwright: 0.65, bulwark: 0.75 } }, 16: { hp: 2.5, hit: 0.45 } },
   hoard: { 9: { hp: 5.5, hit: 0.95 }, 10: { hp: 5, hit: 0.95 }, 11: { hp: 4.4, hit: 0.9 }, 12: { hp: 3.9, hit: 0.85 }, 13: { hp: 3.3, hit: 0.85 }, 14: { hp: 3.3, hit: 0.8 }, 15: { hp: 3, hit: 0.65, lead: { emberwright: 2.25, bulwark: 1.35, duskblade: 1.15, lumen: 1.1 }, leadHit: { emberwright: 0.64, bulwark: 0.85, duskblade: 0.9, lumen: 0.95 } }, 16: { hp: 3, hit: 0.6 } },
   smeltery: { 10: { hp: 3.2, hit: 0.37 }, 11: { hp: 2.9, hit: 0.35 }, 12: { hp: 2.6, hit: 0.33 }, 13: { hp: 2.3, hit: 0.37 }, 14: { hp: 2, hit: 0.37 }, 15: { hp: 2, hit: 0.4, lead: { emberwright: 2, bulwark: 1.35, duskblade: 1.3 }, leadHit: { emberwright: 0.58, bulwark: 0.55, duskblade: 0.75, slagbinder: 0.8 } }, 16: { hp: 2, hit: 0.27 } },
   flue: { 11: { hp: 3.3, hit: 0.39 }, 12: { hp: 2.8, hit: 0.39 }, 13: { hp: 2.5, hit: 0.39 }, 14: { hp: 2.5, hit: 0.37 }, 15: { hp: 2.5, hit: 0.37, lead: { emberwright: 2, bulwark: 1.4, duskblade: 1.2 }, leadHit: { emberwright: 0.62, bulwark: 0.8, duskblade: 0.85 } }, 16: { hp: 2.5, hit: 0.28 } },

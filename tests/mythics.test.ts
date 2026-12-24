@@ -69,7 +69,7 @@ describe('class Mythics (R4)', () => {
   it('Banked Heart still aims Combustion at an acolyte', () => {
     const { w, inner } = world('emberwright', 'bankedHeart');
     const p = w.player;
-    const a = w.enemies[inner.spawn('acolyte', p.x + 400, p.y)];
+    const a = w.enemies[inner.spawn('acolyte', p.x + 320, p.y)];
     const before = a.hp;
     inner.rebuildHash();
     inner.combustion();

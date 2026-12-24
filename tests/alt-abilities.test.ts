@@ -181,7 +181,7 @@ describe('ability options', () => {
     expect(w.enemies[far].hp).toBe(1e6);
     // The leap: a big foe out past the burst still takes the hit.
     for (const i of [t, side, near, far]) w.enemies[i].alive = false;
-    const big = inner.spawn('cinderBrute', w.player.x + 350, w.player.y);
+    const big = inner.spawn('cinderBrute', w.player.x + ALT_KIT.whiteHeatLeap - 20, w.player.y);
     w.enemies[big].hp = w.enemies[big].maxHp = 1e6;
     inner.rebuildHash();
     w.player.cds[2] = 0;
