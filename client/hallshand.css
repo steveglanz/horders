@@ -2,7 +2,7 @@
  * The Trade Hall's classes, the Long Hall and Settings in the win screen's hand (batch 17 step 6e). Loaded after clay.css,
  * townhand.css and bagshand.css; the letters are in lettering.css. Owned here: #classes and its
  * heading, #worldBoss, #coop, #settings, and the ask before a reset (openSheet's 'reset' hand, whose sheet and buttons
- * come from bagshand.css). The hero's own card under the classes (#heroCard) keeps its look.
+ * come from bagshand.css). The hero's own card under the classes (#heroCard) is in herohand.css.
  *
  * As in bagshand.css: sizes are in --z steps so Large text grows them together, and plates have pixel corners (--pixel).
  */

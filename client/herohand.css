@@ -1,0 +1,156 @@
+/*
+ * The hero's own card in the win screen's hand (batch 17 step 6f). Loaded after clay.css, townhand.css, bagshand.css and
+ * hallshand.css. Owned here: #heroCard (Hero tab), a party hero's sheet (client/inspect.ts, data-hand="hero") and the ask
+ * before leaving the game (data-hand="leave"); the two sheets' frame, titles and buttons come from bagshand.css.
+ *
+ * As in bagshand.css: sizes are in --z steps so Large text grows them together, and plates have pixel corners (--pixel).
+ */
+#title #heroCard {
+  --z: 1px;
+  --sans: 'Wick Text', monospace; --serif: 'Wick Text', monospace;
+  --pixel: 0 -3px 0 var(--ink0), 0 3px 0 var(--ink0), -3px 0 0 var(--ink0), 3px 0 0 var(--ink0);
+  --iron: inset 0 3px 0 var(--ash1), inset 0 -3px 0 #1d1619;
+  --good: #84c2a0;
+  padding: 0 10px 12px; border: 3px solid var(--ink0); border-radius: 0; background: #1b1417; box-shadow: none;
+  clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 4px 100%, 0 calc(100% - 4px));
+  font: 400 calc(18 * var(--z))/1 var(--sans); font-synthesis: none; letter-spacing: 0; font-feature-settings: 'liga' 0, 'clig' 0; color: var(--ash5);
+}
+body.text-large #title #heroCard { --z: 1.14px; }
+#title #heroCard :is(b, em, i, button, summary) { font-family: inherit; font-weight: 400; font-style: normal; }
+#title #heroCard :is(button, summary):focus-visible { outline: 3px solid var(--ash5); outline-offset: 1px; }
+#title #heroCard button:active { filter: brightness(1.15); }
+
+/* ---- Who you are: a cloth in your trade's colour across the top, as the Long Hall's. ---- */
+#title #heroCard .who { gap: 12px; margin: 0 -10px; padding: 10px 11px 10px; background: linear-gradient(color-mix(in srgb, var(--gc) 72%, #1d1619) 0 3px, transparent 3px calc(100% - 3px), #120e10 calc(100% - 3px)), color-mix(in srgb, var(--gc) 26%, #1d1619); }
+#title #heroCard .who > div { min-width: 0; }
+#title #heroCard .who .gtile { flex: none; width: 48px; height: 48px; margin: 3px; border-radius: 0; background: #1d1619; box-shadow: var(--pixel); }
+#title #heroCard .who .gtile.glowing { box-shadow: 0 -3px 0 var(--glow), 0 3px 0 var(--glow), -3px 0 0 var(--glow), 3px 0 0 var(--glow); }
+#title #heroCard .who b { font: 400 calc(28 * var(--z))/1 var(--sign); color: #fffbea; text-shadow: 0 3px 0 var(--ink0); }
+#title #heroCard .worn-title { margin-top: 3px; font: 400 calc(19 * var(--z))/1 var(--sans); color: var(--gold4); }
+#title #heroCard .who .sub { gap: 10px; margin-top: 5px; font-size: calc(19 * var(--z)); color: var(--ash5); }
+#title #heroCard .who .lv { padding: 1px 6px 2px; font: 400 calc(19 * var(--z))/1 var(--sans); color: var(--gold4); border-radius: 0; background: #3d2a10; }
+#title #heroCard .meter { height: 9px; margin: 14px 3px 0; box-shadow: 0 0 0 3px var(--ink0); }
+#title #heroCard .kv { margin: 8px 0 0; font-size: calc(18 * var(--z)); color: var(--ash4); }
+#title #heroCard .kv .xp { color: var(--good); }
+
+/* The Journal's button is its own leather cover. */
+#title #heroCard .bookbtn {
+  gap: 9px; width: calc(100% - 6px); min-height: 44px; margin: 12px 3px 3px; padding: 2px 12px 4px; font: 400 calc(22 * var(--z))/1 var(--sans); color: #f7e6cf;
+  border: 0; border-radius: 0; background: #5a2e1c; box-shadow: var(--pixel), inset 0 3px 0 #9c5a38, inset 0 -3px 0 #3d1d12; text-shadow: 0 2px 0 #3d1d12;
+}
+#title #heroCard .bookbtn .jr-new { margin-left: auto; padding: 1px 6px 2px; border-radius: 0; font: 400 calc(18 * var(--z))/1 var(--sans); color: var(--ink1); text-shadow: none; background: var(--gold3); }
+#title #heroCard :is(.bookbtn, .kit > summary) .chev {
+  flex: none; width: 8px; height: 14px; margin: 0; border: 0; background: currentColor; transform: none; transition: none;
+  clip-path: polygon(0 0, 25% 0, 25% 14%, 50% 14%, 50% 28%, 75% 28%, 75% 43%, 100% 43%, 100% 57%, 75% 57%, 75% 72%, 50% 72%, 50% 86%, 25% 86%, 25% 100%, 0 100%);
+}
+#title #heroCard .bookbtn > .chev:nth-child(3), #title #heroCard .kit > summary .chev { margin-left: auto; }
+
+/* The wide screen's fold. */
+#title #heroCard .kit > summary { gap: 14px; min-height: 44px; margin: 3px; padding: 0 12px 2px; font-size: calc(19 * var(--z)); color: var(--ash5); border: 0; border-radius: 0; background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
+#title #heroCard .kit > summary .ks + .ks::before { content: none; }
+#title #heroCard .kit > summary :is(b, .pts) { font-weight: 400; color: var(--gold4); }
+#title #heroCard .kit > summary .pts::after { background: var(--gold3); }
+#title #heroCard .kit[open] > summary .chev { transform: rotate(90deg); }
+
+/* A part's name, ruled off below. */
+#title #heroCard .sec-h {
+  align-items: baseline; margin: 18px 0 9px; padding-bottom: 5px; font: 400 calc(23 * var(--z))/1 var(--sign); letter-spacing: 0; text-transform: none; color: var(--ash5);
+  background: linear-gradient(var(--ash1), var(--ash1)) 0 100% / 100% 3px no-repeat;
+}
+#title #heroCard .sec-h :is(.muted, .gold) { font: 400 calc(17 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; text-align: right; color: var(--ash4); }
+#title #heroCard .sec-h .gold { font-size: calc(20 * var(--z)); color: var(--gold3); }
+#title #heroCard .tal-help { margin: 0 0 10px; font-size: calc(17 * var(--z)); line-height: 1.02; color: var(--ash4); }
+
+/* ---- Gear: each piece's picture on a plate of its rarity, its words beside it. ---- */
+#title #heroCard .gear { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+#title #heroCard .slot {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; gap: 2px 10px; min-height: 66px; padding: 7px 0 9px; font-size: calc(18 * var(--z)); line-height: 0.95;
+  border: 0; border-radius: 0; background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; box-shadow: none; color: var(--ash5);
+}
+#title #heroCard .slot:nth-last-child(-n+2) { background: none; }
+#title #heroCard .slot .it-pic { float: none; grid-row: 1 / span 3; width: 40px; height: 44px; margin: 3px 0 0 3px; }
+#title #heroCard .slot.empty .it-pic { background: #120e10; box-shadow: inset 0 0 0 2px var(--ash0); }
+#title #heroCard .slot.empty .it-pic svg { filter: brightness(0) invert(0.35); }
+#title #heroCard .slot .sl { align-items: center; gap: 6px; margin: 0; font-size: calc(17 * var(--z)); line-height: 1; letter-spacing: 0; text-transform: none; color: var(--ash4); }
+#title #heroCard .slot .sl > span:last-child:not(:first-child) { display: inline-flex; align-items: center; font-size: calc(19 * var(--z)); color: #fffbea; }
+#title #heroCard .slot .setmark { margin-right: 5px; }
+#title #heroCard .slot .bis svg { flex: none; margin: 0; }
+#title #heroCard .slot .nm { font-weight: 400; overflow-wrap: break-word; }
+#title #heroCard .slot.empty .nm { color: var(--ash4); }
+#title #heroCard .slot .bis { margin: 0; font-size: calc(16 * var(--z)); line-height: 1; letter-spacing: 0; color: var(--ash4); }
+#title #heroCard .slot .bis.met { display: flex; align-items: center; gap: 5px; font-weight: 400; color: var(--good); }
+
+/* ---- Stats: a ledger, two columns; the number stands at the line's end and what makes it up runs under it. ---- */
+#title #heroCard .hstats { gap: 0 14px; }
+#title #heroCard .hstat {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: baseline; gap: 2px 6px; min-height: 48px; padding: 7px 0 8px;
+  border: 0; border-radius: 0; background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; box-shadow: none; color: var(--ash5);
+}
+#title #heroCard .hstat .sn { font-size: calc(18 * var(--z)); line-height: 1; letter-spacing: 0; text-transform: none; color: var(--ash5); }
+#title #heroCard .hstat b { font: 400 calc(21 * var(--z))/1 var(--sans); color: var(--gold4); }
+#title #heroCard .hstat .sp { grid-column: 1 / -1; font-size: calc(16 * var(--z)); line-height: 0.95; color: var(--ash4); }
+#title #heroCard .stats-foot { margin: 9px 0 0; }
+
+/* ---- Talents: iron where you put points, a sunk plate where you haven't; one you can take is edged in gold. ---- */
+#title #heroCard .passives { gap: 11px 10px; margin: 3px; }
+#title #heroCard .tree-b { gap: 10px; margin: 8px 0 -2px; font: 400 calc(20 * var(--z))/1 var(--sans); color: var(--gold4); }
+#title #heroCard .tree-b em { flex: none; font: 400 calc(17 * var(--z))/1 var(--sans); color: var(--ash4); }
+#title #heroCard .tal { gap: 3px; min-height: 52px; padding: 7px 8px 8px; border: 0; border-radius: 0; background: #120e10; box-shadow: var(--pixel), inset 0 3px 0 var(--k0); color: var(--ash5); }
+#title #heroCard .tal.has { background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
+#title #heroCard .tal.can { padding-right: 34px; box-shadow: 0 -3px 0 var(--gold3), 0 3px 0 var(--gold2), -3px 0 0 var(--gold3), 3px 0 0 var(--gold2); }
+#title #heroCard .tal .tn { justify-content: space-between; flex-wrap: nowrap; }
+#title #heroCard .tal b { min-width: 0; font: 400 calc(20 * var(--z))/0.95 var(--sans); color: var(--ash5); }
+#title #heroCard .tal.key b { color: var(--gold4); }
+#title #heroCard .tal em { flex: none; font-size: calc(18 * var(--z)); line-height: 1; color: var(--ash4); }
+#title #heroCard .tal .te { font-size: calc(17 * var(--z)); line-height: 0.98; color: var(--ash4); }
+#title #heroCard .tal.has .te { color: var(--good); }
+#title #heroCard .tal.locked { opacity: 1; }
+#title #heroCard .tal.locked :is(b, em) { color: var(--ash3); }
+/* The plus is drawn, on a gold key. */
+#title #heroCard .tal i {
+  right: 8px; width: 20px; height: 20px; border-radius: 0; font-size: 0; color: var(--ink1); box-shadow: 0 0 0 2px var(--ink0);
+  background: linear-gradient(var(--ink1), var(--ink1)) 50% / 12px 4px no-repeat, linear-gradient(var(--ink1), var(--ink1)) 50% / 4px 12px no-repeat, linear-gradient(var(--gold4) 0 3px, var(--gold3) 3px 17px, var(--gold2) 17px) var(--gold3);
+}
+#title #heroCard .tree-reset { min-height: 44px; margin-top: 4px; padding: 2px 14px 4px; font: 400 calc(19 * var(--z))/1 var(--sans); color: var(--ash5); border: 0; border-radius: 0; background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
+
+/* ---- A party hero's sheet: the same cloth and the same plates, one piece to a line. ---- */
+body #sheet[data-hand="hero"] .ins-top { gap: 12px; padding: 9px 11px 11px; border: 0; border-radius: 0; background: linear-gradient(color-mix(in srgb, var(--gc) 72%, #1d1619) 0 3px, transparent 3px), color-mix(in srgb, var(--gc) 26%, #1d1619); box-shadow: inset 0 -3px 0 #120e10; }
+body #sheet[data-hand="hero"] .ins-top .gtile { flex: none; margin: 3px; border-radius: 0; background: #1d1619; box-shadow: var(--pixel); }
+body #sheet[data-hand="hero"] .pfbot { border-radius: 0; }
+body #sheet[data-hand="hero"] .ins-who { gap: 4px; }
+body #sheet[data-hand="hero"] .ins-who b { font: 400 calc(25 * var(--z))/1 var(--sign); color: #fffbea; text-shadow: 0 2px 0 var(--ink0); }
+body #sheet[data-hand="hero"] :is(.ins-who, .ins-gs) i { font-size: calc(18 * var(--z)); line-height: 1; color: var(--ash5); }
+body #sheet[data-hand="hero"] .ins-gs { flex: none; gap: 4px; }
+body #sheet[data-hand="hero"] .ins-gs b { font-size: calc(26 * var(--z)); line-height: 1; color: var(--gold4); }
+body #sheet[data-hand="hero"] .ins-gear { gap: 0; }
+body #sheet[data-hand="hero"] .ins-row { gap: 10px; min-height: 48px; padding: 6px 2px 8px; font-size: calc(20 * var(--z)); line-height: 0.95; border: 0; border-radius: 0; background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; }
+body #sheet[data-hand="hero"] .ins-row.empty { opacity: 1; }
+body #sheet[data-hand="hero"] .ins-row .it-pic { float: none; flex: none; width: 36px; height: 36px; margin: 2px; }
+body #sheet[data-hand="hero"] .ins-row.empty .it-pic { background: #120e10; box-shadow: inset 0 0 0 2px var(--ash0); }
+body #sheet[data-hand="hero"] .ins-row.empty .it-pic svg { filter: brightness(0) invert(0.35); }
+body #sheet[data-hand="hero"] .ins-slot { width: calc(62 * var(--z)); font-size: calc(18 * var(--z)); color: var(--ash4); }
+body #sheet[data-hand="hero"] .ins-row.empty .ins-nm { color: var(--ash4); }
+body #sheet[data-hand="hero"] .ins-tre { margin-top: 3px; font-size: calc(17 * var(--z)); color: var(--gold4); opacity: 1; }
+body #sheet[data-hand="hero"] .ins-il { font-size: calc(21 * var(--z)); color: #fffbea; }
+body #sheet[data-hand="hero"] .ins-sparks { gap: 10px; margin: 3px; }
+body #sheet[data-hand="hero"] .ins-sparks .chip { padding: 4px 8px 5px; font: 400 calc(19 * var(--z))/1 var(--sans); color: var(--ash5); border: 0; border-radius: 0; background: linear-gradient(var(--branch) 0 3px, transparent 3px), var(--ash0); box-shadow: var(--pixel); }
+
+/* ---- The ask before leaving the game: Stay and Leave side by side. ---- */
+body #sheet[data-hand="leave"] .sheet-acts { flex-wrap: nowrap; }
+body #sheet[data-hand="leave"] .sheet-acts .sbtn { flex: 1 1 0; min-width: 0; }
+
+/* ---- Where two columns would break names in pieces: gear one to a line, then the stats and talents too. ---- */
+#title #heroCard .kit-cols > div { container-type: inline-size; }
+@container (max-width: 292px) {
+  #title #heroCard .gear { grid-template-columns: minmax(0, 1fr); }
+  #title #heroCard .slot:nth-last-child(2) { background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; }
+  body.text-large #title #heroCard .hstats { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 220px) {
+  #title #heroCard :is(.hstats, .passives) { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Small phones. ---- */
+@media (max-width: 374px) {
+  body #sheet[data-hand="hero"] .ins-row { gap: 7px; }
+}
