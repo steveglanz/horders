@@ -11,6 +11,7 @@
  * One art pixel is one bridge pixel (2.5 world units over a 512 px bridge), so the pixels stay square and crisp.
  */
 import Phaser from 'phaser';
+import { HURT_CB } from './settings';
 
 /** tools/kit/glaze.py RAMPS, darkest first. */
 export const R = {
@@ -608,27 +609,27 @@ function stackPip(): Pix[] {
 
 /**
  * The spread mark's rim (TOGETHER spread): an ember band the size of the burst with twelve clock notches, ink on both
- * edges. Flat; `rad` art px is the burst radius (34 = 85 world units).
+ * edges. Flat; `rad` art px is the burst radius (34 = 85 world units). `ramp` is ember, or HURT_CB with Colour-blind on.
  */
-function spreadRim(rad: number): Pix {
+function spreadRim(rad: number, ramp: Ramp = R.ember): Pix {
   const N = rad * 2 + 2, C = rad + 0.5;
   const p = new Pix(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const u = x + 0.5 - C, v = y + 0.5 - C, d = Math.hypot(u, v);
     if (d > rad || d < rad - 5) continue;
-    p.set(x, y, d > rad - 1 || d < rad - 4 ? INK : R.ember[-u - v > 0 ? 3 : 2]);
+    p.set(x, y, d > rad - 1 || d < rad - 4 ? INK : ramp[-u - v > 0 ? 3 : 2]);
   }
   return p;
 }
 
 /** One clock tick on the spread rim (points out, rotated round the rim): 0 burning, 1 white-hot (the last second), 2 spent. */
-function spreadTick(): Pix[] {
+function spreadTick(ramp: Ramp = R.ember): Pix[] {
   return [0, 1, 2].map((f) => {
     const p = new Pix(9, 6);
     for (let x = 1; x < 8; x++) for (let y = 1; y < 5; y++) {
       const edge = x === 1 || x === 7 || y === 1 || y === 4;
       // Burning ticks stay ember red-orange, never gold (gold is the stand-here colour).
-      p.set(x, y, f === 2 ? (edge ? R.ash[1] : R.ash[2]) : f === 1 ? (edge ? R.ember[3] : '#ffffff') : (edge ? R.ember[1] : R.ember[2]));
+      p.set(x, y, f === 2 ? (edge ? R.ash[1] : R.ash[2]) : f === 1 ? (edge ? ramp[3] : '#ffffff') : (edge ? ramp[1] : ramp[2]));
     }
     p.outline();
     return p;
@@ -666,6 +667,8 @@ const PROPS: Record<string, (sc: Phaser.Scene) => void> = {
   paTgPip: (sc) => add(sc, 'paTgPip', 11, 11, stackPip()),
   paTgClock: (sc) => add(sc, 'paTgClock', 70, 70, [spreadRim(34)]),
   paTgTick: (sc) => add(sc, 'paTgTick', 9, 6, spreadTick()),
+  paTgClockCb: (sc) => add(sc, 'paTgClockCb', 70, 70, [spreadRim(34, HURT_CB)]),
+  paTgTickCb: (sc) => add(sc, 'paTgTickCb', 9, 6, spreadTick(HURT_CB)),
 };
 
 /** Draws prop texture `key` unless it is drawn already. */

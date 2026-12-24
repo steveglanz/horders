@@ -39,7 +39,7 @@ import { botName, CLASS_ICON, GLOW_MARK, isBotAlly, INTERRUPT_SLOT } from './ico
 import { BotPings, drawPing, pingLook, type Ping } from './botpings';
 import { ALT_ABILITIES, ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { roleOf } from './net/lobby';
-import { display, flashScale, onDisplayChange, palette, shakeScale, textScale } from './settings';
+import { display, flashScale, hurtColour, onDisplayChange, palette, shakeScale, textScale } from './settings';
 import { autoDropped, dropToLight, lightNow, SlowWatch } from './gfxauto';
 import { FEEL, FURY_FEEL, FLASH_MIX, KNOCK_SHARE, STOP_GAP_MS, HitScale, killSize, knockCurve, type FeelSize, type HitSize } from './feel';
 import { hd2dFx, hd2dModule, hd2dWarmedFor, hideHd2dLoading, type Hd2dView } from './hd2d/api';
@@ -1224,13 +1224,15 @@ export class GameScene extends Phaser.Scene {
       const lit = Math.ceil(12 * f), R = TOGETHER.spread.r;
       // Alone the mark is planted where you stood (step 5za): its rim and clock sit there.
       // In a Fill run your own mark is planted too (FILL_PLAYER_JOB, step 5zm); the bots' marks still follow them.
+      // Batch 16 step 5zzzzzh: with the colour-blind palette the rim and ticks wear its danger colour, like every other mark.
+      const cb = display.palette === 'colorblind' ? 'Cb' : '';
       const marks = !w.tgPlanted ? heroes : w.heroes.length > 1 ? [{ x: w.tgSpotX, y: w.tgSpotY, me: true }, ...heroes.filter((p) => !p.me)] : [{ x: w.tgSpotX, y: w.tgSpotY, me: false }];
       for (const p of marks) {
-        this.prop('paTgClock', 0, p.x, p.y, { mid: true, scale: rimK(R), alpha: last ? 0.7 + 0.3 * Math.sin(now / 40) : 0.95, depth: 2.02 });
+        this.prop(`paTgClock${cb}`, 0, p.x, p.y, { mid: true, scale: rimK(R), alpha: last ? 0.7 + 0.3 * Math.sin(now / 40) : 0.95, depth: 2.02 });
         for (let k = 0; k < 12; k++) {
           // Twelve o'clock first; they go out clockwise as the burst nears.
           const a = -Math.PI / 2 + (k / 12) * Math.PI * 2, d = R - 4 * PROP_PX;
-          this.prop('paTgTick', k < 12 - lit ? 2 : last ? 1 : 0, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { mid: true, rot: a, depth: 2.04 });
+          this.prop(`paTgTick${cb}`, k < 12 - lit ? 2 : last ? 1 : 0, p.x + Math.cos(a) * d, p.y + Math.sin(a) * d, { mid: true, rot: a, depth: 2.04 });
         }
         // Your own mark (batch 6 step 4): in a party, the red mark that is yours wears a solid rim just outside it, so
         // you can tell your burst from three others at a glance (red, not green: youRim).
@@ -5195,7 +5197,7 @@ export class GameScene extends Phaser.Scene {
         const r = b.def.radius + f * (R - b.def.radius);
         g.fillStyle(f < 0.6 ? 0xffd080 : 0xff6a20, 0.9 * (1 - f * 0.7)).fillCircle(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r, 3.2 - f * 1.6);
       }
-      g.lineStyle(6, 0xff9040, 0.25).beginPath().arc(b.x, b.y, R, a0, a1, false).strokePath();
+      g.lineStyle(6, hurtColour(0xff9040), 0.25).beginPath().arc(b.x, b.y, R, a0, a1, false).strokePath();
       g.lineStyle(2, 0xffd090, 0.85).beginPath().arc(b.x, b.y, R, a0, a1, false).strokePath();
       return;
     }
@@ -5203,8 +5205,8 @@ export class GameScene extends Phaser.Scene {
       const m = b.def.radius + INHALE.bite;
       const pulse = 0.5 + 0.5 * Math.sin(now / 120);
       const drawing = w.inhaleStage === 2;
-      g.fillStyle(0xff5030, drawing ? 0.14 : 0.06 + 0.05 * pulse).fillCircle(b.x, b.y, m);
-      g.lineStyle(3, 0xff5030, drawing ? 0.9 : 0.4 + 0.4 * pulse).strokeCircle(b.x, b.y, m);
+      g.fillStyle(hurtColour(0xff5030), drawing ? 0.14 : 0.06 + 0.05 * pulse).fillCircle(b.x, b.y, m);
+      g.lineStyle(3, hurtColour(0xff5030), drawing ? 0.9 : 0.4 + 0.4 * pulse).strokeCircle(b.x, b.y, m);
       if (drawing) {
         // The maw: a hot glow at his centre, and embers and ash spiralling in to it from all round.
         g.fillStyle(0xffb070, 0.25 + 0.15 * pulse).fillCircle(b.x, b.y, b.def.radius * 0.7);
@@ -5239,14 +5241,14 @@ export class GameScene extends Phaser.Scene {
         g.lineStyle(2 + (k % 3), 0xff7a26, 0.55 + 0.25 * Math.sin(now / 200 + k)).beginPath().arc(b.x, b.y, rr, a, a + len, false).strokePath();
       }
       // ...and a bright lip where it laps at the dry floor.
-      g.lineStyle(14, 0xff8a30, 0.28 + 0.06 * Math.sin(now / 140)).strokeCircle(b.x, b.y, R + 7);
+      g.lineStyle(14, hurtColour(0xff8a30), 0.28 + 0.06 * Math.sin(now / 140)).strokeCircle(b.x, b.y, R + 7);
       g.lineStyle(4, 0xffd080, 0.95).strokeCircle(b.x, b.y, R);
     } else {
       // The warning: slag creeping in from the rim, and her dry ring pulsing gold (the soak colour: come here).
       const k = Math.min(1, Math.max(0, 1 - w.flowT / OVERFLOW.warn));
       const edge = ARENA - (ARENA - R) * 0.35 * k;
       g.lineStyle(outer - edge, 0x6a1c08, 0.45).strokeCircle(b.x, b.y, (outer + edge) / 2);
-      g.lineStyle(5, 0xff8a30, 0.6).strokeCircle(b.x, b.y, edge);
+      g.lineStyle(5, hurtColour(0xff8a30), 0.6).strokeCircle(b.x, b.y, edge);
       const pulse = 0.5 + 0.5 * Math.sin(now / 110);
       g.fillStyle(SOAK, 0.06 + 0.06 * pulse).fillCircle(b.x, b.y, R);
       g.lineStyle(3 + 2 * pulse, SOAK, 0.5 + 0.4 * pulse).strokeCircle(b.x, b.y, R);
@@ -5549,8 +5551,8 @@ export class GameScene extends Phaser.Scene {
       const pulse = 0.5 + 0.5 * Math.sin(now / (late ? 90 : 220));
       // Scorch: a hot dashed ring on the floor round the holder (the 3D view draws its own).
       if (!this.bridge) {
-        g.fillStyle(0xff5a2a, 0.07 + 0.05 * pulse).fillCircle(q.x, q.y, REGENT.scorchRadius);
-        g.lineStyle(3, 0xff7a3a, 0.55 + 0.3 * pulse);
+        g.fillStyle(hurtColour(0xff5a2a), 0.07 + 0.05 * pulse).fillCircle(q.x, q.y, REGENT.scorchRadius);
+        g.lineStyle(3, hurtColour(0xff7a3a), 0.55 + 0.3 * pulse);
         this.dashedCircle(g, q.x, q.y, REGENT.scorchRadius, now);
       }
       const img = this.decreeImgs[di++];
@@ -9281,9 +9283,9 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(DANGER, 0.08).fillCircle(f.x, f.y, R);
       // The fire spreading from the flame: a hot core and a red front that reaches the ring as it flares.
       const front = R * (0.25 + 0.75 * k);
-      g.fillStyle(0xff6a2a, 0.22 + 0.2 * k).fillCircle(f.x, f.y, front);
+      g.fillStyle(hurtColour(0xff6a2a), 0.22 + 0.2 * k).fillCircle(f.x, f.y, front);
       g.fillStyle(0xffc070, 0.25 + 0.35 * k * beat).fillCircle(f.x, f.y, front * 0.45);
-      g.lineStyle(3, 0xff6a2a, 0.6 + 0.4 * beat).strokeCircle(f.x, f.y, front);
+      g.lineStyle(3, hurtColour(0xff6a2a), 0.6 + 0.4 * beat).strokeCircle(f.x, f.y, front);
       // The ring itself, red and broken, turning, brighter as it nears.
       g.lineStyle(5, DANGER, 0.55 + 0.45 * beat);
       for (let d = 0; d < 16; d++) {
@@ -9318,7 +9320,7 @@ export class GameScene extends Phaser.Scene {
       }
       const flick = f > 0.7 ? 0.5 + 0.5 * Math.sin(now / 40) : 1;
       up.forEach((p, k) => {
-        const col = close.has(k) ? DANGER : 0xff8a5c;
+        const col = close.has(k) ? DANGER : hurtColour(0xff8a5c);
         g.fillStyle(col, 0.08 + 0.12 * f).fillCircle(p.x, p.y, R);
         g.lineStyle(3, col, 0.85 * flick).strokeCircle(p.x, p.y, R);
         // The fuse: an arc closing around the ring.
@@ -9337,7 +9339,7 @@ export class GameScene extends Phaser.Scene {
       const L = Math.hypot(dx, dy) || 1;
       const nx = -dy / L;
       const ny = dx / L;
-      for (const [side, col] of [[1, SOAK], [-1, 0xff6b8a]] as const) {
+      for (const [side, col] of [[1, SOAK], [-1, hurtColour(0xff6b8a)]] as const) {
         const bend = 50 * side * (1 - f);
         const pts: Phaser.Math.Vector2[] = [];
         for (let k = 0; k <= 12; k++) {
@@ -9350,7 +9352,7 @@ export class GameScene extends Phaser.Scene {
       const r = 70 - 40 * f;
       const close = 0.6 + 0.4 * Math.sin(now / (f > 0.7 ? 40 : 90));
       o.lineStyle(3, SOAK, 0.9 * close).strokeCircle(t.x, t.y, r);
-      o.lineStyle(3, 0xff6b8a, 0.9 * close).strokeCircle(t.x, t.y, r + 8);
+      o.lineStyle(3, hurtColour(0xff6b8a), 0.9 * close).strokeCircle(t.x, t.y, r + 8);
       g.fillStyle(0x000000, 0.2 + 0.3 * f).fillEllipse(t.x, t.y + 18, 40 + 30 * f, 14 + 10 * f);
     }
   }

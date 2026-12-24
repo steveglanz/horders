@@ -1106,3 +1106,17 @@ Checks: `npm run build && node tools/smallthings5zzzzzd.cjs <out>` (`KINDS=key,l
 
 **Left, on purpose.**
 - *An upgrade line leaves out crit lost past 100%* (design call): that crit did nothing, so nothing was lost. The Bags leave it out the same way (step 5zzv), and the Hero page's Crit line says "Past 100% adds nothing". Another number on the line would be one more to read for no change.
+
+## Batch 16 step 5zzzzzh (24 Dec 2026): colour-blind marks and the letter "m"
+
+Checks: `npm run build && node tools/cbmarks5zzzzzh.cjs <out>` (`VIEWS=3d,2d`, `KINDS=`, `DIST=`, `DSF=2` for pictures; 320x568 with Large text; about a minute and a half; main fails 20 of its 21 mark checks) and `tests/hurtcolour.test.ts`. Colours and one letter only; the standard palette looks as it did. Open to Steve's veto.
+
+| Finding (5zzzzze panel) | Cause | Change |
+|---|---|---|
+| The Cinder Mark's rim stays red-orange with Colour-blind on | Its rim and ticks are pixel art in the ember colours, painted once | A second set in the palette's magenta (`HURT_CB`, settings.ts), used while the setting is on. Hot Mark and Red Iron share it |
+| Other marks with a colour of their own | Found by looking at every mark the same way | Magenta with the setting on: the Kiln Mother's hot quarters and eruption rings, Ondrel's slag rim, a Decree's scorch ring, Cinder Marks and Scatter Embers, Bellow Slam, the edge of the Overflow (all 2D and 3D); in 2D alone, Vorhulm's bite ring and the Millstone's edge; a lone flame's flare (not in the check, like the Millstone) |
+| "Smoldering Helm" reads "Swoldering Helw" | The sign face's "m" was open at the top and joined at the foot | Redrawn: closed at the top, three legs, one pixel wider (`tools/type/wicksign.txt`) |
+
+A new hurting mark with its own colour goes through `hurtColour()` (2D and floor art) or `syncTelPalette` (renderer.ts).
+
+**Left, on purpose.** Red that says "foe" and not "a hit lands here" stays red: foes' outlines and feet rings, a sleeping pack's ring, gates. Molten stuff (lava, slag, the flood itself, the Millstone's droplets) keeps its colour; where it has an edge line, the line is magenta.
