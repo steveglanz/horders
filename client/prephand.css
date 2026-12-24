@@ -83,7 +83,6 @@ body #sheet[data-hand="board"] .cache-pick span { margin-bottom: 9px; font: 400 
 
 /* ======== The twist, Omens and Dares: a ledger, each rule beside its picture. ======== */
 body #sheet[data-hand="omens"] .omens { gap: 0; }
-body #sheet[data-hand="omens"] .omens.dares { margin-top: 6px; gap: 11px; }
 body #sheet[data-hand="omens"] .box.omen { align-items: flex-start; gap: 13px; margin: 0; padding: 11px 2px 12px 3px; border: 0; border-radius: 0; background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; box-shadow: none; }
 #sheet[data-hand="omens"] .omen .gtile { width: 44px !important; height: 44px !important; border-radius: 0; background: linear-gradient(color-mix(in srgb, var(--gc) 80%, #140f12) 0 3px, color-mix(in srgb, var(--gc) 26%, #1d1619) 3px calc(100% - 3px), color-mix(in srgb, var(--gc) 12%, #140f12) calc(100% - 3px)); box-shadow: var(--pixel); }
 #sheet[data-hand="omens"] .omen .gtile svg { width: 32px; height: 32px; }
@@ -91,24 +90,35 @@ body #sheet[data-hand="omens"] .omen b { font: 400 calc(23 * var(--z))/1 var(--s
 body #sheet[data-hand="omens"] .omen div div { margin-top: 4px; font-size: calc(19 * var(--z)); line-height: 1; color: var(--ash4); }
 body #sheet[data-hand="omens"] #sheetBody > .hint { margin: 12px 0 0; font-size: calc(18 * var(--z)); }
 body #sheet[data-hand="omens"] #sheetBody > .hint:first-child { margin: 0 0 12px; font-size: calc(19 * var(--z)); color: var(--ash5); }
-/* A Dare is a plate you turn over: iron while it is off, lit red with its price in gold once it is on. */
-body #sheet[data-hand="omens"] button.box.dare { width: calc(100% - 6px); min-height: 66px; margin: 0 3px; padding: 11px 11px 12px 12px; opacity: 1; text-align: left; background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
-/* Its price stands beside its name, so what it does has the plate's width. */
-#sheet[data-hand="omens"] button.box.dare { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 0 13px; }
-#sheet[data-hand="omens"] button.box.dare > div { display: contents; }
-#sheet[data-hand="omens"] .dare .gtile { grid-row: 1 / 3; }
-#sheet[data-hand="omens"] .dare b { align-self: center; }
-#sheet[data-hand="omens"] .dare > div > div { grid-column: 2 / 4; }
-#sheet[data-hand="omens"] .dare .dare-st { grid-area: 1 / 3; }
-body #sheet[data-hand="omens"] button.box.dare:active:not(:disabled) { filter: brightness(1.15); translate: 0 2px; }
-body #sheet[data-hand="omens"] button.box.dare.on { background: #5e2420; box-shadow: var(--pixel), inset 0 3px 0 #a3443b, inset 0 -4px 0 #3d1614; }
+/* A few words a row; a tap swaps them for the whole rule (batch 18 step 13). A stepped arrow says so. */
+#sheet[data-hand="omens"] .fold > summary { display: flex; align-items: center; list-style: none; cursor: pointer; }
+#sheet[data-hand="omens"] .fold > summary::-webkit-details-marker { display: none; }
+#sheet[data-hand="omens"] .fold .chev { flex: none; width: 8px; height: 14px; margin: 0 5px; background: var(--ash4); clip-path: polygon(0 0, 25% 0, 25% 14%, 50% 14%, 50% 28%, 75% 28%, 75% 43%, 100% 43%, 100% 57%, 75% 57%, 75% 72%, 50% 72%, 50% 86%, 25% 86%, 25% 100%, 0 100%); }
+#sheet[data-hand="omens"] .fold[open] > summary .chev { transform: rotate(90deg); }
+body #sheet[data-hand="omens"] details.box.omen { display: block; padding: 0; }
+#sheet[data-hand="omens"] .omen > summary { gap: 13px; padding: 9px 2px 10px 3px; }
+#sheet[data-hand="omens"] .omen > summary > div { flex: 1; min-width: 0; }
+#sheet[data-hand="omens"] .omen[open] .short { display: none; }
+#sheet[data-hand="omens"] .omen .from { font-size: calc(18 * var(--z)); color: var(--ash4); }
+body #sheet[data-hand="omens"] .omen > .full { margin: -9px 26px 13px 60px; font-size: calc(19 * var(--z)); line-height: 1; color: var(--ash5); }
+#sheet[data-hand="omens"] .more > summary { justify-content: space-between; min-height: 46px; font-size: calc(19 * var(--z)); color: var(--ash4); }
+body #sheet[data-hand="omens"] #sheetBody .kept { margin: 0 0 6px; padding: 0; list-style: none; font-size: calc(18 * var(--z)); line-height: 1.05; color: var(--ash4); }
+body #sheet[data-hand="omens"] #sheetBody .kept li { padding: 5px 2px 7px; font-size: inherit; }
+body #sheet[data-hand="omens"] #sheetBody .kept b { display: block; color: var(--gold4); }
+/* A Dare is a line of the ledger with "Add" on a small iron plate; once on, the whole line is lit red and says its rule. */
+body #sheet[data-hand="omens"] button.box.dare { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; width: 100%; min-height: 64px; margin: 0; padding: 9px 8px 10px 3px; opacity: 1; text-align: left; box-shadow: none; }
+#sheet[data-hand="omens"] .omens.dares { gap: 0; }
+body #sheet[data-hand="omens"] button.box.dare:active { filter: brightness(1.15); translate: 0 2px; }
+body #sheet[data-hand="omens"] button.box.dare.on { width: calc(100% - 6px); margin: 5px 3px 8px; padding: 10px 8px 12px 9px; background: #5e2420; box-shadow: var(--pixel), inset 0 3px 0 #a3443b, inset 0 -4px 0 #3d1614; }
+/* The rule has the plate's width, under the name and its "Added". */
+#sheet[data-hand="omens"] .dare.on > div { display: contents; }
+#sheet[data-hand="omens"] .dare.on .gtile { grid-row: 1 / 3; align-self: start; margin-top: 3px; }
+#sheet[data-hand="omens"] .dare.on .dare-st { grid-area: 1 / 3; }
+#sheet[data-hand="omens"] .dare.on > div > div { grid-column: 2 / 4; margin-top: 8px; }
 body #sheet[data-hand="omens"] button.box.dare.on div div { color: #f0cfc2; }
-body #sheet[data-hand="omens"] .dare .dare-st { align-self: center; font: 400 calc(18 * var(--z))/1.05 var(--sans); letter-spacing: 0; text-transform: none; text-align: right; color: var(--good); }
-body #sheet[data-hand="omens"] .dare.on .dare-st { padding: 3px 6px 5px; color: var(--ink1); background: var(--gold3); box-shadow: inset 0 3px 0 var(--gold4), inset 0 -3px 0 var(--gold2); }
-/* What this delve carries anyway is no plate: nothing there to press. */
-body #sheet[data-hand="omens"] button.box.dare:disabled { min-height: 0; background: #1b1417; box-shadow: inset 0 0 0 2px var(--ash0); }
-body #sheet[data-hand="omens"] .dare:disabled b { color: var(--ash4); }
-body #sheet[data-hand="omens"] .dare:disabled .dare-st { color: var(--ash4); }
+body #sheet[data-hand="omens"] .dare .dare-st { padding: 6px 9px 8px; font: 400 calc(19 * var(--z))/1 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ash5); background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
+body #sheet[data-hand="omens"] .dare.on .dare-st { color: var(--ink1); background: var(--gold3); box-shadow: inset 0 3px 0 var(--gold4), inset 0 -3px 0 var(--gold2); }
+body #sheet[data-hand="omens"] #sheetBody > .hint b { color: var(--good); }
 
 /* ======== The Delver's Key: the key on its plate, what the run is, then one gold button. ======== */
 body #sheet[data-hand="key"] .box.key { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
@@ -148,10 +158,6 @@ body #sheet[data-hand="key"] .key-board .lbl { display: block; padding-bottom: 5
 #sheet[data-hand="key"] .key-board li.you, #sheet[data-hand="key"] .key-board li.you :is(.kr, .kt) { color: var(--gold3); }
 
 @media (max-width: 374px) {
-  #sheet[data-hand="omens"] button.box.dare { grid-template-rows: auto; }
-  #sheet[data-hand="omens"] .dare .gtile { grid-row: 1 / 4; }
-  #sheet[data-hand="omens"] .dare b { grid-column: 2 / 4; }
-  #sheet[data-hand="omens"] .dare .dare-st { grid-area: 3 / 2; justify-self: start; margin-top: 7px; }
   body #sheet[data-hand="board"] .row2 { flex-wrap: wrap; }
   body #sheet[data-hand="board"] .ttl { font-size: calc(23 * var(--z)); }
   body #sheet[data-hand="board"] .box:not(.cache) { padding-left: 11px; padding-right: 11px; }

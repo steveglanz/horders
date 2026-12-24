@@ -1,7 +1,7 @@
 // Batch 18 step 5, part 2: the Notice Board, the chips' sheets (twist, Omens, Dares, Key, No Key here) and "More about this
 // delve" in the win screen's hand. Opens each on phones both ways up (Large text on three of them) and a wide screen, in
 // every state: a new board, one with a pick waiting, one paid with times on it; Omens with a world boss's; Dares on and off;
-// a Key with lower ones to pick and a first Key; the end screen after a win, a win past the caps with bots, and a loss.
+// a Key with lower ones to pick and a first Key; the end screen after a win, a win past the caps with bots, and a loss. The rows that open (batch 18 step 13) are looked at shut and open.
 // Checks: every visible word is in one of our own fonts, 16 px or more; no word is cut, off the side or taller than its
 // button; no sideways scroll; every button is 44 px tall or more; no round corner or blurred shadow is left; the Key
 // slider moves the Key and holds still; a pick taken and a Dare added redraw the sheet; no page error.
@@ -69,6 +69,11 @@ function look(root) {
     if ([...cs.boxShadow.matchAll(/(-?[\d.]+px ?){4}/g)].some((m) => parseFloat(m[0].split(' ')[2]) > 0)) f.add(`soft shadow: ${at}`);
   }
   return [...f];
+}
+
+/** In the page: a tap on every shut row that opens. */
+function unfold(root) {
+  for (const d of document.querySelectorAll(`${root} details:not([open])`)) if (d.checkVisibility()) d.querySelector('summary').click();
 }
 
 (async () => {
@@ -140,6 +145,7 @@ function look(root) {
       const page = await open(H10, v);
       await prep(page, 'heat', 'kiln', 5); await judge(page, v, 'twist', '#sheet');
       await prep(page, 'omens', 'wrackline', 15); await judge(page, v, 'omens', '#sheet');
+      await page.evaluate(unfold, '#sheet'); await judge(page, v, 'omens-open', '#sheet');
       await prep(page, 'dares', 'kiln', 5); await judge(page, v, 'dares', '#sheet');
       const dared = await page.evaluate(() => { const bs = [...document.querySelectorAll('#sheet [data-dare]')]; bs[0].click(); document.querySelectorAll('#sheet [data-dare]')[1].click(); return document.querySelectorAll('#sheet .dare.on').length; });
       await judge(page, v, 'dares-on', '#sheet', dared === 2 ? [] : [`${dared} Dares on, not 2`]);
@@ -176,6 +182,19 @@ function look(root) {
       await page.waitForTimeout(500);
       await page.evaluate(() => { document.getElementById('end').scrollTop = 0; });
       await judge(page, v, `more-${kind}`, '#end');
+      await page.evaluate(unfold, '#end'); await judge(page, v, `more-${kind}-open`, '#end');
+      await page.evaluate(() => document.querySelectorAll('#end details').forEach((d) => { d.open = false; }));
+    }
+    // Equip marks the pieces it put on, whichever fold they stand in (batch 18 step 13).
+    if (kind === 'win') {
+      const f = await page.evaluate(() => {
+        const rows = () => [...document.querySelectorAll('#rewards .item')], name = (e) => e.querySelector('.nm').textContent, tag = (t) => rows().filter((e) => [...e.querySelectorAll('.tagE')].some((x) => x.textContent === t)).map(name);
+        const want = tag('Better'), all = rows().map(name).join(), b = document.querySelector('#rewards .eqUp');
+        if (!b) return want.length ? ['no Equip button'] : [];
+        b.click(); const on = tag('Equipped');
+        return [...want.filter((n) => !on.some((m) => m === n || m.startsWith(n.replace(/Better$/, '')))).map((n) => `not marked as worn: ${n}`), ...(rows().length === all.split(',').length ? [] : ['a row went missing'])];
+      });
+      say(VPS[0], 'equip', f);
     }
     await page.context().close();
   };
