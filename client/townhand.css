@@ -40,6 +40,9 @@ body #title .hub #townBack:not([hidden]) { gap: 8px; min-height: 38px; padding: 
 }
 body.tabs .hub.townmode[data-tab="delve"] #town::before { top: -120px; }
 body.tabs:has(.hub.townmode:is([data-tab="town"], [data-tab="delve"])) #title .backdrop { display: none; }
+/* Batch 18 step 12 (3 of 3 testers: "looks like a layering bug"): on the other panes the furnace arch showed as stray lines
+   behind "Back to town". Its embers stay. The sun that was carved in its keystone is gone from every screen. */
+body.tabs:has(.hub.townmode) #title .backdrop svg { display: none; }
 body.tabs .hub.townmode #town { overflow-x: clip; }
 .hub.townwide #town { overflow: hidden; }
 

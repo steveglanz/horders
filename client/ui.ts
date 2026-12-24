@@ -29,7 +29,7 @@ import { effectText, setBonusText, setShare } from '../sim/content/ruletext';
 import { BOT_BADGE, botName, BRANCH_ICON, CLASS_ICON, isBotAlly, medalTile, talentTile, INTERRUPT_SLOT, SET_COLOR, SET_ICON, HEAT_ICON, heatTile, OMEN_ICON, omenTile } from './icons';
 import { gridSvg, pix } from './pixicons';
 import { relicPix } from './relicpix';
-import { ABILITY_ROLE, ALT_ROLE, ROLE_WORD, ROLL_ROLE, roleIcon } from './roleicons';
+import { ABILITY_ROLE, ALT_LIST_PIX, ALT_ROLE, LIST_PIX, ROLE_WORD, ROLL_ROLE, roleIcon } from './roleicons';
 import { OMENS, OmenId } from '../sim/content/omens';
 import { hideTip, hideTipFor, setTip, setTipLife, toggleTip } from './tips';
 import { hasHealer, myGuard, myRole, quenchedWord } from './herowords';
@@ -492,7 +492,8 @@ export class Hud {
     const firstLine = (t: string) => t.split(/(?<=\.)\s/)[0];
     const holdName = def.abilities[w.holdVerbSlot >= 0 ? w.holdVerbSlot : cls === 'bulwark' ? 1 : 0].name;
     const verbText = def.verb ? (touch && def.verb.touch ? def.verb.touch.replace('{hold}', `Hold ${holdName}`) : def.verb.text) : '';
-    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${roleIcon(roles[i], 24)}${touch ? `<span class="pt"><b>${a.name}</b><small>${firstLine(a.text)}</small></span>` : `<b>${a.name}</b>`}</div>`).join('')
+    const listPic = (i: number): string => { const o = w.altAt(i), own = o ? ALT_LIST_PIX[o.id] : LIST_PIX[cls]?.[i]; return own ? pix(own, 32) : roleIcon(roles[i], 24); };
+    pabs.innerHTML = def.abilities.map((a, i) => `<div class="pab" role="button" tabindex="0"${w.unlocked(i) ? '' : ' hidden'}>${listPic(i)}${touch ? `<span class="pt"><b>${a.name}</b><small>${firstLine(a.text)}</small></span>` : `<b>${a.name}</b>`}</div>`).join('')
       + (next >= 0 ? `<div class="pabs-hint" style="grid-column:1/-1">${def.abilities[next].name}${touch ? '' : ` (${def.abilities[next].key})`} unlocks at character level ${SLOT_UNLOCK[next]}.</div>` : '')
       + (def.verb && this.fresh ? `<div class="pabs-hint" style="grid-column:1/-1"><b>${def.verb.name}</b>: ${verbText}</div>` : '')
       + (!this.fresh ? '' : `<div class="pabs-hint" style="grid-column:1/-1"><b>Roll</b> (${touch ? (display.dodge === 'flick' ? 'flick the stick' : 'the Roll button') : 'Space'}): nothing that strikes can touch you for a moment.</div>`)

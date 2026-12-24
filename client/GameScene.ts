@@ -695,6 +695,7 @@ export class GameScene extends Phaser.Scene {
     this.trails = [];
     this.raftImgs = [];
     this.drainImg = undefined;
+    this.poolImg = undefined;
     // The line round your hero died with the last scene; a stale image crashed the next delve's render.
     this.heroEdgeImg = undefined;
     this.heroEdge = new HeroEdge();
@@ -1647,6 +1648,8 @@ export class GameScene extends Phaser.Scene {
   private plantK = 0;
   private raftImgs: { deck: Phaser.GameObjects.Image; rim: Phaser.GameObjects.Image }[] = [];
   private drainImg?: Phaser.GameObjects.Image;
+  /** The 3D look's flooded planks under a quay room's rafts (floorart.ts pool), made in the first such room. */
+  private poolImg?: Phaser.GameObjects.Image;
 
   /** Events a hand pick pushed between steps, for the next handleEvents. */
   private pickEvents: SimEvent[] = [];
@@ -3534,7 +3537,7 @@ export class GameScene extends Phaser.Scene {
     if (this.world.dungeonId === 'flue') this.flueMarks(now);
     if (this.coalLights.length) this.coldDraw(g, now);
     if (w.rafts.length) this.wrackDraw(g, now);
-    else if (this.drainImg?.visible) { this.drainImg.setVisible(false); this.surfGfx?.clear(); for (const r of this.raftImgs) { r.deck.setVisible(false); r.rim.setVisible(false); } }
+    else if (this.drainImg?.visible) { this.drainImg.setVisible(false); this.poolImg?.setVisible(false); this.surfGfx?.clear(); for (const r of this.raftImgs) { r.deck.setVisible(false); r.rim.setVisible(false); } }
     this.summonsDraw(now);
     this.kmDraw(now);
     this.arenaEventDraw(now);
@@ -8132,6 +8135,9 @@ export class GameScene extends Phaser.Scene {
     // The drain: a dark whirlpool on the floor that turns, faster while the water pulls.
     // The Wrackline's images lie on the floor itself, under every ground effect (burn zones at depth 1)
     // and the telegraph layer (depth 2), so a zone on a raft or a Sink circle always shows on top.
+    if (this.bridge && room && !this.poolImg) this.poolImg = this.add.image(0, 0, floorTex3d(this, 'fpPool')).setDepth(0.75);
+    // Wide enough for the outermost raft's whole path; the sim keeps that inside the walls (HALLS_WRACK.clear).
+    this.poolImg?.setVisible(!!this.bridge && !!room).setPosition(ox, oy).setScale(((Math.max(...w.rafts.map((r) => r.ring)) + WRACK.raftR + 34) * 2) / floorPx('fpPool'));
     if (!this.drainImg) this.drainImg = this.add.image(0, 0, 'drain').setDepth(0.8);
     // Y6 the Whirl: the drain turns the way the water will carry you (whirlDir 1 is clockwise on screen).
     const spinDir = w.whirl ? w.whirlDir : -1;
@@ -8190,6 +8196,8 @@ export class GameScene extends Phaser.Scene {
         this.raftImgs.push(im);
       }
       this.floorKey(im.deck, 'raft', 'fpRaft');
+      // Three rafts, three makes (floorart.ts raft, logRaft, hatchRaft).
+      if (this.bridge && im.deck.frame.name !== String(i % 3)) im.deck.setFrame(String(i % 3));
       this.floorKey(im.rim, 'raftRim', 'fpRaftRim');
       if (r.sunkT > 0) {
         im.deck.setVisible(false); im.rim.setVisible(false);
@@ -8655,8 +8663,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Phase 12 W1: a raft's wake, two foam lines spreading behind it and bubbles slipping back along them, so the way a
-   * raft drifts reads at a glance. Longer in Riptide, when the rafts drift faster.
+   * Phase 12 W1: a raft's wake, so the way it drifts reads at a glance: white water broken against its stern and flecks of
+   * foam slipping back from its two rear quarters, thinning as they go. Longer in Riptide, when the rafts drift faster.
+   * (Batch 18 step 12: the two straight pale lines this had read as sticks poking out of the raft.)
    */
   private raftWake(sg: Phaser.GameObjects.Graphics, r: { a: number; dir: number; x: number; y: number }, now: number, fast: boolean): void {
     const R = WRACK.raftR;
@@ -8664,20 +8673,21 @@ export class GameScene extends Phaser.Scene {
     const tx = -Math.sin(r.a) * r.dir, ty = Math.cos(r.a) * r.dir;
     const nx = Math.cos(r.a), ny = Math.sin(r.a);
     const L = R * (fast ? 1.1 : 0.75);
-    // White water churned up against the raft's stern.
     const back = Math.atan2(-ty, -tx);
-    sg.lineStyle(7, 0x7fd0e0, 0.22).beginPath().arc(r.x, r.y, R + 4, back - 0.85, back + 0.85).strokePath();
-    sg.lineStyle(2.5, 0xeafaff, 0.6).beginPath().arc(r.x, r.y, R + 3, back - 0.7, back + 0.7).strokePath();
+    const fleck = (x: number, y: number, s: number, a: number): void => { sg.fillStyle(0xd8f6ff, a).fillRect(x - s, y - s / 2, s * 2, s); };
+    // White water against the stern, in broken pieces that shift a little.
+    for (let k = -4; k <= 4; k++) {
+      const a = back + k * 0.2 + Math.sin(now / 420 + k * 2.3) * 0.05, d = R + 5 + ((k + 4) % 3) * 2.5;
+      fleck(r.x + Math.cos(a) * d, r.y + Math.sin(a) * d, 5 - Math.abs(k) * 0.6, 0.65 - Math.abs(k) * 0.08);
+    }
+    const n = this.lowFx ? 3 : 6;
     for (const side of [-1, 1]) {
-      // From the raft's rear quarter, out and back.
-      const sx = r.x - tx * R * 0.72 + nx * side * R * 0.69, sy = r.y - ty * R * 0.72 + ny * side * R * 0.69;
-      const ex = sx - tx * L + nx * side * L * 0.4, ey = sy - ty * L + ny * side * L * 0.4;
-      sg.lineStyle(7, 0x7fd0e0, 0.2).lineBetween(sx, sy, ex, ey);
-      sg.lineStyle(2.5, 0xd8f6ff, 0.55).lineBetween(sx, sy, ex, ey);
-      if (this.lowFx) continue;
-      for (let k = 0; k < 3; k++) {
-        const t = (now / (fast ? 500 : 900) + k / 3 + (side > 0 ? 0.17 : 0)) % 1;
-        sg.fillStyle(0xeafaff, 0.6 * (1 - t)).fillCircle(sx + (ex - sx) * t, sy + (ey - sy) * t, 2.4 - t);
+      const sx = r.x - tx * R * 0.78 + nx * side * R * 0.69, sy = r.y - ty * R * 0.78 + ny * side * R * 0.69;
+      for (let k = 0; k < n; k++) {
+        const t = (now / (fast ? 1300 : 2400) + k / n + (side > 0 ? 0.09 : 0)) % 1;
+        // Out and back, each fleck a little off the line.
+        const off = side * L * 0.4 * t + Math.sin(k * 5.1 + side) * 7 * t;
+        fleck(sx - tx * L * t + nx * off, sy - ty * L * t + ny * off, 4.5 - 2.5 * t, 0.6 * (1 - t));
       }
     }
   }

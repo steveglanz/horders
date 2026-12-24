@@ -12,6 +12,7 @@
  */
 import type { ClassId } from '../sim/content/emberwright';
 import type { AltId } from '../sim/content/classes';
+import type { PixId } from './pixicons';
 
 export type Role = 'attack' | 'area' | 'move' | 'defend' | 'heal' | 'stop' | 'dodge' | 'boost';
 
@@ -183,6 +184,23 @@ export const ALT_ROLE: Record<AltId, Role> = {
   muster: 'defend', clout: 'attack', gather: 'defend',
   glowPool: 'heal', sunlance: 'attack', canopy: 'defend',
   cinderSump: 'area', slagSpray: 'area', slagMortar: 'area',
+};
+
+/**
+ * Batch 18 step 12 (24 Dec, 2 of 3 testers: "Flame Wave and Combustion use the identical starburst"). The buttons show the
+ * KIND of move and share pictures on purpose (Steve, 20 Dec). The pause list has room for more: moves of one class that
+ * would show the same picture there get their own (PixId), by slot and by option. The rest keep their button's picture.
+ */
+export const LIST_PIX: Partial<Record<ClassId, Partial<Record<number, PixId>>>> = {
+  emberwright: { 0: 'flameCone', 2: 'burst' },
+  duskblade: { 2: 'dropCut' },
+  bulwark: { 2: 'anvil' },
+  lumen: { 2: 'mendHeart' },
+  slagbinder: { 0: 'crust', 2: 'coolLadle' },
+};
+export const ALT_LIST_PIX: Partial<Record<AltId, PixId>> = {
+  whiteHeat: 'meltCore', hamstring: 'bloodBlade', muster: 'shieldReach', gather: 'pincer', glowPool: 'glareLedge',
+  cinderSump: 'stillWater', slagSpray: 'slagDrip', slagMortar: 'lob',
 };
 
 /** Roll, every class's dodge. */
