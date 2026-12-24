@@ -1872,7 +1872,7 @@ export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
  *   get the Equip upgrade / Wear it buttons and the hub's "Better gear to wear".
  * - "stronger stats" (this): stronger by the hero's own score as worn (heroScore, what Equip best uses), but a lower item level,
  *   so wearing it lowers gear score. Never called better and never "the one you wear is better": the words say both
- *   halves ("Stronger stats than your worn ring, but iLvl 47 to 45").
+ *   halves ("Stronger than your ring, but 2 iLvl lower").
  * - anything else: the worn piece is better.
  */
 export function statUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
