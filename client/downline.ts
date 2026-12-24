@@ -37,3 +37,14 @@ export const NO_RESCUE: Record<'mark' | 'busy', { text: string; more: string }> 
   mark: { text: 'red mark', more: ' on you' },
   busy: { text: "you're next", more: '' },
 };
+
+/**
+ * Batch 16 step 5zzzzzb (5zzzzy panel, both casuals: "Edda is on the way", then YOU FELL with no word of the others): the
+ * loss screen's title and its "in fight 2 of 3" line. A party's run is lost only when every hero is down (World.checkEnd),
+ * so a party's words count everyone. Words open to Steve's veto.
+ */
+export function lossTitle(heroes: number, tide: boolean): string {
+  const all = heroes < 2 ? '' : heroes === 2 ? ' both' : ' all';
+  return tide ? `The Tide took you${all}` : `You${all} fell`;
+}
+export const lossFight = (heroes: number, now: number, of: number): string => `${lossTitle(heroes, false)} in fight ${now} of ${of}.`;
