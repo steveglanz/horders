@@ -1334,7 +1334,7 @@ Files: project files horders/design/batch16-step5zzzzx/ (`twist.ts`: copy into t
 - **It plays in every run**, not only Keys, and in co-op each hero brings their own. In the sim it is that Fusion at rank 1 (`World.rank`) without counting as a Spark, so nothing about drafts or Maxed Sparks changes.
 - **The worn trick's Fusion card stays out of the draft**, as it would add nothing; an ordinary Spark takes its place. The class's other Fusion still comes up.
 - **A trick needs its skill.** With that skill swapped for an ability option the trick does nothing, the row says "Needs Blink", and its Fusion is drafted as usual.
-- **Only the picked card counts this win now** (effects too). 5zzzzt's veteran read "1 of 5 wins" on both as already held.
+- **Only the picked card counts this win now** (effects too). 5zzzzt's veteran read "1 of 5 wins" on both as already held. *Changed by step 5zzzzza, below.*
 - Design calls open to Steve's veto: the name "skill trick", tricks playing outside Keys, an effect on the second card once one trick is learned, and the words.
 
 **Keys stay about as hard.** Each save after 10 more won Keys under the old rule and the new one, same places and Keys as the table above, 36 seeds (`after10.ts`):
@@ -1377,3 +1377,15 @@ Every Fusion, worn as a trick or drafted, now sends a `trick` event on its skill
 None is a foe's red. The look was judged by eye, trick against plain skill at the same tick, by the thread that built it; no tester has seen it yet.
 
 Checks: tests/trick-look-5zzzzz.test.ts, `tools/tricklook5zzzzz.cjs` (a sheet a trick, draws, and that the old build fails), tests/skill-tricks-5zzzzx.test.ts, `tools/keyfxcheck.cjs` (chest, end screen and Key sheet at eight sizes), `tools/tricks5zzzzx.cjs` (Trade Hall for all five classes, then a run).
+
+### Not learned until you leave it there (batch 16 step 5zzzzza, 24 Dec 2026)
+
+Both 5zzzzy veterans met a card already ticked, all pips lit, saying "Learned". One took the trick as banked, tapped the other card as a second prize and went home without it.
+
+- **Both cards say what this win would make of them**, in the same words: "Would be learned", "Would be rank 2", "Would be 3 of 5". The pip this win would fill is a gold outline on both.
+- **The tick and the filled pip come with a tap**, on whichever card is tapped, the marked one included. "Learned" is said only on the end screen, once the chest is left.
+- **The heading is "Put this win on one"** for tricks and effects alike, in place of three headings.
+- The rule is as it was: the win waits on the gold-edged card, so leaving without a tap loses nothing. A lone last card has nowhere else to go, so it is ticked and says "Learned" at once.
+- Design calls open to Steve's veto: the words, and keeping the gold edge on the waiting card before a tap.
+
+Not checked: fresh testers, and the lone card in a browser. Check: `tools/keyfxcheck.cjs` (ten set-ups, two with both tricks at 4 of 5).
