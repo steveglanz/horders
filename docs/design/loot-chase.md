@@ -1352,4 +1352,28 @@ So Key foes were left alone. The Slagbinder gained the most again.
 
 **Not run:** the 20-hour Key check. The ten wins the tricks take delay the effects, and late Key wins were at 74.6% of a 55-75% band, so run it (seeds 7, 8 and 1007) before any more power goes in. No person has played a trick outside its Fusion.
 
-Checks: tests/skill-tricks-5zzzzx.test.ts, `tools/keyfxcheck.cjs` (chest, end screen and Key sheet at eight sizes), `tools/tricks5zzzzx.cjs` (Trade Hall for all five classes, then a run).
+### Seen in a fight (batch 16 step 5zzzzz, 24 Dec 2026)
+
+Two veterans wore Brush Fire in a Key and neither noticed it (panel 5zzzzy). Two causes, neither of them the player's:
+
+- **The 3D view never drew it.** Brush Fire, Red Spill and Spike Bloom showed only as the common burst, which lives on the 2D effects layer the 3D view doesn't carry, so they drew nothing at all. The others leaned on marks the plain skill or a Spark shares.
+- **Shear Spin did nothing as a trick.** The spin was read off Whirling Dusk, a Spark a trick doesn't bring: 23 dashes, no spin, the same swings as without it. The swing after Rending Dash now spins by itself, once a dash, as the card says (`Player.spinNext`). Its numbers are the spin's own. The table above measured it as nothing, so its 30 of 36 is the Cutwick without a trick.
+
+Every Fusion, worn as a trick or drafted, now sends a `trick` event on its skill's own beat, and has a look (`TRICK_LOOKS`, client/hd2d/smears.ts) and a short sound (`TRICK_SOUND`, client/audio/cues.ts) of its own. No words, no new numbers, and no draw of their own: they are drawn with the blows' light.
+
+| Trick | What you see |
+|---|---|
+| Brush Fire | flames run out over the ground through the wave; a foe already burning goes up in its own ring of fire |
+| Poker Step | an iron poker, white hot at the head, thrust down the path of the Blink |
+| Red Spill | rose drops thrown out of the target in all directions |
+| Shear Spin | the blade's light goes all the way round |
+| Rim Rush | a ring closes on you as Charge lands; the smash rings out in two bright rims |
+| Spike Bloom | a star of iron spikes |
+| Noon Flash | a broad beam of sun |
+| Lamp Walk | light carried from the old spot, and a ring closing on you |
+| Crack Line | a jagged split runs out along the shot |
+| Hot Coat | slag flares off the plates and a molten bolt leaves the cannon |
+
+None is a foe's red. The look was judged by eye, trick against plain skill at the same tick, by the thread that built it; no tester has seen it yet.
+
+Checks: tests/trick-look-5zzzzz.test.ts, `tools/tricklook5zzzzz.cjs` (a sheet a trick, draws, and that the old build fails), tests/skill-tricks-5zzzzx.test.ts, `tools/keyfxcheck.cjs` (chest, end screen and Key sheet at eight sizes), `tools/tricks5zzzzx.cjs` (Trade Hall for all five classes, then a run).
