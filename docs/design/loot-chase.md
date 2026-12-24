@@ -1401,7 +1401,7 @@ Average bot, Emberwright, seeds 7 / 8 / 1007, main 1a14a91 (with #1689's tricks)
 | Section 43, before the tricks | 60 of 79, 76% | 50 of 68, 74% | 63 of 85, 74% | 74.6% |
 | With the tricks | 56 of 66, 85% | 75 of 81, 93% | 81 of 85, 95% | **91.4%** (212 of 232) |
 | With the tricks and this change | 53 of 73, 73% | 58 of 82, 71% | 62 of 87, 71% | **71.5%** (173 of 242) |
-| Top Key, row by row | +84, +66, +66 | +59, +99, +91 | +91, +99, +95 | |
+| Top Key, row by row | +84, +65, +65 | +59, +99, +90 | +91, +99, +94 | |
 
 **Where the wins were.** Same hours, by place:
 
