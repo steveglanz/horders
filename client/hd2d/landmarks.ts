@@ -319,6 +319,7 @@ export function ventFade(p: { x: number; z: number; size: number }, hx: number, 
 export const FLUE_STACK = {
   lean: 0.55,        // the stack's lean back from the camera (rad)
   baseH: 0.42,       // the firebrick foot's height (share of the landmark's side): the stack starts on top of it
+  sunk: 0.14,        // how far its bottom sits down inside the foot's open top (batch 18 row 10: the lamp shone in through the gap)
   back: 0.16,        // the foot stands this far back of the piece's middle (share of the side): the soot fan lies in front
   len: 8,            // the stack's length, up out of the picture (longer reached into the camera of the room north of it)
   r: 0.26,           // its radius, as a share of the landmark's side (the foot is 0.62 across)
@@ -359,7 +360,7 @@ function flueStack(at: LandmarkAt[], saver: boolean, lean: number = FLUE_STACK.l
   // The stacks: round shafts standing on the foot's top, one merged mesh (open at the top, out of the picture).
   const geos = at.map((p) => {
     const r = p.size * S.r, foot = new THREE.Vector3(p.x, p.y + (S.baseH + 0.08) * p.size, p.z - S.back * p.size);
-    return new THREE.CylinderGeometry(r, r * 1.08, S.len, 20, 1, true).translate(0, S.len / 2, 0).applyQuaternion(q).translate(foot.x, foot.y, foot.z);
+    return new THREE.CylinderGeometry(r, r * 1.08, S.len, 20, 1, true).translate(0, S.len / 2 - S.sunk * p.size, 0).applyQuaternion(q).translate(foot.x, foot.y, foot.z);
   });
   const tex = nearestTex(stackCanvas()); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(3, 6);
   // Batch 16 step 5g: each chimney's vertex range in the merged mesh, so one stack can fold away (onto its foot) while the
@@ -456,12 +457,39 @@ function flueChimney(): THREE.BufferGeometry {
       for (const x of [w / 2 - 0.03, -w / 2 + 0.03]) P.push({ g: new THREE.BoxGeometry(0.06, hh, bw).translate(x, y, (x0 + x1) / 2), ramp: B, base: 0.7 + rr() * 1.2, jit: 0.5 });
     }
   }
-  // The mortar core (dark, shows in the joints) and the cap the stack sits on.
-  P.push({ g: new THREE.BoxGeometry(D - 0.05, H, D - 0.05).translate(0, H / 2, 0), ramp: W.ink, base: 0.4, jit: 0.3 });
-  // The cap slopes up to the stack (a flat top caught the room's lamp and shone like a pale plinth).
-  P.push({ g: new THREE.CylinderGeometry(FLUE_STACK.r * 1.08, ((D + 0.03) / 2) * Math.SQRT2, 0.09, 4, 1).rotateY(Math.PI / 4).translate(0, H + 0.045, 0), ramp: R.soot, base: 1.5, jit: 0.6 });
+  // The mortar core (dark, shows in the joints), hollow at the top: batch 18 row 10. The foot's top shows whenever its
+  // stack is folded away, and it was a plain dark lid ("a near-black box", three of three testers). Now it is the open
+  // flue: a rim of bricks laid round it, its sooted lining going down into the dark, an iron grate across it.
+  const deep = 0.2, core = D - 0.05;
+  P.push({ g: new THREE.BoxGeometry(core, H - deep, core).translate(0, (H - deep) / 2, 0), ramp: W.ink, base: 0.4, jit: 0.3 });
+  for (const sx of [-1, 1]) for (const g of [new THREE.BoxGeometry(0.02, deep, core).translate(sx * (core / 2 - 0.01), 0, 0), new THREE.BoxGeometry(core, deep, 0.02).translate(0, 0, sx * (core / 2 - 0.01))]) P.push({ g: g.translate(0, H - deep / 2, 0), ramp: W.ink, base: 0.4, jit: 0.3 });
+  // The rim: bricks on edge along each side, the corners' own square ones, uneven and dark (a flat top caught the room's
+  // lamp and shone like a pale plinth). The stack's foot stands on it.
+  const rw = 0.1, side = D - rw * 2, nr = 6, dark = (ramp: string[], k: number) => ramp.map((c) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString()), SB = dark(B, 0.2), LB = dark(B, 0.12); // the same bricks under years of soot (the room's lamp hangs right over them)
+  for (let j = 0; j < nr; j++) for (const s of [-1, 1]) {
+    const u = -side / 2 + (j + 0.5) * (side / nr), at = s * (D / 2 - rw / 2);
+    for (const across of [false, true]) {
+      const hh = 0.055 + rr() * 0.02, g = across ? new THREE.BoxGeometry(rw, hh, side / nr - 0.012) : new THREE.BoxGeometry(side / nr - 0.012, hh, rw);
+      P.push({ g: g.translate(across ? at : u, H + hh / 2, across ? u : at), ramp: SB, base: 0.4 + rr() * 1.4, jit: 0.3 });
+    }
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) P.push({ g: new THREE.BoxGeometry(rw - 0.004, 0.08, rw - 0.004).translate(sx * (D / 2 - rw / 2), H + 0.04, sz * (D / 2 - rw / 2)), ramp: SB, base: 1.2, jit: 0.3 });
+  // The lining: courses going down, each darker than the one above. Soot at the bottom.
+  for (let k = 0; k < 4; k++) for (let j = 0; j < 4; j++) for (const s of [-1, 1]) {
+    const u = -side / 2 + (j + 0.5) * (side / 4) + (k % 2 ? 0.02 : -0.02), y = H - (k + 0.5) * (deep / 4), w = side / 4 - 0.01, at = s * (side / 2 + 0.01);
+    P.push({ g: new THREE.BoxGeometry(w, deep / 4 - 0.007, 0.04).translate(u, y, at), ramp: LB, base: 3.6 - k * 0.9 + rr() * 0.5, jit: 0.3 });
+    P.push({ g: new THREE.BoxGeometry(0.04, deep / 4 - 0.007, w).translate(at, y, u), ramp: LB, base: 3.2 - k * 0.9 + rr() * 0.5, jit: 0.3 });
+  }
+  P.push({ g: new THREE.SphereGeometry(side * 0.5, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.25, 1).translate(0.03, H - deep, 0.02), ramp: W.ink, base: 0.2, jit: 0.8 });
+  // The grate: bars across, one rusted through and sagging.
+  for (let j = 0; j < 4; j++) {
+    const x = -side / 2 + (j + 0.5) * (side / 4), broke = j === 2, len = broke ? side * 0.55 : side + 0.06;
+    P.push({ g: new THREE.BoxGeometry(0.022, 0.022, len).rotateX(broke ? 0.3 : 0).translate(x, H + (broke ? -0.035 : 0.02), broke ? -side * 0.22 : 0), ramp: dark(broke ? R.rust : R.iron, broke ? 0.14 : 0.25), base: 2, jit: 0.4 });
+  }
+  P.push({ g: new THREE.BoxGeometry(side + 0.06, 0.02, 0.03).translate(0, H + 0.034, -side * 0.12), ramp: dark(R.iron, 0.25), base: 2.4, jit: 0.4 });
   // Two iron bands.
-  for (const y of [H * 0.3, H * 0.78]) P.push({ g: new THREE.BoxGeometry(D + 0.02, 0.025, D + 0.02).translate(0, y, 0), ramp: R.iron, base: 2.4, jit: 0.4 });
+  // (Four strips each: a whole plate closed the flue off just under its top.)
+  for (const y of [H * 0.3, H * 0.78]) for (const sx of [-1, 1]) for (const g of [new THREE.BoxGeometry(D + 0.02, 0.025, 0.03).translate(0, y, sx * (D / 2 - 0.005)), new THREE.BoxGeometry(0.03, 0.025, D - 0.04).translate(sx * (D / 2 - 0.005), y, 0)]) P.push({ g, ramp: R.iron, base: 2.4, jit: 0.4 });
   // The clean-out: a black arch low in the front face, soot heaped out of it.
   P.push({ g: new THREE.BoxGeometry(0.2, 0.14, 0.04).translate(0, 0.07, D / 2 + 0.001), ramp: W.ink, base: 0, jit: 0 });
   P.push({ g: new THREE.CylinderGeometry(0.1, 0.1, 0.04, 10, 1, false, -Math.PI / 2, Math.PI).rotateX(Math.PI / 2).translate(0, 0.14, D / 2 + 0.001), ramp: W.ink, base: 0, jit: 0 });
@@ -675,14 +703,30 @@ function ventStacks(): THREE.BufferGeometry {
   const C = R.soot, Y = R.sulphur, A = R.amber, P: SolidPart[] = [], rr = rng(59), { h: H, r: RB } = ASH_STACKS;
   ASH_STACKS.at.forEach(([x, z], k) => {
     const h = H * (k ? 0.9 : 1);
-    // The cone: a wide clinker foot humped on the floor, narrowing to a throat, a flared lip.
-    P.push({ g: lathe([[RB * 1.25, 0], [RB * 1.1, h * 0.12], [RB * 0.78, h * 0.4], [RB * 0.55, h * 0.75], [RB * 0.46, h * 0.95], [RB * 0.52, h]], 12).translate(x, 0, z), ramp: C, base: 5.4, jit: 1.6 }); // (3.0 until batch 16 step 5zzzzs: black on a phone)
-    // Sulphur: a thick yellow crust round the lip, lumps on the shoulders, streaks run down the front.
-    P.push({ g: new THREE.TorusGeometry(RB * 0.5, RB * 0.13, 5, 12).rotateX(Math.PI / 2).translate(x, h, z), ramp: Y, base: 4.6, jit: 0.8 });
-    for (let j = 0; j < 5; j++) { const a = rr() * 6.28, y = h * (0.55 + rr() * 0.35), rad = RB * (0.85 - (y / h) * 0.4); P.push({ g: new THREE.SphereGeometry(RB * (0.12 + rr() * 0.08), 5, 3).translate(x + Math.cos(a) * rad, y, z + Math.sin(a) * rad), ramp: Y, base: 4.2, jit: 0.8 }); }
-    for (const a of [0.9, 1.6, 2.3]) {
-      const y0 = h * 0.95, y1 = h * (0.35 + rr() * 0.2), r0 = RB * 0.5, r1 = RB * (1.15 - (y1 / h) * 0.6), len = Math.hypot(r1 - r0, y1 - y0);
-      P.push({ g: new THREE.BoxGeometry(RB * 0.14, len, RB * 0.06).translate(0, -len / 2, 0).rotateZ(Math.atan2(r1 - r0, y0 - y1)).translate(r0 + 0.004, y0, 0).rotateY(-a).translate(x, 0, z), ramp: Y, base: 3.8, jit: 0.6 });
+    // The cone: rough clinker built up in ragged ledges, each thrown out by a burst and slumped on the one below, down
+    // to a wide foot. (Until batch 18 row 10 a smooth twelve-sided cone, with yellow sticks down it.)
+    const seg = 14, prof: [number, number][] = [];
+    for (let i = 0; i < 6; i++) { const y0 = i / 6, y1 = (i + 1) / 6, wide = (y: number) => 1.28 - 0.98 * Math.pow(y, 0.62); prof.push([RB * (wide(y0) + 0.06), h * (y0 + (i ? 0.035 : 0))], [RB * wide(y0 + 0.07), h * (y1 - 0.02)]); }
+    prof.push([RB * 0.5, h * 0.985], [RB * 0.4, h]);
+    const lump = prof.map(() => Array.from({ length: seg }, () => rr()));
+    const wall = (y: number) => { const i = Math.max(1, prof.findIndex((q) => q[1] >= y)), [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; return r0 + (r1 - r0) * Math.min(1, Math.max(0, (y - y0) / (y1 - y0 || 1))); };
+    const cone = lathe(prof, seg), cp = cone.getAttribute('position');
+    for (let v = 0; v < cp.count; v++) {
+      const i = v % prof.length, j = Math.floor(v / prof.length) % seg, k2 = 1 + (lump[i][j] - 0.5) * 0.2;
+      cp.setXYZ(v, cp.getX(v) * k2, cp.getY(v) + (i ? (lump[i][(j + 5) % seg] - 0.5) * h * 0.035 : 0), cp.getZ(v) * k2);
+    }
+    P.push({ g: cone.translate(x, 0, z), ramp: C, base: 5.2, jit: 0.5, grain: 4 }); // (3.0 until batch 16 step 5zzzzs: black on a phone)
+    // Clinker thrown down round its foot.
+    for (let j = 0; j < 9; j++) { const a = rr() * 6.28, d = RB * (1.3 + rr() * 0.45), s = RB * (0.1 + rr() * 0.13); P.push({ g: new THREE.DodecahedronGeometry(s, 0).rotateY(a).scale(1, 0.7, 1).translate(x + Math.cos(a) * d, s * 0.4, z + Math.sin(a) * d), ramp: C, base: 4.8, jit: 1.2, grain: 1 }); }
+    // Sulphur: a crust of crystals round the lip, and runs down the front in lumps that shrink as they go.
+    for (let j = 0; j < 13; j++) { const a = (j / 13) * 6.28 + rr() * 0.3, s = RB * (0.13 + rr() * 0.1); P.push({ g: new THREE.DodecahedronGeometry(s, 0).rotateX(rr() * 3).scale(1, 0.8, 1).translate(x + Math.cos(a) * RB * 0.47, h * (0.98 + rr() * 0.025), z + Math.sin(a) * RB * 0.47), ramp: Y, base: 4.4, jit: 1, grain: 1 }); }
+    for (const a0 of [0.7, 1.35, 2.2, 3.6]) {
+      const end = 0.4 + rr() * 0.3; let a = a0;
+      for (let y = 0.95, j = 0; y > end; j++) {
+        const s = RB * (0.15 - 0.1 * ((0.95 - y) / (0.95 - end))) * (0.8 + rr() * 0.5);
+        P.push({ g: new THREE.DodecahedronGeometry(s, 0).rotateY(rr() * 3).scale(1, 1.3, 1).translate(x + Math.cos(a) * (wall(h * y) + s * 0.1), h * y, z + Math.sin(a) * (wall(h * y) + s * 0.1)), ramp: Y, base: 4.2 - j * 0.25, jit: 0.8, grain: 1 });
+        y -= (s * 1.5) / h; a += (rr() - 0.5) * 0.22;
+      }
     }
     // Fire in the mouth.
     P.push({ g: new THREE.CircleGeometry(RB * 0.42, 10).rotateX(-Math.PI / 2).translate(x, h - 0.01, z), ramp: A, base: 4, jit: 0.4, glow: 0.5 });

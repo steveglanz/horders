@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { ALT_MOVE, MOVE_OF, MOVE_S } from './moves';
-import { seeAt, seeThrough } from './seethrough';
+import { SEE_FRIENDS, SEE_FRIEND_LIFT, SEE_FRIEND_TALL, seeAt, seeThrough } from './seethrough';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from '../heroedge';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withEmberCracks } from './kilncracks';
@@ -59,6 +59,7 @@ import type { RoomSound } from '../audio/cues';
 import type { World } from '../../sim/world';
 import { dangerAt } from './danger';
 import { SIM, swingReachFor } from './simconsts';
+import { makeSmears } from './smears';
 import { buildHalls3d, type HallsView } from './halls3d';
 import { buildKm3d, makeKmBellows } from './kilnmother3d';
 import { buildSlag3d } from './ondrelslag3d';
@@ -181,20 +182,12 @@ const YOU_MARK = { size: 0.6, lift: 0.16, bob: 0.06, ring: 1.12 };
  * passing frames and leaning `runLean` radians into the run. Smears sit `smearY` above the floor.
  */
 export const HERO_ANIM = { wind: 0.12, windCannon: 0.22, strike: 0.06, settle: 0.22, lunge: 0.2, pull: 0.06, kick: 0.2, kickTilt: 0.16, stride: 22, idleFps: 4, cast: 0.42, bob: 0.05, runLean: 0.07, smearY: 0.42 };
-/** Smear colours: hero blows in their class colour washed toward white-hot (values over 1 bloom); foe blows hot red. */
 /**
  * Cousin Fork's Fork Leap, drawn as a jump (12 Dec): peak `height` x her sprite height above the floor halfway through,
  * `stretch` taller going up (and as much squashed coming down), her floor shadow `shadow` smaller at the peak, and
  * the slam frame after `slam` of the flight. 0.85 high lifted her out of the top of a phone screen (430x932).
  */
 const LEAP_ART = { height: 0.45, stretch: 0.08, shadow: 0.25, slam: 0.86 };
-const SMEAR_COL = {
-  bulwark: new THREE.Color(1.5, 1.45, 1.3),
-  duskblade: new THREE.Color(1.6, 0.75, 1.15),
-  slagbinder: new THREE.Color(2.2, 1.1, 0.4),
-  emberwright: new THREE.Color(2.4, 0.95, 0.3),
-  foe: new THREE.Color(1.7, 0.42, 0.3),
-};
 const BALLAST_PLANT = SIM.ballastPlant;
 const LAMPEYE_FULL = SIM.lampeyeFull;
 const DIMHORN_CALL = SIM.dimhornCall;
@@ -2133,82 +2126,9 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     return tracers[i];
   };
 
-  /**
-   * Smears (30 Nov, Steve's playtest: "not a lot of swinging/attacking going on from myself or the enemies"). Every
-   * melee blow sweeps a bright crescent through the arc it hits, at waist height, and the cannon blows a cone of flame
-   * out of its muzzle. One instanced mesh for every smear on screen (one draw, and only while one shows); the shader
-   * draws each from its own head position, so the crescent races round and fades behind its leading edge.
-   * Foe smears are hot red (red = bad), hero smears their class's colour.
-   */
-  const SMEAR_CAP = 24;
-  const smearGeo = new THREE.PlaneGeometry(1, 1, 20, 1);
-  const smearP = new THREE.InstancedBufferAttribute(new Float32Array(SMEAR_CAP * 4), 4);
-  const smearC = new THREE.InstancedBufferAttribute(new Float32Array(SMEAR_CAP * 4), 4);
-  smearP.setUsage(THREE.DynamicDrawUsage); smearC.setUsage(THREE.DynamicDrawUsage);
-  smearGeo.setAttribute('aP', smearP); smearGeo.setAttribute('aC', smearC);
-  const smearMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `
-      attribute vec4 aP; attribute vec4 aC; varying vec2 vUv; varying vec4 vP; varying vec4 vC;
-      void main() {
-        vUv = uv; vP = aP; vC = aC;
-        float ang = (uv.x - 0.5) * 2.0 * aP.y;
-        float rad = mix(aP.z, 1.0, uv.y);
-        vec4 lp = vec4(cos(ang) * rad, 0.0, sin(ang) * rad, 1.0);
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * lp;
-      }`,
-    fragmentShader: `
-      varying vec2 vUv; varying vec4 vP; varying vec4 vC;
-      void main() {
-        float h = vP.x, a;
-        if (vC.w > 0.5) {
-          // Muzzle burst: brightest at the muzzle, soft at the cone's sides, gone in its life.
-          a = pow(1.0 - vUv.y, 1.4) * sin(3.14159 * vUv.x) * clamp(1.0 - h, 0.0, 1.0) * 1.6;
-        } else {
-          // Crescent: a short bright head, a trail fading behind it, brightest along the outer edge.
-          float u = vUv.x;
-          a = smoothstep(h - 0.65, h, u) * (1.0 - smoothstep(h, h + 0.03, u));
-          a *= clamp(1.0 - (h - 1.0) / 0.55, 0.0, 1.0);
-          a *= smoothstep(0.0, 0.3, vUv.y) * (0.3 + 0.7 * vUv.y) * (1.0 - smoothstep(0.92, 1.0, vUv.y) * 0.6);
-        }
-        a *= vP.w;
-        gl_FragColor = vec4(vC.rgb * a, a);
-      }`,
-  });
-  const smearMesh = new THREE.InstancedMesh(smearGeo, smearMat, SMEAR_CAP);
-  smearMesh.count = 0; smearMesh.frustumCulled = false; smearMesh.renderOrder = 5; smearMesh.visible = false; scene.add(smearMesh);
-  type Smear = { x: number; z: number; a: number; half: number; r: number; inner: number; col: THREE.Color; at: number; dur: number; burst: boolean; y: number; alpha: number };
-  const smears: Smear[] = [];
+  /** What a blow leaves in the air (smears.ts): each class's sweep, a foe's red one, the muzzle's fire. */
+  const smears = makeSmears(scene, FLOOR + HERO_ANIM.smearY, FLOOR + 0.5, () => A.world().time);
   let smearsLive = 0;
-  /** A crescent round (x, z) facing `a`, `half` radians each side, out to `r`; `dir` flips which side it starts from. */
-  const smear = (x: number, z: number, a: number, half: number, r: number, col: THREE.Color, dir: number, dur: number, inner: number, alpha = 1) => {
-    if (smears.length >= SMEAR_CAP) smears.shift();
-    smears.push({ x, z, a, half: half * dir, r, inner, col, at: A.world().time, dur, burst: false, y: FLOOR + HERO_ANIM.smearY, alpha });
-  };
-  const burst = (x: number, z: number, a: number, col: THREE.Color) => {
-    if (smears.length >= SMEAR_CAP) smears.shift();
-    smears.push({ x, z, a, half: 0.42, r: 0.75, inner: 0, col, at: A.world().time, dur: 0.11, burst: true, y: FLOOR + 0.5, alpha: 1 });
-  };
-  const smearQ = new THREE.Quaternion(), smearE = new THREE.Euler(), smearV = new THREE.Vector3(), smearS = new THREE.Vector3(), smearM = new THREE.Matrix4();
-  const drawSmears = (now: number) => {
-    let n = 0;
-    for (let k = smears.length - 1; k >= 0; k--) {
-      const sm = smears[k], h = (now - sm.at) / sm.dur;
-      if (h < 0 || h > (sm.burst ? 1 : 1.55)) { smears.splice(k, 1); continue; }
-    }
-    for (const sm of smears) {
-      const h = (now - sm.at) / sm.dur;
-      // The crescent starts on the far side of the arc from where the blade ends: angle runs -half..+half.
-      smearE.set(0, -sm.a, 0); smearQ.setFromEuler(smearE);
-      smearV.set(sm.x, sm.y, sm.z); smearS.set(sm.r, 1, sm.r);
-      smearMesh.setMatrixAt(n, smearM.compose(smearV, smearQ, smearS));
-      smearP.setXYZW(n, h, sm.half, sm.inner, sm.alpha);
-      smearC.setXYZW(n, sm.col.r, sm.col.g, sm.col.b, sm.burst ? 1 : 0);
-      n++;
-    }
-    smearMesh.count = n; smearMesh.visible = n > 0; smearsLive = n;
-    if (n) { smearMesh.instanceMatrix.needsUpdate = true; smearP.needsUpdate = true; smearC.needsUpdate = true; }
-  };
 
   /* foes */
   const foeGeo = standGeo(0.04);
@@ -2763,6 +2683,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
   };
   const heroEdge = new HeroEdge();
   const seeFeet = new THREE.Vector3(), seeHead = new THREE.Vector3();
+  const seeNear: number[] = [];
   const HERO_BODY_W = 0.8, HERO_EDGE_REACH = 0.5;
   /** Hero h's height, feet to head, in its own sprite plane. */
   const nameTop = (h: HeroS) => (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px;
@@ -3543,11 +3464,11 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         // swing to swing; the cannon blows a flash out of the muzzle.
         if (!dead && (swung || shot)) {
           const a0 = p.facing ?? 0;
-          if (cls === 'bulwark') smear(p.x * S, p.y * S, a0, Math.min(Math.PI * 0.95, w.sweepHalfArc), w.sweepReach * S, SMEAR_COL.bulwark, (h.sweepDir = -h.sweepDir), 0.2, 0.55);
-          else if (cls === 'duskblade') smear(p.x * S, p.y * S, a0, 1.05, w.swingReach * S, SMEAR_COL.duskblade, (h.sweepDir = -h.sweepDir), 0.15, 0.62);
-          else if (cls === 'slagbinder' && w.gunner && shot) burst(p.x * S + Math.cos(a0) * 0.42, p.y * S + Math.sin(a0) * 0.42, a0, SMEAR_COL.slagbinder);
+          if (cls === 'bulwark') smears.sweep('bulwark', p.x * S, p.y * S, a0, Math.min(Math.PI * 0.95, w.sweepHalfArc), w.sweepReach * S, (h.sweepDir = -h.sweepDir));
+          else if (cls === 'duskblade') smears.sweep('duskblade', p.x * S, p.y * S, a0, 1.05, w.swingReach * S, (h.sweepDir = -h.sweepDir));
+          else if (cls === 'slagbinder' && w.gunner && shot) smears.burst('slagbinder', p.x * S + Math.cos(a0) * 0.42, p.y * S + Math.sin(a0) * 0.42, a0);
           // The Emberwright's cast flash (HD-2D step 3d): the coal leaves the tongs in a burst of fire.
-          else if (cls === 'emberwright' && shot) burst(p.x * S + Math.cos(a0) * 0.36, p.y * S + Math.sin(a0) * 0.36, a0, SMEAR_COL.emberwright);
+          else if (cls === 'emberwright' && shot) smears.burst('emberwright', p.x * S + Math.cos(a0) * 0.36, p.y * S + Math.sin(a0) * 0.36, a0);
         }
       }
       if (cls === 'slagbinder' && w.gunner && p.volleyT > h.lastVolley + 0.05) { const tr = tracerFor(i); tr.at = w.time; tr.x = p.x * S; tr.z = p.y * S; tr.a = p.facing ?? 0; }
@@ -3726,7 +3647,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         // A landed swing (FOE_SWING: the touch timer resets as the blow falls) sweeps a red crescent through its wedge.
         if (e.touchCd > fa.touch + 0.05 && e.def.damage > 0) {
           const big = e.def.rank === 'boss' || e.def.rank === 'elite';
-          smear(e.x * S, e.y * S, e.swingA, SIM.swingArc / 2, (e.def.radius + 12 + SIM.swingReach) * S, SMEAR_COL.foe, (fa.sd = -(fa.sd ?? 1)), big ? 0.2 : 0.14, big ? 0.45 : 0.3, big ? 1 : 0.85);
+          smears.sweep('foe', e.x * S, e.y * S, e.swingA, SIM.swingArc / 2, (e.def.radius + 12 + SIM.swingReach) * S, (fa.sd = -(fa.sd ?? 1)), big);
         }
       }
       // A pixel foe's cast that goes off (its cast bar ends, not stunned out of it) shows its blow frame and lunge too:
@@ -4343,7 +4264,17 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         if (!bh || bh.at !== frameNo) { seeAt(n, camera); return; }
         const up = (bh.h - FLOOR) / tiltCos;
         seeAt(n, camera, seeFeet.set(bh.x, FLOOR, bh.z + up * tiltSin), seeHead.set(bh.x, bh.h, bh.z));
-      }); }
+      });
+      // Batch 18 row 10: and over the friends nearest your hero.
+      seeNear.length = 0;
+      for (let i = 1; i < w.heroes.length; i++) if (heroes[i]?.mesh.visible) seeNear.push(i);
+      const from = (i: number) => { const p = w.heroData(i).player; return Math.hypot(p.x * S - cx, p.y * S - cz); };
+      if (seeNear.length > SEE_FRIENDS) seeNear.sort((a, b) => from(a) - from(b));
+      for (let k = 0; k < SEE_FRIENDS; k++) {
+        if (k >= seeNear.length) { seeAt(3 + k, camera); continue; }
+        const p = w.heroData(seeNear[k]).player, fx = L(p.px, p.x) * S, fz = L(p.py, p.y) * S, ht = nameTop(heroes[seeNear[k]]);
+        seeAt(3 + k, camera, seeFeet.set(fx, FLOOR, fz), seeHead.set(fx, FLOOR + ht * tiltCos, fz - ht * tiltSin), SEE_FRIEND_LIFT, SEE_FRIEND_TALL);
+      } }
     if (occ.visible) {
       // Sized and placed on the camera each frame (the zoom and the phone's shape change the view).
       const d = camDist * OCC.depth, hv = 2 * d * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), wv = hv * camera.aspect * 1.08, oh = hv * OCC.h;
@@ -4385,7 +4316,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
 
     telFlush();
     batchesEnd();
-    drawSmears(w.time);
+    smearsLive = smears.draw(w.time);
     if (!draw) return;
     if (warmFor !== hallsOf) {
       const first = warmFor === undefined;
