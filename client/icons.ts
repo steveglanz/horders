@@ -6,7 +6,6 @@
 import type { OmenId } from '../sim/content/omens';
 import type { HeatId } from '../sim/content/heat';
 import type { Branch, ClassId } from '../sim/content/emberwright';
-import type { AltId } from '../sim/content/classes';
 import type { SetId } from '../sim/content/sets';
 import type { MythicId, WeaponFxId } from '../sim/content/items';
 import { pix, pixFit, type PixId } from './pixicons';
@@ -127,107 +126,8 @@ export function heatTile(id: HeatId, size = 36): string {
   return `<span class="gtile" style="--gc:${o.color};width:${size}px;height:${size}px">${pix(o.px, pixFit(size))}</span>`;
 }
 
-/** The interrupt family: a cast ring cut open by a slash at the top right. Every F ability carries it. */
-const CUT = 'M17.7 6.3A8 8 0 1 1 13.5 4.1 M14.5 2.5l7 7';
-
-/**
- * Action-bar glyphs per class, in slot order Q, E, R, F (the order of CLASSES[cls].abilities).
- * Names follow the skills team's map, /mnt/project-files/horders/skills/ability-icons.md.
- */
-/**
- * Ability-option glyphs (ALT_ABILITIES in sim/content/classes.ts), shown in the swapped slot.
- */
-export const ALT_GLYPH: Record<AltId, string> = {
-  // Ember Mantle: a hero wrapped in flame tongues (Quench already owns the drop in a ring).
-  emberWard: 'M12 9.5a2.3 2.3 0 1 1 0 4.6a2.3 2.3 0 1 1 0-4.6Z M8.2 20.5c.7-2.4 2-3.6 3.8-3.6s3.1 1.2 3.8 3.6 M5 19C2.2 14.8 3 9 7.6 4.6c-.2 2.2.4 3.7 1.8 4.6 M19 19c2.8-4.2 2-10-2.6-14.4.2 2.2-.4 3.7-1.8 4.6',
-  // Hamstring: a blade cuts through the stride, so the arrow of movement is broken.
-  hamstring: 'M2.5 15.5h5 M14 15.5h4.5 M16.5 12.5l3 3-3 3 M16.5 2.5 10 17.5 M7.6 16.2l5 2.2 M10.1 17.3 9 20.5',
-  // Muster: a war banner, with the call ringing out from it.
-  muster: 'M5 21.5V2.5 M5 3.5h12l-3 4 3 4H5 M17 15.5a3.5 3.5 0 0 1 0 5 M20 13a7 7 0 0 1 0 10',
-  // Glow Pool: a pool with a mending cross rising from it.
-  glowPool: 'M3.5 17.5c0 2.6 17 2.6 17 0s-17-2.6-17 0Z M12 4v8 M8 8h8 M6 12.5v.01 M18 12.5v.01',
-  // Cinder Sump: a molten pit with bubbles breaking.
-  cinderSump: 'M3 16.5c0 2.8 18 2.8 18 0s-18-2.8-18 0Z M8.5 9a1.7 1.7 0 1 1 0 3.4a1.7 1.7 0 1 1 0-3.4Z M15 4a2.3 2.3 0 1 1 0 4.6a2.3 2.3 0 1 1 0-4.6Z M14 12.5v.01',
-  // Wide Cut: two blade crescents sweeping round the hero (26 Nov: the arrowed version read as a reload button).
-  wideCut: 'M3.5 11.5A8.5 8.5 0 0 1 18.5 6A10.5 10.5 0 0 0 3.5 11.5Z M20.5 12.5A8.5 8.5 0 0 1 5.5 18A10.5 10.5 0 0 0 20.5 12.5Z M12 10.5a1.5 1.5 0 1 1 0 3a1.5 1.5 0 1 1 0-3Z',
-  // Quicken: a blade with speed lines trailing behind it.
-  quicken: 'M20.5 3.5 10 14 M10 14l-1.5 3.5L12 16 M7.5 12.5l4 4 M2.5 9.5h5 M3.5 13.5h3 M5.5 5.5h6',
-  // Clout: a mace head coming down, with an impact burst under it.
-  clout: 'M14 3.5l6.5 6.5 M15.5 8.5 7 17 M12.5 4.5l7 7-2.5 2.5-7-7Z M3.5 20.5l2-2 M2.5 16.5h3 M7.5 21.5v-3',
-  // Gather: arrows from every side drawn in to a shield at the centre.
-  gather: 'M12 8.5l3 1.2v2.3c0 2-1.3 3.3-3 4c-1.7-.7-3-2-3-4V9.7Z M2.5 12h4 M4.5 10l2 2-2 2 M21.5 12h-4 M19.5 10l-2 2 2 2 M12 2.5v3 M10.5 4l1.5 1.5L13.5 4 M12 21.5v-2.5',
-  // Sunlance: a long spear of light with a four-point star at its tip.
-  sunlance: 'M3.5 20.5l10.6-10.6 M5.6 15.6l2.8 2.8 M17.5 2.5l1.1 2.9 2.9 1.1-2.9 1.1-1.1 2.9-1.1-2.9-2.9-1.1 2.9-1.1Z',
-  // Canopy: a dome of light over the ground, with rays above it.
-  canopy: 'M3.5 18.5a8.5 8.5 0 0 1 17 0Z M2.5 18.5h19 M12 3.5v3 M5.6 6.1l1.8 1.8 M18.4 6.1l-1.8 1.8',
-  // Slag Spray: a cannon mouth throwing a fan of slag, a drop at the end of each streak.
-  slagSpray: 'M2.5 10h5v4h-5Z M7.5 9h2.5v6H7.5 M12.5 12h6 M12.5 10.2l5.5-3.4 M12.5 13.8l5.5 3.4 M21.5 12h.01 M20.5 5.5h.01 M20.5 18.5h.01',
-  // Slag Mortar: a shell arcing down onto a burst.
-  slagMortar: 'M3.5 19c3-11 10-14 14-11 M17.5 8l-2.5-.5 M17.5 8l.2 2.5 M12 20.5h9 M16.5 20.5l-2-3 M16.5 20.5l2-3 M16.5 20.5v-4',
-  // Ember Dart: a slim dart in flight with a flame trailing off its tail.
-  emberDart: 'M20.5 3.5 11 13 M20.5 3.5l-5.5 1.2 M20.5 3.5l-1.2 5.5 M11 13c-2.5-.5-4.5.5-5.5 2.5 1.5-.3 2.5.2 3 1-1.5.8-2.5 2.2-2.8 4.5 2.3-.3 3.7-1.3 4.5-2.8.8.5 1.3 1.5 1 3 2-1 3-3 2.5-5.5Z',
-  // White Heat: a flame inside a jagged burst (26 Nov: the rayed sun read as a brightness setting).
-  whiteHeat: 'M12.0 2.0 14.4 6.3 19.1 4.9 17.7 9.6 22.0 12.0 17.7 14.4 19.1 19.1 14.4 17.7 12.0 22.0 9.6 17.7 4.9 19.1 6.3 14.4 2.0 12.0 6.3 9.6 4.9 4.9 9.6 6.3Z M12.3 8c.3 1.7 2.4 2.6 2.4 5a2.7 2.7 0 0 1-5.4 0c0-1.2.6-2.1 1.3-2.7.1 1 .5 1.5 1.1 1.7-.3-1.5-.1-2.8.6-4Z',
-};
-
-export const ABILITY_GLYPH: Record<ClassId, string[]> = {
-  emberwright: [
-    // Flame Wave: a cone of fire fanning out from one point.
-    'M3 12 17 4 M3 12 17 20 M17 4l3 2.5-1.8 2.2 3 2.3-3 2.3 1.8 2.2-3 2.5 M9 12h3',
-    // Blink: a flame left behind, a gap, and a spark further on.
-    'M4.5 15.5c0-2 2-3 2-5.5 1.6 1.4 2.6 3.2 2.6 5.5a2.3 2.3 0 0 1-4.6 0Z M11.5 13h1 M14.5 13h1 M20 8v8 M16.5 12h7',
-    // Combustion: a burst inside a ring.
-    'M12 6.5l1.6 3.9 3.9 1.6-3.9 1.6-1.6 3.9-1.6-3.9L6.5 12l3.9-1.6Z M12 2.5a9.5 9.5 0 1 1 0 19a9.5 9.5 0 1 1 0-19Z',
-    // Quench: a droplet inside the cut cast ring.
-    'M12 8.5c1.8 2.6 2.8 4 2.8 5.4a2.8 2.8 0 0 1-5.6 0c0-1.4 1-2.8 2.8-5.4Z ' + CUT,
-  ],
-  duskblade: [
-    // Rending Dash: speed lines, a blade out front, blood drops trailing.
-    'M2.5 9h5 M2 13h4 M7 17 19 5 M19 5l-.8 4 M19 5l-4 .8 M10.5 20.5h.01 M14 19h.01',
-    // Sidestep: a dotted afterimage beside a solid figure, with a side arrow.
-    'M7 5h.01 M7 9h.01 M7 13h.01 M7 17h.01 M14 4.5a2 2 0 1 1 0 4a2 2 0 1 1 0-4Z M14 11v9 M18 14h4 M20 12l2 2-2 2',
-    // Execution: a heavy downward blade over a half-empty health bar.
-    'M12 2v10 M9 9.5 12 14l3-4.5 M3.5 17.5h17v4h-17Z M5.5 19.5h6',
-    // Kick: a heel strike inside the cut cast ring.
-    'M9.5 8h2.6v4.4l3.4 1.7v2.3h-6Z ' + CUT,
-  ],
-  bulwark: [
-    // Rim Smash: a shield with impact lines (from the design set).
-    'M10 5 4 7v5c0 3 2 6 6 8 4-2 6-5 6-8V7Z M19 6l3-2 M20 11h3 M19 16l3 2',
-    // Charge: a shield moving forward into an impact star.
-    'M14 5 9 7v5c0 3 2 6 5 7.5 3-1.5 5-4.5 5-7.5V7Z M2 9h4 M3 13h3.5 M2 17h4 M21.5 3l1 1 M22.5 8h.01',
-    // Anvil Skin: a braced tower shield, blows bouncing back off it.
-    'M12 5 6.5 7.2v5c0 3.3 2.4 5.7 5.5 7.1 3.1-1.4 5.5-3.8 5.5-7.1v-5Z M12 8.5v7.5 M3 8.5a9 9 0 0 0 0 8 M21 8.5a9 9 0 0 1 0 8',
-    // Shield Toss: a small shield inside the cut cast ring.
-    'M12 8.5 9 9.7v2.4c0 1.8 1.3 3.1 3 3.9 1.7-.8 3-2.1 3-3.9V9.7Z ' + CUT,
-  ],
-  lumen: [
-    // Radiant Burst: a sun pulse with a plus at its heart.
-    'M12 7.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9Z M12 10.5v3 M10.5 12h3 M12 1.5V4 M12 20v2.5 M1.5 12H4 M20 12h2.5 M4.6 4.6l1.8 1.8 M17.6 17.6l1.8 1.8 M19.4 4.6l-1.8 1.8 M6.4 17.6l-1.8 1.8',
-    // Glimmer Step: a light streak with sparkles at both ends.
-    'M9 15 15 9 M5.5 14.5v6 M2.5 17.5h6 M18.5 3.5v6 M15.5 6.5h6',
-    // Sanctuary: hallowed ground with rising light (from the design set).
-    'M3 19a9 9 0 0 1 18 0Z M12 6V3 M6 9 4 7 M18 9l2-2',
-    // Hush: a muted sound wave inside the cut cast ring.
-    'M7.5 12.5q1.1-2 2.2 0t2.2 0 2.2 0 2.2 0 ' + CUT,
-  ],
-  // Slagbinder (Molten Plating, Recoil, Cooling Shell, Clinker).
-  slagbinder: [
-    // Molten Plating: a plate with a molten drop held in it.
-    'M12 3 5 6v5.5c0 4 3 7 7 8.5 4-1.5 7-4.5 7-8.5V6Z M9 8.5h6 M12 11c1.1 1.4 1.7 2.3 1.7 3.2a1.7 1.7 0 0 1-3.4 0c0-.9.6-1.8 1.7-3.2Z',
-    // Recoil: the cannon fires to the right and its kick throws you back in an arc to the left.
-    'M10.5 14.5l8.5-3.2 1.1 3-8.5 3.2Z M22 9.5l1.5-1.2 M22.5 13h1.5 M12.5 19a1.5 1.5 0 1 1 0 .1 M10 12.5C8.5 7 5.5 5.5 3 6.5 M3 6.5l3.2-.6 M3 6.5l.4 3.2 M2.5 21.5h19',
-    // Cooling Shell: a dome over a hero, cold rising off it.
-    'M3 20a9 9 0 0 1 18 0Z M12 13.5a1.8 1.8 0 1 1 0 3.6a1.8 1.8 0 1 1 0-3.6Z M12 5.5V2.5 M6.6 7.4 5 5.8 M17.4 7.4 19 5.8',
-    // Clinker: a slag lump inside the cut cast ring.
-    'M9.5 11l3-1.8 2.6 1.6-.4 3.1-3 1.5-2.6-1.6Z ' + CUT,
-  ],
-};
-
 /** Slot 3 (F) is every class's interrupt. */
 export const INTERRUPT_SLOT = 3;
-/** The dodge roll's button (1.0 CP2 grey box): a body tucked into a curl, with the way it goes. */
-export const ROLL_GLYPH = 'M7 16a5 5 0 1 1 7.5 2.3 M14.5 18.3 12 21 M14.5 18.3 17.6 19.4 M15 6h6 M18 3l3 3-3 3';
 
 /**
  * Season glows whose colours sit close to another glow's get a mark of their own, so they part by shape

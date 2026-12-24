@@ -303,7 +303,7 @@ const EDGE_SETS: Record<string, { big: string; small: string; light: string | nu
   crucible: { big: 'crucibleLadle', small: 'crucibleSlagPot', light: 'coalLight', flicker: 160, puff: 'spark' },
 };
 
-/** heroBand: CSS px kept clear between your hero's middle and the HUD above or the action bar below (hero 70-80 px tall at 390x844, SIZE.heroPx). */
+/** heroBand: CSS px kept clear between your hero's middle and the HUD above or the action bar below (hero 56-64 px tall at 390x844, SIZE.heroPx). */
 const HERO_BAND = 48;
 /** How far (px, past half its width) a foe's name may slide out from under the party frames; further, it is left off. */
 const NAME_SLIDE = 40;

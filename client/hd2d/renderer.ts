@@ -151,9 +151,11 @@ function buildTerrace(room: THREE.Group, ter: Terrace, faceMat: THREE.MeshStanda
 /** Handoff hero sprites are 46 px tall; this makes a hero about 1.5 units (105 world units) tall, near the handoff's size. */
 /**
  * The 2D short side shows 500 world units (GameScene viewFor); the 3D view frames about the same, a little wider.
- * 520 (was 560) puts your hero at 70 to 80 px on a 390x844 phone, the vision v2 camera rule (client/camera.ts).
+ * 520 (was 560) put your hero at 70 to 80 px on a 390x844 phone, the vision v2 camera rule (client/camera.ts).
+ * 640 since Steve's playtest (20 Dec 2026: "hero is just way too big"): the hero stands about 60 px (SIZE.heroPx
+ * 56-64), and you see a quarter more of the room round you, so foes coming at you show on screen sooner.
  */
-const VIEW = 520 * S;
+const VIEW = 640 * S;
 /** Vision v2 camera: its pitch, degrees (its field of view is puffs.ts CAM_FOV). */
 const CAM_PITCH = 55;
 /**
@@ -3288,7 +3290,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
 
   /**
    * How tall your own hero's figure shows on screen (CSS px, feet to the top of the sprite's art), for the camera rule
-   * (vision v2: 70 to 80 px at 390x844) and its test. Measured on the twin left at the true spot, since the lifted
+   * (SIZE.heroPx at 390x844) and its test. Measured on the twin left at the true spot, since the lifted
    * sprite is shrunk to keep the same pixels.
    */
   const heroTop = new THREE.Vector3(), heroFoot = new THREE.Vector3();

@@ -89,10 +89,12 @@
   body.hallsMapOpen #actionbar, body.hallsMapOpen #hallsArrow, body.hallsMapOpen #hallsSealTag { visibility: hidden; }
   #hallsMapBtn { position: fixed; right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 54px); pointer-events: auto; height: 34px; padding: 0 12px; border-radius: 17px; background: var(--panel); border: 1px solid var(--line); color: var(--gold); font-size: 13px; font-weight: 700; z-index: 13; }
   #hallsArrow { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 9; }
-  /* The way-on arrow: 44 px long and nudging forward, so it reads as "go this way" (kid playtest 12 Dec: the old 24 px
-     triangle was missed, "I expected a big arrow"). The parent is rotated to the way, so translateX nudges along it. */
-  #hallsArrow::before { content: ''; position: absolute; left: -26px; top: -20px; border-left: 44px solid #ffc861; border-top: 20px solid transparent; border-bottom: 20px solid transparent; filter: drop-shadow(0 0 3px rgba(0,0,0,0.9)); animation: hallsArrow 0.9s ease-in-out infinite; }
-  @keyframes hallsArrow { from { opacity: 0.75; transform: translateX(-4px); } 50% { opacity: 1; transform: translateX(4px); } to { opacity: 0.75; transform: translateX(-4px); } }
+  /* The way-on arrow, nudging forward so it reads as "go this way". The parent is rotated to the way, so translateX
+     nudges along it. Kid playtest 12 Dec: the old 24 px triangle was missed ("I expected a big arrow"), so it grew to
+     44 px; Steve's playtest 20 Dec: "way too big, needs to be more subtle". Now 28 px, a slim dart, see-through at rest:
+     the nudge and the brightening on each beat are what catch the eye, not its size. */
+  #hallsArrow::before { content: ''; position: absolute; left: -17px; top: -11px; border-left: 28px solid #ffc861; border-top: 11px solid transparent; border-bottom: 11px solid transparent; filter: drop-shadow(0 0 2px rgba(0,0,0,0.85)); animation: hallsArrow 0.9s ease-in-out infinite; }
+  @keyframes hallsArrow { from { opacity: 0.55; transform: translateX(-3px); } 50% { opacity: 0.9; transform: translateX(3px); } to { opacity: 0.55; transform: translateX(-3px); } }
   /* Batch 8 step 5: the same gold chevron, pointing down at the door guard while the HUD says "Find the door guard". */
   #hallsGuard { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 9; }
   #hallsGuard::before { content: ''; position: absolute; left: -26px; top: -14px; border-left: 30px solid #ffc861; border-top: 14px solid transparent; border-bottom: 14px solid transparent; filter: drop-shadow(0 0 3px rgba(0,0,0,0.9)); animation: hallsArrow 0.9s ease-in-out infinite; }
@@ -1378,10 +1380,14 @@
     #end:not(.home, .rush, .deeper, .openloss) #rewards { order: -1; }
   }
   /* Portrait phones, 12 Dec (Steve: "the buttons are very small and things are hard to read"): the ability tiles grow
-     with the phone, 72 px at 320 wide up to 92 px on an iPhone 15 Pro Max (430), and every word on them grows with the
-     tile. Names stay on the buttons (never icon-only, 23 Nov); Roll is a wide slab under them with its icon beside it. */
+     with the phone, and every word on them grows with the tile. Names stay on the buttons (never icon-only, 23 Nov);
+     Roll is a wide slab under them with its icon beside it.
+     20 Dec (Steve's playtest: "Ui is too big"): 72-92 px tiles plus Roll took a third of the screen's height. Now 60 px
+     at 320 wide to 68 px at 430 (62 px on a 390 phone), between 12 Dec's too-small 56 and the too-big 92; the names grow
+     a touch against the tile so they read as before, and each tile's picture says what kind of move it is
+     (client/roleicons.ts). */
   @media (max-width: 560px) and (orientation: portrait) {
-    html { --ab: clamp(72px, 21vw, 92px); --abgap: clamp(6px, 2vw, 10px); }
+    html { --ab: clamp(60px, 16vw, 68px); --abgap: clamp(5px, 1.6vw, 8px); }
     #actionbar { gap: 8px; }
     #heat { width: calc(var(--ab) * 2 + var(--abgap)); height: 12px; }
     /* Batch 16 step 5zzo (5zzl panel, 3 testers: "HEAT fire hits x2!" read as struck out): the bar grew to 12 px under
@@ -1398,17 +1404,17 @@
     #heatText i { margin-left: 4px; font-size: 0.88em; opacity: 1; }
     #abilities { grid-template-columns: repeat(2, var(--ab)); gap: var(--abgap); }
     .ab { width: var(--ab); height: var(--ab); }
-    .ab svg { top: calc(var(--ab) * 0.1); width: calc(var(--ab) * 0.36); height: calc(var(--ab) * 0.36); }
+    .ab svg { top: calc(var(--ab) * 0.09); width: calc(var(--ab) * 0.4); height: calc(var(--ab) * 0.4); }
     .ab .ftag { top: 3px; left: 3px; right: 3px; font-size: calc(var(--ab) * 0.13); line-height: 1.35; }
     .ab:has(.ftag) svg { top: calc(var(--ab) * 0.27); width: calc(var(--ab) * 0.3); height: calc(var(--ab) * 0.3); }
-    .ab .n { bottom: calc(var(--ab) * 0.07); padding: 0 3px; font-size: calc(var(--ab) * 0.158); font-weight: 700; letter-spacing: -0.3px; line-height: 1.05; }
+    .ab .n { bottom: calc(var(--ab) * 0.07); padding: 0 1px; font-size: calc(var(--ab) * 0.17); font-weight: 700; letter-spacing: -0.4px; line-height: 1.05; }
     /* Batch 16 step 5f (small phone panel, 19 Dec: "Flame Wave" under a big 3): a slimmer count, so a two-line name keeps
        clear of it at 72 px tiles (320 wide). */
     .ab .cd { font-size: calc(var(--ab) * 0.28); padding-top: calc(var(--ab) * 0.06); }
     .ab:has(.ftag) .cd { font-size: calc(var(--ab) * 0.28); padding-top: calc(var(--ab) * 0.25); }
     .ab.holdable::after { right: 7px; top: 7px; width: 9px; height: 9px; }
-    .ab.roll { height: max(44px, calc(var(--ab) * 0.6)); display: flex; align-items: center; justify-content: center; gap: 8px; }
-    .ab.roll svg { position: static; translate: none; margin: 0; width: calc(var(--ab) * 0.32); height: calc(var(--ab) * 0.32); }
+    .ab.roll { height: max(40px, calc(var(--ab) * 0.62)); display: flex; align-items: center; justify-content: center; gap: 8px; }
+    .ab.roll svg { position: static; translate: none; margin: 0; width: calc(var(--ab) * 0.38); height: calc(var(--ab) * 0.38); }
     .ab.roll .n { position: static; font-size: calc(var(--ab) * 0.18); }
     .ab.roll .cd { place-items: center end; padding: 0 calc(var(--ab) * 0.16) 0 0; font-size: calc(var(--ab) * 0.26); }
     .ab.roll.cooling svg { opacity: 1; }
