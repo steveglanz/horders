@@ -1014,7 +1014,9 @@ class WinFlow {
           const vy2 = -(vy + g * hit) * 0.35, t2 = Math.min(u - hit, (-2 * vy2) / g);
           px = x0 + vx * hit + vx * 0.5 * t2; py = Math.min(land, land + vy2 * t2 + (g * t2 * t2) / 2);
         }
-        px = Math.max(15, Math.min(ART_W - 17, Math.round(px)));
+        // Each stops at its own place short of the edge, or the far-flung ones pile into a column.
+        const rim = 12 + (i * 7) % 17;
+        px = Math.max(rim, Math.min(ART_W - 2 - rim, Math.round(px)));
         py = Math.round(py);
         if (ember) P(c, px, py, 1, 1, R() < 0.5 ? C.ember2 : C.ember);
         else {
