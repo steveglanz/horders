@@ -34,7 +34,7 @@ Code: `client/mystery.ts` holds both rules, `client/fightcalls.ts` the names a f
 - The number of delves an explainer lives for (5).
 - The loss lesson stays, behind More.
 - Bosses' and stages' names (`client/fightcalls.ts`) and the twelve place lines (`sim/content/dungeon.ts` `blurb`).
-- What Omens, Dares and tier rules do is still said in full: the player picks those before the delve, so they are a choice and not a surprise.
+- What Omens, Dares and tier rules do is still said in full: the player picks those before the delve, so they are a choice and not a surprise. Since 24 Dec (batch 18 step 13) their sheets say a few words each (`OMENS[].short`), and a tap has the whole rule.
 
 ## Left as it is
 

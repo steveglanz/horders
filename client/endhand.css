@@ -53,12 +53,24 @@ body.text-large #end { --z: 1.14px; }
 #end .end-grid { gap: 0 34px; margin-top: 0; }
 #end .end-col { gap: 0; }
 #end :is(#endXp, #endBoss, #endShape, #endTalents, #endParty, #rewards):not(:empty) { margin-top: 20px; }
-#end :is(#endXp, #rewards, .wbcard, #endDeeper) :is(.top, .dd-top) { align-items: baseline; margin: 0 0 4px; padding-bottom: 6px; background: var(--head); }
-#end :is(#endXp, #rewards, .wbcard, #endDeeper) :is(.top, .dd-top) b, #end #endTalents .lbl {
+#end :is(#endXp, #rewards, .wbcard, #endDeeper, #endShape, #endTalents) :is(.top, .dd-top) { align-items: baseline; margin: 0 0 4px; padding-bottom: 6px; background: var(--head); }
+#end :is(#endXp, #rewards, .wbcard, #endDeeper, #endShape, #endTalents) :is(.top, .dd-top) b {
   font: 400 calc(25 * var(--z))/1 var(--sign); letter-spacing: 0; text-transform: none; color: var(--ash5); text-shadow: none;
 }
-#end :is(#endXp, #rewards, .wbcard, #endDeeper) :is(.top, .dd-top) span { font: 400 calc(19 * var(--z))/1 var(--sans); text-align: right; color: var(--ash4); }
+#end :is(#endXp, #rewards, .wbcard, #endDeeper, #endShape, #endTalents) :is(.top, .dd-top) span { font: 400 calc(19 * var(--z))/1 var(--sans); text-align: right; color: var(--ash4); }
 #end #endXp .top span { font-size: calc(23 * var(--z)); color: var(--good); }
+
+/* Batch 18 step 13: a part (or a note) that waits behind its name. A stepped arrow says it opens. */
+#end .fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; list-style: none; cursor: pointer; }
+#end .fold > summary::-webkit-details-marker { display: none; }
+#end .fold > summary:focus-visible { outline: 3px solid var(--ash5); outline-offset: 3px; }
+#end#end .fold > summary.top { align-items: center; margin: 0; padding: 0; }
+#end#end .fold > summary.top > b { flex: 1; }
+#end .fold > summary .chev { flex: none; width: 8px; height: 14px; margin: 0 5px 0 2px; background: var(--ash4); clip-path: polygon(0 0, 25% 0, 25% 14%, 50% 14%, 50% 28%, 75% 28%, 75% 43%, 100% 43%, 100% 57%, 75% 57%, 75% 72%, 50% 72%, 50% 86%, 25% 86%, 25% 100%, 0 100%); }
+#end .fold[open] > summary .chev { transform: rotate(90deg); }
+#end .wbcard .fold[open] > summary { margin-bottom: 9px; }
+/* Shut, they stand as one list. */
+#end#end :is(#endBoss, #endShape, #endTalents):not(:empty):has(> .fold) { margin-top: 8px; }
 
 /* Hero XP and what the delve did for you. */
 #end .meter { height: 13px; margin: 11px 3px 9px; background: #120e10; box-shadow: var(--pixel); }
@@ -66,6 +78,8 @@ body.text-large #end { --z: 1.14px; }
 #end #endXp .note { margin-top: 8px; font-size: calc(19 * var(--z)); color: var(--ash4); }
 #end #endXp .note .n, #end #endXp .note .n ~ .n { margin: 0; padding: 8px 0 10px; border: 0; font-size: calc(19 * var(--z)); line-height: 1.05; background: var(--line); }
 #end #endXp .note .n:last-child { background: none; }
+#end#end #endXp .note .n.fold { padding: 0; }
+#end #endXp .note .n.fold .nd { margin: 0; padding: 0 24px 11px 0; }
 #end #endXp .note b { color: var(--gold4); }
 #end #endXp .note .nd { margin-top: 3px; color: var(--ash4); }
 #end .keynote { padding: 0; border: 0; border-radius: 0; background: none; font-weight: 400; color: #e0caff; }
@@ -80,15 +94,15 @@ body.text-large #end { --z: 1.14px; }
 #end .wbcard .top span.hit { color: var(--gold3); }
 
 /* What the run was: its rooms, twist, boss move, a line each with its kind in colour. */
-#end #endShape { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
-#end #endShape .shape { display: grid; grid-template-columns: calc(108 * var(--z)) minmax(0, 1fr); gap: 10px; padding: 7px 0 9px; border: 0; border-radius: 0; font-size: calc(19 * var(--z)); line-height: 1; background: var(--line); box-shadow: none; }
+#end :is(#endShape, #endTalents):not(:empty) { display: block; }
+#end #endShape :is(.shape, .shape-n) { display: grid; grid-template-columns: calc(124 * var(--z)) minmax(0, 1fr); gap: 10px; padding: 7px 0 9px; border: 0; border-radius: 0; font-size: calc(19 * var(--z)); line-height: 1; background: var(--line); box-shadow: none; }
 #end #endShape .shape.new { background: var(--line); }
-#end #endShape .shape b { color: var(--ash5); }
-#end #endShape .shape s { color: var(--gold3); }
+#end #endShape :is(.shape, .shape-n) b { color: var(--ash5); }
+#end #endShape s { color: var(--gold3); text-decoration: none; }
+#end #endShape .shape-n i { color: var(--ash4); }
 
 /* The Sparks caught, as pause lists them. */
-#end #endTalents:not(:empty) { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(150 * var(--z)), 1fr)); gap: 10px 12px; }
-#end #endTalents .lbl { grid-column: 1 / -1; padding-bottom: 6px; background: var(--head); }
+#end #endTalents .chips { display: grid; padding-top: 11px; grid-template-columns: repeat(auto-fill, minmax(calc(150 * var(--z)), 1fr)); gap: 10px 12px; }
 #end #endTalents .chip { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0; border: 0; border-radius: 0; font-size: calc(19 * var(--z)); line-height: 0.95; color: var(--ash5); background: none; box-shadow: none; }
 #end #endTalents .chip svg { flex: none; }
 
@@ -116,6 +130,7 @@ body.text-large #end { --z: 1.14px; }
 #end #rewards .firstSight { margin: 8px 0 6px; font-size: calc(18 * var(--z)); line-height: 1.05; color: var(--ash4); }
 #end #rewards .eqUp { width: calc(100% - 6px); min-height: 50px; margin: 15px 3px 5px; padding: 2px 12px 5px; border: 0; border-radius: 0; font: 400 calc(23 * var(--z))/1 var(--sans); color: #fffbea; text-shadow: 0 2px 0 rgba(12, 9, 11, 0.6); background: #356b54; box-shadow: var(--pixel), inset 0 3px 0 #7fbf9f, inset 0 -4px 0 #234a3a; }
 #end #rewards .eqUp:active { translate: 0 2px; transform: none; filter: brightness(1.15); box-shadow: var(--pixel), inset 0 3px 0 #7fbf9f, inset 0 -4px 0 #234a3a; }
+#end #rewards .lootRest > summary { min-height: 50px; font-size: calc(20 * var(--z)); color: var(--ash4); background: var(--line); }
 #end #rewards .eqDone { margin-top: 12px; text-align: left; font-size: calc(20 * var(--z)); color: var(--good); }
 #end #rewards .lootFold { width: calc(100% - 6px); min-height: 50px; margin: 9px 3px 5px; padding: 8px 12px 10px; border: 0; border-radius: 0; font: 400 calc(21 * var(--z))/1 var(--sans); color: var(--ash5); background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
 #end #rewards .lootFold .lootChase { margin-top: 5px; font: 400 calc(19 * var(--z))/1 var(--sans); opacity: 1; color: var(--gold3); }

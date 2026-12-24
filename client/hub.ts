@@ -25,7 +25,7 @@ import { SEAL_WORDS } from './seal';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, coopBotLine, fillClasses } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
-import { DARE_TUNING, daresFor, daresOpen } from '../sim/content/dares';
+import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, keyOmenWords, omenMakeup, omensFor, tierOmenWords, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt } from '../sim/content/tierrules';
 import { HEATS, heatApplies, heatForRun } from '../sim/content/heat';
@@ -1272,7 +1272,7 @@ export class Hub {
   /** Opens the sheet for one prep chip. */
   private openPrep(kind: PrepKind, omens: OmenId[]): void {
     const titles = { heat: "Next delve's twist", omens: "This week's Omens", board: 'Notice Board', key: "Delver's Key", dares: 'Dares', nokey: "Delver's Key" };
-    const body = kind === 'heat' ? this.heatLine() + '<div class="hint">A twist on this place for one delve. Each place has its own, and you get a new one every delve.</div>'
+    const body = kind === 'heat' ? this.heatLine() + '<div class="hint">A new one every delve.</div>'
       : kind === 'omens'
       ? this.omenSheet(omens.length ? omens : omensFor(this.tier, weekOf(Date.now())))
       : kind === 'board' ? this.boardLine() : kind === 'dares' ? this.dareLine(omens)
@@ -1764,6 +1764,13 @@ export class Hub {
     return `<div class="${cls}">${omenTile(id)}<div><b>${o.name}</b><div>${o.text}</div></div></div>`;
   }
 
+  /** Batch 18 step 13: an Omen in a few words on the sheets; a tap swaps them for the whole rule. `from` says who brought it. */
+  private omenFold(id: OmenId, from = '', open = false): string {
+    const o = OMENS[id];
+    return `<details class="box omen fold"${open ? ' open' : ''}><summary>${omenTile(id)}<div><b>${o.name}</b><div class="short">${o.short}</div></div>${from ? `<span class="from">${from}</span>` : ''}<i class="chev" aria-hidden="true"></i></summary>`
+      + `<div class="full">${o.text}${from ? ` It stays while the world boss lives, for ${Math.round(OMEN_TUNING.bossOmenLuck * 100)}% more loot.` : ''}</div></details>`;
+  }
+
   /** The next delve's Heat (variety V4: one per delve) when it applies to the picked dungeon and tier; never on a hero's first delve. */
   private heatToday(): (typeof HEATS)[keyof typeof HEATS] | null {
     // A hero's first delve is the fixed tutorial run, which leaves the Heat out (World.firstDelve).
@@ -1811,19 +1818,19 @@ export class Hub {
     const boss = this.bossOmen();
     const carried = boss ? [...omens, boss] : omens;
     const on = this.daresOn(omens);
-    const loot = `+${Math.round(DARE_TUNING.luckEach * 100)}% loot`;
-    const rows = OMEN_IDS.map((id) => {
+    // Batch 18 step 13: a Dare says itself in a few words, and the whole rule once it is on (a tap adds it, a tap takes it
+    // off). The deal stands once, on top, not on every row; "Add" and "Added" stay (kid tester 12 Dec: a bare On/Off read
+    // as a settings switch). What this delve carries anyway is no row to press: one line under them, opened by a tap.
+    const rows = OMEN_IDS.filter((id) => !carried.includes(id)).map((id) => {
       const o = OMENS[id];
-      const has = carried.includes(id);
-      const lit = has || on.includes(id);
-      return `<button type="button" class="box omen dare${!has && lit ? ' on' : ''}" ${has ? 'disabled' : `data-dare="${id}"`} aria-pressed="${lit}">${omenTile(id)}`
-        // Clarity (kid tester 12 Dec): a bare On/Off read as a settings switch. The row now says what it is (a harder rule
-        // for more loot), in one line (first sentence of the Omen's text), and the state names the deal: "Add +10% loot" / "Added".
-        + `<div><b>${o.name}</b><div>${firstSentence(o.text)}</div></div><span class="dare-st">${has ? (id === boss && !omens.includes(id) ? 'World boss' : 'This week') : `${lit ? 'Added' : 'Add'} ${loot}`}</span></button>`;
+      const lit = on.includes(id);
+      return `<button type="button" class="box omen dare${lit ? ' on' : ''}" data-dare="${id}" aria-pressed="${lit}">${omenTile(id)}`
+        + `<div><b>${o.name}</b><div>${lit ? o.text : o.short}</div></div><span class="dare-st">${lit ? 'Added' : 'Add'}</span></button>`;
     }).join('');
-    // The one line that says what a Dare is goes first, so a phone sheet shows it before the rows.
-    return `<div class="hint">Dares make your solo delves harder for more loot. Tap one to add it, tap again to take it off.</div>`
-      + `<div class="omens dares">${rows}</div>`;
+    const has = OMEN_IDS.filter((id) => carried.includes(id));
+    return `<div class="hint">${on.length ? `Harder solo delves, <b>${dareLootLine(on.length)}</b>.` : `Harder solo delves, ${dareLootLine(1)} for each.`}</div>`
+      + `<div class="omens dares">${rows}</div>`
+      + (has.length ? `<details class="fold more"><summary><span>Already in this delve: ${has.length}</span><i class="chev" aria-hidden="true"></i></summary><div class="omens">${has.map((id) => this.omenRow(id)).join('')}</div></details>` : '');
   }
 
   /** Every Omen the next delve carries: the week's, then the living world boss's (World drops a repeat). */
@@ -1831,14 +1838,16 @@ export class Hub {
     return omenMakeup(this.tier, omens, this.bossOmen()).all;
   }
 
-  /** The Omens sheet: the week's rows, then the world boss's with a line saying why it's there. */
+  /** The Omens sheet: the week's rows, then the world boss's, then the lower tiers' rules behind one line. */
   private omenSheet(omens: OmenId[]): string {
     const boss = this.bossOmen();
     const extra = boss && !omens.includes(boss) ? boss : undefined;
-    const kept = TIER_RULES.filter((r) => this.tier >= r.tier).map((r) => r.name);
-    return `<div class="omens">${omens.map((o) => this.omenRow(o)).join('')}${extra ? this.omenRow(extra) : ''}</div>`
-      + (kept.length ? `<div class="hint">Also on at tier ${this.tier}: ${kept.join(', ')}.</div>` : '')
-      + `<div class="hint">Each Omen adds loot. They change every week.${extra ? ` ${OMENS[extra].name} comes from the world boss and stays while it lives.` : ''}</div>`;
+    const kept = TIER_RULES.filter((r) => this.tier >= r.tier);
+    const lone = omens.length + (extra ? 1 : 0) === 1;
+    return `<div class="omens">${omens.map((o) => this.omenFold(o, '', lone)).join('')}${extra ? this.omenFold(extra, 'World boss', lone) : ''}</div>`
+      + (kept.length ? `<details class="fold more"><summary><span>Tier ${this.tier} also has ${kept.length} ${kept.length === 1 ? 'rule' : 'rules'}</span><i class="chev" aria-hidden="true"></i></summary>`
+        + `<ul class="kept">${kept.map((r) => `<li><b>${r.name}</b> ${r.text}</li>`).join('')}</ul></details>` : '')
+      + '<div class="hint">Each adds loot. New ones every week.</div>';
   }
 
   /** The living boss's Omen, which every delve carries while it lives. */
@@ -2504,12 +2513,6 @@ export class Hub {
     el.textContent = from.toLocaleString();
     requestAnimationFrame(step);
   }
-}
-
-/** The first sentence of a line (a Dares row shows one line; the rest stays in the Omen's own text). */
-export function firstSentence(t: string): string {
-  const i = t.indexOf('. ');
-  return i < 0 ? t : t.slice(0, i + 1);
 }
 
 /**
