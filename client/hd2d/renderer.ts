@@ -2682,6 +2682,8 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     hcRect.setXYZW(nHeroCast++, r[0], r[1], r[2], r[3]);
   };
   const heroEdge = new HeroEdge();
+  /** What stands over you this frame (inspect().cover, for tools/heroclear5zzzzzc.cjs): your figure's box, and each foe's whole drawn frame with its picture. */
+  const coverNow = { me: undefined as BodyBox | undefined, foes: [] as { i: number; box: BodyBox; flip: boolean; key: string; fr: number | string }[], art: (key: string, fr: number | string) => foeCanvas(key, fr) };
   const seeFeet = new THREE.Vector3(), seeHead = new THREE.Vector3();
   const seeNear: number[] = [];
   const HERO_BODY_W = 0.8, HERO_EDGE_REACH = 0.5;
@@ -3604,6 +3606,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     heroCasts.instanceMatrix.needsUpdate = hcRect.needsUpdate = true;
 
     // Foes.
+    coverNow.me = meBox; coverNow.foes.length = 0;
     feetN = 0;
     batchesBegin();
     let fi = 0, bossOn = false, bossX = 0, bossZ = 0, bossH = 0, bossR = 0;
@@ -3710,6 +3713,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       if (wu > 0) { fa.dx = Math.cos(e.swingA); fa.dz = Math.sin(e.swingA); }
       const rear = e.castId && !hold ? 0.03 + 0.02 * Math.sin(t * 12) : 0;
       let wd: number, ht: number;
+      let drawn: { key: string; fr: number | string } = { key: '', fr: 0 };
       // Cousin Fork's Fork Leap (RESTLESS, sim World.forkLeapF): 0..1 through her flight, -1 on the ground. The sim moves
       // her in a straight line; the drawing lifts her on an arc over it, so it reads as a jump (12 Dec).
       const leapF = e.kind === 'ysmeret' ? w.forkLeapF : -1;
@@ -3746,6 +3750,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
             if (PIX[key][want] && (brace || dash || !(strike || e.castId))) fr = want;
           }
         }
+        drawn = { key, fr };
         if (batched(key, e.def.rank)) {
           // Drawn through its kind's batch (below): f.mesh only carries the pose, unseen.
           const c = foeCanvas(key, fr)!, d = foeSize(key, c);
@@ -3795,7 +3800,11 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       const rushLean = !charging ? 0 : flip * side * (brace ? RUSH_ART.leanBack * bk : dash ? -RUSH_ART.lean : RUSH_ART.leanBack * skidK);
       f.mesh.rotation.set(-SPRITE_TILT, 0, e.stunT > 0 ? Math.sin(t * 16) * 0.1 : -fa.dx * (0.3 * ak - 0.14 * wu) + rock + rushLean);
       f.mesh.visible = true;
-      if (meBox) heroCover += coverOf(meBox, bodyBox(f.mesh.position.x, f.mesh.position.z, air + hop, wd * rise, ht * rise));
+      if (meBox) {
+        const fx = f.mesh.position.x, fz = f.mesh.position.z, fh = f.mesh.scale.y;
+        heroCover += coverOf(meBox, bodyBox(fx, fz, air + hop, wd * rise, ht * rise));
+        coverNow.foes.push({ i, box: { x: fx, y: fz * tiltSin - (air + hop) * tiltCos - fh / 2, w: Math.abs(f.mesh.scale.x), h: fh }, flip: f.mesh.scale.x < 0, ...drawn });
+      }
       // Her shadow stays on the floor under her and shrinks as she rises: the ground mark that says where she is.
       addFeet(x, z, e.def.radius * S * 1.25 * rise * (1 - LEAP_ART.shadow * arc), e.def.radius * S * rise);
       if (e.kind === 'ashwall') {
@@ -4445,7 +4454,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       return sfx.splice(0);
     },
     heroPx,
-    inspect: () => ({ scene, camera }),
+    inspect: () => ({ scene, camera, cover: coverNow }),
     shatter,
     trick: (ev) => { if (ev.id in TRICK_LOOKS) smears.trick(ev.id as TrickKind, ev.x * S, ev.y * S, ev.angle, ev.r * S, ev.echo); },
     draws() {

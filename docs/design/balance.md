@@ -905,6 +905,20 @@ The check the section above left open: the raids, and the Hammerdeep at t11. Ave
 | Lumen, no share | 62 (42/42) | 60 (36/36) | 62 (30/30) | 58 (23/24) |
 | Slagbinder, no share | 81 (39/42) | 82 (36/36) | 72 (23/30) | 60 (24/24) |
 
-By single tier (6 seeds each) the changed cells run 58-92 s. Not measured: casual players, and parties of two or more real heroes, who keep the row.
+By single tier (6 seeds each) the changed cells run 58-92 s. Casual players: below. Not measured: parties of two or more real heroes, who keep the row.
+
+**Casual players (24 Dec, later).** `tools/roomfeel.ts` MODE=group, PLAYER=casual, client Omens, week 2972, the same heroes. Here the Fill bots play at full skill, as they do in the game; `tools/matrix.ts` gives the bots average skill too, which is why it showed the Smeltery at 24 of 30 while a casual Emberwright wins 72 of 80. Without the class shares the three classes won all 120 runs there, but the boss lasted 38-48 s. Wins and boss median s, all of a raid's tiers under 15 pooled. "Before" is with the shares above, "after" is on other seeds:
+
+| Cell | Before | After | Change |
+|---|---|---|---|
+| Crucible, Bulwark | 74/112, 92-94 | 51/56, 72 | health share 1.6 -> 1.3 |
+| Crucible, Slagbinder | 56/80, 85-86 | 49/56, 79 | new: health 0.92, hits 0.85 |
+| Strongroom, Emberwright | 48/48, 94 | 48/48, 86 | health 2.9 -> 2.5 |
+| Strongroom, Bulwark | 44/48, 97 | 46/48, 88 | health 2.2 -> 1.9 |
+| Strongroom, Cutwick | 46/48, 91 | 48/48, 72 | health 1.6 -> 1.38 |
+| Smeltery, Bulwark | 68/80, 80 | 71/80, 73 | health 2 -> 1.8 |
+| Smeltery, Slagbinder | 64/80, 74 | 69/80, 76 | new: hits 0.8, as at tier 15 |
+
+The weakest single cells were the Slagbinder at Crucible t8 (5 of 16, now 6 of 8) and Smeltery t10 (13 of 24, now 11 of 16). Left alone: the Smeltery's Emberwright (72/80, 75 s) and Cutwick (76/80, 68 s), the Crucible's (54/56, 70 s; 49/56, 78 s) and all of the Flue (28-30 of 32, 64-86 s). The Lumen wins 77 of 80 at the Smeltery with a 58 s boss, 2 s short. The average bot's bosses after the change, seeds 19-24: 61-78 s in every changed cell, 247 of 252 won.
 
 **Hammerdeep t11.** On fresh seeds 19-42 the Cutwick's party ran 94 s, the Emberwright's 88, the Lumen's 86, the Bulwark's 82. `party.emberwright` 1.75 -> 1.55, the t12 share: 82, 80, 77 and 77 s on the same seeds, wins 90 of 96 before and after.
