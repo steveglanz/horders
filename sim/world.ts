@@ -227,6 +227,12 @@ const GLARE_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.85 } as Partial<Rec
  * in the gear a player has there won 46 of 128, the lowest class at every one of them. balance.md "The Glarewell for casual players".
  */
 const GLARE_CUTWICK = { foes: 1, hit: 1, cls: { duskblade: 0.6 } as Partial<Record<ClassId, number>> };
+/**
+ * 25 Dec 2026: the Cutwick's softer share of the hits at the Kiln's and the Foundry's middle tiers, which had no row. HARDER.hit gives her
+ * the Bulwark's 2.2 with none of its armour, so one Ground Pound took 30% of her health at Kiln 7 (Bulwark 21%, the others 10-24%), and a
+ * casual in the gear a player has there won 59 of 192 at Kiln 4-9 and 83 of 160 at Foundry 5-9. balance.md "The Cutwick at the Kiln and the Foundry".
+ */
+const CUTWICK_MID = { foes: 1, hit: 1, cls: { duskblade: 0.6 } as Partial<Record<ClassId, number>> };
 const COLD_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.85, lumen: 0.75, slagbinder: 0.85 } as Partial<Record<ClassId, number>> };
 /**
  * HARDER (Steve's playtest, 12 Dec 2026: his son "just circled around things, didn't take enough damage, was too fast").
@@ -281,8 +287,8 @@ export const HARDER = {
    * with ENTRY_BOSS's t4 hits 0.57 -> 0.45). fight-danger.md "Batch 17 step 11j".
    */
   early: {
-    kiln: { 11: KILN_CLIMB, 12: KILN_CLIMB, 13: KILN_CLIMB, 14: KILN_CLIMB },
-    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } }, 4: { foes: 1, hit: 0.9, cls: { duskblade: 0.55, bulwark: 0.7 } } },
+    kiln: { 4: CUTWICK_MID, 5: CUTWICK_MID, 6: CUTWICK_MID, 7: CUTWICK_MID, 8: CUTWICK_MID, 9: CUTWICK_MID, 11: KILN_CLIMB, 12: KILN_CLIMB, 13: KILN_CLIMB, 14: KILN_CLIMB },
+    foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } }, 4: { foes: 1, hit: 0.9, cls: { duskblade: 0.55, bulwark: 0.7 } }, 5: CUTWICK_MID, 6: CUTWICK_MID, 7: CUTWICK_MID, 8: CUTWICK_MID, 9: CUTWICK_MID },
     glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } }, 6: GLARE_CUTWICK, 7: GLARE_CUTWICK, 8: GLARE_CUTWICK, 11: GLARE_CLIMB, 12: GLARE_CLIMB, 13: GLARE_CLIMB, 14: GLARE_CLIMB },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 }, 11: COLD_CLIMB, 12: COLD_CLIMB, 13: COLD_CLIMB, 14: COLD_CLIMB },
     wrackline: { 5: { foes: 1.1, hit: 1.25 }, 11: WRACK_CLIMB, 12: WRACK_CLIMB, 13: WRACK_CLIMB, 14: WRACK_CLIMB },
