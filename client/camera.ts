@@ -30,11 +30,20 @@ export function roomZoom(roomR: number, view: number, cap: number): number {
  * fight the camera leans toward the room. `gain` is how much of the way it goes to the middle of the floor in view
  * (1 = that middle sits mid-screen); your hero never comes nearer to a side than `side` of the picture's width; `ease` is
  * how fast it follows (1/s), slower than bossInView, so stepping along a wall doesn't swing the picture; `keep` is the room (world units) a foe or mark near you keeps from the edge.
+ * `wall` and `arenaWall`: how far behind a room's far edge, and a boss arena's, its standing wall fills the 3D picture.
  */
-export const LEAN = { gain: 1.4, side: 0.2, ease: 2.2, keep: 45, cols: 13, rows: 21 };
+export const LEAN = { gain: 1.4, side: 0.2, ease: 2.2, keep: 45, wall: 200, arenaWall: 300, cols: 13, rows: 21 };
 
 /** What the camera sees round your hero, in world units: to either side, up and down. */
 export interface LeanView { side: number; up: number; down: number }
+
+/**
+ * `onFloor`, and the far wall standing `deep` behind it (3D): what is not dark in the picture. Counting the floor alone, the
+ * camera left the far wall of a raid's arena for the dark below its near edge (group places and raids, 25 Dec 2026).
+ */
+export function withWall(onFloor: (x: number, y: number) => boolean, deep: number): (x: number, y: number) => boolean {
+  return (x, y) => onFloor(x, y) || onFloor(x, y + deep / 2) || onFloor(x, y + deep);
+}
 
 /** Where the camera leans (world units) for a hero at (px, py): toward the middle of the floor in view. 0, 0 in mid-room. */
 export function roomLean(onFloor: (x: number, y: number) => boolean, px: number, py: number, v: LeanView): { x: number; y: number } {

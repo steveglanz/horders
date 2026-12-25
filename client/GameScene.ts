@@ -3,7 +3,7 @@
  * into `World.step` at a fixed rate and renders interpolated state.
  */
 import { KilnHint, KILN_HINT } from './kilnhint';
-import { LEAN, leanKeeping, roomLean, zoomCap } from './camera';
+import { LEAN, leanKeeping, roomLean, withWall, zoomCap } from './camera';
 import { warmPhaserShaders } from './warmshaders';
 import { HALLS_CHEST, roomAt, corridorAt, corridorEnds, floorNear, type HallsRoom, type HallsPack, type JobKind } from '../sim/halls';
 import { forkLine } from './forkline';
@@ -6954,7 +6954,14 @@ export class GameScene extends Phaser.Scene {
         // What you fight stays in the picture: foes and marks in reach hold the lean back.
         for (const e of w.enemies) if (e.alive && Math.hypot(e.x - px, e.y - py) <= WATCH.reach) near.push({ x: e.x - px, y: e.y - py });
         for (const t of w.telegraphs) if (t.alive && Math.hypot(t.x - px, t.y - py) <= WATCH.reach) near.push({ x: t.x - px, y: t.y - py });
-        want = leanKeeping(near, roomLean(floor, px, py, { side, up, down }), { side, up, down });
+        // So does your party. (Gaps in raids and group places, 25 Dec 2026: they slid under the top bars.)
+        for (let i = 0; i < w.heroes.length; i++) {
+          const q = i === w.acting ? null : w.heroData(i).player;
+          if (q && q.hp > 0 && Math.hypot(q.x - px, q.y - py) <= WATCH.reach) near.push({ x: q.x - px, y: q.y - py });
+        }
+        const bars = Math.max(0, Math.max(this.hudCover.px, this.hudCover.row) - rect.top) / k;
+        const seen = this.hd2d ? withWall(floor, map ? LEAN.wall : LEAN.arenaWall) : floor;
+        want = leanKeeping(near, roomLean(seen, px, py, { side, up, down }), { side, up: up - bars, down });
         const { lo, hi } = this.heroLimits(rect, rect.width / 2 - want.x * kx);
         if (hi > lo) want.y = Math.max(Math.min(0, (hy - hi) / k), Math.min(Math.max(0, (hy - lo) / k), want.y));
       }

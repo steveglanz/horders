@@ -1227,4 +1227,29 @@ One run a cell, and two runs of a fight play out differently: read the two "all 
 
 Balance, Coldmarrow t10, average bot, fresh seeds 101-148, five classes: wins 225 -> 229 of 240, boss medians 72-84 s -> 70-82 s.
 
-**Not checked.** A real phone, fresh testers, group places and raids (they get the lean too, unmeasured). Landscape and desktop were only looked at in one or two rooms: your hero and foes stay in view, but the room is narrower than the picture there, so the dark at its sides stays. Ask the next panel (5zzzzzq): did the camera ever move in a way you did not want?
+**Not checked.** A real phone, fresh testers. Group places and raids: see the next part. Landscape and desktop were only looked at in one or two rooms: your hero and foes stay in view, but the room is narrower than the picture there, so the dark at its sides stays. Ask the next panel (5zzzzzq): did the camera ever move in a way you did not want?
+
+### Group places and raids (25 Dec 2026)
+
+The three group places and four raids, each as a party of four with bots, at 430x932 and 320x568. `PLACES=hammerdeep,ashvents,pressworks,crucible,hoard,smeltery,flue` on the same tool. It now also books the boss's body, your friends and how fast the picture slides, and draws only the pictures it saves, so a run takes under a minute.
+
+**Found.** Rooms were fine. In the boss arenas on the large phone, the lean showed *more* dark on average than no lean (18.9 -> 20.8%). It counted the floor alone, so it gave up the far wall, which fills the picture, for the dark below the near edge.
+
+**The fix (call).** `LEAN.wall`, `LEAN.arenaWall`, `withWall` in client/camera.ts: the standing far wall counts as part of the picture (3D only). Friends within 340 now hold the lean back as foes do, and what is held stays below the top bars.
+
+| Emberwright, seed 1, 45 s a run | No lean | Lean | With the fix |
+|---|---|---|---|
+| Bosses 430, average dark | 18.9% | 20.8% | 15.5% |
+| Bosses 320, average dark | 9.2 | 9.6 | 7.6 |
+| Rooms 430, average dark | 35.8 | 33.2 | 33.1 |
+| Rooms 320, average dark | 34.6 | 25.3 | 25.8 |
+| Rooms 430, time over 40% dark | 28.2 | 4.6 | 2.7 |
+| Rooms 320, time over 40% dark | 26.6 | 0 | 0 |
+
+- As Bulwark and Lumen (seed 2, bosses, no lean against the fix): 16.6 -> 14.3% at 430, 6.4 -> 4.7% at 320.
+- Boss over a third off the picture or under a bar, while within 340: 0% in every run with the fix. Your hero outside the clear band: 0-0.4% averaged over the seven places.
+- Marks you stand by, floor off the picture: 2.1 -> 1.2% and 1.7 -> 0.8% (Emberwright bosses); 1.0 -> 0.6% and 0 -> 0.7% (Bulwark and Lumen).
+- Friends hidden, bosses: 0.3-0.5 -> 0.5-1.0% at 430; 2.9 -> 3.7% and 5.7 -> 4.6% at 320. No clear change. The most is a tank at Uncle Glut on the small phone, 23% before and after: friends stand under the bars there.
+- Solo places, seeds 1-2, #1713 against the fix: bosses 27.2 -> 23.5% dark at 430 and 20.9 -> 17.5% at 320; rooms the same (three more seeds in three places at 320: 28.3 and 28.4%).
+
+**Left.** The picture slides about twice as fast as with no lean in boss fights at 430 (11 -> 17-22 px a second). Hammerdeep's narrow rooms at 430 are smaller than the picture. Grandmother Slag's middle is off the picture for much of a ranged hero's fight, with or without the lean: she stands over 340 away. Picture docs/art/fight-view/raids.jpg (Colossus with the lean, then with the fix; Grandmother Slag). A real phone and fresh testers are not checked.
