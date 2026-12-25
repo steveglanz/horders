@@ -36,7 +36,8 @@ export const JAR_TEXT: Record<JarResult, { name: string; line: string }> = {
   spark: { name: 'Spark', line: 'A Spark spills out. Pick one more.' },
   relic: { name: 'Relic swap', line: 'A Relic rolls out. Keep yours or swap.' },
   embers: { name: 'Embers x2', line: 'Embers pour out. This run carries twice as many home.' },
-  cracked: { name: 'Cracked', line: 'Cracked! A bad Omen leaks out, but the boss drops better loot.' },
+  // (Batch 19 step 5: it said "Cracked 20%", and no tester could say what that gives. A boss Cracks; the jar doesn't.)
+  cracked: { name: 'Bad Omen + loot', line: 'A bad Omen leaks out, but the boss drops better loot.' },
 };
 
 /**

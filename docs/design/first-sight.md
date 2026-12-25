@@ -134,7 +134,7 @@ every line is open to his veto. Check: `node tools/chiptaps.cjs` (Kiln, Coldmarr
 | Pressed / Downstroke | Pressed: you took the last Downstroke. Stay out of the next one. |
 | Decree / Spent / Swallowed / spread mark / Summons / islands | One line each on what happens if you don't (chiptips.ts) |
 | OMENS chip | Unchanged: lists each Omen with its line (batch 15 step 3) |
-| Foe frame "Warded" / "Shield up" | Warded: a shield takes your hits before its health does. The shield shows at the end of its health bar. |
+| Foe frame "Warded" / "Shield up" | Warded: a shield takes your hits before its health does. It is the striped part of the bar. |
 | Foe frame "Mirrored" | Mirrored: part of every hit you land on it comes back at you while this lasts. |
 | "Door guard: N rooms on" / "next room" | The door guard keeps the boss door shut: win its fight to open the door. "Rooms on" counts the rooms still to walk to it. |
 | "Find the door guard" / "The boss door is open" | The same without the count / The door guard is beaten: walk to the boss door and through it to the boss. |
@@ -1412,3 +1412,22 @@ Words and places are design calls open to Steve's veto. No fight number changed.
 | f. A friend's name and bar don't answer a tap | | Left as it is: the rows lie where a left thumb steers, and a row that takes the touch stops your hero in a fight. The class picture and the tags answer (step 5zzzzzt); a Lumen's rows take a tap because it aims her heal |
 | g. The Omens tip | Eight Omens: 110 words, 78% of a 320x568 screen | 35 words, 55%: a name and a few words each. The whole rules are in the pause menu |
 | h. A room's name over the foe frame's name | | Not a fault: while a banner speaks, the foe's name moves onto its health bar ("Hound 100%") and the banner takes the name's row (step 5zzzy). In 40 looks at each size no name was lost and no bar covered. `uxaudit` counted the empty row; it now checks the bar instead |
+
+## Batch 19 step 5 (25 Dec 2026): words with one meaning, and foe words a new player gets
+Words are design calls open to Steve's veto. Check: `npm run build && node tools/foewords19s5.cjs <out>` (about a minute). Picture: docs/art/foe-words/before-after.jpg.
+
+**Asked first.** Three fresh picture testers (played by Claude: a puzzle player, a 12-year-old, a bus player with English as a second language) saw each word shut, then with its tip open, on main 1246a7a at 390x844. Three new ones saw the new words. "Clear" is a tester saying the screen or its tip told them, and being right.
+
+| Word | Clear before | Why it failed | Now | Clear after |
+|---|---|---|---|---|
+| Named | 3 of 3 with the tip | Its tip never said which trait while the shield was up | The word is kept; the tip always names the trait | 3 of 3 |
+| Warded | 3 of 3 with the tip | Two looked for the shield at the bar's far end | "It is the striped part of the bar." | 3 of 3 |
+| Vengeful | 0 of 3 | "It bursts where it falls": falls over? hurts me? when? | "A moment after it dies it blows up, and hurts you if you are near." | 3 of 3 |
+| Cracked 20% (jar) | 0 of 3 | Could be nothing, or harm. A boss also Cracks, which means double damage | "Bad Omen + loot 20%", still three lines | 3 of 3 that it is good and bad; none could say what the Omen does |
+| iLvl | 3 of 3 that higher is stronger, 0 of 3 sure of the letters | Never spelled out | The gear score line says "item level (iLvl)" | 3 of 3 |
+
+With the tip shut, Named, Vengeful and Warded are still guesses: the row asks for the screen or its tip, and nothing new was put on the screen. Brood's line says "dies" too, for the same reason as Vengeful; not asked.
+
+**Embers.** Quick Study said "Embers give 25% more experience". It also did nothing: it raised only run experience, which comes from pickups the Halls maps don't have. Bot runs in all five solo places collected none, with or without it. Now "Your hero gains 25% more experience", and it does, at the end of the delve (`applyRun`). A hero at the top level still gets nothing from it.
+
+**Left.** Testers could not say what a Spark or a Relic is from the jar's sign alone; a player has picked both by then. **Not checked:** a real phone, real people, how much faster heroes level with Quick Study.

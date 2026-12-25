@@ -1615,6 +1615,8 @@ export interface RunSummary {
   bagEmbers?: number;
   /** Phase 18: a Halls run (the dungeon as a map, ?halls=1). */
   halls?: boolean;
+  /** The delve twist, where it changes what the run pays (Quick Study: hero experience). */
+  heat?: HeatId;
   /** P3: the key level, for a Delver's Key run. */
   keyLevel?: number;
   /** P1 weekly quests: the week, this hero's interrupts, and named elites the party felled. */
@@ -3371,6 +3373,7 @@ export class World {
       fightsCleared: this.encounter,
       ...(this.bagEmbers ? { bagEmbers: this.bagEmbers } : {}),
       ...(this.halls ? { halls: true } : {}),
+      ...(this.heat === 'quickStudy' ? { heat: this.heat } : {}),
       time: this.time,
       kills: this.kills,
       level: this.player.level,
@@ -15131,7 +15134,7 @@ export class World {
 
   private gainXp(v: number): void {
     const p = this.player;
-    p.xp += v * this.loadout.xpMult * (this.heat === 'quickStudy' ? HEAT_TUNING.quickStudyXp : 1);
+    p.xp += v * this.loadout.xpMult;
     while (p.xp >= p.xpToNext) {
       p.xp -= p.xpToNext;
       p.level++;

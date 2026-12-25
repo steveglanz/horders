@@ -21,7 +21,7 @@ let bad = 0;
 const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) bad++; };
 const save = JSON.parse(fs.readFileSync(path.resolve('tools/heroes/hero-h10-keys.json'), 'utf8'));
 /** The explainers a newcomer gets and nobody else does. */
-const EXPLAINS = /how hard a place is|is the average iLvl|buttons are embers|Upgrade raises|weakest bonus stat|past your Forge cap|gear score counts|is permanent|Tap a piece|Tap an item|Tap a card|Hold it for details|iLvl is item level|A Key is|Sparks are power-ups/;
+const EXPLAINS = /how hard a place is|is the average (iLvl|item level)|buttons are embers|Upgrade raises|weakest bonus stat|past your Forge cap|gear score counts|is permanent|Tap a piece|Tap an item|Tap a card|Hold it for details|iLvl is item level|A Key is|Sparks are power-ups/;
 const ORDERS = /Stop blue casts|Walk out|Stand in gold|step back|Watch |Save |Win the next|Win a higher|get into/;
 
 (async () => {

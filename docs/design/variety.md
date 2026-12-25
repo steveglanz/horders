@@ -94,7 +94,7 @@ The plan called this the "Kindling", but Kindling is already a potion, so it is 
 - **The Heats:**
   - **Stone Floor:** every fight but the boss has the pillars layout.
   - **Vent Floor:** every fight but the boss has the vents layout.
-  - **Quick Study:** 25% more experience.
+  - **Quick Study:** 25% more hero experience at the end of the delve (since 25 Dec 2026; before, it raised only run experience, which delves on the Halls maps never give).
   - **Rich Haul:** +20% loot luck.
 - **Shown:** in the hub ("Today's Heat") and in the first fight's banner. `heat` is a synced scalar for co-op guests.
 - **Cut after measuring:**

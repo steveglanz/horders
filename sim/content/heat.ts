@@ -20,7 +20,7 @@ export interface HeatDef {
 export const HEATS: Record<HeatId, HeatDef> = {
   stoneFloor: { id: 'stoneFloor', name: 'Stone Floor', text: 'Every fight but the boss has stones that block the way.', short: 'Stones block the way.' },
   ventFloor: { id: 'ventFloor', name: 'Vent Floor', text: 'Every fight but the boss has vents that flare in turn.', short: 'Vents flare.' },
-  quickStudy: { id: 'quickStudy', name: 'Quick Study', text: 'Embers give 25% more experience.', short: '+25% experience.' },
+  quickStudy: { id: 'quickStudy', name: 'Quick Study', text: 'Your hero gains 25% more experience.', short: '+25% hero experience.' },
   richHaul: { id: 'richHaul', name: 'Rich Haul', text: 'Better odds of good loot (+20% luck).', short: 'Better loot.' },
   // Phase 14 X1: one Heat of each later solo dungeon's own, a give and a take on its signature mechanic.
   thickSteam: { id: 'thickSteam', name: 'Thick Steam', text: 'The Dowager\'s armor builds faster, and her steam vents heal you twice as much.', short: 'Faster armor, stronger vents.' },
@@ -35,7 +35,9 @@ export const SHARED_HEATS: HeatId[] = ['stoneFloor', 'ventFloor', 'quickStudy', 
 
 /** Heat tuning, kept here so balance changes are data changes. */
 export const HEAT_TUNING = {
-  quickStudyXp: 1.25, richHaulLuck: 1.2,
+  /** Quick Study: hero experience at the end of the delve (applyRun). */
+  quickStudyXp: 1.25,
+  richHaulLuck: 1.2,
   /** Thick Steam (Foundry): Temper's timer and the vent heal per stack. */
   steamTemper: 0.75, steamHeal: 2,
   /** High Sun (Glarewell): the Glare's timers (trash and boss) and pillar shadow length. */

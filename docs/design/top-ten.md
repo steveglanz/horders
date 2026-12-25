@@ -168,7 +168,7 @@ Rulings made while building it:
 **Built (step 5, the Sealed Jar, 11 Dec 2026).** Rulings made while building (sim/content/sealedjar.ts):
 - **Where:** at the door guard's spot, shown once the guard falls, so a Relic is already held (the swap is a real swap) and the choice is made with the boss in view. One per delve.
 - **How you break it:** stand on it for 1 s; walk on to the boss door to leave it sealed. No new button, and it works the same with touch and keys.
-- **Odds:** Spark 30%, Relic swap 20%, Embers x2 30%, Cracked 20%. They are printed on the jar's sign the whole time it waits, rather than behind a long press (never hidden, and nothing to discover).
+- **Odds:** Spark 30%, Relic swap 20%, Embers x2 30%, Cracked 20% ("Bad Omen + loot" on the sign since batch 19 step 5). They are printed on the jar's sign the whole time it waits, rather than behind a long press (never hidden, and nothing to discover).
 - **Relic swap:** the held Relic is dealt first as "Keep your Relic", plus 2 others; swapping off Spare Wick or Kiln Wash takes their health change back off.
 - **Cracked:** adds one Omen that bites in a boss fight (Volatile Ground, Quickened, Twice Fired or Warded; the first not already on), without the Omen's usual loot luck; the boss's item rolls one rarity higher (capped at Mythic).
 - **Embers x2:** the run's embers carried home double, win or loss (after Deep Pocket).
