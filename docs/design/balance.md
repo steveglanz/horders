@@ -1060,3 +1060,45 @@ For comparison on main at t2 (seeds from 9001): Emberwright 27 of 32, Lumen 29 o
 | Slagbinder | 31 -> 32 | 69 -> 66 s | 75 -> 85% | 31 -> 32 | 75 -> 73 s | 75 -> 83% |
 
 The cost: an average player of these three classes ends those delves with more health to spare. Left alone: a casual Cutwick's t3 fight is still 96 s (104 before), and Quick Delve at the Kiln was not measured on its own.
+
+## Solo bosses off their length (batch 19 step 2a, 25 Dec 2026)
+Asked: the third polish scoring found 20 solo boss cells outside 60-90 s on two sets of seeds (1-6 and 101-106), before #1727, #1728 and #1729. Average bot, `tools/matrix.ts` playRun, on main with those three in.
+
+**Rechecked first.** The 18 named cells outside the Glarewell or changed since, seeds 201-224: 11 still off. Every Glarewell cell from t3 to t15, the Cutwick at Kiln t2-9 and Foundry t5-9, and the Bulwark and Slagbinder at Kiln t2-3, seeds 201-212, the misses again on 213-236.
+
+**Changed: ten cells.** Eight get more boss health, two less (`SOLO_TIER_SHARE`). Fitted on seeds 201-224 and 301-324; before and after on seeds 501-524, which no fit used:
+
+| Cell | Share | Before | After | Won before -> after |
+|---|---|---|---|---|
+| Foundry t15 Emberwright | 0.74 -> 1 | 44 s | 74 s | 23 -> 23 of 24 |
+| Foundry t8 Cutwick | 1 -> 1.19 | 55 s | 70 s | 24 -> 24 |
+| Foundry t10 Cutwick | 1 -> 1.17 | 64 s (57 on 201-224) | 73 s | 24 -> 24 |
+| Foundry t3 Lumen | 0.91 -> 1.11 | 56 s | 72 s | 24 -> 24 |
+| Foundry t7 Lumen | 1 -> 1.24 | 46 s | 62 s | 23 -> 23 |
+| Foundry t9 Lumen | 1 -> 1.3 | 47 s | 73 s | 22 -> 22 |
+| Coldmarrow t11 Emberwright | 0.8 -> 0.99 | 56 s | 69 s | 24 -> 24 |
+| Coldmarrow t15 Bulwark | 1.27 -> 1.07 | 93 s | 70 s | 24 -> 23 |
+| Wrackline t12 Emberwright | 0.75 -> 0.93 | 61 s (48 on 201-224) | 76 s | 21 -> 21 |
+| Wrackline t15 Bulwark | 0.79 -> 0.68 | 106 s | 70 s | 20 -> 21 |
+
+**Left alone, with the reason.** Medians on main:
+
+| Cell | Boss | Won |
+|---|---|---|
+| Foundry t7, t9 Emberwright | 61, 68 s | 23, 24 of 24 |
+| Foundry t10 Lumen | 61 s | 24 of 24 |
+| Coldmarrow t12 Bulwark | 85 s | 24 of 24 |
+| Coldmarrow t12 Emberwright | 63 s | 70 of 72 |
+| Wrackline t13 Cutwick, t15 Emberwright | 85, 67 s | 24, 22 of 24 |
+| Glarewell t4 Cutwick, Lumen | 76, 67 s (12 seeds) | 12, 12 of 12 |
+| Glarewell t13 Emberwright | 62 s | 81 of 84 |
+
+The Glarewell's Emberwright (t3, 5, 7, 8, 13, 14), Cutwick (t11) and Slagbinder (t12) read 45-60 s on 12 seeds and 58-63 s on 60-84, so most of the miss was chance. More boss health was tried there: with 18% more the Emberwright won only 18 of 24 at t5; with 5-18% more and softer hits the medians rose to 64-78 s and wins stayed level (188 of 192 against 189). That is a small gain for a second change to fights #1727 had just fitted, so they stay. Emberwright t5 (59 s) and t7 (58 s) and the Cutwick's t11 (59 s) are a second or two under the floor.
+
+**The 60% floor.** Both cells named under it are clear of it: Wrackline t15 Slagbinder 18 of 24 (best class there 22), Glarewell t13 Emberwright 81 of 84.
+
+**Casual player** on career saves, seeds 1001-1048, before and after: Foundry Lumen t3 30 and 30 of 48, t7 35 and 35, t9 36 and 36, Cutwick t8 31 and 31. Their bosses go from 35-46 s to 46-55 s.
+
+**Tier 15 elsewhere.** Delver's Key bosses read the tier 15 share, so the three old values stay for Keys (`KEYS.bossOwn`): health and hits are the same as before for every class and place at Keys 1, 10, 20 and 40. A first visit (`FIRST_TOP`, climb-t15, seeds 501-524) stays 67 s for the Foundry's Emberwright and 64 -> 66 s for the Wrackline's Bulwark, wins equal; the Coldmarrow's Bulwark goes 77 -> 66 s, 24 -> 23 of 24.
+
+**Found, not changed: the Bulwark's boss time is mostly his play-changer.** Boss medians pooled over 18 cells (Kiln t2-3, Glarewell t3-15, Coldmarrow t12 and t15, Wrackline t15), all on the health before this change: Shield Wake 46 s, Warpath 88 s, Thornwall 98 s, nearly all won. A health share moves all three together, so his cells swing with the draw (the middle half of the Glarewell t3 fights ran 45 to 93 s). Bringing Shield Wake (`CAPSTONES_2.wakeBig` 3) and the other two together would settle them, but it moves every Bulwark cell, Key and party. The Emberwright's gap is smaller: Conflagration 47 s, Ring of Ash 54 s, Long Poker 76 s.

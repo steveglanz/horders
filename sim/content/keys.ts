@@ -164,6 +164,8 @@ export const KEYS = {
     lumen: { foundry: 1.7, glarewell: 1.4, coldmarrow: 1.8, wrackline: 1.8 },
     slagbinder: { kiln: 0.85, glarewell: 0.75, coldmarrow: 0.65, wrackline: 0.8 },
   } as Partial<Record<ClassId, Partial<Record<DungeonId, number>>>>,
+  /** Batch 19 step 2a (25 Dec 2026): the tier 15 class share a Key boss keeps where SOLO_TIER_SHARE's was re-fitted since, so Keys did not move. */
+  bossOwn: { emberwright: { foundry: 0.74 }, bulwark: { coldmarrow: 1.27, wrackline: 0.79 } } as Partial<Record<ClassId, Partial<Record<DungeonId, number>>>>,
 };
 
 /** Extra item levels on a key run's loot. */

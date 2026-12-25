@@ -13,7 +13,7 @@ import { courtSpeaks, courtTaunt, type CourtSay } from './content/court';
 import { Rng } from './rng';
 import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
-import { keyBoss, keyIlvl, keyScale } from './content/keys';
+import { KEYS, keyBoss, keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, fusesWith, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { trickFor } from './content/tricks';
@@ -3713,7 +3713,7 @@ export class World {
     // boss has it again, with much softer hits and brought in over the first Key levels (keyBoss, KEYS.bossFull).
     if (this.keyLevel && this.heroes.length === 1) {
       const row = tierBoss(this.dungeonId, this.tier);
-      const own = SOLO_TIER_SHARE[this.dungeonId]?.[this.cls]?.[this.tier] ?? 1;
+      const own = KEYS.bossOwn[this.cls]?.[this.dungeonId] ?? SOLO_TIER_SHARE[this.dungeonId]?.[this.cls]?.[this.tier] ?? 1;
       const key = row && keyBoss(this.keyLevel, this.tier, this.dungeonId, this.cls, { hp: row.hp * (row.cls?.[this.cls] ?? 1) * own, hit: row.hit * (row.clsHit?.[this.cls] ?? 1) * soloTierHit(own) });
       if (key) return key;
     }
@@ -16264,13 +16264,15 @@ export const TIER_BOSS_HIT = 0.9;
  * 25 Dec 2026: the Emberwright with LONG_POKER.big: Glarewell t3 0.74 -> 0.8; Foundry t2-6 0.97, 0.92, 1.1, 1, 0.81 -> 1.3, 1.27, 1.35, 1.25, 0.95. Table: docs/design/balance.md "The Long Poker on bosses".
  * 25 Dec 2026: Glarewell Cutwick t8 1 -> 1.25 (boss 53 -> 69 s), and t7 Bulwark 1.12, Slagbinder 1.06 (55 and 59 s on the gate's seeds). Table: docs/design/balance.md "Glarewell's ring rooms were all shadow".
  * 25 Dec 2026: Kiln Cutwick t2 1.26 -> 0.9 (102 s for the average player on hero-t2) and t3 1.38 -> 1.3, Bulwark t3 2 -> 1.7. Table: docs/design/balance.md "Staying at the Kiln".
+ * 25 Dec 2026 (batch 19 step 2a): 10 cells off 60-90 s on every set of seeds re-fitted, 8 of them up. The three old tier 15 shares stay on
+ * Delver's Keys (KEYS.bossOwn), and FIRST_TOP keeps a first visit's boss as it was (Coldmarrow Bulwark: a little shorter). Table: docs/design/balance.md "Solo bosses off their length".
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
   kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 0.9, 3: 1.3, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 1.7, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 5: 0.81, 6: 0.78, 10: 0.93, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.4, 4: 0.9, 5: 0.85, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
-  foundry: { emberwright: { 2: 1.3, 3: 1.27, 4: 1.35, 5: 1.25, 6: 0.95, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.72, 13: 0.76, 14: 0.76, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
+  foundry: { emberwright: { 2: 1.3, 3: 1.27, 4: 1.35, 5: 1.25, 6: 0.95, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.72, 13: 0.76, 14: 0.76, 15: 1 }, duskblade: { 2: 0.89, 3: 1.07, 8: 1.19, 9: 1.19, 10: 1.17, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 1.11, 4: 0.82, 7: 1.24, 8: 1.47, 9: 1.3, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
   glarewell: { emberwright: { 3: 0.8, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2, 9: 2.15, 10: 1.26, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 8: 1.25, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 7: 1.12, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 5: 0.84, 7: 1.06, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.69 } },
-  coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.8, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.83 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
-  wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.75, 14: 0.5, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 14: 0.8 }, slagbinder: { 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
+  coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.99, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.83 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.07 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
+  wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.93, 14: 0.5, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.68 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 14: 0.8 }, slagbinder: { 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
 };
 /**
  * Batch 17 step 12f (23 Dec 2026): a first visit to tier 15. SOLO_TIER_SHARE's tier 15 is sized for the hero who plays it for
@@ -16283,10 +16285,10 @@ export const FIRST_TOP: { level: number; boss: Partial<Record<DungeonId, Partial
   level: 12,
   boss: {
     kiln: { emberwright: 0.73, duskblade: 0.69, bulwark: 0.85, lumen: 0.69, slagbinder: 0.72 },
-    foundry: { duskblade: 0.69 },
+    foundry: { emberwright: 0.74, duskblade: 0.69 },
     glarewell: { emberwright: 0.78, duskblade: 0.7, bulwark: 0.87, slagbinder: 0.81 },
     coldmarrow: { emberwright: 0.82, duskblade: 0.69, slagbinder: 0.95 },
-    wrackline: { emberwright: 0.6, duskblade: 0.71, bulwark: 0.76, slagbinder: 0.95 },
+    wrackline: { emberwright: 0.6, duskblade: 0.71, bulwark: 0.88, slagbinder: 0.95 },
   },
 };
 /**
