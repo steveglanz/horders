@@ -1461,3 +1461,42 @@ The 5zzzzze panel, the third in a row on this: a weapon "goes up: iLvl 54 to 55"
 **Left as it was:** move speed and pickup range can still fall on a mid-run swap; "and 1 more" on the chest doesn't give the third piece's price; Equip best in the Bags still goes by score (it is a tap, and the item card shows the numbers). `wornHp` and its chest line stay as a guard, but nothing should set it now. Not checked: fresh testers, a real phone, the 20-hour Key check.
 
 Checks: tests/better-roll-5zzzo.test.ts, tests/treasures.test.ts; `npx vite build`, then `PRICE=1 node tools/gearstory5zzzn.cjs <out> <hero.json>` (the price on three phone sizes, two with Large text); `CLS=lumen HOURS=1 CASES=20 npx vite-node tools/gearfalls.ts` (about 30 s an hour of play).
+
+## 48. Late Keys for all five classes (25 Dec 2026)
+
+**The call (design, Steve may veto): a solo Bulwark's Key foes grow 0.6 times as fast in health and 1.5 times as fast in damage, in every place (`KEYS.growBy`).** The other four classes stay as they are.
+
+Every 20-hour check so far played only the Emberwright. This one plays all five, three careers each (seeds 7, 1007, 2007), hours 3.5 to 20, with `tools/keycareer.ts`: the rules, the average bot and the order of play of `tools/firsthour.cjs`, without the browser (about 8 minutes a career). Each starts from the class's `hero-l18` file. Main 46a4cab with #1705 (Fusions on the spot).
+
+| Key wins, hours 14-20 | Seeds 7 / 1007 / 2007 | Together | Wins over par | Top Key played |
+|---|---|---|---|---|
+| Emberwright (the control) | 83 / 73 / 75% | 149 of 194, 77% | 21 of 149 | +61 to +68 |
+| Cutwick | 70 / 59 / 70% | 138 of 210, 66% | 15 of 138 | +50 to +54 |
+| Lumen | 66 / 80 / 86% | 161 of 209, 77% | 9 of 161 | +67 to +77 |
+| Slagbinder | 75 / 68 / 72% | 143 of 200, 72% | 18 of 143 | +37 to +61 |
+| Bulwark, before | 96 / 84 / 94% | **144 of 159, 91%** | **50 of 144** | +43 to +53 |
+| Bulwark, 0.6 / 2 (not taken) | 58 to 62% | 147 of 248, 59% | 0 of 147 | +40 to +63 |
+| **Bulwark, 0.6 / 1.5 (built)** | 73 / 65 / 66% | **165 of 242, 68%** | 3 of 165 | +58 to +65 |
+
+**How to read it.** The Emberwright reads 77% here and 71.5% in section 46's browser runs, so this tool may read about 5 points easy (those runs were without #1705, so part of the gap may be that). Judge a class against the control as well as the 55-75% band. The Lumen reads the same as the control, so it was left alone; the Cutwick and Slagbinder are inside the band.
+
+**What was wrong with the Bulwark.** Danger did not hold its Keys back, the clock did. A third of its wins ran over par and left the Key where it was, so it won 9 in 10 and still climbed slowest. Late Wrackline Keys took 282 s in the median, and its boss alone 132 to 182 s (the aim is 60-90 s).
+
+**Same heroes, own Keys** (three Bulwark saves from hours 8, 11 and 14, +16 to +37, average player, 6 fresh seeds a cell; range of the three medians):
+
+| Boss seconds | Kiln | Foundry | Glarewell | Coldmarrow | Wrackline | Wins of 90 |
+|---|---|---|---|---|---|---|
+| Before | 86-104 | 74-106 | 79-98 | 96-147 | 132-182 | 87 |
+| After | 58-70 | 59-68 | 52-53 | 50-70 | 54-71 | 87 |
+
+At the same Key it wins as often and faster; the ladder then takes it to Keys that can beat it.
+
+**A slower player** (`WHO=casual`, two of those saves, at their own Keys and at about three quarters of them): 35 of 160 before, 24 of 160 after. Nearly all of the drop is the Glarewell, 19 to 9 of 32. These saves were built by the average player, so their Keys are too high for a casual one either way.
+
+**The Foundry** (section 46's next softest place): 79 of 93 (85%) over the five classes before the change, but few Keys are played there and no class's ladder settled there. Nothing changed.
+
+**Watch:** Bulwark bosses at the Glarewell and early Coldmarrow end a little under 60 s. The Lumen's seeds spread from 66 to 86%.
+
+**Not measured:** the browser's own 20-hour run with these classes, a person playing, parties (unchanged by the rule), Bulwark Keys below tier 15 after the change.
+
+Files: project files horders/design/key-classes-25dec/ (one log a career, saved heroes, `ks.py` for the tables).
