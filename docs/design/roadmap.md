@@ -1146,6 +1146,8 @@ Planned by batch 19 step 9. The [polish.md](polish.md) scorecard on main 6de9e6a
 
 **Order:** 1 and 3 first, side by side, with 5. 2 after 1 (both move Key wins). 4 after 1 (both edit boss numbers). 6 and 7 any time. 8 last. Then re-score only W3, P6, T1, T2, N1 and N2, in the last thread, from the steps' own numbers.
 
+**Batch 20 is built and re-scored (25 Dec 2026, main 48dc0ef): 30 of 33 lines pass, 2 fail, T4 needs a real phone** ([polish.md](polish.md) scorecard). No further round of small polish is planned. Left: Clarity (Steve picks who judges it); Keep (real build work, about 30 more skill tricks a class, or real players first: Steve's word); seven boss lengths 1 to 6 s out (accept the nightly's 50-100 s, or a little build work: Steve's word); 60 fps and the load time in seconds (a real phone).
+
 **What only Steve can do next on the 1.0 road** (nothing above waits on it; in order on one page: [steves-list.md](../store/steves-list.md)): who judges Clarity, and with it whether cold testers may start before every line passes; publishing today's game; the database list in security.md; the price and the free part (closed-test.md phase A), then the store accounts; an Android phone for ten minutes (load time and 60 fps); his own playthrough.
 
 ### The vision in one page
