@@ -8,6 +8,7 @@
 // The delve-1 action bar (2x2 from the start) and the opening are checked by tools/openingcheck.cjs.
 // Usage: npx vite build && node tools/kidwordsshots.cjs [outDir]   (HERO=emberwright/hero-t4 SEED=4 VPS=320x568,390x844; SEAL=1 plays with ?seal=1)
 const { chromium } = require('playwright');
+const { shot } = require('./runlib.cjs');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
 const out = path.resolve(process.argv[2] || '/tmp/kid-words-2');
@@ -68,7 +69,7 @@ async function run(browser, vw, vh) {
   const g = await until((s) => s.mark, 300, 'the guard mark');
   if (ok(!!g && g.guard !== 'cleared', `(${tag}) gold chevron over the door guard (guard ${g?.guard}, phase ${g?.phase})`)) {
     await page.evaluate(() => { window.__ember.scene().warp = 0; });
-    await page.screenshot({ path: `${out}/${tag}-guard.png` });
+    await shot(page, { path: `${out}/${tag}-guard.png` });
     await page.evaluate(() => { window.__ember.scene().warp = 2; });
   }
   // A shown mark is never up in a fight, and goes once the guard is cleared.
@@ -77,13 +78,13 @@ async function run(browser, vw, vh) {
     await page.waitForTimeout(300);
     const s = await hudState();
     ok(!s.mark && s.next === 'The boss door is open', `(${tag}) guard cleared: no chevron (${s.mark}), HUD "${s.next}"`);
-    await page.screenshot({ path: `${out}/${tag}-guard-gone.png` });
+    await shot(page, { path: `${out}/${tag}-guard-gone.png` });
   }
   // 2. The boss frame, one line at a time.
   const n = await until((s) => s.target && s.boss, 300, 'the boss frame');
   if (ok(!!n && !n.tNext, `(${tag}) boss frame: next line "${n?.tNext}" (none), phase slot "${n?.tPhase}"`)) {
     await page.evaluate(() => { window.__ember.scene().warp = 0; });
-    await page.screenshot({ path: `${out}/${tag}-boss-next.png` });
+    await shot(page, { path: `${out}/${tag}-boss-next.png` });
     // Jump her clock into its last 30 s (as if the fight ran long) to see the countdown take the line.
     await page.evaluate(() => {
       const w = window.__ember.scene().world; const e = w.enemies.find((q) => q.def.rank === 'boss' && q.hp > 0);
@@ -93,7 +94,7 @@ async function run(browser, vw, vh) {
     const c = await until((s) => /Hits harder in/.test(s.tPhase), 10, 'the Boil-over clock');
     if (ok(!!c && !c.tNext, `(${tag}) Boil-over clock: "${c?.tPhase}" alone (Next line shown: "${c?.tNext}")`)) {
       await page.evaluate(() => { window.__ember.scene().warp = 0; });
-      await page.screenshot({ path: `${out}/${tag}-boss-clock.png` });
+      await shot(page, { path: `${out}/${tag}-boss-clock.png` });
     }
   }
   // 3. The first win's Home card with a new Spark (the opening's card, drawn with this run's hero).
@@ -108,10 +109,10 @@ async function run(browser, vw, vh) {
   await page.waitForTimeout(300);
   const home = await page.evaluate(() => { const d = document.querySelector('#endMastery .m-bp'); return d ? { head: d.querySelector('summary').textContent, open: d.open, h: Math.round(d.getBoundingClientRect().height) } : null; });
   ok(!!home && /^New Spark: Cinder Tide/.test(home.head) && !home.open, `(${tag}) Home card Spark line: "${home?.head}" ${home?.h} px tall, closed`);
-  await page.screenshot({ path: `${out}/${tag}-home.png` });
+  await shot(page, { path: `${out}/${tag}-home.png` });
   await page.evaluate(() => { document.querySelector('#endMastery .m-bp summary').click(); });
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}/${tag}-home-more.png` });
+  await shot(page, { path: `${out}/${tag}-home-more.png` });
   ok(!errs.length, `(${tag}) no page errors ${errs.length ? JSON.stringify(errs.slice(0, 2)) : ''}`);
   await ctx.close();
 }

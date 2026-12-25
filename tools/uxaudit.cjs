@@ -27,7 +27,7 @@
 // a fresh run. With TAPS=1 one size takes ~10-15 minutes; name the sizes (p390 p320).
 // ONLYTAPS=end-win,seal-sheet taps those screens alone (every screen is still shot and checked).
 const { chromium } = require('playwright');
-const { pastWin } = require('./runlib.cjs');
+const { pastWin, shot } = require('./runlib.cjs');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
 const out = path.resolve(process.argv[2] || 'tools/shots/ux');
@@ -196,7 +196,7 @@ async function run(browser, tag) {
   };
   const shoot = async (page, key, roots, blocks, back, o) => {
     const file = `${tag}-${String(++n).padStart(2, '0')}-${key}.png`;
-    await page.screenshot({ path: path.join(out, file) });
+    await shot(page, { path: path.join(out, file) });
     const r = await check(page, roots, blocks);
     report.screens[key] = { file, ...r };
     log(!r.probs.length, `(${tag}) ${key}: ${r.probs.length ? r.probs.join('; ') : 'clean'}${r.small.length ? ` [small taps ${r.small.length}]` : ''}`);
@@ -250,7 +250,7 @@ async function run(browser, tag) {
       if (TAPS) taps.push({ key: 'home-hub', name: `scene ${sp.b}`, label: `town picture at ${Math.round(sp.x)},${Math.round(sp.y)} (${top})`, what: ok ? `text: "${after.replace(/^Hearthkeeper/, '')}"` : '', dead: !ok });
       log(ok, `(${tag}) home hub: a tap on the ${sp.b} ${ok ? `answers "${after.replace(/^Hearthkeeper/, '')}"` : `does nothing (on ${top})`}`);
     }
-    await page.screenshot({ path: path.join(out, `${tag}-${String(++n).padStart(2, '0')}-home-hub-tap.png`) });
+    await shot(page, { path: path.join(out, `${tag}-${String(++n).padStart(2, '0')}-home-hub-tap.png`) });
     log(!errs.length, `(${tag}) home save: no page errors ${errs.length ? JSON.stringify(errs.slice(0, 2)) : ''}`);
     await ctx.close();
   }
@@ -388,7 +388,7 @@ async function run(browser, tag) {
     let won = await page.waitForSelector('#winflow:not([hidden])', { timeout: 300000 }).then(() => true, () => false);
     if (won) {
       await page.waitForTimeout(1500);
-      await page.screenshot({ path: path.join(out, `${tag}-${String(++n).padStart(2, '0')}-victory.png`) });
+      await shot(page, { path: path.join(out, `${tag}-${String(++n).padStart(2, '0')}-victory.png`) });
       won = await pastWin(page).then(() => true, () => false) && await page.evaluate(() => !document.getElementById('end').hidden);
     }
     // The end screen's own buttons; Main menu, Delve again and Try tier 1 leave it and are tapped last.

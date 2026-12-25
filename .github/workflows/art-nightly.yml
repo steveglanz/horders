@@ -22,6 +22,7 @@ jobs:
     name: draws (${{ matrix.place }})
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5 # takes seconds; one night it hung until the job ran out
       - uses: actions/setup-node@v4
         with:
           node-version: 22

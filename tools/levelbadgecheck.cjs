@@ -5,7 +5,7 @@
 // second tap hides it, and the tip goes by itself. Prints ok/FAIL lines and exits 1 on any FAIL.
 //   npm run build && node tools/levelbadgecheck.cjs [outDir]   (shots of the HUD top and the open tip go to outDir)
 const { chromium } = require('playwright');
-const { runStarted } = require('./runlib.cjs');
+const { runStarted, shot } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const dist = path.resolve('dist');
 const OUT = process.argv[2] || '/tmp/levelbadge';
@@ -63,7 +63,7 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     check(b.smallL >= b.l + 2 && b.smallR <= b.r - 2, `${W} "Run Lv" fits inside the badge (${Math.round(b.smallW)} of ${Math.round(b.w)} px)`);
     check(/^\d+%$/.test(b.fill) && /linear-gradient/.test(b.bg), `${W} the badge fills with XP (--fill ${b.fill || 'unset'})`);
     check(b.tapW >= 44 && b.tapH >= 44, `${W} tap box ${Math.round(b.tapW)}x${Math.round(b.tapH)}`);
-    await page.screenshot({ path: `${OUT}/hud-top-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: 90 } });
+    await shot(page, { path: `${OUT}/hud-top-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: 90 } });
     const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#level') ? 'level' : document.elementFromPoint(x, y)?.id, [b.cx, b.cy]);
     check(hit === 'level', `${W} the badge's middle hits the badge (${hit})`);
     // A tap is handled a frame or two later, and a slow machine's frames are long.
@@ -80,7 +80,7 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     await page.touchscreen.tap(b.cx, b.cy);
     await tipIs(true);
     // Shot here, not before the second tap: a shot slower than the tip's own 6 s made that tap open it again (CI, 25 Dec).
-    await page.screenshot({ path: `${OUT}/tip-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: Math.min(H, 220) } });
+    await shot(page, { path: `${OUT}/tip-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: Math.min(H, 220) } });
     await page.waitForTimeout(6500);
     check((await tip()) === '', `${W} the tip goes by itself after 6 s`);
     const still = await page.evaluate(() => { const sc = window.__ember.scene(); return !!sc && !sc.paused && !!sc.world && !sc.world.over; });
