@@ -2922,6 +2922,12 @@ export class World {
     return this.altAt(slot) !== undefined;
   }
 
+  /** A slot's text as this hero has it now: Sanctuary and Canopy say how long they really last (Haven, Anchored Dawn). */
+  abilityText(slot: number): string {
+    const text = this.abilities[slot].text;
+    return this.cls === 'lumen' && slot === 2 ? text.replace('for 6s', `for ${Math.round(this.sanctuarySeconds * 10) / 10}s`) : text;
+  }
+
   /** Resource cost of an action-bar slot after talents. */
   abilityCost(slot: number): number {
     // Batch L step L4: an amulet's cost buff on this slot (amuletBuff); rounded, so a 25 cost at 8% is 23.
@@ -8057,10 +8063,15 @@ export class World {
     this.events.push({ type: 'blink', hero: this.acting, x1, y1, x2: p.x, y2: p.y });
   }
 
+  /** How long a Sanctuary (or Canopy) raised now lasts. */
+  get sanctuarySeconds(): number {
+    return (6 + 2 * this.rank('lingeringSanctuary') + (this.rank('haven') > 0 ? CAPSTONES_2.havenLast : 0)) * (this.hasMythic('anchoredDawn') ? this.treasureNum('anchoredDawn') : 1);
+  }
+
   private sanctuary(canopy = false): void {
     const p = this.player;
     p.canopy = canopy;
-    p.sanctT = (6 + 2 * this.rank('lingeringSanctuary') + (this.rank('haven') > 0 ? CAPSTONES_2.havenLast : 0)) * (this.hasMythic('anchoredDawn') ? this.treasureNum('anchoredDawn') : 1);
+    p.sanctT = this.sanctuarySeconds;
     p.sanctX = p.x;
     p.sanctY = p.y;
     p.sanctTick = 0;

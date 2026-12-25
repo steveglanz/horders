@@ -427,14 +427,16 @@ export class Hud {
   private buildBar(cls: ClassId, w: World): void {
     const alt = (w.player.alts ?? []).join(',');
     const locks = [0, 1, 2, 3].map((i) => (w.unlocked(i) ? 1 : 0)).join('');
-    const key = `${cls}${alt}${locks}${this.fresh ? 'n' : ''}`;
+    // Each skill as this hero has it now: a Spark can change what it costs and how long it lasts (Haven), so both are in the key.
+    const abilities = w.abilities.map((a, i) => ({ ...a, cost: w.abilityCost(i), text: w.abilityText(i) }));
+    const key = `${cls}${alt}${locks}${this.fresh ? 'n' : ''}${abilities.map((a) => `|${a.cost}${a.text}`).join('')}`;
     if (this.barFor === key) return;
     this.barFor = key;
     const bar = $('abilities');
     bar.innerHTML = '';
     this.abButtons = [];
     // The ability option (ALT_ABILITIES) replaces one slot: w.abilities already holds it.
-    const def = { ...CLASSES[cls], abilities: w.abilities };
+    const def = { ...CLASSES[cls], abilities };
     // Steve's playtest (20 Dec): one picture per KIND of move (sword attack, shield defend, ...), not one per ability.
     const roles = ABILITY_ROLE[cls].map((r, i) => { const o = w.altAt(i); return o ? ALT_ROLE[o.id] : r; });
     bar.style.setProperty('--ac', CLASS_ICON[cls].color);
@@ -1437,7 +1439,7 @@ export class Hud {
     if (p.shieldT > 0) out.push(`<span class="buff" style="--bc:#8fd8ff"${tipAttr(CHIP_TIPS.shielded)}>Shielded</span>`);
     if (p.hasteT > 0) out.push(`<span class="buff" style="--bc:#ffb04a"${tipAttr(CHIP_TIPS.hotHeels)}>Hot Heels</span>`);
     if (p.bastionT > 0) out.push(`<span class="buff" style="--bc:#ffd27a"${tipAttr(`Anvil Skin: ${abText('Anvil Skin')}`)}>Anvil Skin</span>`);
-    if (p.sanctT > 0) out.push(p.canopy ? `<span class="buff" style="--bc:#a8d0ff"${tipAttr(`Canopy: ${abText('Canopy')}`)}>Canopy</span>` : `<span class="buff" style="--bc:#ffd27a"${tipAttr(`Sanctuary: ${abText('Sanctuary')}`)}>Sanctuary</span>`);
+    if (p.sanctT > 0) out.push(p.canopy ? `<span class="buff" style="--bc:#a8d0ff"${tipAttr(`Canopy: ${w.abilityText(2)}`)}>Canopy</span>` : `<span class="buff" style="--bc:#ffd27a"${tipAttr(`Sanctuary: ${w.abilityText(2)}`)}>Sanctuary</span>`);
     if (p.brilliance >= 1) out.push(`<span class="buff" style="--bc:#fff2b0"${tipAttr(CHIP_TIPS.stored + (w.rank('noon') > 0 ? CHIP_TIPS.storedNoon : ''))}>Stored dmg +${Math.floor(p.brilliance)}</span>`);
     if (p.ward > 0.5) out.push(`<span class="buff" style="--bc:#dfe7f2"${tipAttr(CHIP_TIPS.ward(Math.ceil(p.ward)))}>Ward ${Math.ceil(p.ward)}</span>`);
     if (this.fresh && !inside(w) && w.unlocked(2) && p.heat >= w.abilityCost(2) && p.cds[2] <= 0) out.push(`<span class="buff" style="--bc:#ff8a3d"${tipAttr(CHIP_TIPS.ready(w.abilities[2].name, w.classDef.resource))}>${w.abilities[2].name} ready</span>`);
