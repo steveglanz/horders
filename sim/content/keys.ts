@@ -10,6 +10,9 @@ import { MAX_TIER } from './scaling';
 import type { DungeonId } from './dungeon';
 import type { ClassId } from './emberwright';
 
+/** The Bulwark's share of Key foes' growth, the same in every place (KEYS.growBy). */
+const BULWARK_KEYS = { hp: 0.6, dmg: 1.5 };
+
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
   unlockTier: 6,
@@ -52,8 +55,14 @@ export const KEYS = {
    * The Emberwright won 129 of 129 late Coldmarrow Keys (83 of 103 elsewhere): HARDER.byClass still gives it 0.6 of the
    * hits there, made for tiers 4-6 in light gear, and the ladder settles wherever Keys are won. In Keys only, so the climb
    * to tier 15 is as it was. Fitted on nine saved heroes (tools/keyfights.ts GROW=). docs/design/loot-chase.md section 46.
+   * 25 Dec 2026: the Bulwark in every place (BULWARK_KEYS). It won 91% of its Keys in hours 14-20 (the other four classes
+   * 66-77%) and lost almost no health to a boss, but the fights ran 4-7 minutes, so par held its Keys back instead of
+   * danger. Softer foes that hit harder: 68%, over par 3 wins of 165 (was 50 of 144). tools/keycareer.ts, section 48.
    */
-  growBy: { emberwright: { coldmarrow: { hp: 1.3, dmg: 2 } } } as Partial<Record<ClassId, Partial<Record<DungeonId, { hp: number; dmg: number }>>>>,
+  growBy: {
+    emberwright: { coldmarrow: { hp: 1.3, dmg: 2 } },
+    bulwark: { kiln: BULWARK_KEYS, foundry: BULWARK_KEYS, glarewell: BULWARK_KEYS, coldmarrow: BULWARK_KEYS, wrackline: BULWARK_KEYS },
+  } as Partial<Record<ClassId, Partial<Record<DungeonId, { hp: number; dmg: number }>>>>,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
    * two (climbing back), inside par one, slower holds.

@@ -4,6 +4,7 @@ import { mastery } from '../sim/mastery';
 import { keyForgeLead, maxForgeLevel } from '../sim/forge';
 import { OMEN_IDS, omensFor } from '../sim/content/omens';
 import { applyRun, keyLevelOf, keysOpen, keyTryKey, newHero } from '../sim/hero';
+import { SOLO_DUNGEON_IDS } from '../sim/content/dungeon';
 import { World, RunSummary } from '../sim/world';
 
 const run = (over: Partial<RunSummary>): RunSummary => ({
@@ -43,6 +44,14 @@ describe("Delver's Keys (P3)", () => {
     };
     expect(run('emberwright')).toBeCloseTo(keyScale(10, 'coldmarrow', 'emberwright').dmg, 9);
     expect(run('lumen')).toBeCloseTo(keyScale(10).dmg, 9);
+  });
+
+  it('Key foes are softer and hit harder for a solo Bulwark, in every solo place', () => {
+    for (const d of SOLO_DUNGEON_IDS) {
+      const own = keyScale(30, d, 'bulwark'), all = keyScale(30);
+      expect(own.hp).toBeLessThan(all.hp);
+      expect(own.dmg).toBeGreaterThan(all.dmg);
+    }
   });
 
   it('the key moves: +2 fast, +1 inside par, 0 slow, −1 on a loss, never below 1', () => {
