@@ -3,9 +3,9 @@
  * into `World.step` at a fixed rate and renders interpolated state.
  */
 import { KilnHint, KILN_HINT } from './kilnhint';
-import { zoomCap } from './camera';
+import { LEAN, leanKeeping, roomLean, zoomCap } from './camera';
 import { warmPhaserShaders } from './warmshaders';
-import { HALLS_CHEST, corridorAt, corridorEnds, floorNear, type HallsPack, type JobKind } from '../sim/halls';
+import { HALLS_CHEST, roomAt, corridorAt, corridorEnds, floorNear, type HallsRoom, type HallsPack, type JobKind } from '../sim/halls';
 import { forkLine } from './forkline';
 /** The easy door's sign for each job room (top ten idea 6). */
 const JOB_NAME: Record<JobKind, string> = { ember: 'Carry the ember', hearth: 'Hold the hearth', seals: 'Break the seals' };
@@ -930,7 +930,7 @@ export class GameScene extends Phaser.Scene {
           bossFell: () => this.bossFell,
           echoAt: () => this.echoAt,
           // The shake moves the 3D camera too (it never did before CP2's feel kit).
-          focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.bandY + this.shakeY }),
+          focus: () => ({ x: this.focusX + (this.halls?.leadX ?? 0) + this.leanX + this.shakeX, y: this.focusY + (this.halls?.leadY ?? 0) + this.leanY + this.bandY + this.shakeY }),
           hitFx: (i) => this.hitFx(i),
           palette: () => TEL_CSS,
           zoom: () => this.halls?.zoomK ?? 1,
@@ -3283,9 +3283,10 @@ export class GameScene extends Phaser.Scene {
       sy = (Math.random() - 0.5) * m;
     }
     this.shakeX = sx; this.shakeY = sy;
+    this.leanIn(dt, px, py);
     this.bossInView(dt, px, py);
     this.heroBand(dt, px, py);
-    cam.centerOn(px + this.focusX + (this.halls?.leadX ?? 0) + sx, py + this.focusY + (this.halls?.leadY ?? 0) + this.bandY + sy);
+    cam.centerOn(px + this.focusX + (this.halls?.leadX ?? 0) + this.leanX + sx, py + this.focusY + (this.halls?.leadY ?? 0) + this.leanY + this.bandY + sy);
     // HD-2D hides this camera, and Phaser skips a hidden camera's preRender, which is what keeps worldView current.
     // Name plates, bars and edge marks all cull against worldView, so keep it current by hand.
     if (!cam.visible) {
@@ -6906,6 +6907,65 @@ export class GameScene extends Phaser.Scene {
     for (const p of this.edgeProps) { p.img.setVisible(!onMap); p.light?.setVisible(!onMap); }
   }
 
+  /** How many CSS px a world unit takes at your hero's spot, down and across (pxPerUnit, pxPerUnitX). */
+  private measureUnits(px: number, py: number, zc: number): void {
+    const view = this.hd2d;
+    if (!view) { this.pxPerUnit = this.pxPerUnitX = zc; return; }
+    const a = view.project(px, py), b = view.project(px, py + 40), c = view.project(px + 40, py);
+    if (a && b && b.y - a.y > 1) this.pxPerUnit = (b.y - a.y) / 40;
+    if (a && c && c.x - a.x > 1) this.pxPerUnitX = (c.x - a.x) / 40;
+  }
+
+  /** The camera's lean toward the room while you fight at its edge (world units, leanIn). */
+  private leanX = 0;
+  private leanY = 0;
+  private leanFor: { room: HallsRoom; loop: number[] } | null = null;
+
+  /**
+   * Batch 16 step 5zzzzzn: in a fight the camera leans off the dark past the walls and toward the floor you fight on (the
+   * room you stand in, or the boss's arena; client/camera.ts roomLean). Between fights it follows you as before, so the way
+   * on is never pushed out of the picture. It is part of the picture's middle, like the corridor lead: bossInView and
+   * heroBand work on top of it and have the last word on where your hero may stand.
+   */
+  private leanIn(dt: number, px: number, py: number): void {
+    const w = this.world, map = w.hallsOn ? w.halls : null;
+    let want = { x: 0, y: 0 }, floor: ((x: number, y: number) => boolean) | null = null;
+    if (w.phase === 'fight') {
+      if (map) {
+        const i = roomAt(map, px, py);
+        if (i >= 0) {
+          const room = map.rooms[i];
+          if (this.leanFor?.room !== room) this.leanFor = { room, loop: roomLoops(room)[0] };
+          const { loop } = this.leanFor;
+          floor = (x, y) => inLoop(loop, x, y);
+        }
+      } else floor = (x, y) => Math.hypot(x, y) <= w.arenaR;
+    }
+    if (floor) {
+      this.clearView();
+      const rect = this.game.canvas.getBoundingClientRect(), cam = this.cameras.main, zc = cam.zoom * ((rect.width || 1) / this.game.canvas.width);
+      this.measureUnits(px, py, zc);
+      const k = this.pxPerUnit, kx = this.pxPerUnitX, slideY = this.focusY + (this.halls?.leadY ?? 0) + this.leanY + this.bandY;
+      // Where your hero would stand with the camera straight on them.
+      const at = this.hd2d ? this.hd2d.project(px, py) : { x: 0, y: rect.height / 2 - slideY * zc };
+      if (at && rect.height) {
+        const hy = at.y + slideY * k, up = hy / k, down = (rect.height - hy) / k;
+        const side = rect.width / 2 / kx, near: { x: number; y: number }[] = [];
+        // What you fight stays in the picture: foes and marks in reach hold the lean back.
+        for (const e of w.enemies) if (e.alive && Math.hypot(e.x - px, e.y - py) <= WATCH.reach) near.push({ x: e.x - px, y: e.y - py });
+        for (const t of w.telegraphs) if (t.alive && Math.hypot(t.x - px, t.y - py) <= WATCH.reach) near.push({ x: t.x - px, y: t.y - py });
+        want = leanKeeping(near, roomLean(floor, px, py, { side, up, down }), { side, up, down });
+        const { lo, hi } = this.heroLimits(rect, rect.width / 2 - want.x * kx);
+        if (hi > lo) want.y = Math.max(Math.min(0, (hy - hi) / k), Math.min(Math.max(0, (hy - lo) / k), want.y));
+      }
+    }
+    const f = Math.min(1, dt * LEAN.ease);
+    this.leanX += (want.x - this.leanX) * f;
+    this.leanY += (want.y - this.leanY) * f;
+    if (!floor && Math.abs(this.leanX) < 0.05) this.leanX = 0;
+    if (!floor && Math.abs(this.leanY) < 0.05) this.leanY = 0;
+  }
+
   /**
    * Phones: in a fight the camera slides so what matters stays out from under the bars (QA playtest, 23 Nov; batch 16
    * step 5zzo: the 5zzl testers lost the boss, a Crock and a "Stand here" circle under the buttons or the top bars). Your
@@ -6957,15 +7017,11 @@ export class GameScene extends Phaser.Scene {
       const view = this.hd2d;
       const cam = this.cameras.main;
       const zc = cam.zoom * ((rect.width || 1) / this.game.canvas.width);
-      if (view) {
-        const a = view.project(px, py), b = view.project(px, py + 40), c = view.project(px + 40, py);
-        if (a && b && b.y - a.y > 1) this.pxPerUnit = (b.y - a.y) / 40;
-        if (a && c && c.x - a.x > 1) this.pxPerUnitX = (c.x - a.x) / 40;
-      } else this.pxPerUnit = this.pxPerUnitX = zc;
+      this.measureUnits(px, py, zc);
       const k = this.pxPerUnit, kx = this.pxPerUnitX;
       // Screen point (CSS px from the canvas top left) of world point (x, y) as it would be with no slide.
       const at = (x: number, y: number): { x: number; y: number } | null => {
-        if (!view) return { x: rect.width / 2 + (x - px - (this.halls?.leadX ?? 0)) * zc, y: rect.height / 2 + (y - py - (this.halls?.leadY ?? 0) - this.bandY) * zc };
+        if (!view) return { x: rect.width / 2 + (x - px - (this.halls?.leadX ?? 0) - this.leanX) * zc, y: rect.height / 2 + (y - py - (this.halls?.leadY ?? 0) - this.leanY - this.bandY) * zc };
         const q = view.project(x, y);
         return q ? { x: q.x + this.focusX * kx, y: q.y + this.focusY * k } : null;
       };
@@ -7043,12 +7099,12 @@ export class GameScene extends Phaser.Scene {
       const zc = this.cameras.main.zoom * ((rect.width || 1) / this.game.canvas.width);
       let hy: number | null = null;
       let k = zc;
-      const off = this.focusY + (this.halls?.leadY ?? 0) + this.bandY;
+      const off = this.focusY + (this.halls?.leadY ?? 0) + this.leanY + this.bandY;
       if (view) {
         const a = view.project(px, py), b = view.project(px, py + 40);
         if (a && b && b.y - a.y > 1) { k = (b.y - a.y) / 40; hy = a.y; }
       } else hy = rect.height / 2 - off * zc;
-      const { lo, hi } = this.heroLimits(rect, view ? view.project(px, py)?.x ?? rect.width / 2 : rect.width / 2 - (this.focusX + (this.halls?.leadX ?? 0)) * zc);
+      const { lo, hi } = this.heroLimits(rect, view ? view.project(px, py)?.x ?? rect.width / 2 : rect.width / 2 - (this.focusX + (this.halls?.leadX ?? 0) + this.leanX) * zc);
       if (hy !== null && hi - lo > 20) {
         want = this.bandY;
         if (hy > hi) want += (hy - hi) / k;

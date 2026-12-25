@@ -9174,12 +9174,29 @@ export class World {
    * Never out of its swing's reach (FOE_SWING.reach), so it hits as before.
    */
   private bossRoom(e: Enemy, dx: number, dy: number, d: number, speed: number): { x: number; y: number } | null {
+    if (e.kind === 'snuffer') return this.snufferRoom(e, dx, dy, d, speed);
     if (d > e.def.radius + PLAYER_RADIUS + BOSS_ROOM.gap) return null;
     const below = -dy / d; // 1: straight below you
     if (below <= BOSS_ROOM.below || speed <= 0) return { x: 0, y: 0 };
     // Round the nearer side.
     const side = dx === 0 ? 1 : -Math.sign(dx), k = speed * BOSS_ROOM.round;
     return { x: side * below * k, y: -Math.sqrt(1 - below * below) * k };
+  }
+
+  /**
+   * bossRoom for the Banked Queen's Snuffers (batch 16 step 5zzzzzn: "I lost my hero under them"): up to six at once, whose
+   * leaps end on your spot. They keep `snuffGap` off you, step back out when they land nearer, and leave your column whether
+   * they are below you or above, so they stand at your sides.
+   */
+  private snufferRoom(e: Enemy, dx: number, dy: number, d: number, speed: number): { x: number; y: number } | null {
+    const reach = e.def.radius + PLAYER_RADIUS + BOSS_ROOM.snuffGap;
+    if (d > reach) return null;
+    const below = -dy / d, inColumn = Math.abs(below) > BOSS_ROOM.below, tooNear = d < reach - 4;
+    let x = 0, y = 0;
+    if (tooNear) { x += d < 1 ? 1 : -dx / d; y += d < 1 ? 0 : -dy / d; }
+    if (inColumn) { x += (dx === 0 ? 1 : -Math.sign(dx)) * Math.abs(below); y -= Math.sign(below) * Math.sqrt(1 - below * below); }
+    const l = dhypot(x, y) || 1;
+    return { x: (x / l) * speed, y: (y / l) * speed };
   }
 
   /**
@@ -16494,9 +16511,10 @@ export const FOE_AI = {
  * walk until she stood on your very spot, so on a small phone her body lay over more than half of yours for about three
  * quarters of a fight. She now stops `gap` short of touching you, inside her swing's reach (14), and when she is below you
  * by more than `below` (1 = straight down) she walks round to your side at `round` of her walk. The foes
- * she calls do the same (five Snuffers piled on one spot). Party fights are left alone: tanks and healers there stand close.
+ * she calls do the same (five Snuffers piled on one spot); since step 5zzzzzn the Snuffers stop `snuffGap` off, still in
+ * their swing's reach, at your sides. Party fights are left alone: tanks and healers there stand close.
  */
-export const BOSS_ROOM = { gap: 2, below: 0.3, round: 1 };
+export const BOSS_ROOM = { gap: 2, snuffGap: 11, below: 0.3, round: 1 };
 
 /**
  * Combat pass step 2 (Steve, 5 Dec: the full combat pass; "I just ran in circles around the first boss"): every walking
