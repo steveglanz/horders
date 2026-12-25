@@ -28,6 +28,7 @@ import { BOUNTY } from './content/bounty';
 import { FIRST_DELVE } from './content/firstdelve';
 import { BlueprintId, RELIC, RELICS, RELIC_OFFER, RelicId, isRelicBlueprint, relicPool } from './content/relics';
 import { SETS, SET_SLOTS, SET_TUNING, SetId, setForDungeon } from './content/sets';
+import { soakName } from './content/soaks';
 import { DUNGEONS, DungeonId, ENCOUNTERS, EncounterDef, EncounterId, GateKind, VisitorId, rollFork, rollRoute } from './content/dungeon';
 import { OMENS, OMEN_TUNING, OmenId, bossOmenAt, omensFor } from './content/omens';
 import { DARE_TUNING, daresFor } from './content/dares';
@@ -6145,7 +6146,7 @@ export class World {
    * strikes draw without an owner (owner is also what an interrupt clears, so it isn't added just for this line).
    */
   private telegraphCause(t: Telegraph): string {
-    if (t.kind === 'soak') return 'an empty gold circle';
+    if (t.kind === 'soak') return soakName(t.owner, t.cause);
     if (t.owner >= 0 && this.enemies[t.owner]) return this.enemies[t.owner].def.name;
     return t.cause || 'red marks on the floor';
   }

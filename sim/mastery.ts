@@ -3,6 +3,8 @@ import { hurtRecap, worstMove } from './hurtrecap';
 import type { TryMark } from './hero';
 import { ENEMIES } from './content/enemies';
 import { OMENS } from './content/omens';
+import { CHIP_TIPS } from './content/chiptips';
+import { isGoldCircle } from './content/soaks';
 import { MAX_TIER } from './content/scaling';
 
 /**
@@ -109,6 +111,16 @@ export function clock(t: number): string {
 const short = (n: string) => n.split(',')[0].replace(/^The /, 'the ');
 
 /**
+ * Batch 16 step 5zzzzzt: what a tap on "Felled by Kiln Brand (gold circle)" says, on the down chip and the loss screen: what
+ * the thing was. '' for a foe's own blow, whose name says it already.
+ */
+export function felledWhat(cause: string | undefined): string {
+  if (!cause) return '';
+  const omen = OMEN_BY_NAME.get(cause);
+  return omen ? `Omen: ${omen.name}. ${omen.text}` : isGoldCircle(cause) ? `${cause}: ${CHIP_TIPS.soak}` : '';
+}
+
+/**
  * Batch 15 step 13e (panel 19 Dec: "Felled by Spout" and "Kindled Dead" named things the player never saw named in the
  * fight). A plain foe's blow says what kind of foe it was, and an Omen's says it is an Omen; its lesson is the Omen's
  * own rule and answer. Bosses and named foes are named on screen already. Words open to Steve's veto.
@@ -127,7 +139,7 @@ const OMEN_BY_NAME = new Map(Object.values(OMENS).map((o) => [o.name, o] as cons
 export function felledBy(cause: string): string {
   const job = FOE_JOB.get(cause);
   const name = `Felled by ${short(cause)}`;
-  const what = OMEN_BY_NAME.has(cause) ? ' (an Omen)' : job ? `, ${JOB_WHAT[job]}` : '';
+  const what = OMEN_BY_NAME.has(cause) ? ' (an Omen)' : isGoldCircle(cause) ? ' (gold circle)' : job ? `, ${JOB_WHAT[job]}` : '';
   return (name + what).length <= BLOW_MAX ? name + what : name;
 }
 

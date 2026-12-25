@@ -26,7 +26,7 @@ describe('shorter end details and gear card', () => {
     expect(face).toContain('iLvl 54');
     expect(face).toContain('+30.3% damage');
     expect(face).not.toMatch(/Planted|copies|bargee stands/);
-    expect(fold).toMatch(/^<summary>Treasure, rank 3 of 3 · Wrackrider set</);
+    expect(fold.replace(/<(?!\/?summary)[^>]*>/g, '').replace('</summary>', '<')).toMatch(/^<summary>Treasure, rank 3 of 3 · Wrackrider set</);
     expect(fold).toMatch(/Planted/);
     expect(fold).toMatch(/Top rank/);
   });

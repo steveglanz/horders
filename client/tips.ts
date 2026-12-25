@@ -5,11 +5,17 @@
  * browser's own tooltip doesn't double up). For rich content, call `setTip(el, () => html)`.
  * A long press that opened a tip swallows the tap that follows, so holding a talent
  * button explains it without spending a point.
+ *
+ * Batch 16 step 5zzzzzt (both veterans, 5zzzzzq panel: chips and icons "that answer a tap"): a tap does the same on anything
+ * with a tip that isn't a button. A button does its job on a tap, and explains itself on a hold.
  */
 
 const HOLD_MS = 380;
 const HOVER_MS = 260;
 const MOVE_PX = 10;
+
+/** What a tap already does something to. */
+const ACTS = 'button, a, input, select, textarea, summary, label, [role="button"]';
 
 const rich = new WeakMap<Element, () => string>();
 /** How long a run HUD tip stays up (setTipLife), however it opened. */
@@ -25,8 +31,10 @@ let lifeTimer = 0;
 let box: HTMLDivElement | null = null;
 let holdTimer = 0;
 let hoverTimer = 0;
-let holdFrom: { x: number; y: number; el: Element } | null = null;
+let holdFrom: { x: number; y: number; el: Element; /** The press is on something a tap works (ACTS). */ acts: boolean } | null = null;
 let shownFor: Element | null = null;
+/** The tip up was opened by a mouse resting on it, so a click on it keeps it (toggleTip). */
+let hovered = false;
 let swallowClickUntil = 0;
 
 /** A run HUD tip that stays up longer than HUD_TIP_MS (the Omen chip's list). */
@@ -68,6 +76,7 @@ function show(el: Element): void {
   box.replaceChildren(c);
   box.hidden = false;
   shownFor = el;
+  hovered = false;
   clearTimeout(lifeTimer);
   if (life.has(el) || el.closest('#hud')) lifeTimer = window.setTimeout(() => hideTipFor(el), life.get(el) ?? HUD_TIP_MS);
   // Above the element if there's room, else below; clamped to the screen.
@@ -80,7 +89,10 @@ function show(el: Element): void {
   let x = r.left + r.width / 2 - b.width / 2;
   x = Math.max(8, Math.min(W - b.width - 8, x));
   let y = r.top - b.height - 10;
-  if (y < 8) {
+  // A foe frame's tip goes under the frame: over it, on a phone, it lay on your own health bar.
+  const foe = el.closest('#target')?.getBoundingClientRect();
+  if (foe) y = foe.bottom + 8;
+  else if (y < 8) {
     y = r.bottom + 10;
     // Batch 16 step 5r (veteran, 5o panel: the Door guard line's tip hid the run's chip row, so the Omens strip read as
     // one icon): a run HUD line's tip that drops below goes under the chip row too, unless that's off the screen.
@@ -95,7 +107,11 @@ function show(el: Element): void {
 
 /** A tap toggles this element's tip (for chips that only explain, such as the in-run Omen chips). */
 export function toggleTip(el: Element): boolean {
-  if (shownFor === el && box && !box.hidden) { hideTip(); return false; }
+  if (shownFor === el && box && !box.hidden) {
+    if (hovered) { hovered = false; return true; }
+    hideTip();
+    return false;
+  }
   show(el);
   return true;
 }
@@ -139,10 +155,11 @@ export function installTips(): void {
     clearHold();
     // Combat buttons (data-tip-touch="off") act on press, so a hold must not pop a tip over the fight.
     if (!el || e.pointerType === 'mouse' || el.getAttribute('data-tip-touch') === 'off') return;
-    holdFrom = { x: e.clientX, y: e.clientY, el };
+    holdFrom = { x: e.clientX, y: e.clientY, el, acts: !!(e.target as Element).closest(ACTS) };
     holdTimer = window.setTimeout(() => {
       if (!holdFrom) return;
       show(holdFrom.el);
+      holdFrom = null;
       swallowClickUntil = performance.now() + 1200;
       navigator.vibrate?.(8);
     }, HOLD_MS);
@@ -150,9 +167,16 @@ export function installTips(): void {
   document.addEventListener('pointermove', (e) => {
     if (holdFrom && Math.hypot(e.clientX - holdFrom.x, e.clientY - holdFrom.y) > MOVE_PX) clearHold();
   }, true);
-  const end = () => clearHold();
-  document.addEventListener('pointerup', end, true);
-  document.addEventListener('pointercancel', end, true);
+  document.addEventListener('pointerup', (e) => {
+    const from = holdFrom;
+    clearHold();
+    if (!from || from.acts) return; // it moved, a hold has opened its tip, or a button's own click follows
+    if (shownFor === from.el) { hideTip(); return; }
+    // A chip that counts down is drawn again each second: the finger is then on its new copy.
+    const el = from.el.isConnected ? from.el : tipTarget(document.elementFromPoint(e.clientX, e.clientY));
+    if (el) show(el);
+  }, true);
+  document.addEventListener('pointercancel', clearHold, true);
   // The tap that ends a long press must not also press the button.
   document.addEventListener('click', (e) => {
     if (performance.now() < swallowClickUntil) {
@@ -174,7 +198,7 @@ export function installTips(): void {
     // Phone-sized screens (a mouse on a small window, or a phone that reports one): no hover tips on combat buttons
     // mid-fight, where one covered the resource bar (QA, 23 Nov). Pause lists the abilities with their tips.
     if (el.getAttribute('data-tip-touch') === 'off' && matchMedia('(max-width: 560px), (max-height: 520px)').matches) return;
-    hoverTimer = window.setTimeout(() => show(el), HOVER_MS);
+    hoverTimer = window.setTimeout(() => { show(el); hovered = true; }, HOVER_MS);
   });
   document.addEventListener('pointerout', (e) => {
     if (e.pointerType !== 'mouse') return;
