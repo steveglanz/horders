@@ -22,7 +22,9 @@ describe('one meaning for Lv', () => {
   it('the draft header and the end screen use the same words', () => {
     const ui = readFileSync('client/ui.ts', 'utf8');
     expect(ui).toContain('`Run level ${w.player.level}: a Spark`');
-    expect(ui).toContain("['Run Lv', String(s.level)]");
+    // Batch 16 step 5zzzzzf: the end screen's count moved from a "Run Lv" tile into "Every number", in words.
+    expect(ui).toContain('<i>Run level:</i> <b>${s.level}</b>');
+    expect(ui).not.toMatch(/\['Lv', String\(s\.level\)\]/);
     expect(ui).not.toMatch(/`Delve level \$\{/);
   });
 

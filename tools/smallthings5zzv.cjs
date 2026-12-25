@@ -111,9 +111,9 @@ async function one(b, [kind, [W, H], save, view, display]) {
       await page.evaluate(() => document.querySelector('#tabbar [data-tab="bags"]').click()); await page.waitForTimeout(400);
       const said = await page.evaluate(async () => {
         const hub = window.__ember.hub(), h = window.__ember.hero(), res = [];
-        for (const id of Object.values(h.equipped)) { hub.openItem(id); res.push(document.querySelector('#sheetBody .forge-next')?.innerText ?? ''); }
+        for (const id of Object.values(h.equipped)) { hub.openItem(id); res.push(document.querySelector('#sheetBody .forge-next')?.textContent ?? ''); }
         hub.openItem(h.equipped.ring); await new Promise((r) => setTimeout(r, 300));
-        document.querySelector('#sheetBody .forge-next')?.scrollIntoView({ block: 'center' });
+        document.querySelectorAll('#sheetBody details').forEach((d) => { d.open = true; }); document.querySelector('#sheetBody .forge-next')?.scrollIntoView({ block: 'center' });
         return res;
       });
       await shot();
@@ -124,7 +124,7 @@ async function one(b, [kind, [W, H], save, view, display]) {
         s.scene.pause(); w.victory = false; w.state = 'ended'; w.time = 100;
         const spare = (id, ilvl) => ({ id, slot: 'head', rarity: 'rare', ilvl, name: 'Twin-Peak Cap', stats: [{ stat: 'vitality', value: ilvl * 5 }, { stat: 'power', value: ilvl }] });
         const end = (items) => { hero.inventory.push(...items); s.hud.showEnd(w, { heroXp: 10, items, levelsGained: 0, carriedEmbers: 20, keyFrom: 34, keyTo: 33, keyEmbers: 136 }, hero);
-          return { head: document.querySelector('#rewards .top span').textContent, rows: [...document.querySelectorAll('#rewards .item')].map((e) => /Better/.test(e.textContent)), keyNote: [...document.querySelectorAll('#endXp .note .n')].map((e) => e.textContent).filter((t) => /136/.test(t)) }; };
+          return { head: document.querySelector('#rewards .top span').textContent, rows: [...document.querySelectorAll('#rewards .item')].map((e) => /Better/.test(e.textContent)), keyNote: [...document.querySelectorAll('#end .note .n')].map((e) => e.textContent).filter((t) => /136/.test(t)) }; };
         window.__end = end;
         return { worse: end([spare('zz1', 1), spare('zz2', 1)]), better: end([spare('zz3', 60), spare('zz4', 1)]) };
       });

@@ -199,7 +199,7 @@ const RUNS = {
       document.querySelectorAll('.winflow, #winflow, #lossflow').forEach((e) => { e.hidden = true; });
       document.getElementById('end').classList.add('more');
       await new Promise((q) => setTimeout(q, 1200));
-      return { notes: [...document.querySelectorAll('#endXp .note .n')].map((n) => ({ t: n.textContent, plain: n.querySelector('.nd')?.textContent ?? '', gold: n.querySelector('b')?.textContent ?? '' })) };
+      return { notes: [...document.querySelectorAll('#end .note .n')].map((n) => ({ t: n.textContent, plain: n.querySelector('.nd')?.textContent ?? '', gold: n.querySelector('b')?.textContent ?? '' })) };
     });
     await shot(o.page, 'more');
     const bp = r.notes.find((n) => /unlocked/.test(n.t)), long = r.notes.filter((n) => n.gold.length > 62);

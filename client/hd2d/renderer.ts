@@ -67,6 +67,7 @@ import { buildAnvil3d } from './anvil3d';
 import { buildOskel3d } from './oskel3d';
 import type { HallsMap } from '../../sim/halls';
 import { MASTER } from '../style';
+import { CARRY, carryFrames } from '../carryart';
 
 /** 3D units per world unit: the 560-unit arena becomes an 8-unit room. */
 const S = 1 / 70;
@@ -2063,6 +2064,16 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   })();
   const youMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(youCanvas), depthTest: false, depthWrite: false, transparent: true }));
   youMark.scale.set(YOU_MARK.size, YOU_MARK.size, 1); youMark.renderOrder = 10; youMark.frustumCulled = false; youMark.visible = false; scene.add(youMark);
+  // The ember in a hero's hands (batch 16 step 5zzzzzi, client/carryart.ts): held up over the head while they carry it, over
+  // everything, so a still says why the attack has stopped. One sprite a carrier (one draw, youMark's program), only then.
+  const carryMats = carryFrames().map((c) => new THREE.SpriteMaterial({ map: canvasTex(c, { nearest: true }), depthTest: false, depthWrite: false, transparent: true }));
+  const carried: THREE.Sprite[] = [];
+  const carriedFor = (i: number): THREE.Sprite => {
+    let m = carried[i];
+    if (!m) { m = carried[i] = new THREE.Sprite(carryMats[0]); m.center.set(0.5, 0); m.renderOrder = 9; m.frustumCulled = false; m.visible = false; scene.add(m); }
+    return m;
+  };
+  carriedFor(0); // there from the start, so picking one up mid-fight builds nothing
   // Planted glow (PLANT, plant to shoot, 13 Dec 2026): your ranged hero (SIM.plantClasses) has stood still long enough
   // that its basic attack is at full power. A ring of light in the class colour round the feet ring, clear in the middle
   // (batch 17 step 11o: its white-hot core and wide pale halo washed out the very hero it marked), which
@@ -2866,10 +2877,11 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
   // rim and leaves only a dry ring round her (OVERFLOW.safeR). While it warns, the slag creeps in from the arena edge and
   // her safe ring pulses gold; once risen it is a churning, glowing sheet everywhere outside the ring, with a bright
   // crust line where it laps at the dry floor; on the ebb it drains back to the rim.
+  const FLOOD_LIP = new THREE.Color(1.8, 0.9, 0.3);
   const floodMat = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, inner: { value: 99 }, outer: { value: 8 }, ctr: { value: new THREE.Vector2() }, opacity: { value: 0 } },
+    uniforms: { time: { value: 0 }, inner: { value: 99 }, outer: { value: 8 }, ctr: { value: new THREE.Vector2() }, opacity: { value: 0 }, lipCol: { value: FLOOD_LIP.clone() } },
     vertexShader: 'varying vec2 vW; void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; gl_Position = projectionMatrix * viewMatrix * wp; }',
-    fragmentShader: `uniform float time; uniform float inner; uniform float outer; uniform vec2 ctr; uniform float opacity; varying vec2 vW;
+    fragmentShader: `uniform float time; uniform float inner; uniform float outer; uniform vec2 ctr; uniform float opacity; uniform vec3 lipCol; varying vec2 vW;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main() {
@@ -2880,7 +2892,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         vec3 crust = vec3(0.16, 0.035, 0.01), hot = vec3(1.5, 0.45, 0.08);
         vec3 col = mix(crust, hot, smoothstep(0.5, 0.72, k));
         float lip = 1.0 - smoothstep(0.0, 0.22, d - inner);
-        col += vec3(1.8, 0.9, 0.3) * lip;
+        col += lipCol * lip;
         float a = opacity * (0.82 + 0.18 * lip) * (1.0 - smoothstep(outer - 0.3, outer, length(vW)));
         gl_FragColor = vec4(col, a);
       }`,
@@ -2950,6 +2962,13 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     for (const c of coneTex.values()) { paintConeTel(c.t.image as HTMLCanvasElement, c.kind, c.half); c.t.needsUpdate = true; }
     if (swingTex) { paintSwingCone(swingTex.image as HTMLCanvasElement, SIM.swingArc / 2); swingTex.needsUpdate = true; }
     dangerMat.color.set(p.hit).multiplyScalar(1.4);
+    // Batch 16 step 5zzzzzh: the hurting marks with a look of their own (the Kiln Mother's hot quarters and rings, Ondrel's
+    // slag, a Decree's scorch, the Overflow's lip) wear the colour-blind danger colour too; their own colours come back with
+    // the standard palette. Foes' red outlines and feet rings say "foe", not "a hit lands here", so they stay red.
+    const cb = p.hit !== '#ff3b6b', hurt = new THREE.Color(p.hit), bad = cb ? hurt : BAD;
+    km.setBad(bad); slag.setBad(bad);
+    if (cb) { scorchMat.color.copy(hurt).multiplyScalar(1.6); floodMat.uniforms.lipCol.value.copy(hurt).multiplyScalar(1.8); }
+    else { scorchMat.color.copy(SCORCH); floodMat.uniforms.lipCol.value.copy(FLOOD_LIP); }
   };
   const telBaseGeo = (() => {
     // The fill sits 0.004 over its ring (0.024 against 0.02, as the old meshes were placed), in the quad's local z.
@@ -3037,7 +3056,8 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     }
   }
   /* Decrees: a molten scorch ring round the holder and a burning crown over them. */
-  const scorchMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.9, 0.25), transparent: true, opacity: 0.55, depthWrite: false });
+  const SCORCH = new THREE.Color(2.4, 0.9, 0.25);
+  const scorchMat = new THREE.MeshBasicMaterial({ color: SCORCH, transparent: true, opacity: 0.55, depthWrite: false });
   const crownMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.2, 0.8) });
   // Ondrel's Homeward Hammer (Hammerdeep): a real hammer that wheels through the air, lies head-down rattling as it is
   // called home, then streaks back to him. The 2D one is drawn above the floor layer, so the bridge never carried it.
@@ -3577,10 +3597,25 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
           heroDiscs.setMatrixAt(nRing++, hfM.makeScale(0, 0, 0).setPosition(x, FLOOR + 0.028, z));
         }
       }
+      // The ember they carry: its arms' lower rows lie over the shoulders, the coal stands clear of the head. It bobs with
+      // the step and ducks with a roll. Names and the green arrow go up over it (carryUp).
+      const holds = !dead && h.mesh.visible && (p.swallowT ?? 0) <= 0 && w.carrying(i);
+      const carryUp = holds ? (CARRY.h - CARRY.sink) * h.grid.px : 0;
+      if (holds || carried[i]) {
+        const m = carriedFor(i);
+        m.visible = holds;
+        if (holds) {
+          const step = moving && !rolling ? (strideN % 2 ? 1 : 0) : 0;
+          const y = (nameTop(h) - CARRY.sink * h.grid.px) * (rolling ? 0.6 : 1) + step * h.grid.px;
+          m.material = carryMats[Math.floor(t * CARRY.fps + i) % carryMats.length];
+          m.scale.set(CARRY.w * h.grid.px, CARRY.h * h.grid.px, 1);
+          m.position.set(x + fx * lunge, FLOOR + bob + y * tiltCos, z + fz * lunge - y * tiltSin);
+        }
+      }
       if (i === 0) {
         youMark.visible = party && (p.swallowT ?? 0) <= 0;
         if (youMark.visible) {
-          const headY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1) + YOU_MARK.lift + YOU_MARK.bob * Math.sin(t * 4);
+          const headY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1) + carryUp + YOU_MARK.lift + YOU_MARK.bob * Math.sin(t * 4);
           youMark.position.set(x, FLOOR + headY * tiltCos, z - headY * tiltSin);
         }
       }
@@ -3593,12 +3628,13 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       else if (meBox && h.mesh.visible && !dead) heroCover += coverOf(meBox, bodyBox(x, z, 0, HERO_BODY_W, nameTop(h)));
       // The name floats just over the figure's own head (sets differ in height since the 11 Dec size pass); the overlay
       // draws it there (view.heroHead). Not while the Craw holds them (the hero is hidden).
-      const nameY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1);
+      const nameY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1) + carryUp;
       const hh = (heroHeads[i] ??= { x: 0, z: 0, h: 0, at: 0 });
       hh.x = x; hh.h = FLOOR + nameY * tiltCos; hh.z = z - nameY * tiltSin; hh.at = h.mesh.visible ? frameNo : -1;
     }
     for (let i = w.heroes.length; i < heroes.length; i++) if (heroes[i]) { dropHero(heroes[i]); delete heroes[i]; }
     for (let i = w.heroes.length; i < tracers.length; i++) if (tracers[i]) tracers[i].trail.visible = false;
+    for (let i = w.heroes.length; i < carried.length; i++) if (carried[i]) carried[i].visible = false;
     heroRings.count = heroDiscs.count = nRing; heroBlobs.count = nBlob;
     heroRings.instanceColor!.needsUpdate = heroDiscs.instanceColor!.needsUpdate = true;
     heroRings.instanceMatrix.needsUpdate = heroDiscs.instanceMatrix.needsUpdate = heroBlobs.instanceMatrix.needsUpdate = true;
@@ -4419,7 +4455,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       // The pillar and stone kits belong to the view, not the room on screen: freed even when the last room had none
       // (each run's unfreed stone post stayed in the shared renderer, Foundry 44 -> 50 over a 30-minute soak).
       for (const g of [pillarGeo, pillarLook?.geo, stoneGeo, coldStone?.geo, beehive, sootG]) free(g);
-      for (const m of [pillarLook?.mat, stoneMat, coldStone?.mat, beehiveM]) free(m);
+      for (const m of [pillarLook?.mat, stoneMat, coldStone?.mat, beehiveM, ...carryMats]) free(m);
       // The composer frees only its own two targets: each pass (the bloom's mip chain) and each light's shadow map too.
       for (const ps of composer?.passes ?? []) ps.dispose();
       composer?.dispose();

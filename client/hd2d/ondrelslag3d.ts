@@ -25,6 +25,8 @@ const CAP = 8;
 export interface SlagView {
   group: THREE.Group;
   update(w: SlagWorld, t: number, dt: number): void;
+  /** The rim's colour: red, or the colour-blind palette's danger colour. */
+  setBad(c: THREE.Color): void;
 }
 
 export function buildSlag3d(o: { S: number; floor: number; r: number; burstR: number; glowT: number; bad: THREE.Color }): SlagView {
@@ -81,6 +83,7 @@ export function buildSlag3d(o: { S: number; floor: number; r: number; burstR: nu
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
   return {
     group,
+    setBad(c) { mat.uniforms.bad.value.copy(c); },
     update(w, t, dt) {
       const list = w.slagPatches ?? [];
       // A patch that was glowing and is gone has burst.

@@ -48,7 +48,7 @@ import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, bl
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
-import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightSoon, fightWord, homeSkills, newSkillLine, sealEndButton, shareLine, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
+import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightSoon, fightWord, homeSkills, newSkillLine, sealEndButton, shareLine, shareSentence, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, steerLine, pastCapsLine } from '../sim/progressline';
 import { cardDone, steered, type KeyFxSteer } from '../sim/keyfx';
 import { asWorn, pastCaps } from '../sim/forge';
@@ -161,13 +161,18 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 17 step 11p (Smeltery tester: "the same iLvl 33" on the chest card, iLvl 32 in the list under it): `onYou` is the
   // level it goes on at, with the slot's Forge levels carried over (asWorn), the level the chest card names.
   const up = onYou > it.ilvl;
-  const line = ITEM_LINES[it.name] ? `<div class="st"><i>${ITEM_LINES[it.name]}</i></div>` : '';
+  const flavour = ITEM_LINES[it.name] ? `<div class="st"><i>${ITEM_LINES[it.name]}</i></div>` : '';
   // CP6 (treasures.md build step 1): "Treasure · rank 1 of 3", and what this rank does to the rule's main number.
   const t = it.treasure ? TREASURES[it.treasure] : undefined;
   // Batch 16 step 5e (min-maxer, 19 Dec: "Treasure · rank 3 of 3" unexplained): how a rank grows, said under it.
   const tre = t ? `<div class="st" style="color:${c}"><b>Treasure · rank ${rank} of ${TREASURE_MAX_RANK}</b> · ${t.rankText[rank - 1]}</div>`
     + `<div class="st tr-how">${treasureRankHow(rank)}</div>` : '';
-  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}${line}${tre}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}${up ? ` (${onYou} on you)` : ''}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div>${up ? `<div class="st swap-forge">Your Forge levels carry over to it: iLvl ${it.ilvl} to ${onYou}</div>` : ''}<div class="st stats">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${setHtml}</div>`;
+  // Batch 16 step 5zzzzzf (5zzzzze panel, all six: the gear card and the end details are "a wall of lines"): the card is its
+  // name, level, numbers and effect. What a Treasure or a set is waits behind the line that names it; a tip, which can't
+  // be tapped, shows that line alone.
+  const kind = [t ? `Treasure, rank ${rank} of ${TREASURE_MAX_RANK}` : '', set ? `${set.name} set${worn && !it.treasure ? `, ${have} of 3 worn` : ''}` : ''].filter(Boolean).join(' · ');
+  const more = kind ? `<details class="it-more"><summary>${kind}<i class="chev" aria-hidden="true"></i></summary>${flavour}${tre}${setHtml}</details>` : flavour;
+  return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}${up ? ` (${onYou} on you)` : ''}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div><div class="st stats">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${more}</div>`;
 }
 
 /** Boil-over's countdown on the boss plate (1.0 CP2: no hidden timer): its last BOIL_SHOW s, in place of the phase line. */
@@ -2535,7 +2540,7 @@ export class Hud {
       if (head) head.textContent = `${n} ${n === 1 ? 'item' : 'items'}${wornN ? ` · ${wornN} equipped` : ''}`;
       // Batch 12 step 6: the folded loot line past the caps says what is worn now, not "better than yours".
       const fold = $('rewards').querySelector('.lootFold');
-      if (fold) fold.innerHTML = `${lootFoldLine(n, 0, wornN)} <span aria-hidden="true">›</span>`;
+      if (fold) fold.innerHTML = `Loot: ${lootFoldLine(n, 0, wornN)} <span aria-hidden="true">›</span>`;
       const done = document.createElement('div');
       done.className = 'eqDone';
       done.textContent = delta ? `Equipped · gear score ${gearText(after)}` : 'Equipped';
@@ -2605,6 +2610,7 @@ export class Hud {
     let xp = '';
     let loot = '';
     let cleared = '';
+    let alsoHtml = '';
     $('end').classList.toggle('past', !this.fresh);
     // Batch 6 step 3: what the short phone screen says under its headline (endbrief.ts picks the top two).
     const bi: EndBriefInput = { victory: s.victory };
@@ -2618,7 +2624,10 @@ export class Hud {
       const tally = w.fightTally();
       // Batch 18 step 13: the headline says how far it got, so the count waits with the run's shape (endShape).
       cleared = `${s.victory ? tally.of : tally.cleared} of ${tally.of}`;
+      // Batch 16 step 5zzzzzf (5zzzzze panel: "More about this delve" ranked worst of every screen): `notes` is what changed on
+      // your hero and stands on the page; `also` (each source of embers, sets, Deeds, titles) waits under Also earned.
       const notes: string[] = [];
+      const also: string[] = [];
       if (rewards.levelsGained) {
         // SLOT_UNLOCK: name any ability this level-up unlocked.
         // The opening's Forge upgrade (hero.openingFire) was lit before its level, so it isn't new then.
@@ -2626,21 +2635,22 @@ export class Hud {
         const freshAt = [0, 1, 2, 3].filter((i) => i !== early && slotOpen(i, hero.level) && !slotOpen(i, hero.level - rewards.levelsGained));
         const fresh = freshAt.map((i) => w.classDef.abilities[i]).map((a) => (touchScreen() ? a.name : `${a.name} (${a.key})`));
         this.markNewSkills(w.cls, freshAt);
-        notes.unshift(`<b>Hero level ${hero.level}!${fresh.length ? ` New ability: ${fresh.join(', ')}` : ''}</b>`);
+        // (The XP bar's own name says the level.)
+        if (fresh.length) notes.unshift(`<b>New ability: ${fresh.join(', ')}</b>`);
         // Batch 15 step 13c: every skill this level opened is named on the short screen, not only a lone one.
         bi.level = { level: hero.level, skills: fresh.map((f) => f.replace(/ \(.*\)$/, '')) };
       }
       // 1.0 CP3 (vision.md, "What a loss pays"): every fight cleared sends embers home, and a loss keeps them all.
       const carried = rewards.carriedEmbers ?? 0;
       bi.carried = carried;
-      if (carried) notes.push(s.victory ? `<b>Carried home +${carried} embers</b>` : `<b>You fell, but kept the ${carried} ${carried === 1 ? 'ember' : 'embers'} you carried</b>`);
+      if (carried) also.push(s.victory ? `<b>Carried home +${carried} embers</b>` : `<b>You fell, but kept the ${carried} ${carried === 1 ? 'ember' : 'embers'} you carried</b>`);
       // Batch 4 step 6b: a loss on the tier ladder builds Grit for the next try here (hub.ts gritLine says it on the Delve
       // sheet too); the loss screen says what it bought, so a loss at the wall shows more than embers.
       // Batch 6 fix step 6b: a party run (bots or friends) builds Grit too (applyRun), so its loss says so as well.
       const ladder = !!bestKey(s) || (s.realHeroes !== undefined && !s.keyLevel && s.bounty === undefined);
       const grit = !s.victory && ladder ? gritFor(hero, s.dungeon ?? 'kiln', s.tier ?? 1) : 0;
       // Batch 16 step 5zzzzf (veteran: Deep Pocket's "none" beside "The Key paid +76 embers"): it says which pay it took.
-      if (!s.victory && s.relic === 'deepPocket') notes.push('Deep Pocket: your fights paid no embers');
+      if (!s.victory && s.relic === 'deepPocket') also.push('Deep Pocket: your fights paid no embers');
       bi.grit = grit;
       if (grit) notes.push(`<b>Grit ×${grit}: +${Math.round(grit * GRIT.perStack * 100)}% damage and health on your next try here</b>`);
       // 1.0 CP4 Blueprints (docs/design/blueprints.md): the word itself arrives with the second one (unlock-curve.md).
@@ -2663,7 +2673,7 @@ export class Hud {
         .map((n) => n.ilvl ? `${where(n)}: iLvl ${n.ilvl[0]} to ${n.ilvl[1]}${copyWords(n)}` : n.rarity ? `${where(n)}: ${rarityWords(n.rarity)}` : n.roll ? `${where(n)}: better roll, ${rollWords(n)}` : `Your ${tName(n)} is now rank ${n.rank}`);
       bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl && !n.rarity && !n.roll).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
-      for (const l of treasureLines(rewards.treasures ?? [], hero)) notes.push(`<b>${l}</b>`);
+      for (const l of treasureLines(rewards.treasures ?? [], hero)) (/embers instead\.$/.test(l) ? also : notes).push(`<b>${l}</b>`);
       if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
       bi.noLoot = !rewards.items.length && !bp && !rewards.treasures?.length;
       if (rewards.bountyTime !== undefined) bi.quickTime = fmt(rewards.bountyTime);
@@ -2677,21 +2687,21 @@ export class Hud {
       // Playtest fix (29 Nov panel): a won Quick Delve says your time and today's best, not only its pay. The board's
       // rank for the day fills #qdRank once the time is posted (main.ts submitBounty).
       if (rewards.bountyTime !== undefined) notes.push(`<b>${quickTimeLine(rewards.bountyTime, rewards.bountyBestBefore)}</b><span id="qdRank"></span>`);
-      if (rewards.bountyEmbers) notes.push(`<b>Quick Delve paid: +${rewards.bountyEmbers} embers</b>`);
+      if (rewards.bountyEmbers) also.push(`<b>Quick Delve paid: +${rewards.bountyEmbers} embers</b>`);
       // 1.0 CP6 (docs/design/weekly-cache.md): a win that opened a Cache pick says so; the pick waits in Wick.
-      if (rewards.cacheOpened) notes.push(`<b>${cacheLine(rewards.cacheWins ?? 0)}</b>`);
+      if (rewards.cacheOpened) also.push(`<b>${cacheLine(rewards.cacheWins ?? 0)}</b>`);
       // CP6 (docs/design/journal.md): the Collection and Achievements live in the Journal now; the word shows once it is lit.
       // First hour (batch 3 step 8, 14 Dec): only once the Journal has been opened. The run that lights it already gets a
       // "New" Journal in Wick, and its end screen held the first Treasure, a Deed and more (tools/firsthour.cjs).
       const journal = !!hero && journalOpen(hero) && journalRead();
-      if (rewards.collectionNew?.length && journal) notes.push(`<span class="booknote"><span aria-hidden="true">❖</span> ${rewards.collectionNew.length} new in your Journal</span>`);
-      for (const r of rewards.collectionRewards ?? []) notes.push(`<b>${r.name} found +${r.embers} embers${r.title ? `, title ${r.title}` : ''}</b>`);
-      for (const a of rewards.achievements ?? []) notes.push(`<span class="deednote">${medalTile(a.id, true, 26)}<span><b>Deed done: ${a.name}</b> +${a.embers} embers, title <i>${a.title}</i></span></span>`);
+      if (rewards.collectionNew?.length && journal) also.push(`<span class="booknote"><span aria-hidden="true">❖</span> ${rewards.collectionNew.length} new in your Journal</span>`);
+      for (const r of rewards.collectionRewards ?? []) also.push(`<b>${r.name} found +${r.embers} embers${r.title ? `, title ${r.title}` : ''}</b>`);
+      for (const a of rewards.achievements ?? []) also.push(`<span class="deednote">${medalTile(a.id, true, 26)}<span><b>Deed done: ${a.name}</b> +${a.embers} embers, title <i>${a.title}</i></span></span>`);
       // Batch 6 fix step 6c: a win that took a place's built-up fire (grownPlace) says what it paid.
-      if (rewards.fireEmbers) notes.push(`<b>You took the built-up fire: +${rewards.fireEmbers} embers</b>`);
+      if (rewards.fireEmbers) also.push(`<b>You took the built-up fire: +${rewards.fireEmbers} embers</b>`);
       bi.fire = rewards.fireEmbers;
       // Batch 9 fix 2b: past the caps a plain win pays toward the Forge; say what it paid.
-      if (rewards.forgeEmbers) notes.push(`<b>Toward the Forge: +${rewards.forgeEmbers} embers</b>`);
+      if (rewards.forgeEmbers) also.push(`<b>Toward the Forge: +${rewards.forgeEmbers} embers</b>`);
       bi.forge = rewards.forgeEmbers;
       if (rewards.keyFrom !== undefined && rewards.keyTo !== undefined) {
         // Batch 16 step 5zzd: the Key the next delve here is played at (the floor can hold a lost Key up).
@@ -2701,12 +2711,12 @@ export class Hud {
         // "+1 → +1", which the 15 Dec casual couldn't parse after a loss. Batch 12 step 6: with the time against par.
         notes.push(`<span class="keynote ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${pix('key', 16)} ${keyParLine(s.time, rewards.keyFrom, keyTo, s.victory, keyPar(s.dungeon), rewards.keyFloorBest, rewards.keyOwn).full}${rewards.keyOwn && rewards.keyOwn > keyTo ? ` · your own Key here stays +${rewards.keyOwn}` : ''}</span>`);
         // Batch 16 step 5zzv (min-maxer, 5zzr panel: "+136 embers" alone under "kept the 20 embers you carried").
-        if (rewards.keyEmbers) notes.push(`<b>The Key paid +${rewards.keyEmbers} embers</b>`);
+        if (rewards.keyEmbers) also.push(`<b>The Key paid +${rewards.keyEmbers} embers</b>`);
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
         // Batch 16 step 5zzzzzd (veteran: +19 "new best" after "Your best Key (+22)"): it is this place's best, so it says "here".
         // Batch 16 step 5zzzzl: the effect this win went to, in full.
         if (rewards.keySteer) notes.push(`<span class="steer-note">${steerNote(rewards.keySteer)}</span>`);
-        if (rewards.keyCapUp) notes.push(`<b>New best Key here: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
+        if (rewards.keyCapUp) also.push(`<b>New best Key here: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
         bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon), own: rewards.keyOwn };
       }
       // Batch 12 step 6 (batch 10 panel issue 7): at the level cap the XP bar only ever read "Max level", so it goes and
@@ -2718,12 +2728,13 @@ export class Hud {
       };
       const noteHtml = notes.length ? `<div class="note">${notes.map(noteRow).join('<span class="sep"> · </span>')}</div>` : '';
       xp = atCap ? noteHtml
-        : `<div class="top"><b>Hero XP</b><span>+${rewards.heroXp.toLocaleString()}</span></div>`
+        // Batch 15 step 13c: "Hero level", so the level reached reads on the short screen beside the run's own Spark badge.
+        : `<div class="top"><b>Hero level ${hero.level}</b><span>+${rewards.heroXp.toLocaleString()} XP</span></div>`
         // The bar fills from where this run started (from empty after a level up).
         + `<div class="meter"><div style="width:${pct}%;--from:${rewards.levelsGained ? 0 : Math.max(0, (100 * (hero.xp - rewards.heroXp)) / need)}%"></div></div>`
-        // Batch 15 step 13c: "Hero level", so the level reached reads on the short screen beside the run's own Spark badge.
-        + `<div class="kv"><span>Hero level ${hero.level}</span><span>${hero.xp.toLocaleString()} / ${need.toLocaleString()} XP</span></div>`
         + noteHtml;
+      if (!atCap) also.unshift(`${hero.xp.toLocaleString()} of ${need.toLocaleString()} XP to level ${hero.level + 1}`);
+      alsoHtml = also.map(noteRow).join('');
       $('endXp').classList.toggle('capped', atCap);
       const equipped = new Set(Object.values(hero.equipped));
       const n = rewards.items.length;
@@ -2745,26 +2756,35 @@ export class Hud {
       // wait behind one line.
       const matters = (it: Item) => equipped.has(it.id) || better.has(it.id) || strongerIds.has(it.id) || !!it.treasure;
       const rest = all.filter((r) => !matters(r.it));
-      const shortRows = rest.length < 2 ? rows : all.filter((r) => matters(r.it)).map((r) => r.html).join('')
-        + `<details class="fold lootRest"><summary><span>${rest.length === n ? `See the ${n} pieces` : `${rest.length} more, none better`}</span><i class="chev" aria-hidden="true"></i></summary>${rest.map((r) => r.html).join('')}</details>`;
+      // Batch 16 step 5zzzzzf: nothing here to wear is one line, the list's own name.
+      const lootSay = `${n} ${n === 1 ? 'item' : 'items'}`;
+      const shortRows = rest.length === n ? `<details class="fold lootRest"><summary class="top"><b>Loot</b><span>${lootSay}${lootVerdict(n, better.size, worn, stronger)}</span><i class="chev" aria-hidden="true"></i></summary>${rows}</details>`
+        : `<div class="top"><b>Loot</b><span>${lootSay}${lootVerdict(n, better.size, worn, stronger)}</span></div>` + (rest.length < 2 ? rows : all.filter((r) => matters(r.it)).map((r) => r.html).join('')
+        + `<details class="fold lootRest"><summary><span>${rest.length} more, none better</span><i class="chev" aria-hidden="true"></i></summary>${rest.map((r) => r.html).join('')}</details>`);
       // Batch 12 step 6: past the caps (pastCaps: level 20 and every tier beaten) the loot is iLvl 38-40 pieces that
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
       // the rows a tap away; the Equip upgrade button stays under it when a piece is better.
       const fold = n > 0 && pastCaps(hero);
       // Batch L step L7b: worn Treasures a copy raised this run (their copies are not in rewards.items).
       const raisedWorn = (rewards.treasures ?? []).filter((t) => t.ilvl && equippedItems(hero).some((i) => i.treasure === t.treasure)).length;
-      const head = `<div class="top"><b>Loot</b><span>${n} ${n === 1 ? 'item' : 'items'}${fold ? (worn ? ` · ${worn} equipped` : '') : lootVerdict(n, better.size, worn, stronger)}</span></div>`;
       // Batch 14 fix 7f (18 Dec panel: "iLvl" and "Gear score" with no line): the first loot rows a hero sees say what
       // the number on them is, once (tipsSeen ilvl).
       const ilvlLine = this.fresh && n > 0 && !fold && this.tipSeen && this.markTip && !this.tipSeen('ilvl');
       if (ilvlLine) this.markTip!('ilvl');
       loot = !n ? ''
-        : fold ? head + `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">${lootFoldLine(n, better.size, 0, raisedWorn, stronger)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
-        : head + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '') + shortRows;
+        : fold ? `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">Loot: ${lootFoldLine(n, better.size, 0, raisedWorn, stronger)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
+        : shortRows + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '');
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');
     $('endXp').innerHTML = xp;
     $('rewards').innerHTML = loot;
+    $('endNotes').innerHTML = alsoHtml;
+    // (The world boss's card joins it once the strike is back: main.ts strikeBoss.)
+    $('endBoss').innerHTML = '';
+    $('endAlso').hidden = !alsoHtml;
+    ($('endAll') as HTMLDetailsElement).open = false;
+    $('endAll').hidden = false;
+    $('endAllName').textContent = 'Every number';
     const lootFold = $('rewards').querySelector<HTMLButtonElement>('.lootFold');
     // Batch 14 fix 7c: when the fold says none better, it names the chase: the next Key here and what a win at it
     // brings (batch 16 step 5zzh: "Win at Key +46 here: better gear"). Read from the fold's own words, so it follows whatever counts it.
@@ -2832,19 +2852,23 @@ export class Hud {
     const cause = s.victory ? '' : card.blow ? hurtRecap(w.player).replace(/ Last blow: .*$/, '') : hurtRecap(w.player);
     $('endCause').textContent = cause;
     $('endCause').hidden = !cause;
-    $('endMastery').innerHTML = (card.tiles.length ? `<div class="m-tiles">${card.tiles.map((t) => `<span${t.clean ? ' class="clean"' : ''}>${t.label} <b>${t.value}</b></span>`).join('')}</div>` : '')
-      + (card.blow ? `<div class="m-blow">${card.blow}</div>` : '')
-      + (card.lesson ? `<div class="m-lesson">${card.lesson}</div>` : '')
-      + (card.best ? `<div class="m-best${rewards?.newBest || (!s.victory && rewards?.newTry) ? ' new' : ''}">${card.best}</div>` : '');
+    // Batch 16 step 5zzzzzf: a loss keeps what felled you on the page, and a new best is news; the counts wait in How you fought.
+    const bestNew = !!rewards?.newBest || (!s.victory && !!rewards?.newTry);
+    const bestHtml = card.best ? `<div class="m-best${bestNew ? ' new' : ''}">${card.best}</div>` : '';
+    const lessonHtml = card.lesson ? `<div class="m-lesson">${card.lesson}</div>` : '';
+    $('endMastery').innerHTML = (card.blow ? `<div class="m-blow">${card.blow}</div>` : '') + (s.victory ? '' : lessonHtml) + (bestNew ? bestHtml : '');
+    $('endTiles').innerHTML = (card.tiles.length ? `<div class="m-tiles">${card.tiles.map((t) => `<span${t.clean ? ' class="clean"' : ''}>${t.label} <b>${t.value}</b></span>`).join('')}</div>` : '')
+      + (s.victory ? lessonHtml : cause ? `<div class="m-lesson">${esc(cause)}</div>` : '') + (bestNew ? '' : bestHtml);
+    const mine = shareSentence(w.partyShare(), w.acting, myRole(w) === 'tank');
     $('stats').innerHTML = [
       ['Time', fmt(s.time)],
-      // Batch 16 step 5a: the HUD badge's words (a bare "Level" here sat beside a "Hero level 2!" line). "Run Lv", as on
-      // the badge: "Run level" wrapped onto two lines in a quarter of a 320 px screen. data-stat stays "level".
-      ['Run Lv', String(s.level)],
-      ['Slain', String(s.kills)],
+      // What you carry home, every source in one sum (each is named under Every number, with the foes slain).
+      rewards?.embersGained ? ['Embers', `+${rewards.embersGained.toLocaleString()}`] : ['Slain', String(s.kills)],
       // Six figures and up run past the box on a 320px phone, so those go compact (the hold tip has the full number).
-      ['Damage', s.damageDealt >= 100_000 ? s.damageDealt.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: 1 }) : s.damageDealt.toLocaleString(), s.damageDealt >= 100_000 ? `${s.damageDealt.toLocaleString()} damage` : ''],
-    ].map(([k, v, tip]) => `<div data-stat="${k.toLowerCase().replace(/^run lv$/, 'level')}"${tip ? ` title="${tip}"` : ''}><b>${v}</b><span>${k}</span></div>`).join('');
+      // Batch 16 step 5zzzzzf (casual: "35,324 damage", nothing says whose): it is yours alone, and says so.
+      ['Your damage', s.damageDealt >= 100_000 ? s.damageDealt.toLocaleString(undefined, { notation: 'compact', maximumFractionDigits: 1 }) : s.damageDealt.toLocaleString(), s.damageDealt >= 100_000 ? `${s.damageDealt.toLocaleString()} damage` : ''],
+    ].map(([k, v, tip]) => `<div data-stat="${k.toLowerCase().replace('your ', '')}"${tip ? ` title="${tip}"` : ''}><b>${v}</b><span>${k}</span></div>`).join('')
+      + (mine ? `<p class="st-share">${mine}</p>` : '');
     const shape = runShape(w);
     // X6: each kind of chip has its own accent (the Heat's from its glyph), as a border and key colour only, so no chip
     // gets wider than X9 sized it for 320 px.
@@ -2852,23 +2876,24 @@ export class Hud {
     // Phase 15 Y4: a chip whose boss version, named-foe trait, event or Heat this hero met for the first time gets a star.
     const fresh = new Set((rewards?.seenNew ?? []).map((key) => key.split(':')[1]));
     const isNew = (c: (typeof shape)[number]) => fresh.has(c.kind);
-    // Batch 18 step 13: what the run was, behind its name; the head says when something in it was new to this hero.
-    const rooms = shape.find((c) => c.kind === 'route')?.label.replace(/^Rooms: (\d+)$/, (_, k) => `${k} ${k === '1' ? 'room' : 'rooms'}`) ?? '';
+    // Batch 18 step 13: what the run was, behind its name; its name says when something in it was new to this hero.
     const shapeRows = shape.map((c) => {
       const [k, ...v] = c.label.split(': ');
       return `<span class="shape${isNew(c) ? ' new' : ''}" data-shape="${c.kind}" style="--sc:${c.kind === 'heat' ? heatCol : SHAPE_COLOR[c.kind]}"><i>${isNew(c) ? '<s aria-label="New">★</s>' : ''}${k}:</i> <b>${v.join(': ')}</b></span>`;
-    }).join('') + (cleared ? `<span class="shape-n"><i>Fights cleared:</i> <b>${cleared}</b></span>` : '');
-    $('endShape').innerHTML = shapeRows && `<details class="fold"><summary class="top"><b>This delve</b><span>${shape.some(isNew) ? '<s aria-hidden="true">★</s> New' : rooms}</span><i class="chev" aria-hidden="true"></i></summary>${shapeRows}</details>`;
+    }).join('') + (cleared ? `<span class="shape-n"><i>Fights cleared:</i> <b>${cleared}</b></span>` : '') + `<span class="shape-n"><i>Slain:</i> <b>${s.kills}</b></span><span class="shape-n"><i>Run level:</i> <b>${s.level}</b></span>`;
+    $('endShape').innerHTML = shapeRows;
+    $('endRunSay').innerHTML = shape.some(isNew) ? '<s aria-hidden="true">★</s> New' : '';
     $('endShape').querySelectorAll<HTMLElement>('.shape').forEach((el, k) => setTip(el, () => shape[k].tip + (isNew(shape[k]) ? (hero && journalOpen(hero) ? ' (new in your Journal)' : ' (new)') : '')));
     // Clarity pass 4 (kid + casual panel, 12 Dec): the row of card names had no label, so it read as more run tags.
     const picked = Object.keys(s.talents) as TalentId[];
-    $('endTalents').innerHTML = !picked.length ? '' : `<details class="fold"><summary class="top"><b>Your Sparks</b><span>${picked.length}</span><i class="chev" aria-hidden="true"></i></summary><div class="chips">` + picked
+    $('endTalents').innerHTML = !picked.length ? '' : '<div class="chips">' + picked
       .map((id) => {
         const def = TALENTS[id];
         return `<span class="chip" style="--branch:${BRANCH_COLOR[def.branch]}" title="${(def as { tip?: string }).tip ?? def.text}">${pix(BRANCH_ICON[def.branch], 24)}${def.name}${def.maxRank > 1 && def.maxRank < 99 ? ' ' + s.talents[id] : def.maxRank >= 99 ? ' x' + s.talents[id] : ''}</span>`;
       })
-      .join('') + '</div></details>';
+      .join('') + '</div>';
     this.endParty(w);
+    $('endFight').hidden = !$('endTiles').innerHTML && !$('endParty').innerHTML;
     const home = this.homeCard(w, rewards, hero);
     $('end').hidden = false;
     // Batch 17 step 4: a lost delve opens on the hand-made loss screen over this one (client/lossflow.ts), with the lines
@@ -2951,11 +2976,9 @@ export class Hud {
     const pc = (j: number) => (tot > 0 ? Math.round((sh.dmg[j] / tot) * 100) : 0);
     const order = [w.acting, ...others];
     const said = shareLine(sh, w.acting, myRole(w) === 'tank');
-    // Step 5zzzzf: a healer's healing and a tank's soaking stand here too (Show less no longer passes the short screen's line).
-    const job = /, (\d+% healing|took \d+% of hits)$/.exec(said)?.[1];
     const bar = tot > 0 ? `<div class="ep-bar" role="img" aria-label="${esc(said)}">${order.map((j) =>
       `<i${j === w.acting ? ' class="me"' : ''} style="--gc:${CLASS_ICON[w.heroes[j].cls].color};flex-grow:${Math.max(0.001, sh.dmg[j] / tot)}"></i>`).join('')}</div>` : '';
-    box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `You ${pc(w.acting)}%${job ? `, ${job}` : ''} · ` : ''}Party</span>` + others.map((j) => {
+    box.innerHTML = bar + `<span class="ep-h">${tot > 0 ? `The party's damage: you ${pc(w.acting)}%` : 'Party'}</span>` + others.map((j) => {
       const ic = CLASS_ICON[w.heroes[j].cls];
       const bot = isBotAlly(w, j) ? `<span class="pfbot" aria-label="Bot">${pix(BOT_BADGE, 8)}</span>` : '';
       return `<button class="ep" data-h="${j}" style="--gc:${ic.color}" title="Look at this hero" data-sfx="click"><span class="gtile">${pix(ic.px, 16)}${bot}</span><b></b>${tot > 0 ? `<s>${pc(j)}%</s>` : ''}</button>`;
@@ -3036,11 +3059,14 @@ export class Hud {
     // The last fight's lesson and run stats are about one leg (and its tier ladder), not the Rush.
     $('endMastery').querySelector('.m-lesson')?.remove();
     $('endMastery').querySelector('.m-best')?.remove();
-    $('endMastery').querySelector('.m-tiles')?.remove();
+    $('endFight').hidden = true;
     $('stats').innerHTML = '';
     $('endShape').innerHTML = '';
     // Its button says "See your Sparks", so they stand open.
-    $('endTalents').querySelector('details')?.setAttribute('open', '');
+    $('endAllName').textContent = 'Your Sparks';
+    $('endRunSay').textContent = '';
+    ($('endAll') as HTMLDetailsElement).open = true;
+    $('endAll').hidden = !$('endTalents').childElementCount;
     $('endMastery').insertAdjacentHTML('beforeend', `${rows ? `<ol class="rush-rows">${rows}</ol>` : ''}${best ? `<div class="m-best${res.newBest ? ' new' : ''}">${best}</div>` : ''}`);
     $('endXp').innerHTML = res.embers
       ? `<div class="rush-pay"><b>+${res.embers}</b><span>embers, ${RUSH_RUN.embersPerBoss} for each boss felled<br>You have ${hero.embers} embers for the Forge</span></div>`

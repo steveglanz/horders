@@ -1106,3 +1106,43 @@ Checks: `npm run build && node tools/smallthings5zzzzzd.cjs <out>` (`KINDS=key,l
 
 **Left, on purpose.**
 - *An upgrade line leaves out crit lost past 100%* (design call): that crit did nothing, so nothing was lost. The Bags leave it out the same way (step 5zzv), and the Hero page's Crit line says "Past 100% adds nothing". Another number on the line would be one more to read for no change.
+
+## Batch 16 step 5zzzzzh (24 Dec 2026): colour-blind marks and the letter "m"
+
+Checks: `npm run build && node tools/cbmarks5zzzzzh.cjs <out>` (`VIEWS=3d,2d`, `KINDS=`, `DIST=`, `DSF=2` for pictures; 320x568 with Large text; about a minute and a half; main fails 20 of its 21 mark checks) and `tests/hurtcolour.test.ts`. Colours and one letter only; the standard palette looks as it did. Open to Steve's veto.
+
+| Finding (5zzzzze panel) | Cause | Change |
+|---|---|---|
+| The Cinder Mark's rim stays red-orange with Colour-blind on | Its rim and ticks are pixel art in the ember colours, painted once | A second set in the palette's magenta (`HURT_CB`, settings.ts), used while the setting is on. Hot Mark and Red Iron share it |
+| Other marks with a colour of their own | Found by looking at every mark the same way | Magenta with the setting on: the Kiln Mother's hot quarters and eruption rings, Ondrel's slag rim, a Decree's scorch ring, Cinder Marks and Scatter Embers, Bellow Slam, the edge of the Overflow (all 2D and 3D); in 2D alone, Vorhulm's bite ring and the Millstone's edge; a lone flame's flare (not in the check, like the Millstone) |
+| "Smoldering Helm" reads "Swoldering Helw" | The sign face's "m" was open at the top and joined at the foot | Redrawn: closed at the top, three legs, one pixel wider (`tools/type/wicksign.txt`) |
+
+A new hurting mark with its own colour goes through `hurtColour()` (2D and floor art) or `syncTelPalette` (renderer.ts).
+
+**Left, on purpose.** Red that says "foe" and not "a hit lands here" stays red: foes' outlines and feet rings, a sleeping pack's ring, gates. Molten stuff (lava, slag, the flood itself, the Millstone's droplets) keeps its colour; where it has an edge line, the line is magenta.
+
+## Batch 16 step 5zzzzzi (24 Dec 2026): the ember in the hero's hands
+
+Checks: `npm run build && node tools/embercarry5zzzzzi.cjs <out>` (`CLS=`, `SIZES=320x568,430x932`, `VIEWS=3d,2d`, `DIST=`; about 40 s for three classes at one size). Pictures docs/art/ember-in-hand/. Drawing only: no number in a fight changed. The look is a design call, open to Steve's veto.
+
+**The finding** (5zzzzze, small phone 2): its attack stopped and "nothing on my hero said so plainly". In its words, "in Zelda the hero holds the thing over their head, so anyone sees why they cannot swing".
+
+**The change (call).** Whoever carries an ember holds it up over their head: a burning coal wider than the head, in two leather gauntlets (`client/carryart.ts`). It is the same picture for all five classes, so no hero's own sprite changed, and 3D and 2D draw the same art. It is drawn over foes, and costs one draw a carrier (58 to 59 in the Coldmarrow's room). An ally's name and your green party arrow move up over it. No words were added; the chip, the gold line and the glow at the feet are as before.
+
+At 320x568 in 3D the space over the head is 46-63% fire with an ember in hand, against 0-28% in the same moment without (28% is the Lumen's own light).
+
+**Why one was still picked up twice.** 5zzzzo's rule asks for a second's stand only while 2 or more of the room's foes are within 320. With one foe left, or the pack further off, it counts as a lull and an ember comes as you walk over it. `tools/emberpick.ts` missed this because it only counted accidents with 2 or more near. Its new `fighter` player has the testers' own hands, told to fight the nearest foe (Emberwright, Lumen, Bulwark; Coldmarrow t4, Foundry t4, Kiln t2; 40 seeds each, 360 rooms):
+
+- 28 rooms (8%) had an ember nobody wanted. In 21 one foe was near, in 7 none was and the rest were further off. None came from standing on one in a fight. The testers' own two pick-ups were not replayed, so that these are the same thing is a reading, not a proof.
+
+**The rule stays (call).** Asking for the second's stand while any foe of the room is up cuts it to 3 rooms of 360, but the Hounds that keep coming then break up every honest pick-up. Coldmarrow t4, a casual who carries in the lulls, 40 rooms a class:
+
+| | Today | Any foe up |
+|---|---|---|
+| Bulwark: rooms lost, seconds | 0, 33 s | 5, 73 s |
+| Emberwright | 0, 33 s | 3, 61 s |
+| Lumen | 7, 32 s | 7, 51 s |
+
+Counting 2 or more foes further out (520, or the whole room) hardly moved the accidents. An ember taken with one foe left is cheap once you can see that you hold it.
+
+**Not checked.** A real phone, fresh testers, and a party: solo rooms are the only ones with this job today. Ask the next panel (5zzzzzl): when your attack stopped, did you know why?

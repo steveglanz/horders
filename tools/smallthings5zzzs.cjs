@@ -113,12 +113,12 @@ async function one(b, [kind, [W, H], save, view]) {
         h.openItem(me.equipped[sl]);
         const b = document.getElementById('sheetBody');
         const heads = [...b.querySelectorAll('.sec-h')].filter((e) => { const n = e.nextElementSibling; return !n || !n.matches('.item'); }).map((e) => e.textContent);
-        return { heads, gs: b.querySelector('[data-gs]')?.textContent, temper: [...b.querySelectorAll('.hint')].map((e) => e.textContent).filter((t) => /Temper/.test(t)) };
+        return { heads, temper: [...b.querySelectorAll('.hint')].map((e) => e.textContent).filter((t) => /Temper/.test(t)) };
       }, [slot, first]);
       for (const first of [true, false]) {
         const a = await open('trinket', first); await page.waitForTimeout(300); await shot(first ? '-first' : '');
         const w = await open('weapon', first);
-        ok(!a.heads.length && !w.heads.length && /\d/.test(a.gs) && a.temper.length === 1 && /skill buff/.test(a.temper[0]) && w.temper.length > 0 && w.temper.every((t) => /stat/.test(t)), `(${tag}${first ? ' first' : ''}) ${JSON.stringify({ a, w: w.heads })}`);
+        ok(!a.heads.length && !w.heads.length && a.temper.length === 1 && /skill buff/.test(a.temper[0]) && w.temper.length > 0 && w.temper.every((t) => /stat/.test(t)), `(${tag}${first ? ' first' : ''}) ${JSON.stringify({ a, w: w.heads })}`);
       }
     } else if (kind === 'howto') {
       const t = await page.evaluate(() => [...document.querySelectorAll('details.how')].find((d) => /How to play/.test(d.textContent)).textContent);
@@ -216,7 +216,7 @@ async function one(b, [kind, [W, H], save, view]) {
       const bag = await page.evaluate(() => {
         const h = window.__ember.hub(), it = window.__ember.hero().inventory.find((i) => i.name === 'Vent Cover');
         document.getElementById('menuBtn').click(); h.openItem(it.id);
-        return { gear: document.querySelector('#sheetBody .sec-h .muted')?.textContent, says: document.querySelector('#sheetBody .swap-low')?.textContent };
+        return { gear: document.querySelector('#sheetBody .gs-row')?.textContent, says: document.querySelector('#sheetBody .swap-low')?.textContent };
       });
       await page.waitForTimeout(400); await shot('-bag');
       ok(end.says === 'Higher iLvl, weaker stats' && end.whole && /\+/.test(bag.gear) && /weaker stats/.test(bag.says ?? ''), `(${tag}) ${JSON.stringify({ end, bag })}`);

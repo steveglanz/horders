@@ -42,12 +42,12 @@ const ORDERS = /Stop blue casts|Walk out|Stand in gold|step back|Watch |Save |Wi
     const bags = await page.evaluate(() => { const h = window.__ember.hub(); h.render(); h.openBag(); document.getElementById('bag').hidden = false; return document.getElementById('bagList').innerText; });
     await page.waitForTimeout(500);
     await shot('bags');
-    const card = await page.evaluate(() => { document.querySelector('#bagList [data-i]').click(); return document.getElementById('sheet').innerText; });
+    const [card, cardAll] = await page.evaluate(() => { document.querySelector('#bagList [data-i]').click(); const s = document.getElementById('sheet'); return [s.innerText, s.textContent]; });
     await page.waitForTimeout(500);
     await shot('item');
     const heroPage = await page.evaluate(() => document.getElementById('heroCard').textContent);
     for (const [n, t] of [['Bags', bags], ['item card', card], ['Hero page', heroPage]]) check(EXPLAINS.test(t) !== past, `${tag} ${n}: ${past ? 'no explainer' : 'explains'} (${EXPLAINS.exec(t)?.[0] ?? 'none'})`);
-    check(/Temper swaps|Temper rerolls|Temper gives|Refire to|Upgrade to/.test(card), `${tag} the item card still says what its buttons do now`);
+    check(/Temper swaps|Temper rerolls|Temper gives|Refire to|Upgrade to/.test(cardAll), `${tag} the item card still says what its buttons do now`);
 
     for (const end of ['loss', 'win']) {
       await page.reload();
@@ -77,11 +77,11 @@ const ORDERS = /Stop blue casts|Walk out|Stand in gold|step back|Watch |Save |Wi
         await shot('win-splash');
         check((splash === '') === past, `${tag} win: tap words "${splash}"`);
       }
-      const r = await page.evaluate(() => {
+      const r = await page.evaluate((end) => {
         document.querySelector('#winflow:not([hidden]) .wf-more, #lossflow:not([hidden]) .lf-more')?.click();
-        document.getElementById('endMastery').scrollIntoView({ block: 'center' });
-        return { lesson: document.querySelector('#endMastery .m-lesson')?.textContent ?? '', cause: document.getElementById('endCause').textContent, open: document.getElementById('endMastery').checkVisibility(), all: document.getElementById('end').textContent };
-      });
+        document.getElementById('endAll').open = true; document.getElementById('endTiles').scrollIntoView({ block: 'center' });
+        return { lesson: document.querySelector(end === 'win' ? '#endTiles .m-lesson' : '#endMastery .m-lesson')?.textContent ?? '', cause: document.getElementById('endCause').textContent, open: document.getElementById('endTiles').checkVisibility(), all: document.getElementById('end').textContent };
+      }, end);
       await page.waitForTimeout(400);
       await shot(end);
       check(r.open, `${tag} ${end}: More opens the card`);

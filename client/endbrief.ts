@@ -141,6 +141,17 @@ export function shareLine(share: { dmg: number[]; heal: number[]; soak?: number[
   return h >= 0 ? `Your share: ${d}% damage, ${h}% healing` : `Your share: ${d}% of the damage`;
 }
 
+/**
+ * Batch 16 step 5zzzzzf (casual, 5zzzzze panel: "You 15%, took 44% of hits · Party": 15% of what isn't written): the same
+ * share as a sentence, under the run's numbers. '' alone.
+ */
+export function shareSentence(share: { dmg: number[]; heal: number[]; soak?: number[] }, me: number, tank = false): string {
+  const m = /^Your share: (\d+)%[^,]*(?:, (took )?(\d+)%)?/.exec(shareLine(share, me, tank));
+  if (!m) return '';
+  const and = !m[3] ? '' : m[2] ? `, took ${m[3]}% of hits` : `, ${m[3]}% of healing`;
+  return `You did ${m[1]}% of party damage${and}`;
+}
+
 /** The short screen's Grit line: "Grit: next try here, 10% stronger" (until a win here). */
 export function gritShort(stacks: number): string {
   // Batch 15 step 13e (min-maxer: "Grit ×1" unexplained): +N% of what, said in the line.

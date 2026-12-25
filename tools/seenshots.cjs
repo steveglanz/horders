@@ -59,6 +59,7 @@ if (process.env.SEEN_MORE) SEEN.push(...process.env.SEEN_MORE.split(','));
         sc.scene.pause();
         sc.hud.showEnd(w, { heroXp: 0, items: [], levelsGained: 0, seenNew: ['kiln:stir:elite', 'kiln:wave:reinforce', 'kiln:boss:cataclysm', 'kiln:mark:Smoldering', 'kiln:event:ventSurge'] });
         if (document.getElementById('endMore').offsetParent) document.getElementById('endMore').click(); // phones: the chips are under More
+        document.getElementById('endAll').open = true; 
         res([...document.querySelectorAll('#endShape .shape')].map((e) => `${e.dataset.shape}${e.classList.contains('new') ? '*' : ''}`));
       }, 500);
     }));
