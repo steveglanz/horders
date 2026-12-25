@@ -13,6 +13,10 @@
 //   npm run build && node tools/foetags.cjs [outDir]
 //   (DIST=<dir> SIZES= PLACES= PART=map,boss SEEDS=1 CLS=emberwright SEC=20 JOBS=4 MAX=<most `touch`, %>; writes <outDir>/tags.json
 //    and each run's worst picture; 20 runs take a few minutes, so slice by PLACES)
+//   ASK=n (batch 19 step 7, for picture testers): up to n pictures a run, 3 s apart, whenever four foes (two beside a boss) stand
+//    in the open part of the screen, which picks the same moments from any two builds that play the same fight. Each
+//    shot in tags.json then says what was painted and whose it is: `tags` (box, words, the owner's slot) and `foes` (body box,
+//    name, health left, whether it shares a pack's bar or is the foe in the target frame), all in CSS px.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const { fightHands, parseOrders } = require('./playdriver.cjs');
@@ -26,7 +30,7 @@ const NAME = { bulwark: 'Bulwark', lumen: 'Lumen', emberwright: 'Emberwright', d
 const mates = (cls) => Object.keys(NAME).filter((c) => c !== cls).slice(0, 3).map((c) => ({ cls: c, name: `${NAME[c]} (bot)` }));
 const SIZES = list('SIZES', '320x568,430x932'), PLACES = list('PLACES', 'kiln,foundry,glarewell,coldmarrow,wrackline'), PARTS = list('PART', 'map,boss');
 const SEEDS = list('SEEDS', '1').map(Number), CLASSES = list('CLS', 'emberwright');
-const SEC = +(process.env.SEC || 20), MAX = process.env.MAX ? +process.env.MAX : Infinity, SNAP = process.env.SNAP ? JSON.parse(fs.readFileSync(process.env.SNAP, 'utf8')) : null;
+const SEC = +(process.env.SEC || 20), MAX = process.env.MAX ? +process.env.MAX : Infinity, ASK = +(process.env.ASK || 0), SNAP = process.env.SNAP ? JSON.parse(fs.readFileSync(process.env.SNAP, 'utf8')) : null;
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.html': 'text/html' };
 const srv = http.createServer((q, r) => {
   const p = path.join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname));
@@ -35,9 +39,9 @@ const srv = http.createServer((q, r) => {
 }).listen(0);
 
 /** In the page: plays up to `sec` seconds of fights, a thirtieth at a time, and books each look. */
-const PLAY = async ([src, o, sec, snaps, boss]) => {
+const PLAY = async ([src, o, sec, snaps, boss, ask]) => {
   const s = window.__ember.scene(), w = s.world, v = s.hd2d, hands = (0, eval)(`(${src})`), st = {}, STEP = 1000 / 30, GAP = 3;
-  let seedR = 7; Math.random = () => ((seedR = (seedR * 16807) % 2147483647) - 1) / 2147483646;
+  let asked = -1, seedR = 7; Math.random = () => ((seedR = (seedR * 16807) % 2147483647) - 1) / 2147483646;
   s.readInput = () => { st.stop = ''; const i = hands(w, o, st); st.stop = ''; if (i.cast !== undefined) s.cast(i.cast); else if (i.roll) s.cast(4); return { x: i.x, y: i.y, steer: true }; };
   s.autoPick = true; s.game.loop.sleep();
   const P = CanvasRenderingContext2D.prototype, ft = P.fillText, fr = P.fillRect; let bars = [], texts = [], castBars = 0;
@@ -81,7 +85,24 @@ const PLAY = async ([src, o, sec, snaps, boss]) => {
     const casting = foes.filter((q) => { const e = w.enemies[q.k], p = v.project(e.x, e.y); return e.castId && (e.def.rank !== 'normal' || e.def.stationary) && p && p.x > 0 && p.x < R.width && p.y < R.height && q.head.y > 0.25 * R.height; }).length;
     sum.castN += casting; sum.castS += Math.min(casting, castBars);
     n++; sum.tags += tags.length; sum.names += named.length; if (pairs) sum.touch++; if (big >= 3) sum.heap++; sum.away += away; sum.body += body;
-    if (due) { if (due.length && total >= due[0]) { const at = due.shift(); shots.push({ at, tags: tags.length, big }); await shoot(`t${at}`); if (!due.length) break; } }
+    if (ask) {
+      const open = (q) => { const p = v.project(w.enemies[q.k].x, w.enemies[q.k].y); return p && p.x > 0 && p.x < R.width && p.y > 0.25 * R.height && p.y < 0.75 * R.height; };
+      if (shots.length < ask && total - asked >= 3 && foes.filter(open).length >= (boss ? 2 : 4)) {
+        asked = total; const at = +total.toFixed(2); bars = []; texts = []; castBars = 0; await shoot(`t${at}`);
+        // Who owns each painted bar: the build's own record of where it put them (before #1726 a record held its place itself).
+        const places = s.barRecs.map((q) => ({ q, box: Number.isFinite(q.sx) ? { l: q.sx - 3, r: q.sx + 3, t: q.sy - 3, b: q.sy + 3 } : s.nameBoxes.get(q.i) })).filter((q) => q.box);
+        const heads = texts.filter((q) => q.a > 0.35 && known.has(plain(q.t)));
+        const seen = bars.map((q) => {
+          const mid = (q.l + q.r) / 2, own = places.find(({ box: g }) => mid > g.l && mid < g.r && q.t0 >= g.t - 1 && q.t0 <= g.b + 1)?.q;
+          const name = heads.find((h) => h.b <= q.t0 + 3 && q.t0 - h.b < 9 && Math.abs((h.l + h.r) / 2 - mid) < 30);
+          return { bar: [q.l, q.t0, q.r, q.b], name: name?.t ?? '', text: name ? [name.l, name.t0, name.r, name.b] : null, own: own?.i ?? -1, pack: !!own && / \u00d7\d+$/.test(name?.t ?? ''), frame: own?.i === s.hud.targetShown };
+        });
+        const c2 = v.inspect().cover, m2 = c2.me, f2 = v.project(s.player.x, s.player.y), k2 = (v.heroPx() * 0.85) / m2.h;
+        const X2 = (x) => f2.x + (x - m2.x) * k2, Y2 = (y) => f2.y - (m2.h * k2) / 2 + (y - m2.y) * k2;
+        shots.push({ at, W: R.width, H: R.height, tags: seen, foes: c2.foes.filter((q) => w.enemies[q.i]?.alive).map(({ i: k, box: q }) => { const e = w.enemies[k]; return { slot: k, name: e.named >= 0 ? w.namedName(k) : e.def.name, rank: e.def.rank, hp: +(Math.max(0, e.hp) / e.maxHp).toFixed(3), ward: +(e.ward / e.maxHp).toFixed(2), casting: !!e.castId, frame: k === s.hud.targetShown, body: [X2(q.x - q.w / 2), Y2(q.y - q.h / 2), X2(q.x + q.w / 2), Y2(q.y + q.h / 2)] }; }) });
+        if (shots.length >= ask) break;
+      }
+    } else if (due) { if (due.length && total >= due[0]) { const at = due.shift(); shots.push({ at, tags: tags.length, big }); await shoot(`t${at}`); if (!due.length) break; } }
     else { const q = big * 2 + away + body + tags.length * 0.5; if (q > worst + 0.5) { worst = q; shots[0] = { at: +total.toFixed(2), tags: tags.length, big }; await shoot(''); } }
   }
   const a = (x) => +(x / (n || 1)).toFixed(2), pc = (x) => +((100 * x) / (n || 1)).toFixed(1);
@@ -107,7 +128,7 @@ async function one(b, { place, size, seed, cls, part }) {
     }, [cls, place, TIER[place], seed, part === 'boss' ? BOSS[place] : null, PARTY.includes(place) ? mates(cls) : null]);
     // Held at the opening Spark pick (tick 0-1) until the 3D view is up, so every run starts on the same tick.
     await page.waitForFunction(() => { const s = window.__ember.scene(), w = s?.world; if (!w || w === window.__old || !s.hd2d) return false; s.warp = 0; return true; }, null, { timeout: 60000, polling: 'raf' });
-    const r = await page.evaluate(PLAY, [fightHands.toString(), { ...parseOrders([], cls), hp: 0, stops: 'low' }, SEC, SNAP ? SNAP[tag] ?? [] : null, part === 'boss']);
+    const r = await page.evaluate(PLAY, [fightHands.toString(), { ...parseOrders([], cls), hp: 0, stops: 'low' }, SEC, SNAP ? SNAP[tag] ?? [] : null, part === 'boss', ASK]);
     return { tag, place, size, seed, cls, part, ...r, errs };
   } finally { await ctx.close(); }
 }
@@ -115,11 +136,11 @@ async function one(b, { place, size, seed, cls, part }) {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const jobs = SIZES.flatMap((size) => SEEDS.flatMap((seed) => CLASSES.flatMap((cls) => PARTS.flatMap((part) => PLACES.map((place) => ({ place, size, seed, cls, part })))))).filter((j) => !SNAP || SNAP[`${j.place}-${j.part}-${j.cls}-${j.size}-s${j.seed}`]), all = [];
   let bad = 0;
-  const worker = async () => { for (let j; (j = jobs.shift());) await one(b, j).then((r) => { all.push(r); console.log(`${r.size} ${r.part} ${r.place} ${r.cls} s${r.seed}: tags ${r.tags} (named ${r.names}) touch ${r.touch}% heap ${r.heap}% away ${r.away}% body ${r.body} casts ${r.castS}/${r.castN} blink ${r.blink}/s (${r.sec} s, end ${r.end}, draws ${r.calls}, worst ${JSON.stringify(r.shots)})`); if (r.errs.length || (!SNAP && r.n < 20)) { bad++; console.log(`FAIL ${r.tag}: ${r.n} looks, page errors ${r.errs.join('; ')}`); } }, (e) => { bad++; console.log(`FAIL ${j.place} ${j.size} ${j.part}: ${e.message}`); }); };
+  const worker = async () => { for (let j; (j = jobs.shift());) await one(b, j).then((r) => { all.push(r); console.log(`${r.size} ${r.part} ${r.place} ${r.cls} s${r.seed}: tags ${r.tags} (named ${r.names}) touch ${r.touch}% heap ${r.heap}% away ${r.away}% body ${r.body} casts ${r.castS}/${r.castN} blink ${r.blink}/s (${r.sec} s, end ${r.end}, draws ${r.calls}, worst ${JSON.stringify(ASK ? r.shots.map((q) => q.at) : r.shots)})`); if (r.errs.length || (!SNAP && !ASK && r.n < 20)) { bad++; console.log(`FAIL ${r.tag}: ${r.n} looks, page errors ${r.errs.join('; ')}`); } }, (e) => { bad++; console.log(`FAIL ${j.place} ${j.size} ${j.part}: ${e.message}`); }); };
   await Promise.all(Array.from({ length: +(process.env.JOBS || 4) }, worker));
   await b.close(); srv.close();
   fs.writeFileSync(path.join(out, 'tags.json'), JSON.stringify(all));
-  if (!SNAP) for (const size of SIZES) for (const part of PARTS) {
+  if (!SNAP && !ASK) for (const size of SIZES) for (const part of PARTS) {
     const q = all.filter((r) => r.size === size && r.part === part), t = q.reduce((a, r) => a + r.n, 0), avg = (f) => q.reduce((a, r) => a + f(r) * r.n, 0) / t;
     if (!t) continue;
     const m = avg((r) => r.touch), ok = m <= MAX, f = (k, d = 2) => avg((r) => r[k]).toFixed(d); if (!ok) bad++;

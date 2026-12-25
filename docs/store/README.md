@@ -22,7 +22,8 @@ iOS Home Screen icon (`client/public/apple-touch-icon.png`) come from the same s
 listeners, the renderer's GPU geometries, textures or shader programs, or the median frame grow delve over delve
 (more than 10%). About 11 minutes wall on 4 cores, too long for CI, so run it before every store build and keep the log
 with the build. First run 16 Dec 2026 (roadmap batch 8 step 3): GPU textures grew about 70 a delve (360 -> 920), fixed in
-client/hd2d/renderer.ts destroy(); logs in project files horders/engineering/soak-30min/.
+client/hd2d/renderer.ts destroy(); logs in project files horders/engineering/soak-30min/. 25 Dec 2026 (batch 19 step 1b): one
+floor cut-out a delve was left, fixed there too (2 textures in town after all 28 delves); logs in horders/engineering/batch19-step1b/.
 
 Also before each store build: the latest **Phone checks nightly** run (`.github/workflows/phone-checks-nightly.yml`,
 every night at 04:41 UTC on main, or run it by hand) is green. It builds dist/ once and runs the phone screen checks

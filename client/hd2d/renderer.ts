@@ -61,6 +61,7 @@ import { dangerAt } from './danger';
 import { SIM, swingReachFor } from './simconsts';
 import { makeSmears, TRICK_LOOKS, type TrickKind } from './smears';
 import { buildHalls3d, type HallsView } from './halls3d';
+import { materialTextures } from './mattex';
 import { buildKm3d, makeKmBellows } from './kilnmother3d';
 import { buildSlag3d } from './ondrelslag3d';
 import { buildAnvil3d } from './anvil3d';
@@ -4455,9 +4456,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       const texs = new Set<THREE.Texture>();
       scene.traverse((o) => {
         const ms = (o as THREE.Mesh).material;
-        for (const mt of (Array.isArray(ms) ? ms : ms ? [ms] : []) as unknown as Record<string, unknown>[]) {
-          for (const k in mt) { const t = mt[k] as THREE.Texture | null; if (t && (t as THREE.Texture).isTexture) texs.add(t); }
-        }
+        for (const mt of (Array.isArray(ms) ? ms : ms ? [ms] : [])) for (const t of materialTextures(mt)) texs.add(t);
       });
       let since = performance.now();
       for (const tx of texs) {
@@ -4479,12 +4478,12 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       // Frees this run's meshes and canvases; the renderer (and its compiled shaders) stays for the next run.
       const seen = new Set<object>();
       const free = (o: { dispose?: () => void } | null | undefined) => { if (o && !seen.has(o)) { seen.add(o); o.dispose?.(); } };
+      const freeMat = (m: THREE.Material | null | undefined) => { if (m) { for (const t of materialTextures(m)) free(t); free(m); } };
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
         free(m.geometry);
-        for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as (THREE.Material & { map?: THREE.Texture; emissiveMap?: THREE.Texture })[]) {
-          if (!mat) continue;
-          free(mat.map); free(mat.emissiveMap); free(mat);
+        for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as (THREE.Material | undefined)[]) {
+          freeMat(mat);
         }
       });
       for (const c of coneTex.values()) free(c.t);
@@ -4496,8 +4495,9 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       if (bridge) free(bridge.tex);
       // The pillar and stone kits belong to the view, not the room on screen: freed even when the last room had none
       // (each run's unfreed stone post stayed in the shared renderer, Foundry 44 -> 50 over a 30-minute soak).
+      // Their materials' textures too (batch 19 step 1b: one more left by a run whose last room had none on screen).
       for (const g of [pillarGeo, pillarLook?.geo, stoneGeo, coldStone?.geo, beehive, sootG]) free(g);
-      for (const m of [pillarLook?.mat, stoneMat, coldStone?.mat, beehiveM, ...carryMats]) free(m);
+      for (const m of [pillarLook?.mat, stoneMat, coldStone?.mat, beehiveM, ...carryMats]) freeMat(m);
       // The composer frees only its own two targets: each pass (the bloom's mip chain) and each light's shadow map too.
       for (const ps of composer?.passes ?? []) ps.dispose();
       composer?.dispose();
