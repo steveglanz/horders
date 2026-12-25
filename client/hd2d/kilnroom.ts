@@ -80,15 +80,15 @@ function stepOf(ramp: string[], color: string): number {
 /** A pixel buffer that only ever holds ramp colours. */
 function rampPainter(w: number, h: number, ramp: string[]) {
   const c = mk(w, h), k = c.getContext('2d')!, img = k.createImageData(w, h);
-  const rgb = ramp.map((s) => { const v = parseInt(s.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; });
+  // Each ramp colour as one little-endian RGBA word, so a texel is one write.
+  const words = Uint32Array.from(ramp, (s) => { const v = parseInt(s.slice(1), 16); return (0xff000000 | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0; });
   const step = new Int8Array(w * h);
   // Wraps only what lies off the canvas (most texels don't: two double modulos a texel were a third of a floor's paint).
   const at = (x: number, y: number) => (y >= 0 && y < h ? y : ((y % h) + h) % h) * w + (x >= 0 && x < w ? x : ((x % w) + w) % w);
   const top = ramp.length - 1;
-  const set = (x: number, y: number, s: number) => { step[at(x, y)] = s < 0 ? 0 : s > top ? top : s; };
+  const set = (x: number, y: number, s: number) => { step[x >= 0 && y >= 0 && x < w && y < h ? y * w + x : at(x, y)] = s < 0 ? 0 : s > top ? top : s; };
   const get = (x: number, y: number) => step[at(x, y)];
-  // Batch 13 fix 1a: writes each texel straight in (was a new array a texel); same pixels.
-  const done = () => { const d = img.data; for (let i = 0, o = 0; i < w * h; i++, o += 4) { const p = rgb[step[i]]; d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = 255; } k.putImageData(img, 0, 0); return c; };
+  const done = () => { const d = new Uint32Array(img.data.buffer); for (let i = 0; i < d.length; i++) d[i] = words[step[i]]; k.putImageData(img, 0, 0); return c; };
   return { set, get, done };
 }
 /** Smooth value -> ramp step through the ordered dither. */

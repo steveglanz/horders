@@ -309,7 +309,13 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     (byChunk.get(ch) ?? byChunk.set(ch, []).get(ch)!).push({ p: w.p, room: w.room });
     chunkWall.set(ch, w.room >= 0 ? themes[w.room].wall : CORRIDOR_WALL);
   }
-  const heightOf = (p: WallPiece) => p.island ? HEARTH_H : Math.max(NEAR_H, Math.min(wallHeight(p.ny), clearance(m, o.corridor, p, S)));
+  // Asked up to four times a piece, and each asks the map's floor up to a hundred times, so each piece's height is kept.
+  const heights = new Map<WallPiece, number>();
+  const heightOf = (p: WallPiece) => {
+    let h = heights.get(p);
+    if (h === undefined) heights.set(p, (h = p.island ? HEARTH_H : Math.max(NEAR_H, Math.min(wallHeight(p.ny), clearance(m, o.corridor, p, S)))));
+    return h;
+  };
   // HD-2D step 5 (Kiln verticality): a room's tall far wall becomes a back ledge, a low wall with a stone walk on top and
   // the rest of the wall set back behind it, and one far piece per room is a stair up onto the walk. The walk lies
   // outside the floor (behind the wall line), so nothing in the fight stands on it or behind it, and the sim stays flat.
