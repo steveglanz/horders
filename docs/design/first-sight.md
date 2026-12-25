@@ -1393,7 +1393,7 @@ So the old rule mostly kept tags off each other by stacking them up, and that ma
 4. **One name a kind.** Of five Snuffers one says so.
 5. **Nothing to say.** A full bar with no name isn't drawn.
 
-Tags also give way to your hero's space (herospace.ts, unchanged), the HUD, the party frames and a hit's name. It replaces six older patches: stacking, the name-twice rules, the slide out from the party frames and the nudge off your figure.
+Tags also give way to your hero's space (herospace.ts, unchanged), the HUD, the party frames and a hit's name. It replaces the older patches: stacking, the name-twice rules, the slide out from the party frames and the nudge off your figure.
 
 **What it costs.** Fewer tags: in a pack you see a foe's health only where there is room for its bar, so some hurt foes show none. At 430 names and bars come and go about as often as before (2.3 -> 2.4 a second), and more for the Cutwick (1.2 -> 2.5); at 320 less (3.5 -> 2.0).
 
