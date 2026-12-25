@@ -83,6 +83,21 @@ describe('Key bosses past the tier cap', () => {
   });
 });
 
+// Batch 19 step 2a: three tier-15 class shares were re-fitted for plain delves; a Key boss keeps the old ones (KEYS.bossOwn).
+describe('KEYS.bossOwn: a Key boss keeps the share it was fitted with', () => {
+  it('sizes a full Key boss by bossOwn, not by the plain tier-15 share', () => {
+    for (const [cls, byPlace] of Object.entries(KEYS.bossOwn)) for (const [d, own] of Object.entries(byPlace!)) {
+      const row = tierBoss(d as DungeonId, MAX_TIER)!;
+      const plain = row.hp * (row.cls?.[cls as 'bulwark'] ?? 1);
+      const by = KEYS.bossBy[cls as 'bulwark']?.[d as DungeonId] ?? 1;
+      const e = new World({ seed: 1, dungeon: d as DungeonId, tier: MAX_TIER, cls: cls as 'bulwark', keyLevel: KEYS.bossFull }).entryBoss!;
+      expect(own, `${d} ${cls}`).not.toBe(SOLO_TIER_SHARE[d as DungeonId]?.[cls as 'bulwark']?.[MAX_TIER]);
+      expect(e.hp, `${d} ${cls}`).toBeCloseTo(plain * own! * by);
+      expect(e.hit, `${d} ${cls}`).toBeCloseTo(row.hit * (row.clsHit?.[cls as 'bulwark'] ?? 1) * soloTierHit(own!) * KEYS.bossHit);
+    }
+  });
+});
+
 // Batch 15 step 7: a solo class's share at one tier (SOLO_TIER_SHARE), on the row or alone; a longer fight hits softer.
 describe('SOLO_TIER_SHARE: a solo class share at one tier', () => {
   it('multiplies a curve row, an ENTRY_BOSS row, or stands alone on a tier with no row; never a party or a Key run', () => {
