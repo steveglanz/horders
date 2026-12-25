@@ -88,6 +88,14 @@ The kit for the next round is ready in project files at **playtesters/cold/cp3/*
 - **Page text** for a web or itch.io page, with what itch.io's [HTML5 help](https://itch.io/docs/creators/html5) asks of an upload (ZIP with index.html, at most 1,000 files, 500 MB) and a note that itch.io asks about generative AI ([Engadget, Nov 2024](https://www.engadget.com/ai/itchio-marketplace-now-requires-asset-creators-to-disclose-their-use-of-generative-ai-130031999.html)); the title screen already credits Suno. No price, no title change.
 - **Shots** were taken on main 5452342 with `node tools/playdriver.cjs start --view p390 --fresh` (new 390x844 view), 3D, 0 page errors.
 
+**Refreshed 25 Dec 2026 (batch 20 step 7).** The kit was from before the class pick, the new town and the new lettering:
+
+- **Four new shots** from main e5e7858, 390x844, 3D, fresh save, 0 page errors: the first room, the Kiln Mother, the class pick, the town. The old ones are in `shots-14dec/`.
+- **Publish first, still.** The live build (1704435, 20 Dec) has neither the class pick after the first win (#1659) nor the redrawn town (#1656).
+- **Scoring:** "Who goes down next?" now stands between the first win and the next run. Picking a class isn't another run; starting the delve is.
+- **Page text:** the Suno credit left the title on 24 Dec (Settings > Credits keeps it), so the itch.io note no longer points at the title.
+- The messages didn't need a change. Nothing was sent. Whether testers may start before every polish line passes is Steve's open card.
+
 ## Later checkpoints
 
 Reuse Message 1 unchanged (raise "15 minutes" if the checkpoint needs it: Checkpoint 3 asks testers to play about 10 minutes). Swap Message 2's questions for the checkpoint's pass rules, for example Checkpoint 3 adds "What would be a fair price for this?" (vision section 8: most name $4.99 or more) and Checkpoint 4 asks testers to name their class's special move.

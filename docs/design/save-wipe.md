@@ -35,7 +35,8 @@ players, instead of a save converter. **Built and switched off. It runs only at 
 
 In the same release, in this order:
 
-1. Apply migration 0012 (it changes no save).
+0. Copy the database (closed-test.md F3): the wipe can't be undone, and Supabase's Free plan makes no backups by itself.
+1. Migration 0012 (it changes no save): already in the live database, seen 25 Dec 2026.
 2. Run, once, on the live database:
 
    ```sql
