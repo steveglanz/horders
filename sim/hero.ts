@@ -1986,7 +1986,7 @@ export function higherButWeaker(hero: HeroProfile, it: Item): string | undefined
   const as = asWorn(hero, it);
   if (as.ilvl <= cur.ilvl) return undefined;
   if (heroScore(hero, as) <= heroScore(hero, cur) && !effectLed(hero, cur, as)) return 'Higher iLvl, weaker stats';
-  return effectLed(hero, cur, as) || losesEffect(hero, as) ? 'Higher iLvl, but you lose an effect' : undefined;
+  return effectLed(hero, cur, as) || losesEffect(hero, as) ? `Higher iLvl, but it loses ${effectsLost(as, cur, true).join(' and ') || 'an effect'}` : undefined;
 }
 
 /** Whether `a` is ahead of `b` (heroScore) only by what its weapon effect does for this hero, not by its stats (batch 16 step 5zzzw). */
@@ -2593,22 +2593,30 @@ export function swapCost(h: Pick<HeroProfile, 'cls' | 'passives'>, before: Item[
   return { hp: Math.max(0, Math.round(a.hp - b.hp)), dmg: Math.max(0, round1((1 - b.dmg / a.dmg) * 100)) };
 }
 
-/** The words for what wearing something changes: what goes up, then what goes down, each "+9 health" or "-6.1% damage". */
-export interface WearMoves { up: string[]; down: string[]; trade: boolean }
+/** The words for what wearing something changes: what goes up, then what goes down, each "+9 health" or "-6.1% firepower". */
+export interface WearMoves { up: string[]; down: string[]; trade: boolean; /** All it takes is an effect, for another. */ swapOnly?: boolean }
 
-/** What wearMoves says when a piece takes an effect off and brings none. */
-export const EFFECT_LOST = 'an effect lost';
-/** And when it brings one in place of another. */
-const OTHER_EFFECT = 'a different effect';
+/** How wearMoves starts the words for an effect that comes off: "loses Splitting Cinders". */
+export const LOSES = 'loses ';
+
+/** What wearMoves says when a piece brings an effect, beside a fall, an effect it takes off, or no number at all. */
+const NEW_EFFECT = 'a new effect';
+/**
+ * Batch 20 step 3 (veteran: "-3.6% damage" over a ring whose card has more damage than the worn one): the word for power,
+ * attack speed and crit together. "Damage" is one stat, how hard each hit lands (STATS.power), and nothing else.
+ */
+export const ALL_DAMAGE = 'firepower';
+/** ALL_DAMAGE on a tap, where there is room for it. */
+export const ALL_DAMAGE_TIP = 'Firepower: your damage per hit, attack speed and crits, together.';
 
 /**
  * Batch 16 step 5zzzzzm (5zzzzzl panel: "Better than your worn ring: iLvl 5 to 9, but -17 health" named the cost and never
  * the gain, and the bag gave another damage number for the same helm): what putting `items` on, all together, changes for
  * this hero. The one answer for the chest, the item card, Equip best and the end screens: whole points of max health,
- * percent of damage (gearPower: power, attack speed and crit together) and points of move speed. An effect is said when
- * one comes off or changes, or when it is what the hero gets for a fall, or for no number at all.
+ * percent of firepower (gearPower: power, attack speed and crit together) and points of move speed. An effect is said
+ * when it is what the hero gets for a fall, or for no number at all; one that comes off is named (step 3 of batch 20).
  * `trade`: it takes health, damage, move speed or an effect for what it gives, so it is never called better. Any fall it
- * says makes it one, however small (step 5zzzzzs: "Better than yours: ... -1.0% damage").
+ * says makes it one, however small (step 5zzzzzs: "Better than yours: ... -1.0% firepower").
  */
 export function wearMoves(hero: HeroProfile, items: readonly Item[]): WearMoves {
   const before = equippedItems(hero);
@@ -2619,18 +2627,20 @@ export function wearMoves(hero: HeroProfile, items: readonly Item[]): WearMoves 
   const speed = round1((loadoutFrom(hero.passives, after).speedMult - loadoutFrom(hero.passives, before).speedMult) * 100);
   const swaps = items.map((it) => ({ on: after.find((i) => i.id === it.id), off: before.find((i) => i.slot === it.slot) }));
   const gets = swaps.some(({ on, off }) => on && effectsLost(off ?? { ...on, ringFx: undefined, weaponFx: undefined, mythic: undefined, treasure: undefined }, on).length > 0);
-  const loses = swaps.some(({ on, off }) => on && off && effectsLost(on, off).length > 0);
-  const said = [{ v: hp, text: `${Math.abs(hp)} health` }, { v: dmg, text: `${Math.abs(dmg).toFixed(1)}% damage` }, { v: speed, text: `${Math.abs(speed).toFixed(1)}% move speed` }];
+  const lost = swaps.flatMap(({ on, off }) => (on && off ? effectsLost(on, off, true) : []));
+  const loses = lost.length > 0;
+  const said = [{ v: hp, text: `${Math.abs(hp)} health` }, { v: dmg, text: `${Math.abs(dmg).toFixed(1)}% ${ALL_DAMAGE}` }, { v: speed, text: `${Math.abs(speed).toFixed(1)}% move speed` }];
   const up = said.filter((m) => m.v > 0).map((m) => `+${m.text}`), down = said.filter((m) => m.v < 0).map((m) => `-${m.text}`);
   const led = swaps.some(({ on, off }) => on && off && effectLed(hero, on, off));
-  if (gets && loses) up.push(led ? 'a stronger effect' : OTHER_EFFECT);
-  else if (gets && (down.length || !up.length)) up.push('a new effect');
+  const numbersFall = down.length > 0;
+  if (gets && loses) up.push(led ? 'a stronger effect' : NEW_EFFECT);
+  else if (gets && (numbersFall || !up.length)) up.push(NEW_EFFECT);
   else if (!up.length && lootGain(hero, items) > 0) up.push('a stronger effect');
-  if (loses && !gets) down.push(EFFECT_LOST);
-  return { up, down, trade: loses || down.length > 0 };
+  if (loses) down.push(`${LOSES}${lost.join(' and ')}`);
+  return { up, down, trade: loses || numbersFall, ...(gets && loses && !numbersFall ? { swapOnly: true } : {}) };
 }
 
-/** wearMoves as one line, gains first: "+9 health, +4.6% move speed, -6.1% damage". */
+/** wearMoves as one line, gains first: "+9 health, +4.6% move speed, -6.1% firepower". */
 export function wearWords(hero: HeroProfile, items: readonly Item[]): string {
   const m = wearMoves(hero, items);
   return [...m.up, ...m.down].join(', ');
@@ -2653,7 +2663,8 @@ export function wearVerdict(hero: HeroProfile, it: Item): WearVerdict {
   // Batch 19 step 6: a piece made to match the worn one, and as strong within RIVAL.near, is a choice between two good ones.
   if (it.rival && m.trade && m.up.length && matches(hero, it)) return say('trade', 'A trade', [...m.up, ...m.down]);
   // Nothing falls but the piece isn't an upgrade: the effect it takes off is worth more to this hero than the one it brings.
-  if (!m.down.length && m.up.includes(OTHER_EFFECT)) return say('worse', 'A poor trade', [...m.up.filter((t) => t !== OTHER_EFFECT), 'a weaker effect']);
+  if (m.swapOnly && !m.up.includes(NEW_EFFECT)) return say('same', 'No better than yours', [...m.up, ...m.down]);
+  if (m.swapOnly) return say('worse', 'A poor trade', [...m.up.filter((t) => t !== NEW_EFFECT), 'a weaker effect', ...m.down]);
   if (!m.down.length) return say('same', 'No better than yours', m.up);
   return m.up.length ? say('worse', 'A poor trade', [...m.up, ...m.down]) : say('worse', 'Weaker', m.down);
 }

@@ -22,17 +22,17 @@ describe('5zzzzzm one honest answer on a new piece', () => {
   it('the gain comes first, then the cost, and a cost makes it a trade', () => {
     const on = piece('new', 'ring', 9, { power: 20 });
     const h = hero([piece('old', 'ring', 5, { vitality: 17 })], [on]);
-    expect(wearMoves(h, [on])).toEqual({ up: ['+20.0% damage'], down: ['-17 health'], trade: true });
+    expect(wearMoves(h, [on])).toEqual({ up: ['+20.0% firepower'], down: ['-17 health'], trade: true });
     const p = chestPick(won([on]), h);
-    expect(p.up).toBe('A trade for your worn ring: +20.0% damage, -17 health');
+    expect(p.up).toBe('A trade for your worn ring: +20.0% firepower, -17 health');
     expect([p.trade, p.swapId, p.wear]).toEqual([true, 'new', undefined]);
   });
 
   it('a piece that takes nothing is better, and says why; a point of health makes it a trade (step 5zzzzzs)', () => {
     const on = piece('new', 'ring', 9, { power: 20, vitality: 17 }), h = hero([piece('old', 'ring', 5, { vitality: 17 })], [on]);
-    expect(chestPick(won([on]), h)).toMatchObject({ up: 'Better than your worn ring: +20.0% damage', trade: undefined, wear: 1 });
+    expect(chestPick(won([on]), h)).toMatchObject({ up: 'Better than your worn ring: +20.0% firepower', trade: undefined, wear: 1 });
     const near = piece('near', 'ring', 9, { power: 20, vitality: 16 }), h2 = hero([piece('old', 'ring', 5, { vitality: 17 })], [near]);
-    expect(chestPick(won([near]), h2).up).toBe('A trade for your worn ring: +20.0% damage, -1 health');
+    expect(chestPick(won([near]), h2).up).toBe('A trade for your worn ring: +20.0% firepower, -1 health');
   });
 
   it('move speed alone is named, and an effect when no number rises', () => {
@@ -42,7 +42,7 @@ describe('5zzzzzm one honest answer on a new piece', () => {
     const fx = piece('fx', 'ring', 9, { power: 3 }, { ringFx: 'hotRim' });
     expect(wearWords(hero([old], [fx]), [fx])).toBe('a new effect');
     const plain = piece('plain', 'ring', 12, { power: 60 });
-    expect(wearMoves(hero([{ ...old, ringFx: 'hotRim' }], [plain]), [plain])).toMatchObject({ down: ['an effect lost'], trade: true });
+    expect(wearMoves(hero([{ ...old, ringFx: 'hotRim' }], [plain]), [plain])).toMatchObject({ down: ['loses Hot Rim'], trade: true });
   });
 
   it('in five saves, Equip best does what it said, and every upgrade names something that goes up', () => {

@@ -35,7 +35,7 @@ describe('5zzzzzo a verdict on every spare piece', () => {
   it('a piece held back only by its effect says so (Hot Rim on a hero who always crits)', () => {
     const on = piece('on', 'ring', 20, { power: 10, crit: 100 }, { ringFx: 'hotRim' }), it = piece('n', 'ring', 20, { power: 11, crit: 100 }, { ringFx: 'secondFiring' });
     expect(says(on, it)).toMatchObject({ kind: 'worse', word: 'A poor trade' });
-    expect(says(on, it).parts.at(-1)).toBe('a weaker effect');
+    expect(says(on, it).parts).toEqual(expect.arrayContaining(['a weaker effect', 'loses Hot Rim']));
   });
 
   it('agrees with Equip best and with its own numbers on every spare in the saves', () => {

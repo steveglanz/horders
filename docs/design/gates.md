@@ -62,12 +62,14 @@ Re-run rule: a tool whose last result is older than its last relevant change is 
 | At least 90% finish the tutorial, at least 40% reach the First Seal | needs real players | Event log ready (migration 0010 applied 29 Nov); weekly report section 7 buy rate (batch 10 step 5). Bot: Seal at 47.6 min from a fresh save (batch 10 step 2) |
 | At least 40% day-1 and 15% day-7 return | needs real players | weekly report |
 | At least 99.5% crash-free sessions | needs real players | **25 Dec, later: 0 errors in 28 delves again, but the soak reads FAIL on memory by one point (+11% after delve 4, limit 10%); batch 20 step 5.** Before: 25 Dec: the 30-minute soak passes after batch 19 step 1b: 28 delves, 0 errors, 2 textures left in town after every one (main 895f7ae failed, 6 to 31). Before: `tools/soakcheck.cjs` 30-minute soak flat (batch 8, #1298 merged 17 Dec) is the only proxy |
-| Purchase and restore pass on both stores | needs Steve | Built and passing on the fake store: client/seal.ts (step 4), seal-verify written (step 5, migration 0013 not applied), screens wired (step 9, #1338), `STORE=fake tools/firstsealshots.cjs` ALL PASS 17 Dec, AI panel bought and restored. Needs Steve's store accounts and the `horders.seal` product, then 0013, 4 secrets and the seal-verify deploy in that order (closed-test.md C10) |
+| Purchase and restore pass on both stores | needs Steve | Built and passing on the fake store: client/seal.ts (step 4), seal-verify written (step 5; migration 0013 live, seen 25 Dec), screens wired (step 9, #1338), `STORE=fake tools/firstsealshots.cjs` ALL PASS 17 Dec, AI panel bought and restored. Needs Steve's store accounts and the `horders.seal` product, 4 secrets and the seal-verify deploy, in closed-test.md's order (F2) |
 | No class wins less than 60% as often as the best class, using human data | needs real players | Bot floor passes (above) |
 
 ## Needs Steve
+The whole list, in order, on one page: [steves-list.md](../store/steves-list.md) (25 Dec 2026).
+
 1. Send the cold-tester messages (playtesters/cold/): Checkpoints 3, 4 and 5 wait on 5 cold testers.
-2. Store accounts and the `horders.seal` product on each store; then apply migration 0013, add the 4 secrets and deploy seal-verify (closed-test.md C10).
+2. Store accounts and the `horders.seal` product on each store; with the 4 secrets and seal-verify first (closed-test.md F2).
 3. His own playthrough ("I'd pay for this") and the music blind test.
 4. Approve or refuse removing the 2D sprite set (vision section 10): the one-page question and a decision card went to him 17 Dec ([sprites-2d.md](sprites-2d.md), recommended: decide after the closed test, port the borrowed pictures now).
 This matches the roadmap's "Still only Steve" lists (store accounts, cold testers, songs, Quick Delve check), plus item 4, which no list had yet.

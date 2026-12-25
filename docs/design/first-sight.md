@@ -1458,3 +1458,19 @@ By moment, ease went up in 15, stayed in 4 and fell in 2. One of the three gave 
 **N2 passes**, a judgement: this was its one open major. **Left, minor:** foes on one spot, where bodies cover bodies and no tag can help; a bar without a name can seem to belong to the name beside it; the gold arrow over a fight.
 
 **Not checked:** real people, a real phone, moving pictures (a still gives time to look), bosses, parties, other classes, 2D. Small numbers: a few answers either way move a row. Pictures again: `ASK=3 DPR=2 PART=map DIST=<build> node tools/foetags.cjs <out>`; questions, answers and scoring: project files horders/design/batch19-step7/.
+
+## Batch 20 step 3 (25 Dec 2026): the chest's words say what they mean
+Words are design calls open to Steve's veto. No fight number changed and no line was added to a screen. Check: `npm run build && node tools/chestwords20s3.cjs <out>` (about 30 s, four phone sizes; main e5e7858 fails it). Picture: docs/art/chest-words/before-after.jpg.
+
+| Found by the three veterans | Why it failed | Now |
+|---|---|---|
+| "-3.6% damage" over a ring whose card has more damage than the worn one | The line counts damage per hit, attack speed and crits together; the card's "damage" is one stat | The line says **firepower** wherever it is said: chest, end screens, Bags, Equip best. "Damage" on a piece is only the one stat. A tap on the chest's line or on the word on the item's card in the Bags says what firepower is |
+| "an effect lost" | Only the item's card named it | "loses Splitting Cinders", on the chest, the end screens and the Bags rows, also when the new piece brings another effect. "Higher iLvl, but you lose an effect" names it too. The item's card leaves it out of the first line, as the line under it says it in full |
+| "+437 XP" at the top level | The chest was the one screen left that said it | Gone, unless this win reached the top level |
+| Delve opened on a raid with no Key | Not a real player's case as seen: the tester's old hero was in a browser that had never told of a door, so every door it had not entered counted as news and the last one was picked | Several unknown doors at once in a browser that never told of one are not news. A door that really opens is still picked once |
+| "Your best Key (+22) lifts this one to +19" | Said what, not why | "You won a +22, so no Key goes under +19." |
+| 627 health in 1.4 s to "Kindled Dead", with only "Fire Circle!" on screen | The screen was right: Fire Circle is the hit's one name (step 5zj). "Kindled Dead" stood in the tester's own log. A circle at Key +19 deals about 218, so this was about three circles at once, from foes that died together | Words unchanged; the tester's log now says Fire Circle. The size of it is a balance matter: off Keys a circle is capped at 15% of health, on Keys it is not |
+
+**Also looked at: the Emberwright's three big Spark cards** (#1746), at 320 (normal and Large text), 360 and 390. Cards and hold tips fit and match the fight. One slip: Conflagration's tip said the target takes "one and a half times the orb's damage again"; now "another one and a half times the orb's damage".
+
+**Not checked:** a real phone, fresh testers on "firepower".

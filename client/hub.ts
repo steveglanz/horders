@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, betterGear, freeUpgrades, tradesFor, higherButWeaker, equipBest, equip, equipPreview, wearVerdict, wearWords, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
+  ALL_DAMAGE, ALL_DAMAGE_TIP, LOSES, HeroProfile, characterOf, switchClass, lootUpgrades, betterGear, freeUpgrades, tradesFor, higherButWeaker, equipBest, equip, equipPreview, wearVerdict, wearWords, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
   grantBossReward, BOSS_SHARE, bossRewards, bossShare, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsOn, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -817,6 +817,9 @@ export class Hub {
     const fresh = placesToTell(h, told);
     if (!fresh.length) return;
     writeTold([...told, ...fresh]);
+    // Batch 20 step 3 (veteran: Delve opened on a raid): several doors at once in a browser that never told of one is an old
+    // hero on a new phone. None of them just opened, so the button stays where it is.
+    if (!told.length && fresh.length > 1) return;
     if (!this.newPick) this.ownPick = this.dungeon;
     this.newPick = fresh[fresh.length - 1];
     this.dungeon = this.newPick;
@@ -1503,7 +1506,7 @@ export class Hub {
       // higher" as higher than what he wore, which was 7+ above every drop).
       // Batch 7 fix step 5d: say why a Key sits higher than it was left (the floor under the best Key won anywhere).
       + (lower ? `<div class="hint">Easier than your own +${own}, and pays less. Your +${own} stays where it is.</div>` : '')
-      + (!lower && level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">Your best Key (+${topKeyWon(h)}) lifts this one to +${level}.</div>` : '')
+      + (!lower && level > (h.keys?.[this.dungeon] ?? 1) ? `<div class="hint">You won a +${topKeyWon(h)}, so no Key goes under +${level}.</div>` : '')
       + (level <= (best ?? 0) || (best ?? 0) > 0 ? '' : '<div class="hint">A new best Key here lets the Forge go higher too.</div>')
       // Batch 7 fix step 5a: +2 only climbs back to the best Key won here; new ground goes up one a win.
       + `<div class="key-ladder">${KEYS.newGroundStep && level >= (best ?? 0) ? '' : `<span class="up2">▲▲ +2 inside ${fast}</span>`}<span class="up1">▲ +1 inside ${par}</span>${!lower && keyLossHeld(h, this.dungeon, level) ? `<span class="dn">▬ stays +${level} on a loss (within ${KEYS.floorGap} of your best)</span>` : '<span class="dn">▼ −1 on a loss</span>'}</div>`
@@ -2101,14 +2104,17 @@ export class Hub {
    */
   private swapStats(it: Item, cur: Item | undefined): string {
     const gone = cur ? effectsLost(it, cur) : [];
-    return `<div class="hint swap-stats">${this.verdictHtml(it)}</div>`
+    // The line under it says a lost effect in full, so the verdict here leaves it out.
+    return `<div class="hint swap-stats">${this.verdictHtml(it, true)}</div>`
       + (gone.length ? `<div class="hint swap-stats swap-lost">You lose ${gone.map((g) => `<b class="down">${g}</b>`).join(' and ')}</div>` : '');
   }
 
   /** A spare piece's verdict, its first word in the verdict's colour. */
-  private verdictHtml(it: Item): string {
+  private verdictHtml(it: Item, card = false): string {
     const v = wearVerdict(this.hero(), it);
-    return `<b class="wv ${v.kind}">${v.word}</b>${v.parts.length ? ': ' : ''}${v.parts.map((t) => `<span class="wn">${t}</span>`).join(', ')}`;
+    const parts = card ? v.parts.filter((t) => !t.startsWith(LOSES)) : v.parts;
+    const tip = (t: string) => (card && t.includes(ALL_DAMAGE) ? ` data-tip="${ALL_DAMAGE_TIP}"` : '');
+    return `<b class="wv ${v.kind}">${v.word}</b>${parts.length ? ': ' : ''}${parts.map((t) => `<span class="wn"${tip(t)}>${t}</span>`).join(', ')}`;
   }
 
   /**

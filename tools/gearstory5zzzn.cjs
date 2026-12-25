@@ -117,8 +117,8 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
     await page.screenshot({ path: `${out}/${tag}-chest.png` });
     console.log(tag, JSON.stringify(C));
     if (PRICE) {
-      check(`${tag} the helm says what it gives and takes`, /^A trade for your worn helm: \+[\d.]+% move speed, -140 health, -\d+\.\d% damage$/.test(C.up));
-      check(`${tag} so does the coat under it`, /^A trade for yours: Furnace-Kept Greatcoat \(Legendary chest piece: \+[\d.]+% damage, -140 health\)$/.test(C.also) && (C.alsoSeen || H < 700));
+      check(`${tag} the helm says what it gives and takes`, /^A trade for your worn helm: \+[\d.]+% move speed, -140 health, -\d+\.\d% firepower$/.test(C.up));
+      check(`${tag} so does the coat under it`, /^A trade for yours: Furnace-Kept Greatcoat \(Legendary chest piece: \+[\d.]+% firepower, -140 health\)$/.test(C.also) && (C.alsoSeen || H < 700));
     } else if (ALSO) check(`${tag} the roll beside it names every loss`, C.name === r && /^Also up: your weapon, better roll \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)/.test(C.also) && (C.alsoSeen || (FX && H < 700) || (HP && large && (FX || WEAR))));
     else check(`${tag} the weapon that went up leads`, C.name === r && (ROLL ? /^Better roll: \+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range$/ : COPY ? /^Your weapon goes up: iLvl \d+ to \d+ \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)$/ : /^Your weapon goes up: iLvl \d+ to \d+$/).test(C.up));
     if (HP) check(`${tag} the fall in health names its piece first`, /^Bed Warmer, put on mid-run: max health \d+ to \d+$/.test(C.hp));
