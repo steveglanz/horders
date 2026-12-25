@@ -36,7 +36,9 @@ const check = (tag, what, ok) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); i
       Object.assign(h, f);
       localStorage.setItem('horders.hero.v1', JSON.stringify(h));
       // An old save past the town's first visit: no welcome line, buildings already lit.
-      localStorage.setItem('wick.said.tour', '1'); localStorage.setItem('horders.ui.board', '1'); localStorage.setItem('horders.ui.journal', '1');
+      localStorage.setItem('wick.said.tour', '1'); localStorage.setItem('horders.ui.board', '1');
+      // A browser that has told of a door before: one that never has takes several at once for old news (batch 20 step 3).
+      localStorage.setItem('horders.placesTold', JSON.stringify(['foundry'])); localStorage.setItem('horders.ui.journal', '1');
       for (const k of ['forge', 'trade', 'long', 'board', 'journal']) localStorage.setItem(`wick.lit.${k}`, '1');
     }, SAVE);
     await page.goto(url); await page.waitForTimeout(1500);
@@ -113,7 +115,7 @@ const check = (tag, what, ok) => { console.log(tag, what, ok ? 'ok' : 'FAIL'); i
     t = await town();
     check(tag, 'reload: told once, no New again', !/New/.test(t.start));
     const back = await page.evaluate(() => {
-      localStorage.removeItem('horders.placesTold');
+      localStorage.setItem('horders.placesTold', JSON.stringify(['foundry']));
       const hub = window.__ember.hub(); hub.dungeon = 'kiln'; hub.render();
       const a = document.getElementById('startBtn').textContent.trim();
       const h = window.__ember.hero(); h.seen = [...(h.seen ?? []), 'ashvents:wave:ring'];

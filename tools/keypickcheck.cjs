@@ -65,7 +65,7 @@ const srv = http.createServer((q, r) => {
     await page.waitForTimeout(200);
     const c = await read();
     ok(c.value > 1 && c.value < 11 && c.badge === `+${c.value}` && c.pay === `+${8 * c.value} embers` && c.own === 10, `(${tag}) a tap on the track picks +${c.value}: ${c.badge}, ${c.pay}`);
-    ok(/Easier than your own \+11/.test(c.text) && /−1 on a loss/.test(c.text) && !/lifts this one/.test(c.text) && c.chip.includes(`+${c.value}`), `(${tag}) note, ladder and chip follow: ${c.chip} | ${c.text}`);
+    ok(/Easier than your own \+11/.test(c.text) && /−1 on a loss/.test(c.text) && !/goes under/.test(c.text) && c.chip.includes(`+${c.value}`), `(${tag}) note, ladder and chip follow: ${c.chip} | ${c.text}`);
     await page.locator('#sheetBody [data-key-step="-1"]').tap();
     await page.waitForTimeout(150);
     const d = await read();

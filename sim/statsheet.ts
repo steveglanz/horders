@@ -97,7 +97,7 @@ export function heroSheet(h: HeroProfile): SheetRow[] {
       { from: 'Gear', text: `+${gearHp}`, value: gearHp },
       { from: 'Talents', text: `+${talentHp}`, value: talentHp },
     ]),
-    // Named apart from the "damage" of a gear verdict, which is this, attack speed and crit together (hero.ts wearMoves).
+    // This, attack speed and crit together are a gear verdict's "firepower" (hero.ts wearMoves).
     row('damage', 'Damage per hit', r1(dmg), pct(dmg), 'More damage on every hit you deal.', [
       { from: 'Gear', text: pct(gearDmg), value: r1(gearDmg) },
       { from: 'Talents', text: pct(dmg - gearDmg), value: r1(dmg - gearDmg) },

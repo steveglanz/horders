@@ -7,7 +7,7 @@
 #end.flowing { background: transparent !important; }
 #end.flowing > * { visibility: hidden; }
 /* The fight's HUD goes, and the room behind is softened, so its name tags and numbers don't read through the words. */
-body.wf-on > :not(#winflow, #game, #end) { visibility: hidden; }
+body.wf-on > :not(#winflow, #game, #end, #tip) { visibility: hidden; }
 body.wf-on #game { filter: blur(3px) saturate(0.7); }
 
 #winflow {
@@ -198,7 +198,7 @@ body.text-large #winflow :is(.wf-also, .wf-hp) { font-size: 22px; }
   #winflow.new-treasure:not(.full) .wf-moreitems { display: block; }
   #winflow :is(.wf-also, .wf-hp) { font-size: 17px; }
   #winflow:is(.packed, .found-fx, .long-roll) .wf-ledger { display: none; }
-  #winflow.long-roll.packed :is(.wf-up, .wf-also) { font-size: 16px; }
+  #winflow:is(.long-roll, .found-fx).packed :is(.wf-up, .wf-also) { font-size: 16px; }
   #winflow.hp-other :is(.wf-ledger, .wf-moreitems), body.text-large #winflow.hp-other:is(.packed, .found-fx) .wf-also { display: none; }
   body.text-large #winflow:is(.long-roll, .hp-other) :is(.wf-also, .wf-hp) { font-size: 19px; }
   body.text-large #winflow.long-roll.packed :is(.wf-up, .wf-also) { font-size: 16px; }

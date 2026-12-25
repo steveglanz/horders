@@ -49,9 +49,9 @@ function effectsOf(it: Item): Map<string, string> {
 /**
  * Batch 16 step 5zzy (5zzw panel, veteran: Equip best took off the ring that made every crit hit 25% harder and nothing
  * said so): the effects of `cur` that `it` doesn't have, in words. A ring's effect says what it does; the others are
- * named, as the card above spells them out.
+ * named, as the card above spells them out. `short`: names only, for a line that has no room (sim/hero.ts wearMoves).
  */
-export function effectsLost(it: Item, cur: Item): string[] {
+export function effectsLost(it: Item, cur: Item, short = false): string[] {
   const has = effectsOf(it);
-  return [...effectsOf(cur)].filter(([id]) => !has.has(id)).map(([id, name]) => (id === cur.ringFx ? ringFxLine(cur).replace(/\.$/, '') : name));
+  return [...effectsOf(cur)].filter(([id]) => !has.has(id)).map(([id, name]) => (id === cur.ringFx && !short ? ringFxLine(cur).replace(/\.$/, '') : name));
 }
