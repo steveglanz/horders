@@ -77,6 +77,26 @@ describe('Fusions (top ten step 2)', () => {
     }
   });
 
+  it('a Spark that completes a Fusion becomes it in the same deal, except in the opening', () => {
+    for (const cls of ALL) for (const f of FUSIONS[cls]) for (const opening of [false, true]) {
+      const [a, b] = TALENTS[f].fusion!;
+      const { w, inner } = world(cls);
+      (w as { firstDelve: boolean }).firstDelve = opening;
+      const other = SPARKS[cls].plain.filter((id) => id !== a).slice(0, 2);
+      inner.talents = { [b]: 1 };
+      w.player.pendingLevels = 3;
+      w.player.dealTakes = 3;
+      w.choices = [other[0], a, other[1]].map((id) => ({ id, nextRank: 1 }));
+      w.state = 'draft';
+      w.choose(1);
+      expect(w.choices.map((c) => c.id)).toEqual([other[0], opening ? a : f, other[1]]);
+      if (opening) continue;
+      w.choose(1);
+      expect(w.talents[f]).toBe(1);
+      expect(w.choices.map((c) => c.id)).toEqual(other);
+    }
+  });
+
   it('Brush Fire: Flame Wave sets a foe burning, and a foe already burning bursts onto its neighbour', () => {
     const { w, inner } = world('emberwright');
     inner.talents = { searingBurn: 1, conflagration: 1, brushFire: 1 };

@@ -426,6 +426,7 @@
   #cards.again .card { animation: cardAgain 0.28s ease-out; }
   /* Batch 16 step 5zzzk: the second Spark of a deal: the cards stay put, the one taken goes quiet. */
   #draft:not([hidden]) #cards.same .card { animation: none; }
+  #draft:not([hidden]) #cards.same .card.made { animation: cardAgain 0.28s ease-out; }
   #draft .card.taken.gone { opacity: 0.45; cursor: default; pointer-events: none; transform: none; }
   #draft .card.taken .rank { color: var(--gold); font-weight: 700; }
   @keyframes cardAgain { from { transform: translateX(28px); opacity: 0.35; } to { transform: none; opacity: 1; } }
