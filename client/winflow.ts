@@ -298,6 +298,8 @@ export interface ChestPick {
   chestHeld?: string;
   /** Batch 16 step 5zzzn: a worn Treasure that went up leads; the Treasure new to your bags in the same chest, by name. */
   newTreasure?: string;
+  /** The Journal had that Treasure before this run (found once, since gone from the bags), so it isn't called new. */
+  metBefore?: boolean;
   /** Long lines here: a (spare) copy that lowers a stat names it, or two better pieces each say what they cost (step 5zzzzzg). */
   longRoll?: boolean;
   /** Batch 16 step 5zzzn: the piece shown is a Treasure you held that a copy changed, not one of the run's pieces. */
@@ -327,7 +329,7 @@ export function moreLine(p: ChestPick): string {
   const copyLine = copies > 0 ? copies === 1 ? '1 copy of a Treasure you already have' : `${copies} copies of Treasures you already have` : '';
   // Short, for a 320 px phone with Large text: "From the chest: Coat and 1 more. From foes: 3 more". Batch 16 step 5zzzza
   // (veteran: "New Treasure: ... From the chest: 1 more. Also: 1 copy of ..." reads like a log): what the chest held is one list.
-  const named = p.newTreasure ? `${p.newTreasure} (new Treasure)` : p.chestHeld;
+  const named = p.newTreasure ? `${p.newTreasure} (${p.metBefore ? '' : 'new '}Treasure)` : p.chestHeld;
   if (named && fromChest > 0) {
     const held = [named, fromChest > 1 ? `${fromChest - 1} more` : '', copies > 0 ? `${copies} Treasure ${copies === 1 ? 'copy' : 'copies'}` : ''].filter(Boolean);
     const list = held.length > 1 ? `${held.slice(0, -1).join(', ')} and ${held[held.length - 1]}` : held[0];
@@ -409,6 +411,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
     const others = other && isWorn(other) ? forYou.filter((i) => i.id !== shown).length - 1 : 0;
     const bags = all.filter((i) => i.id !== shown && i.id !== other?.id && !isWorn(i));
     const up = ups.length === 1 ? ups[0].item : undefined;
+    const besides = noted ? bags.find((i) => i.treasure && (!rewards?.chest || inChest.has(i.id))) : undefined;
     const held = p.found ? bags.filter((i) => inChest.has(i.id)).sort(rarest)[0] : undefined;
     const h = rewards?.wornHp;
     const hpOf = h && hero ? classHp(hero.cls ?? 'emberwright') : 0;
@@ -423,7 +426,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
       wear: ups.length || undefined, trades: ups.filter((u) => trade(u.item)).length || undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: [alsoUp.length ? `Also up: ${alsoUp.join('; ')}` : '', otherLine].filter(Boolean).join('. ') || undefined,
       alsoTrade: (!!other && !isWorn(other) && !alsoUp.length && trade(other)) || undefined,
-      newTreasure: noted ? bags.find((i) => i.treasure && (!rewards?.chest || inChest.has(i.id)))?.name : undefined,
+      newTreasure: besides?.name, metBefore: (!!besides?.treasure && !!rewards?.foundBefore?.includes(besides.treasure)) || undefined,
       // Batch 16 step 5zzzzj: the piece comes first. "Max health 259 to 240: Bed Warmer" read as the ring shown above it.
       hp: h && !withOther ? (by ? `${by}, put on mid-run: m${lost}` : `M${lost}`) : undefined,
     };

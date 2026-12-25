@@ -39,7 +39,7 @@ export const SMEARS: Record<SmearKind, { ramp: [string, string, string, string];
   emberwright: { ramp: ['#fff0b8', '#ff9a2e', '#e04a14', '#6a2418'], hot: 1.8, reach: 1, inner: 0, dur: 0.12 },
   // The skill tricks (their shapes and times are in TRICK_LOOKS). None is a foe's red.
   brushFire: { ramp: ['#fff2b0', '#ffb62e', '#f27a1c', '#8a3a1c'], hot: 1.35, reach: 1, inner: 0, dur: 0.5 },
-  pokerStep: { ramp: ['#fff6d8', '#ffc04a', '#d2c4b6', '#4a3f42'], hot: 1.7, reach: 1, inner: 0, dur: 0.45 },
+  pokerStep: { ramp: ['#fff6d8', '#ffc04a', '#f0762a', '#6e2f22'], hot: 1.9, reach: 1, inner: 0, dur: 0.6 },
   redSpill: { ramp: ['#ffd6ea', '#f25aa6', '#b42a78', '#561846'], hot: 1.3, reach: 1, inner: 0, dur: 0.5 },
   shearSpin: { ramp: ['#ffffff', '#ffb4e2', '#d960c4', '#6a3a9a'], hot: 1.5, reach: 1.1, inner: 0.5, dur: 0.26 },
   rimRush: { ramp: ['#fffbe6', '#ffe08a', '#c9ced8', '#6a7080'], hot: 1.5, reach: 1, inner: 0, dur: 0.36 },
@@ -70,7 +70,9 @@ interface TrickShape {
 /** Each skill trick's look on its skill's own beat, and `echo` on its other one. (Shear Spin's is a whole-circle sweep.) */
 export const TRICK_LOOKS: Record<TrickKind, { on: TrickShape[]; echo?: TrickShape[] }> = {
   brushFire: { on: [{ shape: SHAPE.flames, half: (110 * Math.PI) / 360 }], echo: [{ shape: SHAPE.flames, half: Math.PI, dur: 0.4 }] },
-  pokerStep: { on: [{ shape: SHAPE.line, half: 0.3, inner: LINE.poker }] },
+  // Batch 16 step 5zzzzzp ("maybe" from all six picture testers, not told from a plain Blink in play): the shaft is a hand
+  // wide and red-hot, and it bursts out ahead of where you land, clear of your own sprite.
+  pokerStep: { on: [{ shape: SHAPE.line, half: 0.5, inner: LINE.poker }, { shape: SHAPE.burst, half: 0.7, size: 2.2, end: true, dur: 0.5 }] },
   redSpill: { on: [{ shape: SHAPE.jets, half: Math.PI }] },
   shearSpin: { on: [{ shape: SHAPE.sweep, half: Math.PI, inner: 0.45 }] },
   rimRush: { on: [{ shape: SHAPE.rims, half: (100 * Math.PI) / 360 }], echo: [{ shape: SHAPE.ring, half: Math.PI }] },
@@ -144,12 +146,13 @@ export function makeSmears(scene: THREE.Scene, sweepY: number, burstY: number, c
           float u = dot(at, dir) / vP.w * 0.5 + 0.5, v = dot(at, vec2(-dir.y, dir.x)), L = vP.w * 2.0;
           if (u < 0.0 || u > 1.0) discard;
           if (vP.z < 0.5) {
-            // The poker: an iron shaft thrust down the path behind a white-hot head.
+            // The poker: an iron shaft thrust down the path behind a white-hot head, red-hot itself.
             float tip = min(1.0, 0.25 + h * 3.5), back = (tip - u) * L, tail = clamp((h - 0.45) * 1.9, 0.0, 1.0);
-            float w = back < 0.6 ? vP.y * back / 0.6 : vP.y * 0.36;
+            float w = back < 0.6 ? vP.y * back / 0.6 : vP.y * 0.5 * (1.0 - 0.5 * h);
             if (back < 0.0 || u < tail || abs(v) > w) discard;
-            step4 = back < 0.6 ? (abs(v) < w * 0.55 ? 0.0 : 1.0) : v < 0.0 ? 2.0 : 3.0;
-            if (back >= 0.6 && back < 1.2 && n < 0.7) step4 = 1.0;
+            // Hot all along at first; it cools from the back to the head.
+            float cool = h * 1.6 + back / L * 0.9 + (n - 0.5) * 0.5, side = abs(v) / max(w, 0.001);
+            step4 = back < 0.6 ? (side < 0.55 ? 0.0 : 1.0) : floor(clamp(cool + side * 1.2, 0.0, 3.0));
           } else if (vP.z < 1.5) {
             // The sunbeam: a broad shaft that thins to its core, its edges in streaks.
             float w = vP.y * (1.0 - h * h), lane = hash(vec2(floor(v / ${PX.toFixed(3)}), floor(u * 7.0)) + 40.0);

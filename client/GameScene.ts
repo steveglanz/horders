@@ -7261,7 +7261,7 @@ export class GameScene extends Phaser.Scene {
     };
     switch (ev.id) {
       case 'brushFire': if (ev.echo) this.blast(ev.x, ev.y, ev.r); round(0xffb62e, ev.echo ? Math.PI * 2 : (110 * Math.PI) / 180); break;
-      case 'pokerStep': line(0xfff6d8, 0.4); break;
+      case 'pokerStep': line(0xff8a2a, 0.55); line(0xfff6d8, 0.4); this.ring(x2, y2, 60, 0xffc04a, 0.4); break;
       case 'redSpill': round(0xf25aa6); break;
       case 'shearSpin': round(0xffb4e2); break;
       case 'rimRush': round(0xffe08a, ev.echo ? Math.PI * 2 : (100 * Math.PI) / 180); break;

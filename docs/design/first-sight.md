@@ -1171,6 +1171,28 @@ Beside these, 3D draws rooms 9 units behind you, not 7: on a tall phone a corrid
 
 **Not checked.** A real phone, fresh testers, and place naming in the Ashvents' rooms now that the cones stand at the wall.
 
+## Batch 16 step 5zzzzzp (25 Dec 2026): the slips from 5zzzzzl
+
+Checks: `npm run build && node tools/slips5zzzzzp.cjs <out>` (`KINDS=town,draft,chest,quench,party,crack`, `SIZES=`, `DIST=`; about a minute; main fails town, draft, chest and quench), `node tools/tricklook5zzzzz.cjs <out>` with `ONLY=pokerStep`, `tests/slips-5zzzzzp.test.ts`. Picture docs/art/slips-5zzzzzp/. Words and drawing only: no fight number changed. Words and looks open to Steve's veto.
+
+| Finding | Cause | Change |
+|---|---|---|
+| The second Spark screen looks like the first | The cards keep their places; only a small line changed | The taken card is darker with a gold tick over its picture, and the title ("Now one more") comes in lit |
+| "Catch three Sparks" over exactly three cards is no choice | There is one, unsaid: a card with ranks left can be taken twice | The title says it: "All three, or one twice" ("Both, or one twice") |
+| "Chest: Ward, rank 2" after rank 3 was taken | The line waits for the cards to go, and was old by then | A line that waited leaves the rank out: "Chest: Ward" |
+| "(new Treasure)" on ones the Journal lists | It meant new to the bags | Found before: "(Treasure)". `RunRewards.foundBefore` |
+| Poker Step looks like a plain Blink | A thin grey shaft, its head under the hero | The shaft is broad and red-hot, cools from the back, and bursts out past where you land. Same draws (69) |
+| Its line names the Long Poker | The Fusion's text; the trick alone never fires one | "Blink stabs every foe on your path." |
+| Quench's count prints over "Stops cast" | Both sat at the top of the button | The count takes the tag's place |
+| "iLvl" is hard to read at Large | The i, the L's top foot and the l's flag closed up round the v | The L lost its top foot; the l no longer tucks in after a v. Every "L" in Wick Text and Wick Body changes |
+| Town signs are 26 px tall at 320 | True, though each already answered on 52 px. On the panel's 1x screen the rows also stood 24 px apart, so signs lay on each other and the Trade Hall answered on 24; on a 2x phone they don't | 31 px tall, none on another at 1x, 2x or 3x, each answers on 57 px at 2x and 3x. The Long Hall's, Journal's and Hearth's signs step up |
+| "You all fell" shows one hero | Only yours was drawn | Up to three others lie behind, in shadow (3D look) |
+| The Censer reads as a brick box | It was the Wall Crack; the Censer is a clay pot | The Wall Crack is a broken piece of wall: stepped top, toothed sides, a bigger eye, rubble |
+
+**Already gone.** "Slump falls!" over the ember line: #1706 made the chips wait for a big word (`KINDS=chip tools/slips5zzzzzk.cjs`; that check failed when the opening order was still up, and now waits for it).
+
+**Not checked.** A real phone, fresh testers, and whether Poker Step is noticed in motion. In the 2D look the loss picture still shows your hero alone.
+
 ## Batch 16 step 5zzzzzn (25 Dec 2026): keep the fight in view
 
 Checks: `npm run build && node tools/fightview5zzzzzn.cjs <out>` (`PART=map,boss`, `SIZES=`, `PLACES=`, `SEEDS=`, `CLS=`, `SEC=`, `DIST=`; about a minute a run, four at once), `tests/camera.test.ts`, `tests/boss-room.test.ts`. Picture docs/art/fight-view/before-after.jpg. Calls open to Steve's veto.

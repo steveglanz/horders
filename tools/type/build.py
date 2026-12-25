@@ -35,9 +35,9 @@ def bold(col):
     return [''.join('#' if '#' in ('.' + r + '.')[i:i + 2] else '.' for i in range(len(r) + 1)) for r in col]
 
 # The text face's b, h, k and l carry a one pixel flag on the left. After a letter with nothing at the top right it hangs
-# into the gap, or the word falls apart ("tou gher").
+# into the gap, or the word falls apart ("tou gher"). Not after a v: in "iLvl" the l's flag closed the v up.
 KERN = 'feature kern { pos [%s] [%s] -%d; } kern;' % (
-    ' '.join(f'u{ord(c):04X}' for c in 'acegimnopqrstuvwxyz'), ' '.join(f'u{ord(c):04X}' for c in 'bhkl'), U)
+    ' '.join(f'u{ord(c):04X}' for c in 'acegimnopqrstuwxyz'), ' '.join(f'u{ord(c):04X}' for c in 'bhkl'), U)
 
 def runs(col):
     """Rectangles, tall ones first: equal runs in neighbouring rows join, so no hairline shows between them."""

@@ -53,6 +53,18 @@ body:has(#draft:not([hidden])) :is(#banner, #ipop) { visibility: hidden; }
 #draft .card .meta { grid-area: meta; align-self: end; margin: 5px 10px 9px 0; }
 #draft .card .rank { margin: 0; font-size: calc(17 * var(--z)); line-height: 1; color: var(--ash4); }
 #draft .card.taken .rank { color: var(--gold3); }
+/* Batch 16 step 5zzzzzp (veteran: tapped the same card twice, on two screens that looked alike): a taken card is pushed in,
+   its picture dimmed under a gold tick, and the title that counts what is left comes in lit. */
+#draft .card.taken { background: #1a1416; --lit: var(--gold2); }
+#draft .card.taken .tglyph { position: relative; inset: auto; }
+#draft .card.taken .tglyph svg { opacity: 0.18; }
+#draft .card.taken .tglyph::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: 0 0 0 -18px; color: var(--gold4); background: currentColor;
+  box-shadow: 0 6px, 6px 6px, 6px 12px, 12px 6px, 12px 12px, 18px 0, 18px 6px, 24px -6px, 24px 0, 30px -12px, 30px -6px;
+}
+#draft #draftTitle.next { animation: titleNext 0.5s steps(4) both; }
+@keyframes titleNext { 0% { color: #fff; transform: scale(1.18); } }
+@media (prefers-reduced-motion: reduce) { #draft #draftTitle.next { animation: none; } }
 #draft .card .key { right: 8px; top: 8px; z-index: 1; font-size: calc(17 * var(--z)); line-height: 1; color: var(--ash3); }
 #draft .card .bpm { display: inline-block; margin: 0 0 0 8px; padding: 0 6px 1px; font: 400 calc(17 * var(--z))/1.05 var(--sans); vertical-align: 4px; letter-spacing: 0; text-transform: none; color: #e6f3fb; text-shadow: none; border: 0; border-radius: 0; background: #2f5a85; }
 /* The one that changes how you play, and a Fusion: gilt, with a tag. */

@@ -21,6 +21,7 @@ import { hideLossFlow, showEndCard, showLossFlow, type LossArt } from './lossflo
 import { deeperView, homeView, openingView, rushView } from './endcards';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
 import { BLUEPRINT_WORD, SAME_AGAIN, endNote, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
+import { trickText } from '../sim/content/tricks';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
 import { SETS, SET_TUNING } from '../sim/content/sets';
@@ -276,7 +277,7 @@ function steerNote(st: KeyFxSteer, on?: string): string {
   const c = steered(st);
   // Step 5zzzzzk: one trick is worn at a time, so a second one learned says the first is still on.
   const swap = 'trick' in c && cardDone(c) && on && on !== c.id ? ` You still wear ${TALENTS[on as TalentId].name}: swap on the Hero tab.` : '';
-  if ('trick' in c) return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${TALENTS[c.id].text}${swap}`;
+  if ('trick' in c) return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${trickText(c.id)}${swap}`;
   return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${keyFxLine(c).replace(/^[^:]*: /, '')}`;
 }
 
@@ -1690,7 +1691,8 @@ export class Hud {
     if (this.dingHeld.length && this.world?.state === 'ended') this.dingHeld = [];
     // (Not over a mid-screen order such as "Two doors: pick one".)
     if (this.dingHeld.length && !this.dingNext && now - this.dingAt > DING_LIFE && document.getElementById('ipop')?.hidden !== false) {
-      const text = this.dingHeld.shift()!;
+      // Batch 16 step 5zzzzzp ("Chest: Ward, rank 2" came up after rank 3 was taken on those cards): the rank is old by now.
+      const text = this.dingHeld.shift()!.replace(/^(Chest: .+), rank \d+$/, '$1');
       this.ding(text);
       this.dingLog = [];
       return;
@@ -1902,7 +1904,12 @@ export class Hud {
       $('draftHint').textContent = SAME_AGAIN;
       $('draftHint').classList.add('lit');
     }
-    $('draftTitle').textContent = same ? (takes > 1 ? 'Now two more' : 'Now one more') : takes > 2 ? 'Catch three Sparks' : takes > 1 ? 'Catch two Sparks' : 'Catch a Spark';
+    // Batch 16 step 5zzzzzp (casual: "Catch three Sparks" over three cards is no choice; veteran: the second screen looked
+    // like the first): with as many picks as cards the title says what the choice is, and the next title comes in lit.
+    const spread = !same && !firstPick && takes > 1 && takes >= w.choices.length && w.choices.some((c) => !c.relic && TALENTS[c.id].maxRank > c.nextRank);
+    $('draftTitle').classList.remove('next');
+    if (same) { void $('draftTitle').offsetWidth; $('draftTitle').classList.add('next'); }
+    $('draftTitle').textContent = spread ? `${takes > 2 ? 'All three' : 'Both'}, or one twice` : same ? (takes > 1 ? 'Now two more' : 'Now one more') : takes > 2 ? 'Catch three Sparks' : takes > 1 ? 'Catch two Sparks' : 'Catch a Spark';
     // Top ten step 14: a Boss Rush door says which boss is next.
     if (w.rush) $('draftLevel').textContent = `Boss Rush · boss ${w.rush.leg + 1} of ${w.rush.of}${w.player.pendingLevels > 1 ? ` · ${w.player.pendingLevels} picks` : ' · last pick'}`;
     $('draft').hidden = false;

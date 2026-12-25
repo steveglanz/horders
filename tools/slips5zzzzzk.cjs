@@ -118,6 +118,8 @@ const RUNS = {
       w.phase = 'fight'; const was = hud.targetIndex; hud.targetIndex = () => -1;
       const tick = hud.oneMessage.bind(hud); hud.oneMessage = () => { w.phase = 'fight'; hud.ember = { holding: false, set: 1, need: 4 }; try { tick(); } catch { hud.ember = null; } };
       await new Promise((f) => setTimeout(f, 2500)); hud.clearBanner(); await new Promise((f) => setTimeout(f, 700));
+      // On a busy machine the run's opening order ("Two doors: pick one") is still up here, and a big word waits for it.
+      for (let k = 0; k < 100 && (hud.speaking || document.getElementById('banner').classList.contains('show')); k++) await new Promise((f) => setTimeout(f, 100));
       w.phase = 'fight'; hud.ding('Ember set · 3 left');
       await new Promise((f) => setTimeout(f, 500));
       const d = document.getElementById('ding'), x = document.getElementById('fxRow');

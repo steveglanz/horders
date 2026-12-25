@@ -25,7 +25,7 @@ import { SEAL_WORDS } from './seal';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, coopBotLine, fillClasses } from '../sim/content/botfill';
 import type { ClassId, TalentId } from '../sim/content/emberwright';
-import { TRICKS, trickMissing } from '../sim/content/tricks';
+import { TRICKS, trickMissing, trickText } from '../sim/content/tricks';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, keyOmenWords, omenMakeup, omensFor, tierOmenWords, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt } from '../sim/content/tierrules';
@@ -51,7 +51,7 @@ import { BackNav, EDGE_PX, isEdgeSwipe, needsOwnSwipe } from './backnav';
 import { relicPix } from './relicpix';
 import { placePix, townPix } from './townicons';
 import { SCENE_FPS, TownPainter } from './townscene';
-import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, KEEPER_AT, plateTop, TIGHT, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, HOME_TAP_LINES, litKey, SKY_CROP, SIDE_CROP, townScale, townState, type TownState } from './town';
+import { BUILDING_DOES, BUILDING_NAME, BUILDINGS, Building, HEARTH_AT, HEARTH_PLATE, hearthTop, KEEPER_AT, plateTop, TIGHT, TOWN_H, TOWN_SPOTS, TOWN_W, darkLine, HOME_TAP_LINES, litKey, SKY_CROP, SIDE_CROP, townScale, townState, type TownState } from './town';
 import { hideTip, setTip, toggleTip } from './tips';
 import { drawWorldBossPortrait } from './textures';
 import { hd2dWanted, whenHd2dModule } from './hd2d/api';
@@ -668,7 +668,7 @@ export class Hub {
       // building still shut wears its name on a grey sign. A tap says when it opens, as a tap on the house does.
       const sp = TOWN_SPOTS[b];
       return `<button class="town-plate shut" data-dark="${b}" style="left:${sp.px * s}px;top:${plateTop(b, s)}px"><span class="tn">${BUILDING_NAME[b]}<small>Not open yet</small></span></button>`;
-    }).join('') + `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${HEARTH_PLATE.py * s}px">`
+    }).join('') + `<button class="town-plate hearth" data-spot="hearth" data-sfx="open" style="left:${HEARTH_PLATE.px * s}px;top:${hearthTop(s)}px">`
       + `<span class="tn">${HEARTH_PLATE.name}${fresh ? `<small>${HEARTH_PLATE.does}</small>` : ''}</span></button>`);
     $('townPlates').classList.toggle('tight', s < TIGHT);
     // Batch 6 step 2 (15 Dec panel, casual B2): with the Delve sheet up on a phone the plates sit dimmed behind it, and a
@@ -706,7 +706,7 @@ export class Hub {
         el.style.left = `${sp.px * s}px`; el.style.top = `${plateTop(b, s)}px`;
       });
       const hp = $('townPlates').querySelector<HTMLElement>('[data-spot="hearth"]');
-      if (hp) { hp.style.left = `${HEARTH_PLATE.px * s}px`; hp.style.top = `${HEARTH_PLATE.py * s}px`; }
+      if (hp) { hp.style.left = `${HEARTH_PLATE.px * s}px`; hp.style.top = `${hearthTop(s)}px`; }
     }
     this.layoutWings(s, upright);
     this.nudgePlates();
@@ -1060,7 +1060,7 @@ export class Hub {
         const alts = altsOn(cls, h);
         const tricks = h.tricks ? `<p class="altlock">Skill trick</p><div class="stance" role="group" aria-label="Skill trick">${h.tricks.known.map((id) => {
           const off = trickMissing(cls, id, alts), on = h.tricks!.on === id;
-          return `<button data-trick="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${TALENTS[id].name}: ${TALENTS[id].text}">${TALENTS[id].name}<span class="trk">${off ? `Needs ${off}` : TRICKS[id]!.short}</span></button>`;
+          return `<button data-trick="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${TALENTS[id].name}: ${trickText(id)}">${TALENTS[id].name}<span class="trk">${off ? `Needs ${off}` : TRICKS[id]!.short}</span></button>`;
         }).join('')}</div>` : '';
         const note = next ? `<p class="altlock" title="${next.def.name}: ${next.def.text}"><b>Level ${next.level}:</b> swap ${CLASSES[cls].abilities[next.slot].name} for ${next.def.name}</p>` : '';
         return rows + tricks + note;

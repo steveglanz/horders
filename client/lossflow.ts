@@ -28,6 +28,8 @@ export interface LossArt {
   /** Your hero's fallen frame, or the standing one with `lay` to turn it on its side. */
   heroArt?: HTMLCanvasElement | null;
   lay?: boolean;
+  /** The rest of a party that all fell, each one's fallen frame, best three first. */
+  others?: HTMLCanvasElement[];
   /** Screen shake Off in Settings: as still as reduced motion. */
   still?: boolean;
 }
@@ -172,6 +174,15 @@ function figure(src: HTMLCanvasElement, maxW: number, maxH: number, how: { lay?:
   return c;
 }
 
+/** A figure lying further back: the same pixels, darker. */
+function shaded(c: HTMLCanvasElement): HTMLCanvasElement {
+  const g = c.getContext('2d')!;
+  g.globalCompositeOperation = 'source-atop';
+  g.fillStyle = 'rgba(20, 12, 14, 0.35)';
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
 function icon(name: string): HTMLCanvasElement {
   const rows = LOSS_ICONS[name] ?? LOSS_ICONS.spark;
   const cv = document.createElement('canvas');
@@ -204,6 +215,7 @@ class LossFlow {
   private input: EndCard | null = null;
   private word: string[] = [];
   private down: HTMLCanvasElement | null = null;
+  private others: HTMLCanvasElement[] = [];
   private foe: HTMLCanvasElement | null = null;
   private prize: HTMLCanvasElement | null = null;
   private shaft = new Shaft();
@@ -293,6 +305,8 @@ class LossFlow {
     const v = input.view, won = !!input.won;
     this.foe = input.foe ? figure(won ? cooled(input.foe) : input.foe, 104, 124) : null;
     this.down = input.heroArt ? figure(input.heroArt, won ? 40 : 84, won ? 56 : 50, { lay: input.lay }) : null;
+    // Batch 16 step 5zzzzzp (six picture testers: "You all fell" over one fallen hero): the others lie behind, in shadow.
+    this.others = won ? [] : (input.others ?? []).slice(0, 3).map((o) => shaded(figure(o, 60, 34)));
     this.prize = null;
     if (input.prize) {
       const g = ICONS[input.prize.icon] ? input.prize.icon : 'ring', c = document.createElement('canvas');
@@ -449,6 +463,8 @@ class LossFlow {
     // Embers (or drops) hanging in the air.
     const r = rng(3 + (still ? 0 : Math.floor(t / 140)));
     for (let k = 0; k < 10; k++) P(c, 8 + Math.floor(r() * (W - 16)), FLOOR - 4 - Math.floor(r() * (FLOOR - this.top - 6)), 1, 1, water ? (r() < 0.5 ? C.glaze2 : C.glaze) : r() < 0.5 ? C.ember2 : C.ember);
+    // Behind you, a step up the floor each, spread over its width; they were down first, so they don't drop in.
+    this.others.forEach((o, k) => c.drawImage(o, Math.round((W - o.width - 4) * [0, 1, 0.5][k]) + 2, FLOOR - [2, 2, 9][k] - o.height));
     if (down) c.drawImage(down, hx, (foe ? FLOOR + 5 : water ? FLOOR - 2 : FLOOR + 1) - down.height - (u < HIT_MS ? Math.round(12 * (1 - u / HIT_MS)) : 0));
     if (!foe) this.hazard(c, W, u, water, true);
     if (!still && u >= HIT_MS && u < HIT_MS + 380) {

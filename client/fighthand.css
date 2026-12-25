@@ -137,6 +137,8 @@
 #actionbar .ab .k { font-size: 12px; font-weight: 400; color: var(--gold4); text-shadow: var(--edge); }
 #actionbar .ab .cd { background: conic-gradient(rgba(12, 9, 11, 0.78) calc(var(--p, 0) * 1turn), transparent 0); text-shadow: var(--edge); }
 #actionbar .ab .ftag { border-radius: 0; font-size: 11px; font-weight: 400; letter-spacing: 0; line-height: 13px; background: none; color: #c8ecff; text-shadow: var(--edge); }
+/* Batch 16 step 5zzzzzp (small phone, 320 wide: "10" printed over "Stops cast"): the count takes the tag's place. */
+#actionbar .ab.cooling .ftag { visibility: hidden; }
 #actionbar .ab .newtag { border-radius: 0; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; }
 #actionbar .ab[data-new] { box-shadow: var(--px), 0 0 0 4px #ffd27a; }
 /* A mouse's keys: a long name takes two lines there as on phones. */
