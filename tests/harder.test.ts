@@ -127,8 +127,16 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     HARDER.early.foundry = table;
     expect(on.foe / off.foe).toBeCloseTo(e.foes);
     // A tier not in the table, the ease-in and a party take none of it.
-    expect(table[5]).toBeUndefined();
-    expect(hp('foundry', 5).w.harderHit).toBe(HARDER.hit.bulwark);
+    expect(table[10]).toBeUndefined();
+    expect(hp('foundry', 10).w.harderHit).toBe(HARDER.hit.bulwark);
     expect(inFight({ seed: 1, dungeon: 'coldmarrow', tier: 4, cls: 'bulwark', party: [{ cls: 'lumen', name: 'b' }] }).w.harderEarly).toBeUndefined();
+  });
+  it('the Cutwick takes a softer share of the hits at Kiln 4-9 and Foundry 5-9, and no other class does (25 Dec 2026)', () => {
+    const hit = (dungeon: 'kiln' | 'foundry', tier: number, cls: 'duskblade' | 'bulwark') => inFight({ seed: 1, dungeon, tier, cls, runsDone: 5 }).w.harderHit;
+    for (const [d, from] of [['kiln', 4], ['foundry', 5]] as const) for (let t = from; t <= 9; t++) {
+      expect(hit(d, t, 'duskblade')).toBeCloseTo(HARDER.hit.duskblade * 0.6);
+      expect(hit(d, t, 'bulwark')).toBe(HARDER.hit.bulwark);
+    }
+    expect(hit('kiln', 10, 'duskblade')).toBe(HARDER.hit.duskblade);
   });
 });

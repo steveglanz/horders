@@ -1007,3 +1007,28 @@ Fix: `OMEN_TUNING.kindledShare` 0.15. Alone, a circle costs at most 15% of max h
 **The Lumen at t3: no change.** 77 of 96 on fresh seeds (weeks 2972, 2973 and rotating). The 37 of 48 was no worse than that, and in line with the other classes there (51 of 64).
 
 Left alone: the average player's Emberwright boss at t8 runs 97 s on career saves (108 before); on hero-t8 it is 62 s. The Bulwark on hero-t8 still loses to Quick Sweep (4 of 16 with Kindled Dead), but on career saves it won 40 of 48. Other places at t7 for a casual with no Omen: Kiln Cutwick 1 and Bulwark 4 of 16, Foundry 4 and 4 (matrix heroes). Average player at t8 with Kindled Dead: 76 -> 80 of 80 (matrix heroes, seeds 2501-2516).
+
+## The Cutwick at the Kiln and the Foundry (25 Dec 2026)
+Asked: are the Cutwick and the Bulwark's casual losses at Kiln t7 and Foundry t7 real (1 and 4 of 16, 4 and 4 of 16 on matrix heroes, one seed set)? Casual = `tools/roomfeel.ts` PLAYER=casual, client Heat, career saves (8 heroes a class and tier).
+
+**The Cutwick yes, the Bulwark no.** Wins of 32 at t7, seeds from 3001, no Omen / a different week's Omens each seed:
+
+| Place | Cutwick | Bulwark | Emberwright | Lumen | Slagbinder |
+|---|---|---|---|---|---|
+| Kiln | 9 / 4 | 19 / 12 | 19 / 15 | 21 / 20 | 20 / 16 |
+| Foundry | 15 / 13 | 25 / 19 | 29 / 25 | 25 / 25 | 26 / 27 |
+
+**Cause: a missing row.** `HARDER.hit` gives the Cutwick the Bulwark's 2.2 without its armour. A Crock's Ground Pound took 30% of the Cutwick's health at Kiln t7 (Bulwark 21%, Lumen 24%, Emberwright 11%, Slagbinder 10%), and 22 of 23 losses there were in the rooms. The Foundry t2-4 and the Glarewell t3 and t6-8 give the Cutwick 0.55-0.6 of the hits; the Kiln from t4 and the Foundry from t5 gave nothing.
+
+**Fix:** `CUTWICK_MID`, 0.6 of the hits at Kiln t4-9 and Foundry t5-9. At t7 (seeds from 5001) shares of 1, 0.8, 0.7 and 0.6 won 8, 10, 14 and 18 of 32 at the Kiln and 16, 18, 22 and 23 at the Foundry.
+
+**Before -> after**, casual Cutwick, no Omen, seeds from 7001, of 32:
+
+| Place | t4 | t5 | t6 | t7 | t8 | t9 |
+|---|---|---|---|---|---|---|
+| Kiln | 9 -> 22 | 12 -> 20 | 10 -> 19 | 8 -> 16 | 7 -> 18 | 13 -> 21 |
+| Foundry | - | 19 -> 30 | 16 -> 28 | 14 -> 27 | 16 -> 25 | 18 -> 32 |
+
+**Average player** (`tools/matrix.ts` SWEEP, weeks rotating, seeds 1-24, hero files): boss medians within 2 s of before at every tier (Kiln 63-85 s, Foundry 55-78 s; Foundry t8 is 55 s before and after). Wins Kiln 137 -> 143 of 144, Foundry 118 -> 120 of 120.
+
+Left alone: at Kiln t2 and t3 a casual Cutwick on career saves won 1 of 64, and there the Kiln Mother is half of it (Bulwark 9 of 32, Slagbinder 11 of 32, Emberwright 20, Lumen 23). A new player's newest door at those tiers is the Foundry and the Glarewell, not the Kiln. t10 was not measured, and neither were Delver's Keys at these tiers, which take the same share.
