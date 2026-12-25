@@ -4,14 +4,16 @@ Steve, 18 Dec 2026: "I think we should make sure there's some sort of security i
 
 What was checked, on main 69c1976: every file in `supabase/migrations/` (0001-0013), both Edge Functions (`server/quick-delve.ts`, `server/seal-verify.ts` + `sealcheck.ts`), what the client ships (`client/cloud.ts`, `client/net/*`, the built `dist/`), the site's response headers, and the live backend from outside with the same public key every player's browser holds (read-only calls that need no sign-in; nothing was written, no account made).
 
-## The live backend today (probed 18 Dec 2026 ~00:25Z)
+## The live backend today (probed 25 Dec 2026 ~14:30Z, read-only, public key only, no account made)
 
-- Migrations **0001-0010 are applied; 0011, 0012 and 0013 are not** (`submit_bounty_checked`, `wipe_saves_for_launch` and the `seal_purchases` table don't exist; `bounty_bests` has no `checked` column; `key_bests` has `season`, `log_events` exists).
-- **No Edge Function is deployed** (`/functions/v1/quick-delve` and `/functions/v1/seal-verify` answer NOT_FOUND).
-- With only the public key: `hero_saves`, `boss_strikes`, `play_events`, `save_links`, `link_codes` answer "permission denied"; `key_bests` and `bounty_bests` answer `[]` (granted, but RLS with no policy hides every row); `world_bosses` is readable by design; `spawn_world_boss`, `delete_my_account`, `load_save`, `log_events` and the other player functions refuse anon.
-- Auth: anonymous sign-ins on, **email sign-up on** (the game never uses it), sign-up open. The game's sign-up call sends no CAPTCHA token, so CAPTCHA must be off (it would refuse every new player otherwise).
-- Site: Netlify sends HSTS (with preload) but **no Content-Security-Policy, X-Frame-Options, X-Content-Type-Options or Referrer-Policy** (`curl -I https://horders.netlify.app/`).
-- The GitHub repository `steveglanz/horders` is **public**.
+- Migrations **0001-0014 are applied**: `submit_bounty_checked` (0011), `hero_runs` (0012) and `seal_status` (0013) exist and refuse the public key; `key_bests` now answers "permission denied" (0014). **0015, 0017, 0018, 0019 and 0020 are not**: `board_name`, `start_run`, `quick_claim_gate`, `seal_account` and `world_boss_health` don't exist. **0016 can't be told from outside**: its rules only show to a signed-in player.
+- **`quick-delve` is deployed**, on sim 9b44f33d = main of 17 Dec (#1340), older than its one-claim-a-minute gate. The live site's sim is 5183224a, so **every Quick Delve time from the live site is refused** (`wrong_build`). `seal-verify` answers NOT_FOUND.
+- Auth: anonymous sign-ins on, **email sign-up off** (M6 done). The rate limit, CAPTCHA and Realtime's public switch can't be read from outside; the game sends no CAPTCHA token, so CAPTCHA has to be off.
+- Site (Netlify, main 1704435, 20 Dec): the CSP and the other headers of M1 are live.
+- The world boss: Old Vorhulm, 23.1M of 57.75M left.
+- Who applied 0011-0014 and deployed `quick-delve` after 18 Dec isn't in the project's notes or chat.
+
+**On 18 Dec** (~00:25Z, the state the findings below were written against): only 0001-0010 applied, no Edge Function, email sign-up on, no security headers. The GitHub repository `steveglanz/horders` was and is **public**.
 
 ## What is already right
 
@@ -47,12 +49,16 @@ What was checked, on main 69c1976: every file in `supabase/migrations/` (0001-00
 
 Nothing here blocks polish work, and none of it needs outside players. Before a paid build reaches anyone: H1, H2, H5, H6, M2-M6 done; H3 and H4 checked or their boards hidden; M7 decided.
 
-## Steve's short list (only Steve can do these; nothing is waiting on them now)
+## Steve's short list (only Steve can do these)
 
-1. **Supabase > SQL editor**: run migrations in order `0011_quick_delve_check.sql`, `0012_save_wipe.sql`, `0013_seal.sql`, `0014_lock_down.sql`, `0015_board_names.sql`, `0016_private_realtime.sql`, `0018_quick_claim_gate.sql`, and `0017_checked_credit.sql` only once a build with batch S step 7 is published (older builds' world boss strikes stop counting under 0017) (each is safe to apply now; 0012 wipes nothing until `wipe_saves_for_launch` is called; 0014 only takes grants away; 0015 changes only names that aren't the game's own, to "A hero"; 0016 only adds Realtime policies, and co-op keeps working because the game still joins publicly while public access is on; 0018 only adds a table and a function the quick-delve function calls). Then deploy the `quick-delve` Edge Function (`npx tsx tools/quickfn.ts`, deploy `supabase/functions/quick-delve/index.ts`). (H1, M2, M3) `0020_honest_world_boss.sql` (world-boss.md) can run any time.
-2. **Supabase > Authentication > Sign In / Providers**: turn **Email** off. (M6)
-3. **Cloudflare Turnstile** (free; our client side is built, batch S step 3). In this order, or new players can't sign in: (a) make a Turnstile widget in **Invisible** mode for `horders.netlify.app` (plus your deploy-preview host if you want to test there) and send us the **site key** (public); (b) we put it in `client/captcha.ts` and you publish that build; check a fresh browser signs in (Settings shows the cloud save); (c) only then put the **secret key** in **Supabase > Authentication > Bot and Abuse Protection > Enable CAPTCHA protection** (provider: Cloudflare Turnstile). The store apps are NOT covered yet: until a store build is proven to get a token, leave CAPTCHA off whenever a store build is out, or its new players can't sign in (they keep playing on the device). (H2)
-4. **Supabase > Authentication > Rate Limits**: lower anonymous sign-ins per IP from the default 30 an hour (our suggestion: 10; [Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous)). (H2)
-5. **Supabase > Realtime > Settings**: turn off "Allow public access", only after 0016 is applied and a build with batch S step 6 (private co-op joins) is published, or older builds and the live site lose co-op. (M4)
-6. The Seal's order from `docs/store/closed-test.md` (0013, four secrets, `seal-verify`, then products), with `0019_seal_bound.sql` applied right after 0013 and `seal-verify` built from a main that has batch S step 5 (`npx tsx tools/sealfn.ts`): 0019 replaces `seal_store` with the one that checks the purchase is the player's, and an older `seal-verify` would only get "server down" from it. (H5, H6)
-7. Later, not now: whether the repository stays public after launch (your 22 Nov choice kept CI free). (M7)
+The order, the commands and what breaks out of order are in one place: [closed-test.md](../store/closed-test.md), phase F. His whole list on one page: [steves-list.md](../store/steves-list.md).
+
+1. **Database**: 0015-0020 in one paste (F1). Closes H3, H4, H6's server half, M4's rules, M5, L1. (0011-0014 are done.)
+2. **`quick-delve`** again, from the published commit (F6). Closes H1: the check is on, but today it refuses everyone.
+3. **Realtime**: "Allow public access" off, after 1 (F8). (M4)
+4. **Anonymous sign-ins per address** from the default 30 an hour to 10 ([Anonymous Sign-Ins](https://supabase.com/docs/guides/auth/auth-anonymous)). (H2)
+5. **Cloudflare Turnstile** (free; our client side is built). In this order, or new players can't sign in: (a) make a Turnstile widget in **Invisible** mode for `horders.netlify.app` (plus the deploy-preview host to test there) and send us the **site key** (public); (b) we put it in `client/captcha.ts` and that build is published; check a fresh browser signs in (Settings shows the cloud save); (c) only then put the **secret key** in **Supabase > Authentication > Bot and Abuse Protection > Enable CAPTCHA protection**. The store apps are NOT covered yet: leave CAPTCHA off whenever a store build is out until one is proven to get a token. (H2)
+6. **The Seal**: four secrets, `seal-verify`, then products (F2). (H5, H6)
+7. Later: whether the repository stays public after launch (the 22 Nov choice kept CI free). (M7)
+
+Done: 0011-0014, email sign-up off (M6), the site's headers (M1), all seen live 25 Dec.

@@ -18,7 +18,7 @@ import type { ClassId } from '../sim/content/classes';
 const list = (v: string | undefined, d: string) => (v ?? d).split(',');
 const hours = Number(process.env.HOURS ?? 6), casual = process.env.WHO === 'casual';
 /** Whether a piece alone takes 1% or more of anything, or an effect. */
-const big = (h: HeroProfile, m: ReturnType<typeof wearMoves>) => m.down.some((t) => t === 'an effect lost' || (t.endsWith('health') ? -parseFloat(t) > 2 : -parseFloat(t) > 1)) || (m.trade && !m.down.length);
+const big = (h: HeroProfile, m: ReturnType<typeof wearMoves>) => m.down.some((t) => t.startsWith('loses ') || (t.endsWith('health') ? -parseFloat(t) > 2 : -parseFloat(t) > 1)) || (m.trade && !m.down.length);
 
 function wear(h: HeroProfile, way: string): number {
   let left = 0, worn = 0;

@@ -56,6 +56,6 @@ describe('batch 16 step 5zzzc', () => {
     expect(gearUpgrades(h, [drop]).map((u) => u.item.id)).toEqual(['drop']);
     const on = equipPreview(h, drop).item.ilvl;
     expect(on).toBeGreaterThan(cur.ilvl);
-    expect(chestPick({ items: [drop] } as unknown as RunRewards, h).up).toBe('Better than your worn ring: +238 health, +24.1% damage');
+    expect(chestPick({ items: [drop] } as unknown as RunRewards, h).up).toBe('Better than your worn ring: +238 health, +24.1% firepower');
   });
 });
