@@ -104,7 +104,8 @@ const check = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }) =>
     for (const e of [root, ...root.querySelectorAll('*')]) {
       if (seen.has(e) || !shown(e)) continue;
       seen.add(e);
-      let a = e, vis = true; while (a && a !== root) { if (!shown(a)) { vis = false; break; } a = a.parentElement; }
+      // A display: contents parent has no box of its own, but what is in it shows (the town's hero chip was skipped).
+      let a = e, vis = true; while (a && a !== root) { if (!shown(a) && getComputedStyle(a).display !== 'contents') { vis = false; break; } a = a.parentElement; }
       if (!vis) continue;
       const cs = getComputedStyle(e), r = e.getBoundingClientRect();
       const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
@@ -128,6 +129,8 @@ const check = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }) =>
         const x = fr.left + fr.width / 2, y = fr.top + fr.height / 2;
         let inView = x >= 0 && x < vw && y >= 0 && y < vh;
         if (inView && sc) { const s = sc.getBoundingClientRect(); inView = y > s.top && y < s.bottom; }
+        const sx = inXScroller(e); // the tier row scrolls sideways: a tier past its end is out of sight, not a trap
+        if (inView && sx) { const s = sx.getBoundingClientRect(); inView = x > s.left && x < s.right; }
         if (inView) {
           const hit = document.elementFromPoint(x, y);
           if (hit && !mine(e, hit)) {
