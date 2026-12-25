@@ -18,6 +18,8 @@ export const HERO_SPACE = {
   side: 0.3, over: 0.2, under: 0.15,
   /** How much of its own light a foe's body keeps right behind you, once bodies crowd you (heroedge.ts). */
   dim: 0.4,
+  /** A screen-wide wash of light (the Glare, a boss kill) is clear this far from the figure's middle, in heights of it, and full at twice that. */
+  wash: 0.65,
 };
 
 /** Your hero's space, from the figure's box. */

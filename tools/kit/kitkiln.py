@@ -148,9 +148,11 @@ sets.append(('BW_KIT', hero('bw', hero_full(strip(FK + 'Idle.png', 128), strip(F
 sets.append(('DB_KIT', hero('db', hero_full(strip(MH + 'Idle.png', 200), strip(MH + 'Run.png', 200), strip(MH + 'Attack1.png', 200), 2,
                                          strip(MH + 'Take hit.png', 200), strip(MH + 'Death.png', 200)))))
 # Emberwright: the pack's one attack is a fire breath from the first frame, so it is the strike and the cast both.
-_ea = strip(EW + 'Attack.png', 150)
+# Its second hit frame is a plain white cut-out of the figure: under the 3D bloom every hit turned your hero to a white blot
+# (25 Dec 2026, all six picture testers), and no other hero has one, so it is left out.
+_ea, _eh = strip(EW + 'Attack.png', 150), strip(EW + 'Take Hit.png', 150)
 sets.append(('EW_KIT', hero('ew', hero_full(strip(EW + 'Idle.png', 150), strip(EW + 'Move.png', 150), _ea, 1,
-                                         strip(EW + 'Take Hit.png', 150), strip(EW + 'Death.png', 150), cast=_ea))))
+                                         _eh[:1] + _eh[2:], strip(EW + 'Death.png', 150), cast=_ea))))
 # Lumen: the Wizard Pack figure is drawn big, so it keeps the 0.62 shrink (native it would stand 1.6x the others).
 # Attack1 (staff swing) is the strike, Attack2 (the light burst) the cast.
 sets.append(('LU_KIT', hero('lu', hero_full(strip(WP + 'Idle.png', 231), strip(WP + 'Run.png', 231), strip(WP + 'Attack1.png', 231), 3,

@@ -67,7 +67,7 @@ import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
-import { heroSpace, OneNumber } from './herospace';
+import { HERO_SPACE, heroSpace, OneNumber } from './herospace';
 import { barMarks, isUnderBar, type UnderBar } from './underbar';
 import { BESIDE, besideHero, sideOf, stepAside, type Box, clearSpot, clearY, offButtons, overlaps, signLift } from './besidehero';
 import { NEAR_HERO, oneWord, takesName } from './heroline';
@@ -3869,6 +3869,7 @@ export class GameScene extends Phaser.Scene {
       else if (flashScale()) g.fillStyle(0xfff4dc, 0.6 * this.bossFlash * this.bossFlash * flashScale()).fillCircle(w.player.x, w.player.y, 2000);
     }
     wash *= flashScale(); // Shake and flashes: Reduced halves the wash, Off shows none (batch 9 step 7)
+    if (wash) this.washHole();
     if (this.flashFx && wash !== this.flashShown) { this.flashShown = wash; this.flashFx.style.opacity = wash.toFixed(3); }
     this.layoutDraw(g, now);
     this.edgeDraw(now);
@@ -9815,6 +9816,18 @@ export class GameScene extends Phaser.Scene {
   private oneNumber = new OneNumber();
   /** Your hero's space in 2D (world units, herospace.ts). */
   private heroSpace2d(): Box | undefined { const me = this.heroBox(); return me && heroSpace(me); }
+
+  /** Keeps the Glare's and the boss kill's screen-wide wash (3D) off your own figure (rule 1 of herospace.ts): it fades in round it. */
+  private washHole(): void {
+    const view = this.hd2d, fx = this.flashFx;
+    const head = view?.heroHead?.(this.world.acting), feet = view?.project(this.player.x, this.player.y);
+    if (!fx) return;
+    const tall = head && feet ? Math.max(0, feet.y - head.y) : 0, at = this.game.canvas.getBoundingClientRect();
+    fx.style.setProperty('--r', `${(tall * HERO_SPACE.wash).toFixed(1)}px`);
+    if (!head || !tall) return;
+    fx.style.setProperty('--x', `${(at.left + head.x).toFixed(1)}px`);
+    fx.style.setProperty('--y', `${(at.top + head.y + tall / 2).toFixed(1)}px`);
+  }
 
   /** Your own figure as drawn in 2D (world units), or undefined while it isn't. */
   private heroBox(): Box | undefined {

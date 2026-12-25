@@ -43,7 +43,8 @@
 
   /* Screen-edge mood vignette; flashes red when hit and pulses at low health. */
   /* The 3D view's Glare and boss flash (GameScene sets its opacity each frame). */
-  #flashFx { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: #fff0c0; }
+  /* The wash leaves your hero clear (--x, --y, --r: GameScene.washHole), as the 2D look's does, which lies under the hero. */
+  #flashFx { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), rgba(255, 240, 192, 0) var(--r, 0px), #fff0c0 calc(var(--r, 0px) * 2)); }
   #vignette { position: fixed; inset: 0; z-index: 4; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(5,2,2,0.55) 100%); }
   #vignette::after { content: ""; position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(220,30,40,0.55) 100%); }
   #vignette.hurt::after { animation: hurtFlash 0.35s ease-out; }
