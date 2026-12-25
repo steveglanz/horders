@@ -13,6 +13,7 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyEmbers, keyIlvl, keyPar, keyPieceShare, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
+import { RIVAL, addRival, breakDead, rivalDue } from './rival';
 import { fxHeld, homeFx, offerKeyFx, withSlotFx, type FxId, type KeyFxSteer } from './keyfx';
 import { effectsLost } from './content/words5n';
 import { asWorn, carryForge, keyForgeLead, pastCaps } from './forge';
@@ -462,6 +463,10 @@ export interface RunRewards {
   wornInRun?: { id: string; from?: number }[];
   /** Batch 16 step 5zzn: gear and tree health (Loadout.maxHpBonus, over the class's classHp) before and after the pieces the run put on, only when it fell; `by`: the id of the worn piece that cost most. */
   wornHp?: { from: number; to: number; by: string };
+  /** Batch 19 step 6: past the caps, the id of the piece the chest made as a real question for a worn one (sim/rival.ts). */
+  rival?: string;
+  /** Batch 19 step 6: finds weaker than what is worn, broken down on the spot; their embers are in embersGained. */
+  broke?: { pieces: number; embers: number };
   levelsGained: number;
   /** Every ember this run put in the purse, from all sources (the opening's end card: "You carried home N embers."). */
   embersGained?: number;
@@ -1317,6 +1322,14 @@ export function applyRun(
   const treasures = rankUpTreasures(hero, fresh);
   convertBag(hero);
   homeFx(hero, fxBefore);
+  // Batch 19 step 6: past the caps the chest brings one piece that is a real question, and what is weaker breaks down.
+  const due = rivalDue(hero, seed, s, loot.chest, ownKey);
+  const rival = due ? addRival(hero, seed, s, loot.chest!) : undefined;
+  if (rival) {
+    if (!fresh.includes(rival)) { fresh.push(rival); loot.chest!.items.push(rival); }
+    if (rival.treasure && !foundBefore.includes(rival.treasure)) foundBefore.push(rival.treasure);
+  }
+  const broke = RIVAL.on && s.victory && s.bounty === undefined && pastCaps(hero) ? breakDead(hero, fresh, rival) : undefined;
   const keySteer = offerKeyFx(hero, seed, s, ownKey);
   const stillOn = put.worn.filter((w) => hero.equipped[w.slot] === w.id).map(({ id, from }) => ({ id, ...(from !== undefined ? { from } : {}) }));
   const collection = applyCollection(hero, known);
@@ -1333,7 +1346,7 @@ export function applyRun(
   }
   // The chest lists everything that came out of it, even a Treasure copy that ranked up the held one (then in `treasures`, not in the bags).
   const chest = loot.chest;
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(keySteer ? { keySteer } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...(foundBefore.length ? { foundBefore } : {}), ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(rival ? { rival: rival.id } : {}), ...(broke ? { broke } : {}), ...(keySteer ? { keySteer } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...(foundBefore.length ? { foundBefore } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**
@@ -2241,7 +2254,7 @@ export function betterRoll(copy: Item, held: Item, hero: Partial<Wearer>): { sta
 }
 
 /** `it`'s stats at another item level: the main stat by the level's formula, the rest scaled as an Upgrade scales them. */
-function statsAt(it: Item, ilvl: number): Item['stats'] {
+export function statsAt(it: Item, ilvl: number): Item['stats'] {
   const ratio = (ilvl + 5) / (it.ilvl + 5);
   const main = SLOT_MAIN[it.slot];
   return it.stats.map((s, k) => ({
@@ -2601,10 +2614,18 @@ export function wearVerdict(hero: HeroProfile, it: Item): WearVerdict {
   const say = (kind: WearVerdict['kind'], word: string, parts: string[]): WearVerdict => ({ kind, word, parts });
   if (!equippedItems(hero).some((i) => i.slot === it.slot)) return say('better', 'Fills an empty slot', m.up);
   if (lootUpgrades(hero, [it]).length) return m.trade ? say('trade', 'A trade', [...m.up, ...m.down]) : say('better', 'Better', [...m.up, ...m.down]);
+  // Batch 19 step 6: a piece made to match the worn one, and as strong within RIVAL.near, is a choice between two good ones.
+  if (it.rival && m.trade && m.up.length && matches(hero, it)) return say('trade', 'A trade', [...m.up, ...m.down]);
   // Nothing falls but the piece isn't an upgrade: the effect it takes off is worth more to this hero than the one it brings.
   if (!m.down.length && m.up.includes(OTHER_EFFECT)) return say('worse', 'A poor trade', [...m.up.filter((t) => t !== OTHER_EFFECT), 'a weaker effect']);
   if (!m.down.length) return say('same', 'No better than yours', m.up);
   return m.up.length ? say('worse', 'A poor trade', [...m.up, ...m.down]) : say('worse', 'Weaker', m.down);
+}
+
+/** Whether `it`, as worn, scores within RIVAL.near of the piece worn in its slot and costs no ring effect worth more. */
+export function matches(hero: HeroProfile, it: Item): boolean {
+  const cur = equippedItems(hero).find((i) => i.slot === it.slot), as = asWorn(hero, it);
+  return !!cur && heroScore(hero, as) >= heroScore(hero, cur) * (1 - RIVAL.near) && !losesEffect(hero, as);
 }
 
 /** How much more `items` score than what they replace, as worn (heroScore). */
