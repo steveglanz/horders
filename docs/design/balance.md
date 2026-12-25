@@ -922,3 +922,29 @@ By single tier (6 seeds each) the changed cells run 58-92 s. Casual players: bel
 The weakest single cells were the Slagbinder at Crucible t8 (5 of 16, now 6 of 8) and Smeltery t10 (13 of 24, now 11 of 16). Left alone: the Smeltery's Emberwright (72/80, 75 s) and Cutwick (76/80, 68 s), the Crucible's (54/56, 70 s; 49/56, 78 s) and all of the Flue (28-30 of 32, 64-86 s). The Lumen wins 77 of 80 at the Smeltery with a 58 s boss, 2 s short. The average bot's bosses after the change, seeds 19-24: 61-78 s in every changed cell, 247 of 252 won.
 
 **Hammerdeep t11.** On fresh seeds 19-42 the Cutwick's party ran 94 s, the Emberwright's 88, the Lumen's 86, the Bulwark's 82. `party.emberwright` 1.75 -> 1.55, the t12 share: 82, 80, 77 and 77 s on the same seeds, wins 90 of 96 before and after.
+
+## The Long Poker on bosses (25 Dec 2026)
+Asked: why the Emberwright's Glass Heir fight at Glarewell t3 ran about 50 s (budget 60-90) and lost 14 of 72 runs. Average bot, `tools/matrix.ts` playRun, fresh seeds.
+
+**Cause: which play-changer she drew, not the boss.** Boss median s (wins of the runs that reached the boss), t3, seeds 101-136, 201-236 and 301-372:
+
+| Play-changer | Boss s | Won |
+|---|---|---|
+| Conflagration | 48 | 48/48 |
+| Ring of Ash | 51 | 47/47 |
+| Long Poker | 105 | 31/43 |
+
+All 12 boss losses were Long Poker runs (6 more were lost in the rooms). It was the same in other places: at the Kiln t3 a Long Poker run won 4 of 12, at Coldmarrow t4 8 of 12, with fights 1.4 to 2 times as long. The poker did 75 every 2.5 s, 30 a second; the planted orbs (`PLANT`, 13 Dec) had since raised what Conflagration adds, and the poker was never raised with them.
+
+**Fix.** `LONG_POKER.big` 3: a stab hits elites and bosses three times as hard, as Shield Wake does. Normal foes take what they did. Then the health shares of the cells this leaves short: Glarewell t3 0.74 -> 0.8, Foundry t2-6 0.97, 0.92, 1.1, 1, 0.81 -> 1.3, 1.27, 1.35, 1.25, 0.95.
+
+| Cell | Before | After | Seeds |
+|---|---|---|---|
+| Glarewell t3 | 65 s, 60/72 | 71 s, 68/72 | 401-472, not used in the fit |
+| Long Poker runs only | 104 s, 15/22 | 80 s, 23/24 | the same |
+
+**Other tiers.** 26 cells over the five solo places, seeds 401-424, poker change only: Long Poker runs won 136 -> 194 of 208, all runs 514 -> 572 of 624. No cell won less. Only the Foundry's t2-6 fell under 60 s by a wide margin (35-54 s); it was already short for the other two play-changers. After its new shares, on seeds the fit did not use: t2 65 s (33/36), t3 70 s (33/36), t4 66 s (33/36), t5 67 s (33/36), t6 67 s (32/36).
+
+**Casual player** (`tools/roomfeel.ts` PLAYER=casual, client Omens and Heat, week 2972, seeds 1-32), Emberwright wins before -> after: Foundry t2 26 -> 28, t3 22 -> 24, t4 24 -> 27, Glarewell t3 24 -> 26, t4 21 -> 22 of 32.
+
+Left alone: long fights at Glarewell t10 (96 s, was 101), and Wrackline t8 at 59 s. The Cutwick's Glass Heir at t8 (53 s, 66/72 on seeds 301-372) is a different matter: all 6 losses were in the rooms, to Inkpots and the Kindled Dead Omen, and her fight is about as short with every Spark.

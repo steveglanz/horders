@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { World, CAPSTONES_2, LUMEN_CAPS, DEFENCE_BRANCH } from '../sim/world';
+import { World, CAPSTONES_2, LONG_POKER, LUMEN_CAPS, DEFENCE_BRANCH } from '../sim/world';
 import { TALENTS, TalentId } from '../sim/content/emberwright';
 import type { ClassId } from '../sim/content/emberwright';
 import { harderOff } from './harderoff';
@@ -212,6 +212,24 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
     inner.charge();
     // Charge's own hit on its target (35) plus the wake's doubled shockwave.
     expect(before - big.hp).toBeGreaterThanOrEqual(35 + CAPSTONES_2.wakeDamage * CAPSTONES_2.wakeBig - 1);
+  });
+
+  it('Long Poker: a stab hits elites and bosses three times as hard as a normal foe', () => {
+    const { w, inner } = w2('emberwright');
+    inner.talents.phoenixLance = 1;
+    const p = w.player;
+    const lost = (rank: 'normal' | 'boss') => {
+      const e = w.enemies[inner.spawn('cinderBrute', p.x + 100, p.y)];
+      e.def = { ...e.def, rank };
+      e.hp = e.maxHp = 1e6;
+      inner.rebuildHash();
+      // The mean of many stabs, so a crit here and there does not decide it.
+      for (let k = 0; k < 400; k++) (w as unknown as { fireLance(): boolean }).fireLance();
+      e.alive = false;
+      return 1e6 - e.hp;
+    };
+    expect(lost('boss') / lost('normal')).toBeCloseTo(LONG_POKER.big, 0);
+    expect(TALENTS.phoenixLance.tip).toContain('triple on elites and bosses');
   });
 
   it('Noonfire: Sunmotes hit big foes 15% harder', () => {
