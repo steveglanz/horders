@@ -13,7 +13,8 @@
 #   wordshots           foe frame, heat bar, first Bags and world boss words fit
 #   endbriefshots       the short end screens: nothing cut, no empty band
 #   soakcheck           30 game-minutes in one page: memory, textures and frame time don't grow (44 min on a runner)
-#   coldstart           title to play, a number only (runners vary); red only if a run never reaches play
+#   coldstart           title to play, in turns with a pinned old build (c35590b): red when main waits over 10% longer
+#                       (batch 20 step 5: seconds say which runner it was, two builds on one runner say what the game costs)
 # WHERE TO READ IT: the last job, `report`, prints one table of every check, in the run's summary and in its own log (the
 # summary can't be read through the API, a job's log can). docs/store/README.md has the two commands. It tells nobody by
 # itself: no comment, issue, assignee or mention (Steve wants no GitHub notices from this repo).
@@ -56,6 +57,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5 # takes seconds; one night it hung until the job ran out
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -69,9 +71,33 @@ jobs:
           name: dist
           path: dist/
           retention-days: 3
+  # coldstart's yardstick, built as main is: c35590b, 19 Dec 2026, the last build to pass 3.5 s. tools/coldstart.cjs says when
+  # to move the pin.
+  build-old:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        timeout-minutes: 5 # takes seconds; one night it hung until the job ran out
+        with:
+          ref: c35590b1350a089b68600f722e5bc4b66ae8b3e9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEVER_LOSE_PART: none
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-old
+          path: dist/
+          retention-days: 3
   check:
     name: check (${{ matrix.name }})
-    needs: build
+    needs: [build, build-old]
+    if: ${{ !cancelled() && needs.build.result == 'success' }} # no old build: only coldstart goes red
     runs-on: ubuntu-latest
     # The longest check, soakcheck, took 44 min (25 Dec); the Chromium install once took 22 on a slow runner (22 Dec).
     timeout-minutes: 90
@@ -95,6 +121,7 @@ jobs:
           - { name: coldstart, tool: coldstart }
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5 # takes seconds; one night it hung until the job ran out
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -104,6 +131,11 @@ jobs:
         with:
           name: dist
           path: dist
+      - if: matrix.tool == 'coldstart'
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-old
+          path: dist-old
       # Chromium at the version package.json pins, and its system libraries (as tools/neverlose.cjs does in CI).
       - run: npx playwright install --with-deps chromium
       # The checks measure text (keeperfit's two-row bubble, a11yshots' cut-off text). They were tuned where the page's
@@ -121,7 +153,9 @@ jobs:
           SEAL: ${{ matrix.seal }}
           OUT: shots # soakcheck's soak.json
           WAYS: app # coldstart
-          NUMBER: '1' # coldstart
+          NUMBER: '1' # coldstart: no bar in seconds, only against the old build
+          RUNS: '9' # coldstart: loads of each build
+          OLD: ${{ matrix.tool == 'coldstart' && 'dist-old' || '' }}
         run: |
           mkdir -p shots
           set -o pipefail
@@ -146,6 +180,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5 # takes seconds; one night it hung until the job ran out
       # No artifact at all (the build failed) still gets a table: every check reads "no result".
       - uses: actions/download-artifact@v4
         continue-on-error: true

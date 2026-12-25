@@ -11,6 +11,7 @@
 // Usage: npx vite build && node tools/endbriefshots.cjs tools/heroes/phone/kid-l9.json <outDir>
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
+const { shot } = require('./runlib.cjs');
 const heroFile = process.argv[2]; const out = path.resolve(process.argv[3] || 'tools/shots');
 fs.mkdirSync(out, { recursive: true });
 const hero = fs.readFileSync(heroFile, 'utf8');
@@ -88,11 +89,11 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     const tag = `${viewport.width}x${viewport.height}-${kind}`;
     await page.evaluate(() => document.querySelector('#end').scrollTo(0, 0));
     const gap = await band();
-    await page.screenshot({ path: path.join(out, `${tag}.png`) });
+    await shot(page, { path: path.join(out, `${tag}.png`) });
     // The More view, for the record.
     await page.evaluate(() => (document.querySelector('#lossflow:not([hidden]) .lf-more') ?? document.getElementById('endMore')).click()); await page.waitForTimeout(400);
     await page.evaluate(() => document.querySelector('#end').scrollTo(0, 0));
-    await page.screenshot({ path: path.join(out, `${tag}-more.png`), fullPage: false });
+    await shot(page, { path: path.join(out, `${tag}-more.png`), fullPage: false });
     const lines = res.subLines + res.brief.length;
     // 13c: a tall phone shows up to 4 brief lines (index.html #endBrief .tall), a short one 2; the headline makes one more.
     const maxLines = 1 + (viewport.height >= 700 ? 4 : 2);
