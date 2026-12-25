@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { makeItem, newHero, salvageAll, salvageAllPlan } from '../sim/hero';
-import { RARITY } from '../sim/content/items';
+import { RARITY, type Item, type Stat } from '../sim/content/items';
 import { Rng } from '../sim/rng';
 
 /** A hero wearing a strong ring and head piece, with a bag of spares around them. */
@@ -44,5 +44,39 @@ describe('salvage all', () => {
     expect(plan.kept).toBe(6);
     expect(salvageAll(h)).toEqual({ count: 0, embers: 0 });
     expect(h.inventory.length).toBe(8);
+  });
+});
+
+/** After batch 19 step 6: weak Epic and better spares go too, all but the ones a player could still want. */
+describe('salvage all and weak Epics', () => {
+  const piece = (id: string, slot: Item['slot'], stats: Partial<Record<Stat, number>>, more: Partial<Item> = {}): Item =>
+    ({ id, slot, rarity: 'epic', ilvl: 20, name: id, stats: Object.entries(stats).map(([stat, value]) => ({ stat: stat as Stat, value: value! })), ...more });
+  const hero = (...spares: Item[]) => {
+    const h = newHero();
+    h.embers = 0;
+    h.inventory = [piece('head', 'head', { vitality: 60, power: 20 }), piece('ring', 'ring', { crit: 10, power: 20 }, { ringFx: 'hotRim' }), piece('charm', 'trinket', { power: 30 }, { amulet: { slot: 0, kind: 'cd', pct: 10 } }), ...spares];
+    h.equipped = { head: 'head', ring: 'ring', trinket: 'charm' };
+    return h;
+  };
+  const broken = (h: ReturnType<typeof hero>) => salvageAllPlan(h).items.map((i) => i.id).sort();
+
+  it('keeps the strongest spare of a slot and the one with the most of each number, and breaks the rest', () => {
+    const h = hero(piece('strongest', 'head', { vitality: 55, power: 19 }), piece('health', 'head', { vitality: 90 }), piece('damage', 'head', { power: 25 }),
+      piece('speed', 'head', { swiftness: 4 }), piece('lessHealth', 'head', { vitality: 80 }), piece('weak', 'head', { vitality: 5 }, { rarity: 'mythic' }));
+    expect(broken(h)).toEqual(['lessHealth', 'weak']);
+    salvageAll(h);
+    expect(broken(h)).toEqual([]);
+  });
+
+  it('keeps the best ring of an effect and amulet of a skill buff the worn one lacks', () => {
+    const fx = (id: string, ringFx: Item['ringFx'], power: number) => piece(id, 'ring', { power }, { ringFx });
+    const buff = (id: string, slot: number, pct: number) => piece(id, 'trinket', { power: 1 }, { amulet: { slot, kind: 'cd', pct } });
+    const h = hero(fx('best', 'thickGlaze', 9), fx('glaze', 'thickGlaze', 3), fx('score', 'firstScore', 4), fx('same', 'hotRim', 1), buff('q', 0, 8), buff('r8', 2, 8), buff('r9', 2, 9), buff('e', 1, 8));
+    expect(broken(h)).toEqual(['glaze', 'q', 'r8', 'same']);
+  });
+
+  it('never takes a Treasure, a piece better at no cost, or one for an empty slot, whatever else the bag holds', () => {
+    const h = hero(piece('treasure', 'head', { vitality: 1 }, { treasure: 'corkRing' as Item['treasure'] }), piece('better', 'head', { vitality: 62, power: 21 }), piece('best', 'head', { vitality: 99, power: 40, swiftness: 1 }), piece('gloves', 'hands', { haste: 1 }));
+    expect(broken(h)).toEqual([]);
   });
 });

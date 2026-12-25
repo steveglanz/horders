@@ -1781,28 +1781,64 @@ export function salvage(hero: HeroProfile, itemId: string): number {
 }
 
 /**
- * Salvage all: the spare items it breaks down, and what it keeps. It never takes what you wear, a set piece, a
- * Treasure, an Epic, Legendary or Mythic, a weapon with a class effect, or an upgrade on what you wear in that slot (or an item for a slot you
- * have empty), so one tap can't throw away anything worth a second look.
+ * Salvage all: the spare items it breaks down, and what it keeps. It never takes what you wear, a Treasure, a set piece, a
+ * weapon with a class effect, a piece that is better at no cost, or one for a slot you have empty.
+ *
+ * After batch 19 step 6 (25 Dec 2026): it kept every Epic, Legendary and Mythic, and every trade, so a hero at hour 17 held
+ * about 300 pieces weaker than the worn ones that only went one at a time. Those go too now, but for the best of them
+ * (bestSpares). Design call, open to Steve's veto. docs/design/loot-chase.md section 52.
  */
 export function salvageAllPlan(hero: HeroProfile): { items: Item[]; embers: number; kept: number } {
   const worn = new Set(Object.values(hero.equipped));
-  const wornScore = new Map<string, number>();
-  const wornOwn = new Map<string, number>();
-  for (const it of equippedItems(hero)) { wornScore.set(it.slot, itemScore(it)); wornOwn.set(it.slot, heroScore(hero, it)); }
-  const items: Item[] = [];
+  const cur = new Map(equippedItems(hero).map((it) => [it.slot, { raw: itemScore(it), own: heroScore(hero, it) }]));
+  const items: Item[] = [], strong: Item[] = [];
   let kept = 0;
   for (const it of hero.inventory) {
     if (worn.has(it.id)) continue;
-    const cur = wornScore.get(it.slot);
-    const keep = !!it.set || !!it.treasure || it.rarity === 'epic' || it.rarity === 'legendary' || it.rarity === 'mythic' || !!it.mythic || !!it.weaponFx
-      || cur === undefined || itemScore(it) > cur
-      // Batch 16 step 5zzzu: nor a piece Equip best would put on (crit past 100% left out, the Forge levels carried over).
-      || heroScore(hero, asWorn(hero, it)) > wornOwn.get(it.slot)!;
-    if (keep) kept++;
+    const c = cur.get(it.slot);
+    if (it.set || it.treasure || it.mythic || it.weaponFx || !c) kept++;
+    // Batch 16 step 5zzzu: scored as Equip best would (crit past 100% left out, the Forge levels carried over) as well as raw.
+    else if (RARITIES.indexOf(it.rarity) >= RARITIES.indexOf('epic') || itemScore(it) > c.raw || heroScore(hero, asWorn(hero, it)) > c.own) strong.push(it);
     else items.push(it);
   }
+  const best = bestSpares(hero, strong);
+  kept += best.size;
+  items.push(...strong.filter((it) => !best.has(it)));
   return { items, embers: items.reduce((a, it) => a + RARITY[it.rarity].salvage, 0), kept };
+}
+
+/**
+ * Of `spares`, the ones a player could still want, each judged as it would be worn: in every slot the strongest, and the one
+ * that adds the most health, damage and move speed over the worn piece; the best ring of each effect and the best amulet of
+ * each skill buff, where the worn one doesn't do as much; and every piece that is stronger and takes nothing.
+ */
+function bestSpares(hero: HeroProfile, spares: readonly Item[]): Set<Item> {
+  const best = new Map<string, { it: Item; v: number }>();
+  const out = new Set<Item>();
+  const top = (key: string, it: Item, v: number, over = 0): void => {
+    if (v > Math.max(over, best.get(key)?.v ?? -Infinity)) best.set(key, { it, v });
+  };
+  const worn = equippedItems(hero);
+  const speed = (items: Item[]) => loadoutFrom(hero.passives, items).speedMult;
+  const now = { ...gearPower(hero, worn), speed: speed(worn) };
+  const EPS = 1e-6;
+  for (const it of spares) {
+    const { hero: after, item: as } = equipPreview(hero, it);
+    const items = equippedItems(after), cur = worn.find((i) => i.slot === it.slot)!;
+    const g = gearPower(hero, items);
+    const hp = g.hp - now.hp, dmg = g.dmg - now.dmg, spd = speed(items) - now.speed, score = heroScore(hero, as);
+    top(`${it.slot} score`, it, score, -Infinity);
+    top(`${it.slot} hp`, it, hp, EPS);
+    top(`${it.slot} dmg`, it, dmg, EPS);
+    top(`${it.slot} speed`, it, spd, EPS);
+    if (score > heroScore(hero, cur) && Math.min(hp, dmg, spd) > -EPS && !losesEffect(hero, as)) out.add(it);
+    // The score, far below one step of either number, picks between two equal effects.
+    if (it.ringFx) top(it.ringFx, it, ringFxValue(it.ringFx, it.rarity) + score * EPS, cur.ringFx === it.ringFx ? ringFxValue(cur.ringFx, cur.rarity) + score * EPS : 0);
+    const buff = amuletBuff(it), has = amuletBuff(cur);
+    if (buff) top(`amulet ${buff.slot} ${buff.kind}`, it, buff.pct + score * EPS, has?.slot === buff.slot && has.kind === buff.kind ? has.pct + score * EPS : 0);
+  }
+  for (const { it } of best.values()) out.add(it);
+  return out;
 }
 
 /**
