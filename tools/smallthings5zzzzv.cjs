@@ -223,11 +223,11 @@ const RUNS = {
       me.inventory = me.inventory.filter((i) => Object.values(me.equipped).includes(i.id));
       me.inventory.push({ id: 'zr', slot: 'ring', rarity: 'common', ilvl: worn.ilvl + 5, name: 'Sulphur Ring', stats: [{ stat: 'power', value: 0.001 }] });
       me.inventory.push({ ...helm, id: 'zh', name: 'Better Helm', ilvl: helm.ilvl + 3, stats: helm.stats.map((s) => ({ ...s, value: s.value * 2 })) });
-      hub.openBag(); const left = () => document.querySelector('.ebest-left')?.textContent ?? '', a = left(), up = document.querySelector('[data-ebest]')?.textContent;
+      hub.openBag(); const left = () => document.querySelector('#bagList [data-i="zr"] .bv')?.textContent ?? '', a = left(), up = document.querySelector('[data-ebest]')?.textContent;
       return { up, before: a };
     });
     await o.page.waitForTimeout(300); await shot(o.page, 'best');
-    ok(/^Equip best\+/.test(r.up) && /^Sulphur Ring stays in the bag\. Higher iLvl, /.test(r.before), `(${tag}) best: ${JSON.stringify(r)}`);
+    ok(/^Equip best\+/.test(r.up) && /(Weaker|A poor trade): .*-/.test(r.before), `(${tag}) best: ${JSON.stringify(r)}`);
     return o;
   },
 

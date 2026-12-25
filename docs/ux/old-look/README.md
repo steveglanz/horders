@@ -70,3 +70,26 @@ Lines before a scroll, old then new: 430x932 win 16/8, Key 19/8, loss 17/9, Hero
 Rule for new lines here: what changed on the hero goes in `notes`, any other source or count in `also` (client/ui.ts showEnd).
 
 Check: `npm run build && node tools/shorter5zzzzzf.cjs <out>` (under a minute; COUNT=1 DIST= counts an older build).
+
+# Shorter Bags & Forge and item card (batch 16 step 5zzzzzo)
+
+Picture: `shorter-bags-5zzzzzo.jpg`, before then after: the Bags at 430x932, an item's card at 320x568 with Large text. The 5zzzzzl panel ranked these two screens worst: bag pieces were pictures without names, and at 320 the "Wearing now" line lay under the Equip button.
+
+- **A spare piece is a row**: its picture and level, its name, and what it is to you, in the chest's numbers (`wearVerdict`, sim/hero.ts). **Better** takes nothing, **A trade** gives and takes, **A poor trade** gives something but Equip best would leave it, **Weaker** only takes. Better and A trade are exactly the pieces Equip best would put on by themselves.
+- **New pieces first** (marked "New"), then what Equip best would take, then the rest. Five rows show, more if more are new; the others are "Show 569 more". The verdict replaces the line "Smoke Pipe stays in the bag".
+- **The Forge's raise** stands right under what you wear, without its own title. **Delver's Craft** and **Blueprints** are one line each under the bag; Craft's lights up when you can pay for the next rank.
+- **An item's card** has the piece's name as its title, then the verdict, then the buttons, then its numbers and folds. The buttons no longer float, so nothing lies under them; a long card runs on past the screen.
+- A fall in move speed of over a point makes a piece a trade too, on the chest as well. One read "Better: ... -7.3% move speed".
+
+| | Before | After |
+|---|---|---|
+| A ten-hour bag (574 spares), screens tall at 430x932 | 8.1 | 1.0 |
+| The same at 320x568 Large | 20.9 | 2.2 |
+| Five spares at 430x932 | 0.7 | 0.8 |
+| Five spares at 320x568 Large | 1.5 | 1.6 |
+| Lines of words on the first screen of the Bags, 430x932, five spares / full | 16 / 19 | 22 / 23 |
+| Lines on a spare piece's card, 430x932, plain / Treasure | 11 / 16 | 9 / 15 |
+
+So a small bag is no shorter: the names and verdicts take the room the titles gave back. The wide-screen Bags already list full cards and are unchanged.
+
+Check: `npm run build && node tools/shorterbags5zzzzzo.cjs <out>` (under a minute; COUNT=1 DIST= counts an older build).

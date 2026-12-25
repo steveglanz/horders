@@ -106,7 +106,7 @@ const CARDS = {
           }, [root, !!ENDS[k]]);
           await page.waitForTimeout(400);
           await page.screenshot({ path: path.join(out, `${k}-${size[0]}-open.png`), fullPage: false });
-          const has = { win: [/Your damage/, /You did \d+% of party damage/, /\+138/, /Hero level/], key: [/Your damage/, /Key up to \+20/, /took a better copy/], loss: [/Felled by/], tip: [/Treasure, rank 3 of 3 · Wrackrider set/], worn: [/Treasure, rank 3 of 3 · Wrackrider set/], spare: [/Wearing now/, /If you equip it/] }[k];
+          const has = { win: [/Your damage/, /You did \d+% of party damage/, /\+138/, /Hero level/], key: [/Your damage/, /Key up to \+20/, /took a better copy/], loss: [/Felled by/], tip: [/Treasure, rank 3 of 3 · Wrackrider set/], worn: [/Treasure, rank 3 of 3 · Wrackrider set/], spare: [/Wearing now/, /(Better|A trade|A poor trade|Weaker): /] }[k];
           const later = { win: [/48 of 53/, /Ventwalker/, /Twice-Burned/, /Weekly Cache/, /Slain/, /Run level/, /Fights cleared/], key: [/48 of 53/, /The Key paid \+152/, /New best Key here/], loss: [/48 of 53/, /Hurt most by/], tip: [], worn: [/Planted/, /Upgrade to|Refire to/], spare: [/Banked Heart/, /Upgrade to|Equip it/] }[k];
           const miss = [...has.filter((x) => !x.test(r.face)).map((x) => `not on the page: ${x}`), ...later.filter((x) => x.test(r.face)).map((x) => `still on the page: ${x}`), ...later.filter((x) => !x.test(r.all)).map((x) => `lost: ${x}`), ...(k === 'tip' ? [] : r.small.map((x) => `small row: ${x}`)), ...(r.wide > 1 ? ['sideways scroll'] : []), ...page.errs];
           ok(!miss.length, `(${tag}) ${miss.join(' | ') || `${r.folds} rows that open`}`);
