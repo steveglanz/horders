@@ -2466,6 +2466,12 @@ export class GameScene extends Phaser.Scene {
           this.floatText(ev.x, ev.y - 30, 'Brittle +15%', '#d8d0c6', 13);
           for (let k = 0; k < 5; k++) this.emit(this.fx, 'spark', undefined, ev.x, ev.y - 6, 0.35, { tint: 0xe8e0d6, vx: (Math.random() - 0.5) * 160, vy: -40 - Math.random() * 80, drag: 0.9, sx0: 0.45, sx1: 0.1 });
           break;
+        case 'lastCrack': {
+          // LAST_FOE: the room's last big foe cracks. Clay flies off it and its cracks glow (Brittle's marks, hot): no words.
+          this.shatter(ev.x, ev.y, 10, w.enemies[ev.index]?.def.radius ?? 24);
+          this.ring(ev.x, ev.y, 80, 0xffe2b0, 0.4);
+          break;
+        }
         case 'parry':
           this.floatText(ev.x, ev.y - 34, 'Parry!', '#f1e6ff', 18);
           this.addShape({ kind: 'ring', x: ev.x, y: ev.y, x2: 0, y2: 0, r: 46, angle: 0, color: 0xf1e6ff, life: 0.3 });
@@ -6620,7 +6626,7 @@ export class GameScene extends Phaser.Scene {
       // Brittle: the 2D cracks, over the foe's drawn body (between its feet and the head the renderer reports).
       for (let i = 0; i < w.enemies.length; i++) {
         const e = w.enemies[i];
-        if (!e.alive || (e.brittleUntil ?? 0) <= t) continue;
+        if (!e.alive || ((e.brittleUntil ?? 0) <= t && !e.cracked)) continue;
         const p = view.project(e.x, e.y);
         if (!p || !onScreen(p)) continue;
         const head = view.foeHead?.(i);
@@ -6632,7 +6638,8 @@ export class GameScene extends Phaser.Scene {
         };
         g.lineJoin = 'round';
         g.globalAlpha = 0.7; g.strokeStyle = '#1a1412'; g.lineWidth = 3 * zb; line();
-        g.globalAlpha = 0.95; g.strokeStyle = '#f0e8de'; g.lineWidth = 1.5 * zb; line();
+        // LAST_FOE: a room's last big foe cracks hot, as a boss's Crack does.
+        g.globalAlpha = 0.95; g.strokeStyle = e.cracked ? MASTER.fire[3] : '#f0e8de'; g.lineWidth = (e.cracked ? 2.5 : 1.5) * zb; line();
         g.globalAlpha = 1; g.lineJoin = 'miter';
       }
     }
@@ -7642,7 +7649,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     for (const e of w.enemies) {
-      if (!e.alive || (e.brittleUntil ?? 0) <= w.time) continue;
+      if (!e.alive || ((e.brittleUntil ?? 0) <= w.time && !e.cracked)) continue;
       const r = e.def.radius;
       const cx = e.x;
       const cy = e.y - r * 0.2;
@@ -7650,7 +7657,7 @@ export class GameScene extends Phaser.Scene {
       o.lineStyle(3, 0x1a1412, 0.7);
       o.beginPath().moveTo(cx - r * 0.5, cy - r * 0.55).lineTo(cx - r * 0.1, cy - r * 0.15).lineTo(cx - r * 0.25, cy + r * 0.2).lineTo(cx + r * 0.15, cy + r * 0.55).strokePath();
       o.beginPath().moveTo(cx - r * 0.1, cy - r * 0.15).lineTo(cx + r * 0.45, cy - r * 0.3).strokePath();
-      o.lineStyle(1.5, 0xf0e8de, 0.95);
+      o.lineStyle(e.cracked ? 2.5 : 1.5, e.cracked ? hexNum(MASTER.fire[3]) : 0xf0e8de, 0.95);
       o.beginPath().moveTo(cx - r * 0.5, cy - r * 0.55).lineTo(cx - r * 0.1, cy - r * 0.15).lineTo(cx - r * 0.25, cy + r * 0.2).lineTo(cx + r * 0.15, cy + r * 0.55).strokePath();
       o.beginPath().moveTo(cx - r * 0.1, cy - r * 0.15).lineTo(cx + r * 0.45, cy - r * 0.3).strokePath();
     }
