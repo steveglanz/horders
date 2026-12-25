@@ -50,7 +50,7 @@ const FLOOR_NAME: Record<Exclude<LayoutId, 'open'>, [string, string]> = {
 
 /** Clarity pass 4: what each named-foe trait does, short enough for a chip ("Tough foe: Warded, shields itself"). */
 export const AFFIX_SHORT: Record<keyof typeof AFFIX_TIP, string> = {
-  Swift: 'runs fast', Warded: 'shields itself', Vengeful: 'bursts when it falls', Brood: 'splits into a pack', Smoldering: 'leaves fire',
+  Swift: 'runs fast', Warded: 'shields itself', Vengeful: 'blows up when it dies', Brood: 'splits into a pack', Smoldering: 'leaves fire',
 };
 
 /** Clarity pass 4: "Packs: More Coming" read as jargon; the chip says how the foes came. */

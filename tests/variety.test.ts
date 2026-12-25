@@ -6,6 +6,7 @@ import { DUNGEONS, ENCOUNTERS, rollRoute, bossVersion, versionTitle } from '../s
 import { FIRST_DELVE } from '../sim/content/firstdelve';
 import { ENEMIES, EnemyKind, LIKE, like } from '../sim/content/enemies';
 import { HEAT_IDS, HEAT_POOLS, HEAT_TUNING, heatFits, heatFor, heatForRun } from '../sim/content/heat';
+import { applyRun, newHero } from '../sim/hero';
 import { plantOff } from './plantoff';
 
 // Seeded fights from before strict PLANT (14 Dec 2026); tests/plant.test.ts and the fight-budget gate cover PLANT.
@@ -360,13 +361,16 @@ describe('V4 variety: the Day\'s Heat', () => {
     expect(new World({ ...opts, heat: 'richHaul' }).luck).toBeCloseTo(new World({ ...opts }).luck * HEAT_TUNING.richHaulLuck, 9);
   });
 
-  it('Quick Study gives more experience', () => {
-    const a = new World({ ...opts });
-    const b = new World({ ...opts, heat: 'quickStudy' });
-    (a as unknown as H).gainXp(1);
-    (b as unknown as H).gainXp(1);
-    expect(b.player.xp).toBeCloseTo(a.player.xp * HEAT_TUNING.quickStudyXp, 9);
+  it('Quick Study gives your hero more experience', () => {
+    const w = new World({ ...opts, heat: 'quickStudy' });
+    expect(w.summary().heat).toBe('quickStudy');
+    expect(new World({ ...opts, heat: 'richHaul' }).summary().heat).toBeUndefined();
+    const run = { ...w.summary(), victory: true, time: 200, kills: 40 };
+    const plain = applyRun(newHero(), 5, { ...run, heat: undefined }, false), quick = applyRun(newHero(), 5, run, false);
+    expect(quick.heroXp).toBeCloseTo(plain.heroXp * HEAT_TUNING.quickStudyXp, -1);
+    expect(quick.heroXp).toBeGreaterThan(plain.heroXp);
   });
+
 
   it('online co-op: a guest sees the same Heat', () => {
     const w = new World({ ...opts, heat: 'ventFloor' });

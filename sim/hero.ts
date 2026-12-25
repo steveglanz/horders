@@ -1,3 +1,4 @@
+import { HEAT_TUNING } from './content/heat';
 import type { OmenId } from './content/omens';
 import { dpow } from './dmath';
 import { SEASON, SeasonReward, SeasonState, runMarks, seasonDef, seasonLevel, seasonRewards, seasonState } from './content/season';
@@ -1202,7 +1203,8 @@ export function applyRun(
   runDrops: Item[] = [], runEquipped: string[] = [],
 ): RunRewards {
   const xpMult = loadoutFor(hero).xpMult;
-  let heroXp = Math.round(heroXpForRun(s) * xpMult);
+  // Batch 19 step 5: Quick Study raised only the run experience of the old open map, which no delve has given since the Halls.
+  let heroXp = Math.round(heroXpForRun(s) * xpMult * (s.heat === 'quickStudy' ? HEAT_TUNING.quickStudyXp : 1));
   // QA M5, 27 Nov: a tutorial win ended 2-11 XP short of level 2. The first win always reaches it.
   if (s.victory && hero.wins === 0 && hero.level === 1) heroXp = Math.max(heroXp, heroXpToNext(1) - hero.xp);
   const loot = rollLoot(seed, s, hero, eliteKilled, runDrops);

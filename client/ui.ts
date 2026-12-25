@@ -1312,7 +1312,7 @@ export class Hud {
       : e.def.rank !== 'boss' ? CHIP_TIPS.stunned : clock ? CHIP_TIPS.boil : CHIP_TIPS.phase;
     tipWord($('tPhase'), healed ? `Omen: ${OMENS.sharedPain.name}. ${OMENS.sharedPain.text}` : [stateTip, extraTip].filter(Boolean).join(' '));
     const title = $('tTitle').textContent, affix = AFFIXES[e.affix];
-    tipWord($('tTitle'), !title ? '' : title === 'Named' ? CHIP_TIPS.named : e.named >= 0 ? CHIP_TIPS.trait(affix, AFFIX_TIP[affix])
+    tipWord($('tTitle'), !title ? '' : e.named >= 0 ? CHIP_TIPS.trait(affix, AFFIX_TIP[affix])
       : kmVer && title === kmVer.name ? CHIP_TIPS.version(title) : title === 'Objective' ? CHIP_TIPS.objective : '');
     tipWord($('tNext'), showNext ? CHIP_TIPS.notches : '');
     tipWord($('tBar'), plan?.notches.length ? CHIP_TIPS.notches : '');

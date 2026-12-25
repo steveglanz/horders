@@ -2779,7 +2779,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'sealedJar':
           // Top ten step 5: one line when it shows, one for what came out (the sign over it carries the odds).
-          if (ev.stage === 'ready') this.hud.banner(JAR_BANNER, !this.hud.firstTime('jar') ? '' : this.hud.compact ? 'Stand on it to break it, or walk on. Odds on its sign.' : 'Stand on it to break it, or walk on to the boss door. The odds are on its sign: a Spark, a Relic swap, double embers, or Cracked.');
+          if (ev.stage === 'ready') this.hud.banner(JAR_BANNER, !this.hud.firstTime('jar') ? '' : this.hud.compact ? 'Stand on it to break it, or walk on. Odds on its sign.' : 'Stand on it to break it, or walk on to the boss door. The odds are on its sign: a Spark, a Relic swap, double embers, or a bad Omen with better boss loot.');
           else if (ev.result) {
             this.hud.ding(JAR_TEXT[ev.result].line + (ev.omen ? ` Omen: ${OMENS[ev.omen].name}.` : ''));
             this.ring(ev.x, ev.y, 90, ev.result === 'cracked' ? 0xc2410c : 0xffc861, 0.6);

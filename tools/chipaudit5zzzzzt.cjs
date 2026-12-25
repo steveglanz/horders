@@ -79,7 +79,7 @@ const still = async (page, fn, arg) => {
       const { ctx, page, tap } = await open(browser, size, 'hero-key-t1.json');
       await page.evaluate(() => document.getElementById('heroChip').click()); await page.waitForTimeout(300);
       await page.evaluate(() => { document.querySelector('#heroCard details.kit').open = true; });
-      await tap(`${size[0]} Hero: Gear score`, '#heroCard .kit-cols [data-gs]', /average iLvl/);
+      await tap(`${size[0]} Hero: Gear score`, '#heroCard .kit-cols [data-gs]', /average item level/);
       await tap(`${size[0]} Hero: a set mark on a gear tile`, '#heroCard .setmark', /Ventwalker set/, { shot: 'hero-setmark' });
       await tap(`${size[0]} Hero: Best in slot`, '#heroCard .bis', /iLvl/);
       await tap(`${size[0]} Hero: a stat`, '#heroCard .hstat', /Health/);
@@ -88,7 +88,7 @@ const still = async (page, fn, arg) => {
       await tap(`${size[0]} Hero: the skill trick worn`, '#classes [data-trick].on', /:/);
       await tap(`${size[0]} Hub: embers`, '.hub-top .pill.ember', /Forge/);
       await page.evaluate(() => window.__ember.hub().openBag()); await page.waitForTimeout(300);
-      await tap(`${size[0]} Bags: Gear score`, '#bagList [data-gs]', /average iLvl/);
+      await tap(`${size[0]} Bags: Gear score`, '#bagList [data-gs]', /average item level/);
       await tap(`${size[0]} Bags: embers`, '#bag .pill.ember', /Forge/);
       const at = await page.evaluate(() => { const e = document.querySelector('#bagList .rack .itile .is'); e.scrollIntoView({ block: 'center' }); const q = e.getBoundingClientRect(); return { x: q.x + q.width / 2, y: q.y + q.height / 2 }; });
       await page.touchscreen.tap(at.x, at.y); await page.waitForTimeout(250);

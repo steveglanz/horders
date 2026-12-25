@@ -52,12 +52,11 @@ export const CHIP_TIPS = {
   /** The "+N" chip on a narrow phone: the chips that didn't fit, one line each. */
   more: 'More effects on you now:',
   /** Foe frame states. */
-  warded: 'Warded: a shield takes your hits before its health does. The shield shows at the end of its health bar.',
+  warded: 'Warded: a shield takes your hits before its health does. It is the striped part of the bar.',
   mirrored: 'Mirror Ward: part of every hit you land on it comes back and hurts you.',
   /** Dowager Bellows' stacks (World.temper, FOUNDRY.temperCut): "Armor ×3" on her frame. */
   armor: 'Her armor: each stack makes your hits 15% weaker.',
   // Batch 16 step 5zzzzzt: the rest of the foe frame. What a thing is, never its answer (docs/design/mystery.md).
-  named: 'Named: a tougher foe with a trait of its own.',
   trait: (affix: string, does: string) => `Named: a tougher foe with a trait of its own. ${affix}: ${does[0].toLowerCase()}${does.slice(1)}`,
   version: (name: string) => `${name}: this boss comes in a few versions, and each fights a little differently. This is the one you met.`,
   objective: 'Objective: a thing to break, not a foe that chases you.',

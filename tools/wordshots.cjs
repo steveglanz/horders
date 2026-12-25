@@ -85,7 +85,7 @@ const NAMES = ['Hound', 'Hoarfrost Weaver', 'Sluice Crawler'];
         const h = document.querySelector('#bagList [data-bagshint]'); return h ? h.innerText : '';
       });
       await shot();
-      ok(/Gear score is the average iLvl/.test(first), `(${tag}) first Bags open: "${first}"`);
+      ok(/Gear score is the average item level/.test(first), `(${tag}) first Bags open: "${first}"`);
       const again = await page.evaluate(async () => {
         document.getElementById('bagClose').click(); await new Promise((r) => setTimeout(r, 300));
         window.__ember.hub().go('bags'); await new Promise((r) => setTimeout(r, 400));

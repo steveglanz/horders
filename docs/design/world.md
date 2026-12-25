@@ -140,7 +140,7 @@ One word, one meaning (vision rule 5). Each system has a reason to exist in the 
 
 | Word | What it is in the world |
 |---|---|
-| **Embers** | Stolen fire you carry home. The only currency. You keep what you carried whether you win or lose. |
+| **Embers** | Stolen fire you carry home. The only currency. You keep what you carried whether you win or lose. Never experience: that is always "experience" or "XP". |
 | **Heat** | The Emberwright's resource: fire you are holding. (The daily twist that was also called Heat becomes the Court's Mood.) |
 | **Quench** | Water thrown on a cast. The Court fears water, so it breaks their spells. |
 | **Sparks** *(new; were in-run talent cards)* | Little fires you catch as you level in a delve. Gone when the delve ends. |
