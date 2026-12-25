@@ -27,6 +27,9 @@ const files = http.createServer((q, r) => {
 }).listen(0);
 const SEED = process.env.SEED === 'random' ? '' : process.env.SEED || '7';
 const fail = (m) => { console.log('FAIL', m); process.exitCode = 1; };
+// WARP=1 on a slow engine (WebKit here, batch 20 step 8): at 3 a 0.3 s roll can pass between two frames, and the coach then
+// misses it and with it the Quench line; at the speed players play it doesn't.
+const WARP = Number(process.env.WARP || 3);
 const holds = [];
 const checkHold = async (page, hold, tag, list) => {
   const a = await page.evaluate(() => ({ t: window.__ember.scene().world.time, tick: window.__ember.scene().world.tick }));
@@ -66,7 +69,7 @@ const checkHold = async (page, hold, tag, list) => {
 const playOut = async (page, said, shot, tag) => {
   // The rematch picks its Sparks as the bot would (autoPick); fight 1 takes the first card, to see the draft line.
   // autoRelease false: this check taps the held button itself, as a player would.
-  await page.evaluate((re) => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = re; s.warp = 3; s.autoRelease = false; }, tag === 're-');
+  await page.evaluate(([re, warp]) => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = re; s.warp = warp; s.autoRelease = false; }, [tag === 're-', WARP]);
   const t0 = Date.now();
   while (Date.now() - t0 < 240000) {
     const st = await page.evaluate(() => {
