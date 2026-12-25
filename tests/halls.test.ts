@@ -751,6 +751,23 @@ describe('H3b: the Glarewell on the Halls map', () => {
     expect(lit).toBe(true);
   });
 
+  it('a Ring room is lit from its island: most of its floor is in the light, and its pillars still cast shade', () => {
+    const { seed, k } = find('ring');
+    const w = glare(seed);
+    const rm = w.halls!.rooms[wake(w, k).room], f = layoutFrame(rm);
+    let floor = 0, lit = 0;
+    for (let x = f.x - rm.r; x <= f.x + rm.r; x += 20) {
+      for (let y = f.y - rm.r; y <= f.y + rm.r; y += 20) {
+        if (roomGap(rm, x, y) < 16) continue;
+        floor++;
+        if (!w.shadowed(x, y)) lit++;
+      }
+    }
+    // The island blocked its own lens, so this was 0: Inkpots took GLARE.shadeShadowTaken everywhere and no Glare ever landed.
+    expect(lit / floor).toBeGreaterThan(0.6);
+    expect(lit / floor).toBeLessThan(1);
+  });
+
   it('a Brand bursts on the map as in the arena (its clock runs in a Halls fight)', () => {
     const w = glare(4);
     wake(w, 0);

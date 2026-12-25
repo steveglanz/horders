@@ -948,3 +948,26 @@ All 12 boss losses were Long Poker runs (6 more were lost in the rooms). It was 
 **Casual player** (`tools/roomfeel.ts` PLAYER=casual, client Omens and Heat, week 2972, seeds 1-32), Emberwright wins before -> after: Foundry t2 26 -> 28, t3 22 -> 24, t4 24 -> 27, Glarewell t3 24 -> 26, t4 21 -> 22 of 32.
 
 Left alone: long fights at Glarewell t10 (96 s, was 101), and Wrackline t8 at 59 s. The Cutwick's Glass Heir at t8 (53 s, 66/72 on seeds 301-372) is a different matter: all 6 losses were in the rooms, to Inkpots and the Kindled Dead Omen, and her fight is about as short with every Spark.
+
+## Glarewell's ring rooms were all shadow (25 Dec 2026)
+Asked: why the Cutwick loses rooms at Glarewell t8 (all 6 losses in 72 runs) while her boss falls in 53 s, under the 60 s floor. Average bot, `tools/matrix.ts` playRun.
+
+**Cause: a bug, not a number.** A ring room's lens stands in the middle, on the island. `World.shadowed` drew its line from the middle, so the island blocked its own lens: 0% of a ring room's floor counted as lit (other shapes 73-87%). Inkpots take 30% of a hit in shadow, so in a ring room there was no light to pull them into, and no Glare ever landed there. In 3 of the 5 losses on the first seeds, 5-6 Inkpots she could barely hurt wore her down.
+
+**Fix.** The light starts at the island's edge (`lightReaches`): ring rooms are 86% lit. Then `SOLO_TIER_SHARE` Glarewell Cutwick t8 1 -> 1.25.
+
+| Cutwick t8 | Boss | Won | Lost in rooms | Seeds |
+|---|---|---|---|---|
+| Before | 56 s | 67/72 | 5 | 101-136, 201-236 |
+| Light only | 53 s | 69/72 | 3 | the same |
+| Light and 1.25 | 69 s | 69/72 | 3 | the same |
+| Before | 54 s | 67/72 | 5 | 401-472, not used in the fit |
+| Light and 1.25 | 69 s | 71/72 | 1 | the same |
+
+**Every class, light only** (t3, 5, 8, 10 and 13, seeds 301-312, 300 runs): lost in rooms 14 -> 6, won 283 -> 289, boss median 74 -> 75 s. No cell won more than 1 fewer.
+
+**Tier 7, the gate's own cell.** On its seeds the Bulwark fell to 55 s and the Slagbinder to 59 s. Fresh seeds 401-436, before -> light only -> with a share: Bulwark 58 -> 59 -> 69 s (1.12), Slagbinder 65 -> 66 -> 70 s (1.06). Wins 72/72 -> 71/72. The gate passes, no baseline refresh.
+
+**Casual player** (light and the Cutwick's share; `tools/roomfeel.ts` PLAYER=casual, client Omens and Heat, week 2972, seeds 1-16, five classes), wins before -> after: t3 63 -> 61, t4 62 -> 59, t8 35 -> 32 of 80. The Lensbearer's Glare now lands in ring rooms, as it always did in the others. Most seen on the Lumen at t3: 43 -> 37 of 48 (seeds 1-48).
+
+Left alone: the bot's `nearestShade` measures from the map's middle, not the room's, so on a Halls map it often finds no shade. Corrected, it made no clear difference (289 of 300 average and about the same casual wins), so it stays out of this change. Delver's Keys at Glarewell were not measured.
