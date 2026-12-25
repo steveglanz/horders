@@ -1525,7 +1525,7 @@ The 5zzzzzl panel, the fourth in a row on this: "Better than your worn ring: iLv
 
 **Built (design call, open to Steve's veto):**
 
-1. **"Better" only when it takes nothing.** A piece that takes health, damage or an effect is "A trade": "A trade for your worn ring: +9.7% damage, -17 health". A fall under 1% is said but makes no trade (`TRADE_FROM`).
+1. **"Better" only when it takes nothing.** A piece that takes health, damage, move speed (since step 5zzzzzo) or an effect is "A trade": "A trade for your worn ring: +9.7% damage, -17 health". A fall under 1% is said but makes no trade (`TRADE_FROM`).
 2. **The same numbers everywhere, gains first** (`wearMoves`, `wearWords`, sim/hero.ts): max health, damage (power, attack speed and crit together) and move speed. The chest, the item card, Equip best and the end screens all use them. The chest no longer says "iLvl 17 to 20"; the card does.
 3. **Equip best says what it does before the tap**: "+20.1% damage, -34 health", in place of "2 upgrades". It still puts trades on: they win as often, and refusing them would leave a hero in old gear.
 4. "Better gear to wear" in town lights only for a piece that takes nothing. A trade turned down is not nagged about.

@@ -2509,8 +2509,10 @@ export interface WearMoves { up: string[]; down: string[]; trade: boolean }
 
 /** What wearMoves says when a piece takes an effect off and brings none. */
 export const EFFECT_LOST = 'an effect lost';
+/** And when it brings one in place of another. */
+const OTHER_EFFECT = 'a different effect';
 
-/** A fall of health or damage under this share (of the hero's whole) is still said, but doesn't make a piece a trade. */
+/** A fall of health, damage or move speed under this share (of the hero's whole) is still said, but doesn't make a piece a trade. */
 export const TRADE_FROM = 0.01;
 
 /**
@@ -2519,7 +2521,7 @@ export const TRADE_FROM = 0.01;
  * this hero. The one answer for the chest, the item card, Equip best and the end screens: whole points of max health,
  * percent of damage (gearPower: power, attack speed and crit together) and points of move speed. An effect is said when
  * one comes off or changes, or when it is what the hero gets for a fall, or for no number at all.
- * `trade`: it takes health, damage or an effect for what it gives, so it is never called better.
+ * `trade`: it takes health, damage, move speed or an effect for what it gives, so it is never called better.
  */
 export function wearMoves(hero: HeroProfile, items: readonly Item[]): WearMoves {
   const before = equippedItems(hero);
@@ -2534,18 +2536,37 @@ export function wearMoves(hero: HeroProfile, items: readonly Item[]): WearMoves 
   const said = [{ v: hp, text: `${Math.abs(hp)} health` }, { v: dmg, text: `${Math.abs(dmg).toFixed(1)}% damage` }, { v: speed, text: `${Math.abs(speed).toFixed(1)}% move speed` }];
   const up = said.filter((m) => m.v > 0).map((m) => `+${m.text}`), down = said.filter((m) => m.v < 0).map((m) => `-${m.text}`);
   const led = swaps.some(({ on, off }) => on && off && effectLed(hero, on, off));
-  if (gets && loses) up.push(led ? 'a stronger effect' : 'a different effect');
+  if (gets && loses) up.push(led ? 'a stronger effect' : OTHER_EFFECT);
   else if (gets && (down.length || !up.length)) up.push('a new effect');
   else if (!up.length && lootGain(hero, items) > 0) up.push('a stronger effect');
   if (loses && !gets) down.push(EFFECT_LOST);
   const base = CLASSES[hero.cls ?? 'emberwright'].baseHp + a.hp;
-  return { up, down, trade: loses || -hp > base * TRADE_FROM || -dmg > 100 * TRADE_FROM };
+  return { up, down, trade: loses || -hp > base * TRADE_FROM || Math.max(-dmg, -speed) > 100 * TRADE_FROM };
 }
 
 /** wearMoves as one line, gains first: "+9 health, +4.6% move speed, -6.1% damage". */
 export function wearWords(hero: HeroProfile, items: readonly Item[]): string {
   const m = wearMoves(hero, items);
   return [...m.up, ...m.down].join(', ');
+}
+
+/** One piece's answer in the Bags: `kind` colours it, `word` leads it, `parts` are the numbers after it. */
+export interface WearVerdict { kind: 'better' | 'trade' | 'worse' | 'same'; word: string; parts: string[] }
+
+/**
+ * Batch 16 step 5zzzzzo (5zzzzzl panel: bag pieces were pictures without names or a verdict): what a piece in the bag is to
+ * this hero, in one line, the same on its row and on its card. It agrees with Equip best on its own: better or a trade
+ * when Equip best would put it on (lootUpgrades), weaker or a poor trade when it wouldn't. Numbers are wearMoves'.
+ */
+export function wearVerdict(hero: HeroProfile, it: Item): WearVerdict {
+  const m = wearMoves(hero, [it]);
+  const say = (kind: WearVerdict['kind'], word: string, parts: string[]): WearVerdict => ({ kind, word, parts });
+  if (!equippedItems(hero).some((i) => i.slot === it.slot)) return say('better', 'Fills an empty slot', m.up);
+  if (lootUpgrades(hero, [it]).length) return m.trade ? say('trade', 'A trade', [...m.up, ...m.down]) : say('better', 'Better', [...m.up, ...m.down]);
+  // Nothing falls but the piece isn't an upgrade: the effect it takes off is worth more to this hero than the one it brings.
+  if (!m.down.length && m.up.includes(OTHER_EFFECT)) return say('worse', 'A poor trade', [...m.up.filter((t) => t !== OTHER_EFFECT), 'a weaker effect']);
+  if (!m.down.length) return say('same', 'No better than yours', m.up);
+  return m.up.length ? say('worse', 'A poor trade', [...m.up, ...m.down]) : say('worse', 'Weaker', m.down);
 }
 
 /** How much more `items` score than what they replace, as worn (heroScore). */

@@ -88,13 +88,12 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
           const hb = window.__ember.hub(); hb.openBag();
           const heads = [...document.querySelectorAll('#bagList .sec-h span:first-child')].map((e) => e.textContent);
           const go = document.querySelector('#bagList [data-fgo]');
-          const fh = [...document.querySelectorAll('#bagList .sec-h')].find((e) => /Forge/.test(e.textContent));
-          const after = fh?.nextElementSibling;
+          const after = document.querySelector('#bagList .fg-main'); // since step 5zzzzzo the anvil's plate has no title over it
           return { heads, go: go?.firstChild?.textContent ?? '', cost: go?.querySelector('.cost')?.textContent ?? '', goId: go?.dataset.fgo ?? '', line: after?.textContent ?? '', embers: hb.hero().embers };
         });
         const tg = `${tag}-${vp.width}`;
         await page.screenshot({ path: path.join(out, `forge-${tg}.png`) });
-        ok(f.heads.includes('Forge'), `forge (${tg}): a Forge line under the bag (${f.heads.join(' / ')})`);
+        ok(!!f.line, `forge (${tg}): a Forge line over the bag (${f.heads.join(' / ')})`);
         if (tag === 'rich') {
           ok(/^(Upgrade|Refire) your \w+ to iLvl \d+$/.test(f.go) && /^\d+$/.test(f.cost), `forge (${tg}): a button names the next raise and its cost: "${f.go}" ${f.cost}`);
           await page.tap('#bagList [data-fgo]');
@@ -124,7 +123,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; 
       });
       await page.waitForTimeout(300);
       await page.screenshot({ path: path.join(out, `compare-${tg}.png`) });
-      ok(/^If you equip it: [+-]/.test(c.line), `compare (${tg}): a spare piece's card names each stat's change: "${c.line}"`);
+      ok(/^(Better|A trade|A poor trade|Weaker): [+-]/.test(c.line), `compare (${tg}): a spare piece's card names each stat's change: "${c.line}"`);
       ok(c.fits, `compare (${tg}): the line wraps inside the sheet`);
       const t = await page.evaluate(() => {
         const hb = window.__ember.hub(); const h = hb.hero();

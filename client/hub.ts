@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, wearMoves, wearWords, EFFECT_LOST, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
+  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, wearMoves, wearVerdict, wearWords, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
   grantBossReward, BOSS_SHARE, bossRewards, bossShare, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsOn, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -171,6 +171,13 @@ export function openSheet(title: string, html: string, hand?: 'item' | 'salvage'
 
 /** The world boss's rule, on its card and in its tip. */
 const BOSS_RULE = `Every delve you finish strikes it with the damage you dealt, and your hits on the boss count triple. Deal ${BOSS_SHARE.toLocaleString()} for an Epic reward, one a boss.`;
+
+/** Batch 16 step 5zzzzzo: how many spare pieces the phone Bags show before "Show N more" (every new one shows). Open to Steve's veto. */
+const BAG_ROWS = 5;
+
+/** A part of the phone Bags behind one line: its name, and what it holds. */
+const bagFold = (id: string, name: string, says: string, body: string): string =>
+  `<details class="sfold bfold" data-f="${id}"><summary><span>${name}</span><span class="bf-n">${says}</span><i class="chev" aria-hidden="true"></i></summary>${body}</details>`;
 
 export class Hub {
   tier = 1;
@@ -2076,18 +2083,19 @@ export class Hub {
   }
 
   /**
-   * Under "Wearing now", what the swap changes, gains first: "+9 health · -6.1% damage" (sim/hero.ts wearMoves). Batch 16
-   * step 5zzzzzm: the numbers the chest and Equip best say. It listed every stat alone, so one helm was -14.8% damage here
-   * and -6.1% on the chest; the two cards still list each stat. An effect that comes off is named, on its own line.
+   * Batch 16 step 5zzzzzo: the card's first line, over its buttons: the verdict its row in the bag gives (sim/hero.ts
+   * wearVerdict, the numbers the chest and Equip best say). An effect that comes off is named, on its own line.
    */
-  private swapStats(it: Item, cur: Item): string {
-    const h = this.hero();
-    const m = wearMoves(h, [it]);
-    const gone = effectsLost(it, cur);
-    const lost = gone.length ? `<div class="hint swap-stats swap-lost">You lose <b class="down">${gone.join(' · ')}</b></div>` : '';
-    const down = m.down.filter((t) => t !== EFFECT_LOST);
-    const all = [...m.up.map((t) => `<b class="up">${t}</b>`), ...down.map((t) => `<b class="down">${t}</b>`)];
-    return `<div class="hint swap-stats">If you equip it: ${all.join(' · ') || 'same health and damage'}</div>${lost}`;
+  private swapStats(it: Item, cur: Item | undefined): string {
+    const gone = cur ? effectsLost(it, cur) : [];
+    return `<div class="hint swap-stats">${this.verdictHtml(it)}</div>`
+      + (gone.length ? `<div class="hint swap-stats swap-lost">You lose <b class="down">${gone.join(' · ')}</b></div>` : '');
+  }
+
+  /** A spare piece's verdict, its first word in the verdict's colour. */
+  private verdictHtml(it: Item): string {
+    const v = wearVerdict(this.hero(), it);
+    return `<b class="wv ${v.kind}">${v.word}</b>${v.parts.length ? ': ' : ''}${v.parts.map((t) => `<span class="wn">${t}</span>`).join(', ')}`;
   }
 
   /**
@@ -2110,7 +2118,7 @@ export class Hub {
     const body = best.ok
       ? `<button class="sbtn forge-go" data-fgo="${best.it.id}" data-sfx="open" title="${gain}">${what}<span class="cost fcost" aria-label="${best.cost} embers">${townPix('flame')}${best.cost}</span></button>`
       : `<div class="muted small">${/^Needs|needs/.test(best.reason ?? '') ? `Next: ${what}${gain ? ` (${gain})` : ''}, ${best.cost} embers (you have ${h.embers.toLocaleString()}).` : best.reason ?? ''}</div>`;
-    return `<div class="sec-h"><span>Forge</span>${newcomer(h.runs ?? 0) ? '<span class="muted">Tap a piece to Upgrade or Temper it</span>' : ''}</div><div class="fg-plate">${townPix('anvil', 3)}<div class="fg-main">${body}</div></div>`;
+    return `<div class="fg-plate">${townPix('anvil', 2)}<div class="fg-main">${body}</div></div>${newcomer(h.runs ?? 0) ? '<div class="muted small fg-how">Tap a piece to Upgrade or Temper it</div>' : ''}`;
   }
 
   /**
@@ -2119,7 +2127,7 @@ export class Hub {
    * delves), so it never lands with the opening's first sights. Only the ranks held and the next one show: nothing
    * further is labelled (unlock-curve rule).
    */
-  private craftHtml(h: HeroProfile): string {
+  private craftHtml(h: HeroProfile, fold = false): string {
     if (!boardOpen(h)) return '';
     const held = craftRank(h);
     const next = nextCraft(h);
@@ -2128,7 +2136,10 @@ export class Hub {
       ? `<div class="craft-next"><div><b>Rank ${held + 1}: ${next.name}</b><div class="muted small">${next.text}</div></div>`
         + `<button class="sbtn" data-craft data-sfx="forge" ${h.embers >= next.cost ? '' : 'disabled'} title="${h.embers >= next.cost ? 'Learn it' : `Needs ${next.cost} embers`}">Learn<span class="cost fcost" aria-label="${next.cost} embers">${townPix('flame')}${next.cost.toLocaleString()}</span></button></div>`
       : '<div class="muted small">All five ranks learned.</div>';
-    return `<div class="sec-h"><span>Delver's Craft</span><span class="muted">Better chests, not a stronger hero</span></div>${done}${buy}`;
+    const what = 'Better chests, not a stronger hero';
+    // Batch 16 step 5zzzzzo: on phones one line under the bag, lit when the next rank can be paid.
+    if (fold) return bagFold('craft', 'Delver\'s Craft', next ? (h.embers >= next.cost ? `<b class="gold">Rank ${held + 1} ready</b>` : `Rank ${held} of ${CRAFT_RANKS.length}`) : 'All learned', `<div class="muted small">${what}</div>${done}${buy}`);
+    return `<div class="sec-h"><span>Delver's Craft</span><span class="muted">${what}</span></div>${done}${buy}`;
   }
 
   /** Wires item action buttons under root; after() runs once the hero changed. */
@@ -2243,15 +2254,18 @@ export class Hub {
     const firstForge = newcomer(h.runs ?? 0) && !h.tipsSeen?.includes('forge');
     if (firstForge) { (h.tipsSeen ??= []).push('forge'); this.save(); }
     const cur = isWorn ? undefined : equippedItems(h).find((i) => i.slot === it.slot);
-    const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets, asWorn(h, it).ilvl)}</div>`
+    // Batch 16 step 5zzzzzo (both small phones, 5zzzzzl panel: the "Wearing now" line was cut through by the Equip button, and
+    // the card ranked worst of every screen): the name is the sheet's title, then the verdict, the buttons, and the numbers.
+    const low = newcomer(h.runs ?? 0) && cur ? higherButWeaker(h, it) : undefined;
+    const body = (isWorn ? '' : this.swapStats(it, cur))
+      + (low ? `<div class="hint swap-low">${low}: gear score counts iLvl only.</div>` : '')
+      + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`
+      + `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets, asWorn(h, it).ilvl)}</div>`
       + (cur
-        // Batch 16 step 5zzzzzf: the worn piece is one line, its card a tap away; the swap's lines below say the difference.
+        // Batch 16 step 5zzzzzf: the worn piece is one line, its card a tap away.
         ? `<details class="sfold" data-f="cur" style="--rc:${RARITY[cur.rarity].color}"><summary><span>Wearing now: <b>${cur.name}</b>, iLvl ${cur.ilvl}</span><i class="chev" aria-hidden="true"></i></summary>`
         + `<div class="gs-row"><span>If you swap</span><span>Gear score ${this.swapDelta(h, it)}</span></div>`
         + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${piecePic(cur)}${itemHtml(cur, '', sets)}</div></details>` : '')
-      + (cur && higherButWeaker(h, it) ? `<div class="hint swap-low">${higherButWeaker(h, it)}${newcomer(h.runs ?? 0) ? ': gear score counts iLvl only' : ''}.</div>` : '')
-      + (cur ? this.swapStats(it, cur) : '')
-      + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`
       + this.forgeFold(it)
       // Batch 14 fix 7f (18 Dec panel: "Upgrade 6 / Temper 7" read as levels, "Temper" and "iLvl" unexplained): the first
       // item a hero opens says it lit, the costs first; after that the plain grey line.
@@ -2259,7 +2273,8 @@ export class Hub {
         : newcomer(h.runs ?? 0) ? `<div class="hint">Upgrade raises item level. ${amuletTemper(it) ? '' : 'Temper swaps the weakest bonus stat for a random other one. '}Salvage breaks spare gear into embers.</div>` : '');
     // A raise draws the card again: what you had opened on this piece stays open.
     const shown = !$('sheet').hidden && $('sheet').dataset.item === it.id ? [...$('sheetBody').querySelectorAll<HTMLElement>('details[open]')].map((d) => d.dataset.f ?? '') : [];
-    openSheet(SLOT_LABEL[it.slot], body, 'item');
+    openSheet(it.name, body, 'item');
+    $('sheet').style.setProperty('--tc', RARITY[it.rarity].color);
     $('sheet').dataset.item = it.id;
     $('sheetBody').querySelectorAll<HTMLDetailsElement>('details').forEach((d) => { d.open = shown.includes(d.dataset.f ?? ''); });
     this.bindActs($('sheetBody'), (done, gone) => {
@@ -2287,6 +2302,9 @@ export class Hub {
     const wornSets = setsWorn(h);
     const plan = salvageAllPlan(h);
     const grid = !!this.tabs?.matches;
+    $('bagSub').hidden = grid;
+    // A piece put on or a rank learned draws the Bags again: what you had opened stays open.
+    const folds = $('bag').hidden ? [] : [...$('bagList').querySelectorAll<HTMLElement>('details[open]')].map((d) => d.dataset.f ?? '');
     $('bagList').classList.toggle('grid', grid);
     if (grid) {
       // Phones: icon tiles, tap one for its card and actions (docs/design/mobile-ux.md §3.4).
@@ -2295,7 +2313,13 @@ export class Hub {
       // Batch 16 step 5zzd (5zza panel, min-maxer: ~600 tiles, almost all rings, and no way to find the new pieces):
       // pieces new since the last look come first in the bag, under their own line.
       const spare = sorted.filter((i) => !worn.has(i.id) && this.freshIds.has(i.id)).concat(sorted.filter((i) => !worn.has(i.id) && !this.freshIds.has(i.id)));
-      const freshN = spare.filter((i) => this.freshIds.has(i.id)).length;
+      // Batch 16 step 5zzzzzo: rows with a name and a verdict; past the new ones and the first few, the rest is one line.
+      // What Equip best would put on comes right after the new pieces, so it is never in the fold.
+      const best = new Set(lootUpgrades(h, h.inventory).map((u) => u.item.id));
+      const rank = (i: Item) => (this.freshIds.has(i.id) ? 0 : best.has(i.id) ? 1 : 2);
+      spare.sort((a, b) => rank(a) - rank(b));
+      const lead = spare.filter((i) => rank(i) < 2).length;
+      const top = spare.length <= BAG_ROWS + 1 ? spare.length : Math.max(BAG_ROWS, lead);
       // Batch 15 step 13e (kid, new player, min-maxer: "Gear score", "iLvl" and the tile icons unexplained): the first
       // time a hero opens the Bags one lit line says both, and it stays until the Bags close.
       if (newcomer(h.runs ?? 0) && !h.tipsSeen?.includes('bags')) { (h.tipsSeen ??= []).push('bags'); this.save(); this.bagsHint = true; }
@@ -2308,14 +2332,19 @@ export class Hub {
           return it ? tile(it) : `<span class="itile peg" role="img" aria-label="${SLOT_LABEL[s]}: nothing worn"><span class="ig">${pieceIcon(s, 32)}</span></span>`;
         }).join('')}</div>`
         + (wornItems.length ? '' : '<div class="muted small">Nothing yet. Equip loot from your bag.</div>')
-        + this.equipBestBtn(h) + this.equipLeftOut(h)
+        + this.equipBestBtn(h)
         // Batch 16 step 5r (min-maxer, 5o panel: the Forge line sat under 580 bag tiles, so nobody scrolled to it):
         // the Forge's line goes right under what you wear, above the bag grid.
         + this.forgeHere(h)
-        + this.craftHtml(h)
         + `<div class="sec-h"><span>Bag</span>${plan.items.length ? this.salvageAllBtn(plan) : `<span class="muted">${spare.length && newcomer(h.runs ?? 0) ? 'Tap an item · hold for stats' : ''}</span>`}</div>`
-        + (freshN && freshN < spare.length ? `<div class="muted small bag-new">New since your last look: ${freshN}, first below (gold mark)</div>` : '')
-        + (spare.length ? `<div class="igrid">${spare.map(tile).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>');
+        + (spare.length ? `<div class="brows">${spare.slice(0, top).map((it) => this.bagRow(it, true)).join('')}</div>` : '<div class="muted small">Nothing spare. Loot drops during delves.</div>')
+        + (top < spare.length ? bagFold('rest', `Show ${spare.length - top} more`, '', `<div class="brows">${spare.slice(top).map((it) => this.bagRow(it, false)).join('')}</div>`) : '')
+        + this.craftHtml(h, true);
+      // A veteran's bag holds hundreds: the fold's verdicts are worked out when it opens.
+      const rest = $('bagList').querySelector<HTMLDetailsElement>('[data-f="rest"]');
+      rest?.addEventListener('toggle', () => {
+        if (rest.open) rest.querySelectorAll<HTMLElement>('.bw:empty').forEach((el) => { const it = h.inventory.find((i) => i.id === el.dataset.bw); if (it) el.innerHTML = this.verdictHtml(it); });
+      });
       $('bagList').querySelector<HTMLButtonElement>('[data-fgo]')?.addEventListener('click', (e) => this.openItem((e.currentTarget as HTMLElement).dataset.fgo!));
       $('bagList').querySelectorAll<HTMLButtonElement>('[data-i]').forEach((b) => {
         const it = h.inventory.find((i) => i.id === b.dataset.i)!;
@@ -2331,7 +2360,7 @@ export class Hub {
       this.bindActs($('bagList'), () => this.openBag());
     }
     // 1.0 CP4 step 2: the Blueprints list sits under the bags on the Forge once the account holds two.
-    const book = this.blueprintsHtml(h);
+    const book = this.blueprintsHtml(h, grid);
     if (book) {
       $('bagList').insertAdjacentHTML('beforeend', book);
       $('bagList').querySelectorAll<HTMLElement>('[data-bpr]').forEach((el) => {
@@ -2362,6 +2391,7 @@ export class Hub {
       this.equipFlourish(items[items.length - 1].id, gearDelta(before, gearScore(h)));
       for (const it of items.slice(0, -1)) this.equipFlourish(it.id, '');
     });
+    $('bagList').querySelectorAll<HTMLDetailsElement>('details.bfold').forEach((d) => { d.open = folds.includes(d.dataset.f ?? ''); });
     $('bag').hidden = false;
   }
 
@@ -2369,7 +2399,7 @@ export class Hub {
    * 1.0 CP4 step 2 (docs/design/blueprints.md): the pool view. Per class, its six Blueprints in order: found ones by
    * name (hold or hover for the card), the rest as "?". The played class comes first; a class with none found is one line.
    */
-  private blueprintsHtml(h: HeroProfile): string {
+  private blueprintsHtml(h: HeroProfile, fold = false): string {
     const held = h.blueprints?.length ?? 0;
     if (held < BLUEPRINT_VIEW_AT) return '';
     const mine = h.cls ?? 'emberwright';
@@ -2392,9 +2422,10 @@ export class Hub {
         : '<span class="bp-e" aria-label="Not found yet"><i aria-hidden="true">?</i></span>').join('')}</div></div>`;
     });
     const rows = [classRows[0], relicRow, ...classRows.slice(1)].join('');
-    return `<div class="sec-h"><span>Blueprints</span><span class="muted">${held} of ${total} found</span></div>`
-      + `<div class="bp">${rows}</div>`
+    const count = `${held} of ${total} found`;
+    const list = `<div class="bp">${rows}</div>`
       + '<div class="hint">Plans stolen from bosses and named foes. Each adds a Spark to that class\'s drafts, or a Relic to every Relic pick, for good. The first kill of every boss pays one.</div>';
+    return fold ? bagFold('plans', 'Blueprints', count, list) : `<div class="sec-h"><span>Blueprints</span><span class="muted">${count}</span></div>${list}`;
   }
 
   /** One bag icon tile (phones). Without a tap target it is a look-only tile, for the Salvage all list. */
@@ -2408,6 +2439,13 @@ export class Hub {
       + `<span class="ig">${pieceIcon(it.slot, 32, it.name)}</span><span class="il">${it.ilvl}</span>${pips}`
       + (it.set ? `<span class="is" style="color:${SET_COLOR}">${pix(SET_ICON[it.set], 16)}</span>` : '')
       + (isWorn ? '<span class="ie">E</span>' : '') + (tap && this.freshIds.has(it.id) ? '<i class="inew" aria-hidden="true"></i>' : '') + `</${tag}>`;
+  }
+
+  /** Batch 16 step 5zzzzzo: a spare piece on the phone Bags: its tile, its name, and what it is to you (`now`: worked out at once). */
+  private bagRow(it: Item, now: boolean): string {
+    const fresh = this.freshIds.has(it.id);
+    return `<button class="brow" data-i="${it.id}" style="--rc:${RARITY[it.rarity].color}">${this.bagTile(it, false, false)}`
+      + `<span class="bt"><b class="bn">${it.name}</b><span class="bv">${fresh ? '<b class="gold">New</b> · ' : ''}<span class="bw" data-bw="${it.id}">${now ? this.verdictHtml(it) : ''}</span></span></span></button>`;
   }
 
   /**
