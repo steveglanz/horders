@@ -233,6 +233,17 @@ const GLARE_CUTWICK = { foes: 1, hit: 1, cls: { duskblade: 0.6 } as Partial<Reco
  * casual in the gear a player has there won 59 of 192 at Kiln 4-9 and 83 of 160 at Foundry 5-9. balance.md "The Cutwick at the Kiln and the Foundry".
  */
 const CUTWICK_MID = { foes: 1, hit: 1, cls: { duskblade: 0.6 } as Partial<Record<ClassId, number>> };
+/**
+ * 25 Dec 2026: the Kiln's first tiers past the ease-in, which had no row either. "Delve again" after a class's first win starts Kiln
+ * tier 2, and her Swipe there took 19% of a Cutwick's health and 13% of a Bulwark's (Emberwright 5%). A casual on the save that player
+ * has won 5 of 32 as the Cutwick, 15 as the Bulwark, 17 as the Slagbinder, against 27 and 29 for the other two, who are unchanged.
+ * Tier 1 is for a Cutwick who steps back down to it. balance.md "Staying at the Kiln".
+ */
+const KILN_STAY: Record<1 | 2 | 3, { foes: number; hit: number; cls: Partial<Record<ClassId, number>> }> = {
+  1: { foes: 1, hit: 1, cls: { duskblade: 0.6 } },
+  2: { foes: 1, hit: 1, cls: { duskblade: 0.6, bulwark: 0.7, slagbinder: 0.8 } },
+  3: { foes: 1, hit: 1, cls: { duskblade: 0.6, bulwark: 0.65, slagbinder: 0.8 } },
+};
 const COLD_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.85, lumen: 0.75, slagbinder: 0.85 } as Partial<Record<ClassId, number>> };
 /**
  * HARDER (Steve's playtest, 12 Dec 2026: his son "just circled around things, didn't take enough damage, was too fast").
@@ -287,7 +298,7 @@ export const HARDER = {
    * with ENTRY_BOSS's t4 hits 0.57 -> 0.45). fight-danger.md "Batch 17 step 11j".
    */
   early: {
-    kiln: { 4: CUTWICK_MID, 5: CUTWICK_MID, 6: CUTWICK_MID, 7: CUTWICK_MID, 8: CUTWICK_MID, 9: CUTWICK_MID, 11: KILN_CLIMB, 12: KILN_CLIMB, 13: KILN_CLIMB, 14: KILN_CLIMB },
+    kiln: { ...KILN_STAY, 4: CUTWICK_MID, 5: CUTWICK_MID, 6: CUTWICK_MID, 7: CUTWICK_MID, 8: CUTWICK_MID, 9: CUTWICK_MID, 11: KILN_CLIMB, 12: KILN_CLIMB, 13: KILN_CLIMB, 14: KILN_CLIMB },
     foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } }, 4: { foes: 1, hit: 0.9, cls: { duskblade: 0.55, bulwark: 0.7 } }, 5: CUTWICK_MID, 6: CUTWICK_MID, 7: CUTWICK_MID, 8: CUTWICK_MID, 9: CUTWICK_MID },
     glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } }, 6: GLARE_CUTWICK, 7: GLARE_CUTWICK, 8: GLARE_CUTWICK, 11: GLARE_CLIMB, 12: GLARE_CLIMB, 13: GLARE_CLIMB, 14: GLARE_CLIMB },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 }, 11: COLD_CLIMB, 12: COLD_CLIMB, 13: COLD_CLIMB, 14: COLD_CLIMB },
@@ -16249,9 +16260,10 @@ export const TIER_BOSS_HIT = 0.9;
  * docs/design/balance.md "Bosses after the shorter reach".
  * 25 Dec 2026: the Emberwright with LONG_POKER.big: Glarewell t3 0.74 -> 0.8; Foundry t2-6 0.97, 0.92, 1.1, 1, 0.81 -> 1.3, 1.27, 1.35, 1.25, 0.95. Table: docs/design/balance.md "The Long Poker on bosses".
  * 25 Dec 2026: Glarewell Cutwick t8 1 -> 1.25 (boss 53 -> 69 s), and t7 Bulwark 1.12, Slagbinder 1.06 (55 and 59 s on the gate's seeds). Table: docs/design/balance.md "Glarewell's ring rooms were all shadow".
+ * 25 Dec 2026: Kiln Cutwick t2 1.26 -> 0.9 (102 s for the average player on hero-t2) and t3 1.38 -> 1.3, Bulwark t3 2 -> 1.7. Table: docs/design/balance.md "Staying at the Kiln".
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
-  kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 5: 0.81, 6: 0.78, 10: 0.93, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.4, 4: 0.9, 5: 0.85, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
+  kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 0.9, 3: 1.3, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 1.7, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 5: 0.81, 6: 0.78, 10: 0.93, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.4, 4: 0.9, 5: 0.85, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
   foundry: { emberwright: { 2: 1.3, 3: 1.27, 4: 1.35, 5: 1.25, 6: 0.95, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.72, 13: 0.76, 14: 0.76, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
   glarewell: { emberwright: { 3: 0.8, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2, 9: 2.15, 10: 1.26, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 8: 1.25, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 7: 1.12, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 5: 0.84, 7: 1.06, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.69 } },
   coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.8, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.83 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },

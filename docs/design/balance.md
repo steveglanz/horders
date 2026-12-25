@@ -1032,3 +1032,31 @@ Asked: are the Cutwick and the Bulwark's casual losses at Kiln t7 and Foundry t7
 **Average player** (`tools/matrix.ts` SWEEP, weeks rotating, seeds 1-24, hero files): boss medians within 2 s of before at every tier (Kiln 63-85 s, Foundry 55-78 s; Foundry t8 is 55 s before and after). Wins Kiln 137 -> 143 of 144, Foundry 118 -> 120 of 120.
 
 Left alone: at Kiln t2 and t3 a casual Cutwick on career saves won 1 of 64, and there the Kiln Mother is half of it (Bulwark 9 of 32, Slagbinder 11 of 32, Emberwright 20, Lumen 23). A new player's newest door at those tiers is the Foundry and the Glarewell, not the Kiln. t10 was not measured, and neither were Delver's Keys at these tiers, which take the same share.
+
+## Staying at the Kiln (25 Dec 2026)
+Asked: does a real player play Kiln t2-3, where a casual on career saves won very little (section above)? **Yes.** In the built game a new class's first win, then "Delve again", starts Kiln t2 (it repeats the place just played, at the tier the win opened). For a class picked after the browser has already announced the Foundry, the hub's Delve button stays on Kiln 2 too. Quick Delve also plays the Kiln at one tier under the best when the day's place is still locked. An Emberwright whose first delve was the opening comes back to Kiln t1, so she only gets here by picking it.
+
+Saves: a casual (0.5 s, half skill, forgets 90%) who stays, 8 a class: a fresh class wins t1, wears the best, forges, spends its talent (level 2, item level about 4). On these the Cutwick lost its first t2 delve in 8 of 8 careers and 5 of them stepped back to t1. Weekly Omens, client Heat, no Grit.
+
+**Cause.** (1) Another missing row: the ease-in softens the Kiln Mother's hits for the Cutwick and the Bulwark, and one delve later `HARDER.hit` 2.2 lands whole. Her Swipe at t2 took 19% of a Cutwick's health (Bulwark 13%, Emberwright 5%). (2) The Cutwick's t2 fight had grown to 100-102 s for the average player, on these saves and on hero-t2 alike (24 of 32 wins), over the 90 s budget.
+
+**Fix:** `KILN_STAY` in `HARDER.early` (share of the hits: Cutwick 0.6 at t1-3, Bulwark 0.7 at t2 and 0.65 at t3, Slagbinder 0.8 at t2-3) and `SOLO_TIER_SHARE` Cutwick t2 1.26 -> 0.9, t3 1.38 -> 1.3, Bulwark t3 2 -> 1.7. The opening, the ease-in delves, the Emberwright and the Lumen are unchanged.
+
+**Before -> after, casual, fresh seeds** (t2 from 12001 on the saves above; t3 from 12101 on saves that come back from the Foundry at level 2), of 48:
+
+| | Cutwick | Bulwark | Slagbinder |
+|---|---|---|---|
+| t2 wins | 7 -> 26 | 17 -> 30 | 20 -> 35 |
+| t3 wins | 7 -> 20 | 18 -> 33 | 20 -> 29 |
+
+For comparison on main at t2 (seeds from 9001): Emberwright 27 of 32, Lumen 29 of 32.
+
+**Average player**, same saves, of 32 (before: seeds from 9301; after: from 12201):
+
+| | t2 wins | t2 boss | t2 lowest health | t3 wins | t3 boss | t3 lowest health |
+|---|---|---|---|---|---|---|
+| Cutwick | 24 -> 32 | 100 -> 78 s | 42 -> 78% | 31 -> 32 | 68 -> 64 s | 68 -> 82% |
+| Bulwark | 32 -> 32 | 76 -> 76 s | 57 -> 72% | 31 -> 32 | 84 -> 76 s | 48 -> 69% |
+| Slagbinder | 31 -> 32 | 69 -> 66 s | 75 -> 85% | 31 -> 32 | 75 -> 73 s | 75 -> 83% |
+
+The cost: an average player of these three classes ends those delves with more health to spare. Left alone: a casual Cutwick's t3 fight is still 96 s (104 before), and Quick Delve at the Kiln was not measured on its own.
