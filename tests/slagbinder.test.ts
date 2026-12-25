@@ -208,4 +208,28 @@ describe('Slagbinder gunner (Steve 25 Nov: a slow cannon that hits hard)', () =>
     expect(w.player.x).toBeLessThan(-100);
     expect(ally.interposeUntil ?? -1).toBeLessThan(w.time);
   });
+
+  it('Slag Tide breaks where Recoil leaps from, not where it lands, and the card says its numbers', () => {
+    const run = (tide: boolean) => {
+      const { w, inner } = gun();
+      w.player.x = 0;
+      w.player.y = 0;
+      // One foe beside the gunner, and one waiting where the leap ends.
+      const near = inner.spawn('cinderBrute', 60, 0);
+      const landing = inner.spawn('cinderBrute', -SLAG_KIT.interposeLeap - 40, 0);
+      inner.rebuildHash();
+      for (const i of [near, landing]) w.enemies[i].hp = w.enemies[i].maxHp = 10000;
+      (w as unknown as { talents: Record<string, number> }).talents = tide ? { slagTide: 1 } : {};
+      inner.interpose({ x: -1, y: 0 });
+      return { w, near: w.enemies[near], landing: w.enemies[landing] };
+    };
+    const on = run(true);
+    expect(10000 - on.near.hp).toBeCloseTo(SLAG_KIT.tideDamage * on.w.dmgMult, 0);
+    expect(on.near.stunT).toBeCloseTo(SLAG_KIT.tideStun);
+    expect(on.landing.hp).toBe(10000);
+    expect(on.w.events.some((e) => e.type === 'explode' && Math.abs(e.x) < 1 && e.r === SLAG_KIT.tideRadius)).toBe(true);
+    const off = run(false);
+    expect(off.near.hp).toBe(10000);
+    expect(TALENTS.slagTide.tip).toContain(`within ${SLAG_KIT.tideRadius} px for ${SLAG_KIT.tideDamage} damage and stuns it for ${SLAG_KIT.tideStun}s`);
+  });
 });

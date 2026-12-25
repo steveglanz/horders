@@ -1292,3 +1292,35 @@ Fitted on seeds 3001-3048; before and after on seeds 8001-8048, which no fit use
 **Unchanged.** Delver's Key bosses: health and hits identical for every class and solo place at Keys 1, 10, 20 and 40 (`KEYS.bossOwn` keeps the Wrackline Emberwright's 0.8). First visits to Wrackline t15: `FIRST_TOP` 0.6 -> 0.52 keeps her at 64 s (65), 20 of 24 won before and after. No gate cell is among them.
 
 **Left alone, with the reason.** Glarewell t8 Emberwright, 53 s: all 48 won, but a casual's fight there runs about 100 s and more health cost them wins ("The Emberwright's play-changers"). Coldmarrow t13 Emberwright: 60 s, on the floor. Foundry t8 Emberwright's health: 56, 62 and 69 s on three sets of 48 seeds, 63 s together; more of it (x1.06-1.16) cost a casual time and won nothing.
+
+## The Slagbinder's play-changers (25 Dec 2026)
+The last class whose three play-changers were uneven. Batch 19 read 65 / 77 / 86 s for Twin Coat / Breakpoint / Slag Tide on a few cells; on 936 runs the first two are level (75 and 73 s) and only Slag Tide is slow (84 s). Design calls, open to Steve's veto.
+
+**Why.** Slag Tide's wave broke where Recoil lands, and Recoil leaps 150 px away from the foes, so the wave (120 px) hit almost nothing (docs/design/fusions.md saw the same on 11 Dec). The bot only pressed Recoil when badly hurt in a crowd. The card did next to nothing in a boss fight.
+
+**Now.** The wave breaks where the leap began. The numbers are the same: 60 damage and a 1 s stun within 120 px. The bot leaps off a big foe or a crowd when it holds the card. Twin Coat and Breakpoint are unchanged. More damage (100 and 130) was tried and read the same boss time, so it stays at 60.
+
+**Solo, average player**, each play-changer forced, 13 cells (Kiln t2/5/9, Foundry t4/8, Glarewell t3/8/13, Coldmarrow t5/12, Wrackline t7/13/15), seeds 1-8, 101-108 and 201-208. Boss is the geometric mean of the cells' medians:
+
+| | Twin Coat | Breakpoint | Slag Tide |
+|---|---|---|---|
+| Boss before | 75 s | 73 s | 84 s |
+| Boss after | the same | the same | 78 s |
+| Won before | 306 of 312 | 300 | 305 |
+| Won after | the same | the same | 307 |
+
+On seeds 201-208 alone, which no choice was made on, Slag Tide went 83 -> 80 s, so the gap left is 3-5 s.
+
+**His bosses at every solo tier**, natural drafts, 65 cells on 12 seeds, then the 14 near or past an edge on 48 more: 60-88 s but for Glarewell t7, 59 s. Its share went 1.06 -> 1.18: 68 s on 48 fresh seeds, all won. Glarewell t15 sits on the floor (60 s) and was left alone, because that share also sizes Key bosses and first visits.
+
+**Hammerdeep t4** with a Slagbinder in the party read 59 s in the gate and 62 s on 48 other seeds, with and without this change. The row has a `party` share for him now (1.12): 67 s on 48 fresh seeds, all won, 70 s in the gate.
+
+**Casual player** on career saves, natural drafts, seeds 9101-9136, Kiln t4 and t7, Foundry t5, Glarewell t8, Coldmarrow t7: 125 -> 137 of 180 won, no place down. Runs that reached the boss with Slag Tide: 27 of 35 won -> 39 of 40. Glarewell t7 with its new share: 31 -> 29 of 36, boss 59 -> 68 s.
+
+**Delver's Keys**, `tools/keycareer.ts` seeds 7, 8, 2007 and 3007, Keys won in hours 14-20: 164 of 267 (61%) -> 155 of 265 (58%), inside 55-75%; single careers 49-68%. The bosses ran 68-99 s before and 79-94 s after (medians by career), so some were already past 90 s.
+
+**Parties he leads** (Crucible t10, Strongroom t12, Smeltery t12, Flue t13, Hammerdeep t6, Pressworks t12, Ashvents t9, seeds 9201-9212): 80 -> 81 of 84 won, bosses 61-69 -> 61-68 s.
+
+**Gate.** Every place passes, no baseline refresh.
+
+**Seen, not changed.** A casual with the Blueprint play-changer Cinder Hail takes 115 s on a boss (27 of 36 won), against 65-88 s with the other three.

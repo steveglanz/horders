@@ -533,7 +533,7 @@ Solo, the stance only changes the numbers in its row. To support this, `roleOf` 
   - Hardened: Cooling Shell lasts +1 s per rank.
   - Capstones:
     - **Clinker Heart:** below 30% health, you gain a 25% plating once every 30 s.
-    - **Slag Tide:** Interpose's landing deals 60 and stuns for 1 s.
+    - **Slag Tide:** Recoil leaves a wave where the leap began: 60 damage and a 1 s stun within 120 px (it broke where the leap landed until 25 Dec 2026).
 
 Each branch gets 3 card talents and two capstones from the start, so this class ships at C5 parity.
 

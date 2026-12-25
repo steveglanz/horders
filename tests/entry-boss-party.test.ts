@@ -8,9 +8,11 @@ describe('ENTRY_BOSS party share', () => {
   const entry = (cls: ClassId) => new World({ seed: 1, cls, dungeon: 'hammerdeep', tier: 4, halls: true, omens: [], party: fillClasses([{ cls }]).map((c) => ({ cls: c })) }).entryBoss!.hp;
   const row = ENTRY_BOSS.hammerdeep![4];
 
-  it('a party with no Emberwright (the Slagbinder\'s fill) takes the row\'s health only', () => {
+  it('a party with no Emberwright (the Slagbinder\'s fill) takes the row\'s health and his own small share', () => {
     expect(fillClasses([{ cls: 'slagbinder' }])).not.toContain('emberwright');
-    expect(entry('slagbinder')).toBeCloseTo(row.hp, 6);
+    // 25 Dec 2026: x1.12 at t4, his fight sat on the 60 s floor.
+    expect(entry('slagbinder')).toBeCloseTo(row.hp * row.party!.slagbinder!, 6);
+    expect(row.party!.slagbinder).toBeLessThan(1.2);
   });
 
   it('a party with an Emberwright takes her share on top, whoever leads', () => {
@@ -53,6 +55,6 @@ describe('ENTRY_BOSS party share at every group tier', () => {
   // Group bosses 60-90 s (22 Dec 2026): the Iron Uncle ran 30-58 s at t10-15 with no row; rows there carry the share too.
   // Fair test heroes (same day): t7-9 as well, once the sweep played a hero a player has there.
   it('the Hammerdeep\'s t4-15 rows all carry the share', () => {
-    for (const t of [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) expect(hp('hammerdeep', t, 'bulwark') / hp('hammerdeep', t, 'slagbinder')).toBeGreaterThan(1.5);
+    for (const t of [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) expect(hp('hammerdeep', t, 'bulwark') / hp('hammerdeep', t, 'slagbinder')).toBeGreaterThan(t === 4 ? 1.4 : 1.5);
   });
 });
