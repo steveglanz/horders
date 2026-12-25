@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HERO_MIN_PX, LEAN, leanKeeping, roomLean, roomZoom, zoomCap } from '../client/camera';
+import { HERO_MIN_PX, LEAN, leanKeeping, roomLean, withWall, roomZoom, zoomCap } from '../client/camera';
 import { SIZE } from '../client/style';
 
 // Vision v2 camera rule (CP2): the hero stays inside SIZE.heroPx at 390x844, so a room may zoom out only while it
@@ -63,5 +63,13 @@ describe('the lean toward the room', () => {
     expect(leanKeeping([{ x: -250, y: 0 }], { x: 180, y: 0 }, v).x).toBe(-250 + 320 - LEAN.keep);
     expect(leanKeeping([{ x: 250, y: 580 }], { x: -180, y: -200 }, v)).toEqual({ x: 250 - 320 + LEAN.keep, y: 0 });
     expect(leanKeeping([{ x: 250, y: -300 }], { x: 180, y: -200 }, v)).toEqual({ x: 180, y: -200 });
+  });
+
+  it('counts the far wall as part of the picture, so a raid arena sits lower and less dark shows under it', () => {
+    const seen = withWall(room, LEAN.arenaWall);
+    expect(seen(0, -340 - LEAN.arenaWall + 5)).toBe(true); // the wall behind the far edge
+    expect(seen(0, 345)).toBe(false); // nothing stands on the near edge
+    expect(seen(345, 0)).toBe(false);
+    expect(roomLean(seen, 0, 0, v).y).toBeLessThan(roomLean(room, 0, 0, v).y - 20);
   });
 });
