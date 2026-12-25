@@ -1651,3 +1651,40 @@ By class the two are within 5 points. The Lumen won 89% and 84% here, above the 
 **Not measured:** a person playing, fresh testers, a real phone.
 
 Checks: tests/salvage-all.test.ts; `npm run build && node tools/bagshand.cjs <out>`.
+
+## 53. A Key's boss is the danger (batch 20 step 1, 25 Dec 2026)
+
+Three of three veterans said a boss at their own Key was hardly a danger (polish.md N2).
+
+**Why the rooms did the killing.** With Kindled Dead (every high Key has it), a tough foe leaves a Fire Circle. #1727 capped one circle at 15% of a lone hero's health, but not on a Key, where it kept growing with the level. At own Keys it was the rooms' biggest killer: up to half of the last health bar before a loss for the Bulwark, about a third for the Lumen, Slagbinder and Cutwick. The Emberwright's circles never got that big.
+
+**Why the Bulwark took nothing from the boss.** Not Parry, and not Thornwall. All three late Bulwarks wear the Sled Board, whose sweeps on a big foe put up a small shield again and again. Her blows add up to about 0.9 of a health bar a fight; armour takes a third and that shield nearly all the rest (0.03 lands; 0.34 with the shield switched off). The weapon stays as it is: harder blows get through.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **A Fire Circle costs a lone hero at most 15% of max health on a Key too** (`OMEN_TUNING.kindledShare`). Parties as before.
+2. **Key bosses hit harder, by class** (`KEYS.bossHitBy`, in place of 0.65): Bulwark 1.8, Cutwick 3, Lumen 2, Slagbinder 1.4. The Emberwright keeps 0.65: since #1746 it already lost 21 of its 36 lost Keys to the boss.
+3. **Boss health re-fitted for those four** (`KEYS.bossBy`), mostly down for the Cutwick (its fights ran 119 to 131 s) and up for the Bulwark.
+4. The Lumen's Key foes grow their hits 1.1 times as fast, not 1.3 (`KEYS.growBy`).
+
+**Hours 14 to 20** (`tools/keycareer.ts`, average bot, full careers from hour 3.5). Before: main e5e7858, seeds 7 and 1007. After: seeds 2007 and 3007, not used for fitting.
+
+| Class | Keys won | Lost Keys that fell to the boss | Boss, won fights | Health she takes a fight |
+|---|---|---|---|---|
+| Bulwark | 106 of 165, 64% → 111 of 164, 67% | 1 of 59 → 15 of 53 | 74 → 65 s | 35 → 45% |
+| Cutwick | 99 of 133, 74% → 102 of 146, 69% | 1 of 34 → 16 of 44 | 123 → 77 s | 69 → 118% |
+| Lumen | 114 of 168, 67% → 104 of 148, 70% | 1 of 54 → 24 of 44 | 76 → 78 s | 85 → 222% |
+| Slagbinder | 90 of 143, 62% → 84 of 145, 57% | 7 of 53 → 26 of 61 | 78 → 76 s | 39 → 112% |
+| Emberwright (only the cap) | 95 of 131, 72% → 109 of 141, 77% | 21 of 36 → 23 of 32 | 85 → 78 s | 54 → 52% |
+
+She takes more than a full bar from the Cutwick, Lumen and Slagbinder because they heal as they fight. The two seeds of a class differ by up to 24 points of wins (Bulwark 56 and 80%), as before.
+
+**A casual player** (`WHO=casual`, hour 11, 14 and 17 heroes, five places, Keys at 0.6 of their own; wins of 60, before → after): Bulwark 15 → 35, Cutwick 6 → 15, Lumen 17 → 35, Slagbinder 11 → 20. At 0.35 of their own the four together win 92 → 107 of 120. The Emberwright: 28 → 28 of 30 at 0.6.
+
+**Plain tier 15, looked at, not changed** (20 runs a class): from a hero in tier 13 gear she takes 37 to 61% of a bar in 62 to 77 s. A hero of Key gear walks through her (5 to 13%), and through the rooms.
+
+**Left alone:** the Wrackline's rooms still take most Keys lost there. Some cells sit just over 90 s (Slagbinder Glarewell 98, Lumen Coldmarrow 94, Cutwick Coldmarrow 91; 7 to 36 won fights each).
+
+**Not measured:** a person playing, the browser's 20-hour run, Keys below tier 15 (their bosses don't use these shares; their circles are capped now).
+
+Files: project files horders/classes/key-boss-20-1/.

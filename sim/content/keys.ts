@@ -14,8 +14,8 @@ import type { ClassId } from './emberwright';
 const BULWARK_KEYS = { hp: 0.6, dmg: 1.5 };
 /** The Slagbinder's, since chests past the caps offer trades (batch 19 step 6). */
 const SLAG_KEYS = { hp: 1, dmg: 1.3 };
-/** The Lumen's, since it takes the chest's trades too (batch 19 step 2d). */
-const LUMEN_KEYS = { hp: 1, dmg: 1.3 };
+/** The Lumen's: hits 1.3 in batch 19 step 2d, 1.1 since its Key bosses hit harder (batch 20 step 1, `bossHitBy`). */
+const LUMEN_KEYS = { hp: 1, dmg: 1.1 };
 
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
@@ -65,6 +65,7 @@ export const KEYS = {
    * 25 Dec 2026, batch 19 step 6: the Slagbinder in every place (SLAG_KEYS). The chest's trades suit it most: taking every
    * one it won 82% of its late Keys. Hits x1.15 79%, x1.3 63% (61% taking none). Section 51.
    * 25 Dec 2026, batch 19 step 2d: the Lumen in every place (LUMEN_KEYS): 79% of its late Keys won, 69% at hits x1.3. balance.md "The Lumen's play-changers".
+   * x1.1 since batch 20 step 1 (section 53).
    */
   growBy: {
     emberwright: { coldmarrow: { hp: 1.3, dmg: 2 } },
@@ -163,15 +164,24 @@ export const KEYS = {
    * share, and Emberwrights with Key gear killed most of them in 4-25 s, less than one room (10-26 s). The share comes
    * in over the first `bossFull` Key levels, so a hero's first Keys stay near what they were; below tier 15 nothing changed
    * (a hero there has tier gear, and the first Keys' bosses already run 21-66 s). `bossHit` softens her hits further, so the
-   * longer fight does not cost the Key, and `bossBy` is a class's own share, fitted on Key saves (tools/keyfights.ts).
+   * longer fight does not cost the Key (four classes have their own since, `bossHitBy`), and `bossBy` is a class's own share, fitted on Key saves (tools/keyfights.ts).
    * Design call, open to Steve's veto. Table: docs/design/loot-chase.md section 40. bossFull 0 = off (main before).
    */
   bossFull: 20,
   bossHit: 0.65,
+  /**
+   * Batch 20 step 1 (25 Dec 2026): a class's own share of her hits, in place of `bossHit`. Only 10 of 200 lost late Keys fell
+   * to the boss in the four classes listed; the rooms' uncapped Fire Circles (OMEN_TUNING.kindledShare) took the rest first.
+   * The Emberwright is not listed: 21 of its 36 did. Design call, open to Steve's veto. docs/design/loot-chase.md section 53.
+   */
+  bossHitBy: { bulwark: 1.8, duskblade: 3, lumen: 2, slagbinder: 1.4 } as Partial<Record<ClassId, number>>,
+  /** A class's own share of her health; re-fitted with `bossHitBy`. */
   bossBy: {
     emberwright: { kiln: 1.3, foundry: 1.6, glarewell: 1.42, coldmarrow: 1.28, wrackline: 1.25 },
-    lumen: { foundry: 1.7, glarewell: 1.4, coldmarrow: 1.8, wrackline: 1.8 },
-    slagbinder: { kiln: 0.85, glarewell: 0.75, coldmarrow: 0.65, wrackline: 0.8 },
+    bulwark: { kiln: 1.2, foundry: 1.05, glarewell: 1.25, coldmarrow: 0.95, wrackline: 1.05 },
+    duskblade: { kiln: 0.75, foundry: 0.65, glarewell: 0.62, coldmarrow: 0.65, wrackline: 0.63 },
+    lumen: { kiln: 0.95, foundry: 1.5, glarewell: 1.2, coldmarrow: 1.5, wrackline: 1.2 },
+    slagbinder: { kiln: 0.85, foundry: 0.9, glarewell: 0.85, coldmarrow: 0.8, wrackline: 0.63 },
   } as Partial<Record<ClassId, Partial<Record<DungeonId, number>>>>,
   /** Batch 19 step 2a (25 Dec 2026): the tier 15 class share a Key boss keeps where SOLO_TIER_SHARE's was re-fitted since, so Keys did not move. */
   bossOwn: { emberwright: { foundry: 0.74 }, bulwark: { coldmarrow: 1.27, wrackline: 0.79 } } as Partial<Record<ClassId, Partial<Record<DungeonId, number>>>>,
@@ -207,7 +217,7 @@ export function keyScale(level: number, d?: DungeonId, cls?: ClassId): { hp: num
 export function keyBoss(level: number, tier: number, d: DungeonId, cls: ClassId, row: { hp: number; hit: number }): { hp: number; hit: number } | undefined {
   if (!(KEYS.bossFull > 0) || level <= 0 || tier < MAX_TIER) return undefined;
   const k = Math.min(1, level / KEYS.bossFull);
-  const hp = row.hp * (KEYS.bossBy[cls]?.[d] ?? 1), hit = row.hit * KEYS.bossHit;
+  const hp = row.hp * (KEYS.bossBy[cls]?.[d] ?? 1), hit = row.hit * (KEYS.bossHitBy[cls] ?? KEYS.bossHit);
   return { hp: 1 + (hp - 1) * k, hit: 1 + (hit - 1) * k };
 }
 

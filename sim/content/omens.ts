@@ -46,7 +46,8 @@ export const OMEN_TUNING = {
   kindledDelay: 1.1,
   kindledDamage: 35,
   /**
-   * 25 Dec 2026: alone, one Fire Circle never costs more than this share of max health (not on a Key). The 35 was set before
+   * 25 Dec 2026: alone, one Fire Circle never costs more than this share of max health (Keys too since batch 20
+   * step 1: at Key +20 to +50 circles were the rooms' biggest killer). The 35 was set before
    * HARDER (12 Dec) made every hit land up to 2.2 times as hard; it had grown to 27-46% of max health a circle for every class
    * but the Emberwright, and a week with this Omen cut casual wins at Coldmarrow tier 7 from 78 to 22 of 80.
    */
