@@ -23,6 +23,8 @@
 //   lost no health. PLAYER=kite also prints room foe health lost per s while the player fights vs walks off, and
 //   every group run prints the share of room-fight time bots stood over FAR (500) from the player (5zb's measure).
 //
+//   LONE=1 (step 5zzzzzj, 24 Dec) adds how long each room's last foe stood alone, by foe.
+//
 //   Batch 17 step 2b (23 Dec 2026): in the Pressworks the casual, driver and kite players miss TURN_MISS of their own
 //   Downstroke turns (default 0.5, tools/ownturn.ts); TURN_MISS=0.9 is close to the rows measured before. Prints the count.
 //
@@ -39,13 +41,15 @@ import { BOT_FILL, fillClasses, standInGear } from '../sim/content/botfill';
 import type { ClassId } from '../sim/content/emberwright';
 import type { Input } from '../sim/world';
 import { toolOmens, toolRules } from './omenopt';
-import { FILL_LEASH, GUARD_LOB, TICK } from '../sim/world';
+import { FILL_LEASH, GUARD_LOB, LAST_FOE, TICK } from '../sim/world';
 import { botTree } from '../sim/content/trees';
 import { heatForRun } from '../sim/content/heat';
+import { AFFIXES } from '../sim/content/named';
 import { TWO_FIGHT_TUNE } from '../sim/halls';
 import { CASUAL_TURN_MISS, countTurns, noTurns, takesTurns } from './ownturn';
 
 if (process.env.GUARD) Object.assign(GUARD_LOB, JSON.parse(process.env.GUARD));
+if (process.env.LASTFOE) Object.assign(LAST_FOE, JSON.parse(process.env.LASTFOE)); // '{"taken":1,"pace":1}' is off
 if (process.env.TUNE) Object.assign(TWO_FIGHT_TUNE[(process.env.DUNGEON ?? 'ashvents') as 'ashvents'] ??= {}, JSON.parse(process.env.TUNE));
 const mode = process.env.MODE ?? 'group';
 const seeds = (process.env.SEEDS ?? '1,2,3,4,5,6,7,8,9,10').split(',').map(Number);
@@ -99,7 +103,7 @@ function hands(seed: number): (w: World) => Input {
   return reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: seed });
 }
 
-interface Room { id: string; kind: string; slot: string; foes: string; t0: number; t1: number; lost: number; low: number; hits: number; downs: number; allDown: boolean; burst: number; log: [number, number][]; foeHp: number; lastDrop: number; stall: number }
+interface Room { id: string; kind: string; slot: string; foes: string; t0: number; t1: number; lost: number; low: number; hits: number; downs: number; allDown: boolean; burst: number; log: [number, number][]; foeHp: number; lastDrop: number; stall: number; lone: number; loneFoe: string; loneHp: number; loneShare: number; loneLost: number }
 
 /** Where a Halls room sits on the walk (step 5zzzzd): the first room (the fork's two doors apart), the door guard's, a side room. */
 const slotOf = (p: { main: boolean; guard?: boolean; fork?: string }): string => (!p.main ? 'side' : p.fork ? `first, ${p.fork} door` : p.guard ? 'door guard' : 'first');
@@ -195,18 +199,18 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
         if (p.enc === 'shrine') return;
         const key = `${k}:${p.enc}`;
         if (p.state === 'awake') live.push(key);
-        if (p.state === 'awake' && !open.has(key)) { const r: Room = { id: p.enc, kind: p.main ? 'named' : p.role === 'E' ? 'named' : 'trash', slot: slotOf(p), foes: foesOf(p.foes), t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], hurts: [], foeHp: -1, lastDrop: w.time, stall: 0 }; open.set(key, r); rooms.push(r); }
+        if (p.state === 'awake' && !open.has(key)) { const r: Room = { id: p.enc, kind: p.main ? 'named' : p.role === 'E' ? 'named' : 'trash', slot: slotOf(p), foes: foesOf(p.foes), t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], hurts: [], foeHp: -1, lastDrop: w.time, stall: 0, lone: 0, loneFoe: '', loneHp: 0, loneShare: 0, loneLost: 0 }; open.set(key, r); rooms.push(r); }
         if (p.state === 'cleared' && open.has(key)) { open.get(key)!.t1 = w.time; open.delete(key); }
       });
     } else if (!inBoss && w.phase === 'fight') {
       const key = `${w.encounter}:${w.encounterDef.id}`;
       live.push(key);
-      if (!open.has(key)) { const r: Room = { id: w.encounterDef.id, kind: kindOf(w, w.encounterDef.id), slot: 'arena', foes: '', t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], hurts: [], foeHp: -1, lastDrop: w.time, stall: 0 }; open.set(key, r); rooms.push(r); }
+      if (!open.has(key)) { const r: Room = { id: w.encounterDef.id, kind: kindOf(w, w.encounterDef.id), slot: 'arena', foes: '', t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], hurts: [], foeHp: -1, lastDrop: w.time, stall: 0, lone: 0, loneFoe: '', loneHp: 0, loneShare: 0, loneLost: 0 }; open.set(key, r); rooms.push(r); }
       open.get(key)!.t1 = w.time;
     }
     // The boss fight as its own row (step 5s: "never hurt in 4 rooms and the boss").
     if (!live.length && inBoss && w.encounterDef.id === boss && w.enemies.some((e) => e.alive)) {
-      if (!open.has('boss')) { const r: Room = { id: boss, kind: 'boss', slot: 'boss', foes: '', t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], hurts: [], foeHp: -1, lastDrop: w.time, stall: 0 }; open.set('boss', r); rooms.push(r); }
+      if (!open.has('boss')) { const r: Room = { id: boss, kind: 'boss', slot: 'boss', foes: '', t0: w.time, t1: w.time, lost: 0, low: 1, hits: 0, downs: 0, allDown: false, burst: 0, log: [], hurts: [], foeHp: -1, lastDrop: w.time, stall: 0, lone: 0, loneFoe: '', loneHp: 0, loneShare: 0, loneLost: 0 }; open.set('boss', r); rooms.push(r); }
       open.get('boss')!.t1 = w.time;
       live.push('boss');
     }
@@ -238,6 +242,15 @@ function play(w: World, drive: (w: World) => Input): { rooms: Room[]; win: boole
       kiteRate[k].drop += Math.max(0, cur.foeHp - hpNow); kiteRate[k].t += TICK;
       let botsUp = 0; for (let j = 1; j < n; j++) if (w.heroPlayer(j).hp > 0) botsUp++;
       if (botsUp === n - 1) { kiteRate[k].dropUp += Math.max(0, cur.foeHp - hpNow); kiteRate[k].tUp += TICK; }
+    }
+    // The room's last foe (step 5zzzzzj): seconds with one foe left alive, which, and its health when it was first alone.
+    const up = w.enemies.filter((e) => e.alive);
+    if (up.length === 1 && cur.kind !== 'boss') {
+      const e = up[0];
+      const name = `${e.kind}${e.named >= 0 ? ` (named, ${AFFIXES[e.affix]})` : ''}`;
+      if (cur.loneFoe !== name) { cur.loneFoe = name; cur.lone = 0; cur.loneLost = 0; cur.loneHp = Math.round(e.hp); cur.loneShare = +(e.hp / e.maxHp).toFixed(2); }
+      cur.lone += TICK;
+      for (const ev of w.events) if (ev.type === 'playerHurt' && ev.amount > 0 && (ev.hero ?? 0) === 0) cur.loneLost += ev.amount / w.heroPlayer(0).maxHp;
     }
     cur.foeHp = hpNow;
     cur.stall = Math.max(cur.stall, w.time - cur.lastDrop);
@@ -312,6 +325,15 @@ if (process.env.ROOMS) {
     const share = (f: (x: Room) => boolean) => pct(rs.filter(f).length / rs.length);
     console.log(`| ${k} | ${rs.length} | ${med(rs.map((x) => x.t1 - x.t0)).toFixed(0)} s | ${pct(med(rs.map((x) => x.lost)))} | ${share((x) => x.lost < ASK)} | ${pct(med(rs.map((x) => x.low)))} | ${share((x) => x.low >= 0.85)} | ${pct(med(rs.map((x) => x.burst)))} | ${rs.filter((x) => x.low <= 0).length} |`);
   }
+}
+// Step 5zzzzzj (24 Dec 2026): how long a room's last foe stands alone. LONE=1, over LONE_S (12) s is a drag.
+if (process.env.LONE) {
+  const LONE_S = Number(process.env.LONE_S ?? 12);
+  const rs = all.filter((x) => x.kind !== 'boss');
+  const row = (k: string, a: Room[]) => console.log(`| ${k} | ${a.length} | ${med(a.map((x) => x.t1 - x.t0)).toFixed(0)} s | ${med(a.map((x) => x.lone)).toFixed(1)} s | ${Math.max(...a.map((x) => x.lone)).toFixed(0)} s | ${a.filter((x) => x.lone > LONE_S).length} (${pct(a.filter((x) => x.lone > LONE_S).length / a.length)}) | ${pct(med(a.map((x) => x.loneShare)))} | ${pct(med(a.map((x) => x.loneLost)))} |`);
+  console.log(`\n| last foe | rooms | room median | alone median | alone longest | alone over ${LONE_S} s | its health when first alone | hero lost to it alone |\n|---|---|---|---|---|---|---|---|`);
+  if (rs.length) row('all rooms', rs);
+  for (const k of [...new Set(rs.map((x) => x.loneFoe))].sort()) row(k || 'none (fell together)', rs.filter((x) => x.loneFoe === k));
 }
 if (process.env.OUT) writeFileSync(process.env.OUT, JSON.stringify(all.map(({ log: _log, ...x }) => x)));
 if (player === 'kite') {

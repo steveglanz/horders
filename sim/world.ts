@@ -768,6 +768,8 @@ export interface Enemy {
   staggerT?: number;
   /** Slagbinder: the run time until which this foe is Brittle (takes more damage from everyone). */
   brittleUntil?: number;
+  /** LAST_FOE: the room's last big foe, alone long enough to crack: it takes more and strikes sooner until it falls. */
+  cracked?: boolean;
   /** Hamstring and Cinder Sump: the run time until which this foe is slowed, and its speed factor. */
   slowUntil?: number;
   slowMult?: number;
@@ -1335,6 +1337,8 @@ export type SimEvent =
   | { type: 'cleanse'; x: number; y: number }
   | { type: 'plate'; x: number; y: number; hero: number }
   | { type: 'brittle'; x: number; y: number }
+  /** LAST_FOE: the room's last big foe cracked. */
+  | { type: 'lastCrack'; index: number; x: number; y: number }
   | { type: 'slagGrip'; x: number; y: number; stacks: number }
   | { type: 'interrupt'; x: number; y: number; name: string; hero: number }
   /** The opening: a Quenched caster is staggered for `time` s (FIRST_DELVE.stagger). */
@@ -2199,6 +2203,8 @@ export class World {
   private fillBotAimN = 0;
   private fillBotAimTurn = 0;
   bossEnraged = false;
+  /** LAST_FOE: seconds the room's last big foe has stood alone. */
+  private lastFoeT = 0;
   nextSwarmAt = 90;
 
   player: Player;
@@ -5885,6 +5891,7 @@ export class World {
     e.swingT = 0;
     e.orbitCd = 0;
     e.brittleUntil = 0;
+    e.cracked = false;
     e.slowUntil = 0;
     e.burnDps = 0;
     e.burnT = 0;
@@ -8711,7 +8718,24 @@ export class World {
 
   // ---------------------------------------------------------------- enemies
 
+  /**
+   * LAST_FOE (batch 16 step 5zzzzzj): a room's big foe, left alone for `after` s with most of its health, cracks. It
+   * stays cracked until it falls. Room fights only: a boss has its own Crack, and the first delve's rooms are scripted.
+   */
+  private lastFoeTick(dt: number): void {
+    const room = this.phase === 'fight' && !this.stress && !this.firstDelve && this.aliveEnemies === 1 && this.reinforceN === 0 && this.encounterDef.id !== this.dungeonDef.boss;
+    const i = room ? this.enemies.findIndex((o) => o.alive) : -1;
+    const e = i >= 0 ? this.enemies[i] : undefined;
+    if (!e || e.def.rank === 'normal' || e.def.rank === 'boss' || e.def.hp < LAST_FOE.big || e.def.stationary) { this.lastFoeT = 0; return; }
+    if (e.cracked) return;
+    this.lastFoeT += dt;
+    if (this.lastFoeT < LAST_FOE.after || e.hp < e.maxHp * LAST_FOE.from) return;
+    e.cracked = true;
+    this.events.push({ type: 'lastCrack', index: i, x: e.x, y: e.y });
+  }
+
   private updateEnemies(dt: number): void {
+    this.lastFoeTick(dt);
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e.alive) continue;
@@ -8727,7 +8751,7 @@ export class World {
       this.turnFoe(e, p, dt);
       e.px = e.x;
       e.py = e.y;
-      if (e.touchCd > 0) e.touchCd -= dt;
+      if (e.touchCd > 0) e.touchCd -= e.cracked ? dt * LAST_FOE.pace : dt;
       if (e.orbitCd > 0) e.orbitCd -= dt;
       if (e.flash > 0) e.flash -= dt;
 
@@ -9964,7 +9988,7 @@ export class World {
       if (e.castT >= e.castDur) this.finishCast(i);
       return;
     }
-    e.abilityT -= dt;
+    e.abilityT -= e.cracked ? dt * LAST_FOE.pace : dt;
     if (SPITTERS.has(e.kind)) {
       // Ember Lob (the Wrackline's Bilge Pot lobs the same way): a slow fire circle where you stand now. Keep moving, or close in on it.
       if (e.abilityT <= 0 && dist2(p.x, p.y, e.x, e.y) < sq(VARIETY.lobRange)) {
@@ -10804,6 +10828,7 @@ export class World {
     if (e.kind === 'kilnMother' && this.kmStage === 2) return;
     e.hitAt = this.time;
     let dmg = amount;
+    if (e.cracked) dmg *= e.named >= 0 ? LAST_FOE.named : LAST_FOE.taken;
     if (e.kind === 'kilnMother' && this.time < this.kmClock.vuln) dmg *= KILN_V2.stunTaken;
     let crit = false;
     if (e.def.rank !== 'normal' && this.hasMythic('giantsBane')) dmg *= this.treasureNum('giantsBane');
@@ -16549,6 +16574,12 @@ export const RESTLESS = {
   moves: { kilnMother: 'Wake the Clay', maelra: 'Bellows Draw', lensmother: 'Glass Doubles', nhevra: 'Snuffer Hunt', hessa: 'Flood Tide', ondrel: 'Iron Hook', oskel: 'Stamp Row', ysmeret: 'Fork Leap' } as Partial<Record<EnemyKind, string>>,
 };
 /** Foes that keep their own way of moving (they hang back, guard, plant or charge), so FOE_AI leaves their walk alone. */
+/**
+ * A room's last big foe (World.lastFoeTick; `big` is its health in ENEMIES, so a lone Hound doesn't count): alone for `after` s with at least `from` of its health left, it cracks. It
+ * takes `taken` times the damage (`named` for the delve's named foe, which has twice the health), and its swings and moves come round `pace` times as fast (their warnings are as long
+ * as ever), so the fight ends in about half the time with about as many blows in it.
+ */
+export const LAST_FOE = { after: 2, from: 0.25, big: 300, taken: 2, named: 3, pace: 1.5 };
 /**
  * The door guard's Lob (World.guardLobTick): thrown after `quiet` s in which its room took no health off the hero, never
  * at a hero under `spare` of its health, up to tier `top`. TWO_FIGHT_TUNE.guardLob is what one takes, as a share of max health.
