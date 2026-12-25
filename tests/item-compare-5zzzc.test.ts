@@ -46,7 +46,7 @@ describe('batch 16 step 5zzzc', () => {
     expect(carried).toBeGreaterThan(0);
   });
 
-  it("the chest's \"better\" line names the item level the piece goes on at", () => {
+  it("the chest's \"better\" line gives the numbers of the piece as it goes on", () => {
     const h = load('hero-h15-rings');
     const cur = wornIn(h, 'ring');
     // A worn ring under the Forge cap (77 here), so the piece can go on above it.
@@ -56,6 +56,6 @@ describe('batch 16 step 5zzzc', () => {
     expect(gearUpgrades(h, [drop]).map((u) => u.item.id)).toEqual(['drop']);
     const on = equipPreview(h, drop).item.ilvl;
     expect(on).toBeGreaterThan(cur.ilvl);
-    expect(chestPick({ items: [drop] } as unknown as RunRewards, h).up).toBe(`Better than your worn ring: iLvl ${cur.ilvl} to ${on}`);
+    expect(chestPick({ items: [drop] } as unknown as RunRewards, h).up).toBe('Better than your worn ring: +238 health, +24.1% damage');
   });
 });

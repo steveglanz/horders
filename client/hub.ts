@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
+  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, wearMoves, wearWords, EFFECT_LOST, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
   grantBossReward, BOSS_SHARE, bossRewards, bossShare, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsOn, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -41,7 +41,7 @@ import { CACHE, CACHE_FIRST_LINE, cacheNextAt, cacheState, type CacheRewardKind 
 import { KEYS, keyEmbers, keyOmens, keyPar, keyScale, keyTier } from '../sim/content/keys';
 import { CRAFT_RANKS, buyCraft, craftRank, nextCraft } from '../sim/content/craft';
 import { asWorn, canTemper, canUpgrade, temperAmulet, temperItem, temperTarget, upgradeGain, upgradeItem } from '../sim/forge';
-import { effectsLost, statSwap } from '../sim/content/words5n';
+import { effectsLost } from '../sim/content/words5n';
 import { critFull, heroSheet, SHEET_FOOT } from '../sim/statsheet';
 import { bestInSlot, bisGaps, bisLevelTold, bisLine, type BestInSlot } from '../sim/bis';
 import { bonusSlots, HOME_HUB_LINES, homeForgeBuy, homeHub } from './opening';
@@ -326,6 +326,11 @@ export class Hub {
     return h.inventory.filter((i) => !set.has(i.id)).length;
   }
 
+  /** Batch 16 step 5zzzzzm: "Better gear to wear" is for pieces that take nothing for it; a trade waits for the player in Bags. */
+  private betterGear(h: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
+    return gearUpgrades(h, items).filter((u) => !wearMoves(h, [u.item]).trade);
+  }
+
   /**
    * The item-score gain of the unseen items that beat what you wear (0 when none does). Batch 16 step 5zz part 2: "beat"
    * is the one gear verdict (gearUpgrades: stronger AND a higher gear score), so the Forge's "Better gear to wear" never
@@ -335,7 +340,7 @@ export class Hub {
   private newUpgradeGain(): number {
     const h = this.hero();
     const set = new Set(this.seen[h.cls ?? 'emberwright'] ?? h.inventory.map((i) => i.id));
-    return Math.round(gearUpgrades(h, h.inventory.filter((i) => !set.has(i.id))).reduce((a, u) => a + u.gain, 0));
+    return Math.round(this.betterGear(h, h.inventory.filter((i) => !set.has(i.id))).reduce((a, u) => a + u.gain, 0));
   }
 
   private markSeen(): void {
@@ -620,7 +625,7 @@ export class Hub {
     // said "New". Now a plain "Equip", which outranks "New" like Upgrade/Refire, and opens the bags as before.
     // Batch 16 step 5zzzzk (casual: opened the Forge, put nothing on, and the plate went back to "Upgrade gear"): it stays while
     // a better piece is unworn, opened or not. "Upgrade" there would spend embers on the piece about to be replaced.
-    const wear = gearUpgrades(h, h.inventory).length ? 'Equip' : '';
+    const wear = this.betterGear(h, h.inventory).length ? 'Equip' : '';
     // Batch 8 step 4: past the caps the raise the embers pay for is a Refire; the plate says so ("Refire ready") until
     // the embers no longer cover one (forgeReady, the same check as the win screen's progress line).
     const refire = !!buy && !!forgeReady(h)?.refire;
@@ -2071,23 +2076,18 @@ export class Hub {
   }
 
   /**
-   * Batch 16 step 5n (min-maxer, 20 Dec panel: the compare said only "Gear score -1.6"): under "Wearing now", what the
-   * swap changes stat by stat, gains first: "+12 health · +0.8% damage · -1.5% crit chance".
+   * Under "Wearing now", what the swap changes, gains first: "+9 health · -6.1% damage" (sim/hero.ts wearMoves). Batch 16
+   * step 5zzzzzm: the numbers the chest and Equip best say. It listed every stat alone, so one helm was -14.8% damage here
+   * and -6.1% on the chest; the two cards still list each stat. An effect that comes off is named, on its own line.
    */
   private swapStats(it: Item, cur: Item): string {
-    // Batch 16 step 5zzv (5zzu's words): crit that is past 100% either way is no gain and no loss, so it isn't listed.
-    // Batch 16 step 5zzzc: compared as it would be worn, with the slot's Forge levels carried over; the card above says that level (step 5zzzw).
     const h = this.hero();
-    const after = equipPreview(h, it);
-    const full = critFull(after.hero, after.item) && critFull(h, cur);
-    const all = statSwap(after.item, cur).sort((a, b) => Math.sign(b.diff) - Math.sign(a.diff));
-    const d = full ? all.filter((x) => x.stat !== 'crit') : all;
-    // Batch 16 step 5zzy: an effect that comes off with the worn piece is named, on its own line.
+    const m = wearMoves(h, [it]);
     const gone = effectsLost(it, cur);
     const lost = gone.length ? `<div class="hint swap-stats swap-lost">You lose <b class="down">${gone.join(' · ')}</b></div>` : '';
-    if (!all.length) return lost;
-    if (!d.length) return `<div class="hint swap-stats">If you equip it: no change, every hit already crits.</div>${lost}`;
-    return `<div class="hint swap-stats">If you equip it: ${d.map((x) => `<b class="${x.diff < 0 ? 'down' : 'up'}">${x.text}</b>`).join(' · ')}</div>${lost}`;
+    const down = m.down.filter((t) => t !== EFFECT_LOST);
+    const all = [...m.up.map((t) => `<b class="up">${t}</b>`), ...down.map((t) => `<b class="down">${t}</b>`)];
+    return `<div class="hint swap-stats">If you equip it: ${all.join(' · ') || 'same health and damage'}</div>${lost}`;
   }
 
   /**
@@ -2419,8 +2419,9 @@ export class Hub {
     if (!ups.length) return '';
     // It counts the pieces rather than a score: the header's gear score is the average item level, while upgrades are
     // picked by heroScore, so a score here wouldn't match what the header then shows.
-    const n = ups.length;
-    return `<button class="sbtn ebest" data-ebest data-sfx="open" aria-label="Equip best: ${n} ${n === 1 ? 'upgrade' : 'upgrades'}">Equip best<span class="gain">${n} ${n === 1 ? 'upgrade' : 'upgrades'}</span></button>`;
+    // Batch 16 step 5zzzzzm (a small phone tester pressed "Equip best 2 upgrades" and lost 34 health): what it does to you, before the tap.
+    const n = ups.length, does = wearWords(h, ups.map((u) => u.item));
+    return `<button class="sbtn ebest" data-ebest data-sfx="open" aria-label="Equip best, ${n} ${n === 1 ? 'piece' : 'pieces'}: ${does}">Equip best<span class="gain">${does}</span></button>`;
   }
 
   /**

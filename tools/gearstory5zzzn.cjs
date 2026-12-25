@@ -8,7 +8,7 @@
 // With either, WEAR=1 adds a better helm to put on and FX=1 a Key's effect on the ring: the chest at its fullest
 // (with both, short phones leave the "Also up" line to More, as before).
 // Batch 16 step 5zzzzzg: PRICE=1 is a chest of its own: a better helm that costs health and damage leads, and a chest piece a foe
-// dropped that costs health waits under it. Both say the price before Wear it.
+// dropped that costs health waits under it. Both say what they give and take before Wear it (step 5zzzzzm).
 // Usage: npx vite build && node tools/gearstory5zzzn.cjs <outDir> <hero.json>   (VPS=390x844,320x568,568x320; about 30 s)
 const { chromium } = require('playwright');
 const http = require('http');
@@ -117,8 +117,8 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
     await page.screenshot({ path: `${out}/${tag}-chest.png` });
     console.log(tag, JSON.stringify(C));
     if (PRICE) {
-      check(`${tag} the better helm says its price`, /^Better than your worn helm: iLvl 52 to 54, but -140 health, -\d+\.\d% damage$/.test(C.up));
-      check(`${tag} so does the coat under it`, /^Better than yours: Furnace-Kept Greatcoat \(Legendary chest piece, but -140 health\)$/.test(C.also) && (C.alsoSeen || H < 700));
+      check(`${tag} the helm says what it gives and takes`, /^A trade for your worn helm: \+[\d.]+% move speed, -140 health, -\d+\.\d% damage$/.test(C.up));
+      check(`${tag} so does the coat under it`, /^A trade for yours: Furnace-Kept Greatcoat \(Legendary chest piece: \+[\d.]+% damage, -140 health\)$/.test(C.also) && (C.alsoSeen || H < 700));
     } else if (ALSO) check(`${tag} the roll beside it names every loss`, C.name === r && /^Also up: your weapon, better roll \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)/.test(C.also) && (C.alsoSeen || (FX && H < 700) || (HP && large && (FX || WEAR))));
     else check(`${tag} the weapon that went up leads`, C.name === r && (ROLL ? /^Better roll: \+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range$/ : COPY ? /^Your weapon goes up: iLvl \d+ to \d+ \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)$/ : /^Your weapon goes up: iLvl \d+ to \d+$/).test(C.up));
     if (HP) check(`${tag} the fall in health names its piece first`, /^Bed Warmer, put on mid-run: max health \d+ to \d+$/.test(C.hp));

@@ -44,7 +44,7 @@ import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { asShown } from './cbwords';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor, rarityWords, rollWords } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, wearMoves, wearWords, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor, rarityWords, rollWords } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
@@ -2515,13 +2515,16 @@ export class Hud {
     // it (it said "+107", the summed item scores, so one upgrade showed two numbers).
     const before = gearScore(hero), after = gearIfEquipped(hero, rewards.items);
     const delta = gearDelta(before, after);
+    // Batch 16 step 5zzzzzm: the button says what it does to you, as the chest does; only pieces that take nothing are upgrades.
+    const pieces = ups.map((u) => u.item), does = wearWords(hero, pieces);
+    const what = pieces.some((it) => wearMoves(hero, [it]).trade) ? (ups.length === 1 ? 'it' : `all ${ups.length}`) : ups.length === 1 ? 'upgrade' : `${ups.length} upgrades`;
     const b = document.createElement('button');
     b.className = 'eqUp';
     b.type = 'button';
     // The same sound as equipping from Bags (client/audio/ui.ts).
     b.dataset.sfx = 'equip';
-    b.textContent = `Equip ${ups.length === 1 ? 'upgrade' : `${ups.length} upgrades`}${delta ? `: gear ${delta}` : ''}`;
-    b.setAttribute('aria-label', `Equip ${ups.map((u) => u.item.name).join(' and ')}${delta ? `: gear score ${gearText(before)} to ${gearText(after)}` : ''}`);
+    b.textContent = `Equip ${what}: ${does}`;
+    b.setAttribute('aria-label', `Equip ${ups.map((u) => u.item.name).join(' and ')}, ${does}${delta ? `: gear score ${gearText(before)} to ${gearText(after)}` : ''}`);
     b.addEventListener('click', () => {
       for (const u of ups) equip(hero, u.item.id);
       this.onGearChange?.();
@@ -2739,25 +2742,28 @@ export class Hud {
       const worn = rewards.items.filter((it) => equipped.has(it.id)).length;
       // Batch 16 step 5zzv (casual, 5zzr panel: a lost delve's list doesn't say if a piece beats yours): the better pieces
       // carry a tag and the head counts them, in the one gear verdict (gearUpgrades, statUpgrades).
-      const better = new Set(gearUpgrades(hero, rewards.items).map((u) => u.item.id));
+      // Batch 16 step 5zzzzzm: one that takes health, damage or an effect for what it gives is a trade, not better.
+      const ups = gearUpgrades(hero, rewards.items);
+      const trades = new Set(ups.filter((u) => wearMoves(hero, [u.item]).trade).map((u) => u.item.id));
+      const better = new Set(ups.map((u) => u.item.id).filter((id) => !trades.has(id)));
       const strongerIds = new Set(statUpgrades(hero, rewards.items).map((u) => u.item.id));
       const stronger = strongerIds.size;
       // Batch 16 step 5zzzs: a higher item level that still isn't better says why, as Bags would show it raising gear score.
       const lowTag = (it: Item) => { const n = higherButWeaker(hero, it); return n ? `<span class="tagE tagLow">${n}</span>` : ''; };
-      const tagOf = (it: Item) => equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : better.has(it.id) ? '<span class="tagE tagB">Better</span>' : lowTag(it);
+      const tagOf = (it: Item) => equipped.has(it.id) ? '<span class="tagE">Equipped</span>' : better.has(it.id) ? '<span class="tagE tagB">Better</span>' : trades.has(it.id) ? '<span class="tagE">Trade</span>' : lowTag(it);
       // Only the pieces worth wearing name the level they'd have on you, as the chest card does (client/winflow.ts fromItem).
-      const onYou = (it: Item) => better.has(it.id) || strongerIds.has(it.id) ? asWorn(hero, it).ilvl : it.ilvl;
+      const onYou = (it: Item) => better.has(it.id) || trades.has(it.id) || strongerIds.has(it.id) ? asWorn(hero, it).ilvl : it.ilvl;
       const row = (it: Item, k: number) => `<div class="item r-${it.rarity}" data-i="${k}" style="--rc:${RARITY[it.rarity].color};--k:${k}">${lootPic(it)}${itemHtml(it, tagOf(it), setsWorn(hero), onYou(it))}</div>`;
       const all = rewards.items.map((it, k) => ({ it, html: row(it, k) }));
       const rows = all.map((r) => r.html).join('');
       // Batch 18 step 13: only the pieces that matter stand on the page (worn, better, or a Treasure); two or more others
       // wait behind one line.
-      const matters = (it: Item) => equipped.has(it.id) || better.has(it.id) || strongerIds.has(it.id) || !!it.treasure;
+      const matters = (it: Item) => equipped.has(it.id) || better.has(it.id) || trades.has(it.id) || strongerIds.has(it.id) || !!it.treasure;
       const rest = all.filter((r) => !matters(r.it));
       // Batch 16 step 5zzzzzf: nothing here to wear is one line, the list's own name.
       const lootSay = `${n} ${n === 1 ? 'item' : 'items'}`;
-      const shortRows = rest.length === n ? `<details class="fold lootRest"><summary class="top"><b>Loot</b><span>${lootSay}${lootVerdict(n, better.size, worn, stronger)}</span><i class="chev" aria-hidden="true"></i></summary>${rows}</details>`
-        : `<div class="top"><b>Loot</b><span>${lootSay}${lootVerdict(n, better.size, worn, stronger)}</span></div>` + (rest.length < 2 ? rows : all.filter((r) => matters(r.it)).map((r) => r.html).join('')
+      const shortRows = rest.length === n ? `<details class="fold lootRest"><summary class="top"><b>Loot</b><span>${lootSay}${lootVerdict(n, better.size, worn, stronger, trades.size)}</span><i class="chev" aria-hidden="true"></i></summary>${rows}</details>`
+        : `<div class="top"><b>Loot</b><span>${lootSay}${lootVerdict(n, better.size, worn, stronger, trades.size)}</span></div>` + (rest.length < 2 ? rows : all.filter((r) => matters(r.it)).map((r) => r.html).join('')
         + `<details class="fold lootRest"><summary><span>${rest.length} more, none better</span><i class="chev" aria-hidden="true"></i></summary>${rest.map((r) => r.html).join('')}</details>`);
       // Batch 12 step 6: past the caps (pastCaps: level 20 and every tier beaten) the loot is iLvl 38-40 pieces that
       // mostly change nothing, and their rows filled the end screen. They fold to one line ("3 pieces, none better"),
@@ -2770,7 +2776,7 @@ export class Hud {
       const ilvlLine = this.fresh && n > 0 && !fold && this.tipSeen && this.markTip && !this.tipSeen('ilvl');
       if (ilvlLine) this.markTip!('ilvl');
       loot = !n ? ''
-        : fold ? `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">Loot: ${lootFoldLine(n, better.size, 0, raisedWorn, stronger)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
+        : fold ? `<button type="button" class="lootFold" aria-expanded="false" data-sfx="open">Loot: ${lootFoldLine(n, better.size, 0, raisedWorn, stronger, trades.size)} <span aria-hidden="true">›</span></button><div class="lootRows" hidden>${rows}</div>`
         : shortRows + (ilvlLine ? `<div class="firstSight">${FIRST_SIGHT.ilvl}</div>` : '');
     }
     if (!(rewards && hero)) $('endXp').classList.remove('capped');
@@ -2900,14 +2906,15 @@ export class Hud {
     if ($('end').classList.contains('openloss')) this.openingLossFlow(w);
     if (home) this.homeFlow(w, home, rewards, hero);
     if (!s.victory && rewards && hero && !$('end').classList.contains('home')) {
-      const better = gearUpgrades(hero, rewards.items).length;
+      const ups = gearUpgrades(hero, rewards.items), trades = ups.filter((u) => wearMoves(hero, [u.item]).trade).length, better = ups.length - trades;
+      const does = ups.length ? `: ${wearWords(hero, ups.map((u) => u.item))}` : '';
       const worn = rewards.items.filter((it) => Object.values(hero.equipped).includes(it.id)).length;
       const raised = (rewards.treasures ?? []).filter((t) => t.ilvl && equippedItems(hero).some((i) => i.treasure === t.treasure)).length;
       const n = rewards.items.length;
       showLossFlow({
         title: $('endTitle').textContent ?? '', sub: $('endSub').textContent ?? '', blow: bi.blow, lines, 
-        embers: rewards.carriedEmbers ?? 0, better,
-        pieces: n ? lootFoldLine(n, better, worn, raised, statUpgrades(hero, rewards.items).length) : '',
+        embers: rewards.carriedEmbers ?? 0, better: ups.length, trades,
+        pieces: n ? lootFoldLine(n, better, worn, raised, statUpgrades(hero, rewards.items).length, trades) + does : '',
         xp: hero.level >= heroMaxLevel() || !rewards.heroXp ? undefined : { level: hero.level, gained: rewards.heroXp, share: hero.xp / heroXpToNext(hero.level) },
         cause: w.player.lastHurtBy, ...(this.lossArt?.() ?? {}),
       });

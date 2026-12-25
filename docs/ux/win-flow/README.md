@@ -6,7 +6,7 @@ delve now plays two short screens over the end screen (`client/winflow.ts`, `cli
 1. **Victory**: the run's boss cooled dark with its cracks still glowing, the hero in front, hand-lettered VICTORY and
    one line ("The Kiln Mother is broken."). Moves on after 2.6 s or on a tap.
 2. **The chest**: shakes until tapped; the lid flies, light and sparks, the run's best piece rises with its own pixel
-   icon. Its kind, name, line and what it does for you ("Better than your worn weapon: iLvl 2 to 5", with a Wear it
+   icon. Its kind, name, line and what it does for you ("Better than your worn weapon: +9 health, +4.2% damage", with a Wear it
    button that presses the end screen's own Equip upgrade), then the run's numbers and Delve again / Back to town /
    More about this delve (lifts the layer; the old end screen is underneath, whole).
 
