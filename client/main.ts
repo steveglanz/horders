@@ -647,6 +647,8 @@ hud.lossArt = (who = 'felled') => {
     // Every figure's art faces right, toward the hero.
     foe: foe3d ?? (key ? scene.flatFrame(key) : null),
     heroArt: down ?? m?.standingFrame?.(`hero:${w.cls}`) ?? scene.flatFrame('hero'), lay: !won && !down,
+    // A party's loss shows who went down with you.
+    others: who === 'felled' ? w.heroes.flatMap((h, i) => (i === w.acting ? [] : [m?.standingFrame?.(`down:${h.cls}`) ?? null])).filter((f): f is HTMLCanvasElement => !!f) : undefined,
     still: display.shake === 'off',
   };
 };

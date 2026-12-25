@@ -261,15 +261,18 @@ const CRACK_PATH = [[21, 5, 0], [22, 7, 0], [21, 9, 1], [20, 11, 1], [21, 13, 1]
 /** o: pulse 0-3, open 0-2 (crack widened, as it spills Sherds), eye (eye open). */
 function wallCrack(P, o = {}) {
   const pulse = o.pulse ?? 0, open = o.open ?? 0;
-  // Ragged top edge: a broken course of bricks.
-  const top = (x) => 4 + [3, 1, 0, 2, 2, 0, 1, 3, 4, 2][Math.floor(x / 4) % 10] + (x < 6 || x > 35 ? 3 : 0);
+  // Batch 16 step 5zzzzzp (a veteran took it for "a flat brick box"): a broken piece of wall, not a tidy slab. Its top steps
+  // down from the crack brick by brick, higher on the left; its sides are toothed where bricks came away; it spreads at the foot.
+  const top = (x) => [23, 23, 23, 17, 17, 12, 12, 7, 7, 3, 3, 8, 8, 14, 14, 14, 20, 20, 26, 26, 26][Math.floor(x / 2)] ?? 30;
+  const inset = (y, right) => { const r = Math.floor((y - 4) / 4); return (r % 2 ? 2 : 0) + (r < 7 ? (right ? 3 : 2) : 0); };
   for (let y = 4; y <= 38; y++) {
     const row = Math.floor((y - 4) / 4), off = row % 2 ? 2 : 0;
     for (let x = 3; x <= 38; x++) {
-      if (y < top(x)) continue;
+      if (y < top(x) || x < 3 + inset(y, 0) || x > 38 - inset(y, 1)) continue;
       const bx = (x + off) % 6, by = (y - 4) % 4;
       let c = by === 3 || bx === 0 ? SO[2] : by === 0 ? CL[2] : bx === 5 ? CLAY[2] : CL[1];
-      if (x < 6 || x > 35) c = by === 3 || bx === 0 ? SO[1] : CLAY[2]; // the slab's sides fall into shadow
+      if (y - top(x) < 2 && by !== 3) c = CL[3]; // fresh clay along the break
+      if (x < 6 + inset(y, 0) || x > 35 - inset(y, 1)) c = by === 3 || bx === 0 ? SO[1] : CLAY[2]; // the slab's sides fall into shadow
       px1(P, x, y, c);
     }
   }
@@ -290,11 +293,11 @@ function wallCrack(P, o = {}) {
   });
   // An eye peering out of the widest part of the crack.
   const ey = 19;
-  if (o.eye !== false) { P.r(21 - w, ey, 2 + w * 2, 2, SO[0]); hot(P, 22, ey, FI[4]); px1(P, 22, ey + 1, SO[1]); }
+  if (o.eye !== false) { P.r(18 - w, ey - 1, 7 + w * 2, 4, SO[0]); P.r(19 - w, ey - 2, 5 + w * 2, 1, SO[0]); P.r(19 - w, ey + 3, 5 + w * 2, 1, SO[0]); ball(P, 21.5, ey + 1, 2.4, 1.8, FI, 3); hot(P, 20, ey, FI[4]); hot(P, 23, ey + 1, FI[4]); P.r(21, ey, 2, 3, SO[0]); }
   // Embers rising out of the top of the crack.
   [[22, 3], [20, 1], [23, 0], [19, 2]].forEach(([x, y], i) => { const yy = y + ((pulse + i) % 4) - 1; if (yy >= 0 && yy < 5 && (i + pulse) % 2 === 0) hot(P, x, yy, FI[i % 2 ? 2 : 3]); });
   // Rubble and spilled sherds at its foot.
-  ball(P, 9, 40, 4, 2, CLAY, -1); ball(P, 33, 40, 5, 2, CLAY, -1); ball(P, 21, 41, 6, 1.6, CLAY, 0);
+  ball(P, 7, 39, 5, 3, CLAY, 0); ball(P, 34, 39, 6, 3, CLAY, 0); ball(P, 13, 41, 4, 1.8, CLAY, 1); ball(P, 26, 41, 5, 1.8, CLAY, 1);
   [[14, 41], [27, 42], [5, 41], [37, 42]].forEach(([x, y], i) => { px1(P, x, y, CL[3]); px1(P, x + 1, y, i % 2 ? GLAZE[1] : CL[2]); });
   if (open > 1) { hot(P, 17, 41, FI[3]); hot(P, 25, 40, FI[3]); hot(P, 21, 39, FI[4]); }
 }

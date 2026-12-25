@@ -96,7 +96,11 @@ export const TOWN_SPOTS: Record<Building, Spot> = {
  */
 /** Below this scale the plates are tight: one line each. */
 export const TIGHT = 2;
-export const TIGHT_LIFT: Partial<Record<Building, number>> = { long: 2 };
+export const TIGHT_LIFT: Partial<Record<Building, number>> = { long: 9, journal: 2 };
+/** Batch 16 step 5zzzzzp (both small phones: signs "thin strips to hit with my thumb"): taller signs there (townhand.css), so the Hearth's steps up from the row under it. */
+const HEARTH_LIFT = 7;
+/** Top of the Hearth's plate in CSS px at scale s. */
+export const hearthTop = (s: number): number => (HEARTH_PLATE.py - (s < TIGHT ? HEARTH_LIFT : 0)) * s;
 /** Top of a building's plate in CSS px at scale s. */
 export function plateTop(b: Building, s: number): number {
   return (TOWN_SPOTS[b].py - (s < TIGHT ? TIGHT_LIFT[b] ?? 0 : 0)) * s;

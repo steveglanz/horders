@@ -177,6 +177,8 @@ body.text-large #title .town-plate .tn { line-height: 20px; }
 body.text-large #title .town-plates:not(.tight) .town-plate[data-b="long"] { margin-top: -8px; }
 body.text-large #title .town-plate .tn small { font-size: 19px; line-height: 17px; }
 body.text-large #title .town-plate .tb { font-size: 19px; line-height: 17px; }
+/* 320-360 px phones: a taller board to press, in the room town.ts makes between the rows. */
+#title .town-plates.tight .town-plate { min-height: 31px; }
 /* At x2 the Forge's and the Notice Board's signs share a row with their longest tags ("Upgrade", "pick 3"). */
 body.text-large #title .town-plates.tight .town-plate { padding: 2px 8px 3px; gap: 4px; font-size: 25px; }
 body.text-large #title .town-plates.tight .town-plate .tb { padding: 1px 3px 2px; font-size: 16px; line-height: 14px; }

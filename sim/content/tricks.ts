@@ -4,13 +4,13 @@
  * (FUSIONS) without its two Sparks, so every one changes a pressed skill. The worn one's Fusion card stays out of the
  * run's drafts, as it would add nothing. See docs/design/loot-chase.md section 45.
  */
-import { FUSIONS, type ClassId, type TalentId } from './emberwright';
+import { FUSIONS, TALENTS, type ClassId, type TalentId } from './emberwright';
 import { ALT_OPTIONS, CLASSES, type AltId } from './classes';
 
-/** `short`: the chest card's line. `needs`: the skill slots it plays on; with one swapped for an ability option it does nothing. */
-export const TRICKS: Partial<Record<TalentId, { short: string; needs: number[] }>> = {
+/** `short`: the chest card's line. `text`: its whole line, where the Fusion's own names a Spark the trick doesn't have. `needs`: the skill slots it plays on; with one swapped for an ability option it does nothing. */
+export const TRICKS: Partial<Record<TalentId, { short: string; text?: string; needs: number[] }>> = {
   brushFire: { short: 'Flame Wave sets foes burning', needs: [0] },
-  pokerStep: { short: 'Blink stabs foes on your path', needs: [1] },
+  pokerStep: { short: 'Blink stabs foes on your path', text: 'Blink stabs every foe on your path.', needs: [1] },
   redSpill: { short: 'Execution spreads the bleed', needs: [2] },
   shearSpin: { short: 'Rending Dash ends in a full spin', needs: [0] },
   rimRush: { short: 'Charge readies a double Rim Smash', needs: [0, 1] },
@@ -20,6 +20,9 @@ export const TRICKS: Partial<Record<TalentId, { short: string; needs: number[] }
   crackLine: { short: 'Charged shots leave foes Brittle', needs: [] },
   hotCoat: { short: 'Molten Plating fires your cannon', needs: [0] },
 };
+
+/** A trick's whole line. */
+export const trickText = (id: TalentId): string => TRICKS[id]?.text ?? TALENTS[id].text;
 
 /** The skill an ability option has swapped out from under this trick, by name; undefined when the trick works. */
 export function trickMissing(cls: ClassId, id: TalentId, alts: readonly AltId[] = []): string | undefined {
