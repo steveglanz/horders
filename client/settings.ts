@@ -94,6 +94,17 @@ export function palette(): { danger: number; soak: number; bloom: number; hatch:
     : { danger: 0xff3b6b, soak: 0xffc861, bloom: 0x5fe0c8, hatch: false };
 }
 
+/**
+ * A hurting mark's colour where the standard look has its own (ember rims, molten rings): `std` as it is, or the
+ * palette's danger colour with Colour-blind on, so every mark that hurts looks the same (batch 16 step 5zzzzzh).
+ */
+export function hurtColour(std: number): number {
+  return display.palette === 'colorblind' ? palette().danger : std;
+}
+
+/** The ember ramp's steps in the colour-blind palette's danger colour (palette(), 0xe86bd0 in the middle). */
+export const HURT_CB: readonly string[] = ['#4a1440', '#8f2f7c', '#e86bd0', '#f59be3', '#ffd6f5'];
+
 const listeners: (() => void)[] = [];
 
 function save(): void {

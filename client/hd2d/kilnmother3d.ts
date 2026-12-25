@@ -29,6 +29,8 @@ export interface KmView {
   group: THREE.Group;
   /** Each frame; returns how much the great kiln's mouth should flare (1 = as today, more while she is inside). */
   update(w: KmWorld, t: number, hx: number, hy: number): number;
+  /** The hot quarters' and rings' colour: red, or the colour-blind palette's danger colour. */
+  setBad(c: THREE.Color): void;
 }
 
 export function buildKm3d(o: { S: number; floor: number; arena: number; bad: THREE.Color; good: THREE.Color; gold: THREE.Color; saver: boolean }): KmView {
@@ -129,6 +131,10 @@ export function buildKm3d(o: { S: number; floor: number; arena: number; bad: THR
   let mouth = 1;
   return {
     group,
+    setBad(c) {
+      for (const q of quarters) (q.material as THREE.ShaderMaterial).uniforms.col.value.copy(c);
+      ringMat.color.copy(c).multiplyScalar(1.2);
+    },
     update(w, t, hx, hy) {
       const on = (w.kmStage ?? 0) > 0;
       group.visible = on;
