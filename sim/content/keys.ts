@@ -14,6 +14,8 @@ import type { ClassId } from './emberwright';
 const BULWARK_KEYS = { hp: 0.6, dmg: 1.5 };
 /** The Slagbinder's, since chests past the caps offer trades (batch 19 step 6). */
 const SLAG_KEYS = { hp: 1, dmg: 1.3 };
+/** The Lumen's, since it takes the chest's trades too (batch 19 step 2d). */
+const LUMEN_KEYS = { hp: 1, dmg: 1.3 };
 
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
@@ -62,11 +64,13 @@ export const KEYS = {
    * danger. Softer foes that hit harder: 68%, over par 3 wins of 165 (was 50 of 144). tools/keycareer.ts, section 48.
    * 25 Dec 2026, batch 19 step 6: the Slagbinder in every place (SLAG_KEYS). The chest's trades suit it most: taking every
    * one it won 82% of its late Keys. Hits x1.15 79%, x1.3 63% (61% taking none). Section 51.
+   * 25 Dec 2026, batch 19 step 2d: the Lumen in every place (LUMEN_KEYS): 79% of its late Keys won, 69% at hits x1.3. balance.md "The Lumen's play-changers".
    */
   growBy: {
     emberwright: { coldmarrow: { hp: 1.3, dmg: 2 } },
     bulwark: { kiln: BULWARK_KEYS, foundry: BULWARK_KEYS, glarewell: BULWARK_KEYS, coldmarrow: BULWARK_KEYS, wrackline: BULWARK_KEYS },
     slagbinder: { kiln: SLAG_KEYS, foundry: SLAG_KEYS, glarewell: SLAG_KEYS, coldmarrow: SLAG_KEYS, wrackline: SLAG_KEYS },
+    lumen: { kiln: LUMEN_KEYS, foundry: LUMEN_KEYS, glarewell: LUMEN_KEYS, coldmarrow: LUMEN_KEYS, wrackline: LUMEN_KEYS },
   } as Partial<Record<ClassId, Partial<Record<DungeonId, { hp: number; dmg: number }>>>>,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up

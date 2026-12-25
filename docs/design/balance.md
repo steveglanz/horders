@@ -1188,4 +1188,35 @@ Every cell's median over all three was 72-88 s and is 64-86 s. Shield Wake gives
 | Lumen | High Noon 60 | Haven 84, and 26 of 32 won against 30 and 31 | Choir of Dawn 68 |
 | Slagbinder | Twin Coat 65 | Breakpoint 77 | Slag Tide 86 (Foundry and Glarewell only) |
 
-The Cutwick is even. The Lumen's Haven is the one worth a step: slowest and least safe.
+The Cutwick is even. The Lumen's Haven was the one worth a step: slowest and least safe. Done, next section.
+
+## The Lumen's play-changers (25 Dec 2026)
+Batch 19 step 2d. A solo Lumen's boss took 85 s with Haven, against 59 with High Noon and 67 with Choir of Dawn, and Haven lost the most rooms.
+
+**Why.** Haven only counts inside the Sanctuary, and the Lumen stood in it for 13% of a boss fight. Sanctuary cost 60 light and Radiant Burst 25, so a hurt Lumen's Burst spent the light first: the circle sat ready and unpaid for in 76% of a room fight. At 30 light it was still never raised in the lost rooms; it has to cost less than the Burst.
+
+**Now** (`CAPSTONES_2`, `LUMEN_CAPS`).
+- *Haven*: Sanctuary costs a third (`havenCost`, 20 light) and lasts 6 s longer (`havenLast`, 12 s in all). Inside, hits land 35% harder (`havenDmg`, was 25%). The 30% cut is unchanged. The Lumen now stands in it for 37% of a boss fight.
+- *High Noon*: 1.1 damage per point of stored light (`noonPer`, was 1.5).
+- *Choir of Dawn*: unchanged.
+
+**Solo, average player**, each play-changer forced, 13 cells (Kiln t2/5/9, Foundry t4/8, Glarewell t3/8/13, Coldmarrow t5/12, Wrackline t7/13/15), seeds 3001-3008, which no fit used. Boss is the geometric mean of the cells' medians:
+
+| | High Noon | Choir of Dawn | Haven | All |
+|---|---|---|---|---|
+| Boss before | 67 s | 70 s | 88 s | |
+| Boss after | 71 s | 71 s | 76 s | |
+| Won before | 98 of 104 | 100 | 86 | 284 of 312 |
+| Won after | 99 | 100 | 92 | 291 |
+
+Haven is safer but still the least safe of the three; its losses are in rooms, most of them at Wrackline.
+
+**Three boss shares went up** (`SOLO_TIER_SHARE`, Lumen): Foundry t4 0.82 -> 0.88, Coldmarrow t5 1.18 -> 1.36, t10 0.88 -> 0.94. With natural drafts on 24-48 fresh seeds they read 73, 64 and 66 s. Coldmarrow t12 stays: 58 s on 24 seeds of the table, 65 s on 24 others.
+
+**Casual player** on career saves, natural drafts, seeds 4001-4036, Kiln t4 and t7, Foundry t5, Glarewell t8, Coldmarrow t7: 126 -> 130 of 180 won, no place down. (Taken before the three shares.) Their bosses are short, 48 s before and after.
+
+**Delver's Keys**, `tools/keycareer.ts`, Keys won in hours 14-20: 124 of 157 (79%) before, on seeds 7 and 8. The change alone gives 114 of 156 (73%). Key foes' hits now grow 1.3 times as fast for the Lumen (`LUMEN_KEYS` in sim/content/keys.ts, the Slagbinder's numbers): 113 of 171 (66%) on the same seeds and 110 of 150 (73%) on seeds 9 and 10, so 69% over the four.
+
+**Parties led by a Lumen** (Crucible t10, Strongroom t12, Smeltery t12, Flue t13, Hammerdeep t6, Pressworks t12, Ashvents t9, seeds 4101-4112): 83 -> 82 of 84 won, bosses 65-71 -> 63-75 s.
+
+**Gate.** Every place passes with one party row refreshed: the Crucible t15 Emberwright, 58 -> 75 s on the gate's six seeds. On seeds 5101-5118 it reads 81 s before and 82 after, 18 of 18 won both times.

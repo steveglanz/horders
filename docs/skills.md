@@ -219,7 +219,7 @@ The Duskblade numbers are from the first pass; its capstones haven't changed sin
 | Bulwark | Spite | Thornwall | **Grudge:** every 4th hit that lands on you, strike every foe within 150 px for 30 plus twice the damage those hits did, and stagger them 0.5 s |
 | Bulwark | Vanguard | Warpath | **Shield Wake:** Charge lands with a shockwave: 50 damage and a 1 s stun within 120 px |
 | Lumen | Dawn | High Noon | **Noonfire:** Sunmotes deal 15% more to elites, rares and bosses |
-| Lumen | Grace | Martyr's Halo | **Haven:** 30% less damage taken inside your own Sanctuary |
+| Lumen | Grace | Martyr's Halo | **Haven:** Sanctuary costs a third and lasts 6 s longer; inside it 35% more damage dealt, 30% less taken |
 | Lumen | Choir | Choir of Dawn | **Chorus:** every 8th Sunmote strikes its target twice |
 
 Balance: matrix.sh with heroes-r2, 3 heroes per class, 40 seeds, against main at 699d5b7. Numbers are average wins out of 40, old capstones / new.

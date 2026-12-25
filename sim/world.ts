@@ -528,8 +528,14 @@ export const CAPSTONES_2 = {
   noonfireMult: 1.15,
   /** Haven: damage taken is cut by this share inside your own Sanctuary. */
   havenCut: 0.3,
-  /** Haven: and the Lumen's hits land harder while it stands there (classes 11 Dec: the cut alone left its named fights 8-10 s slower than the other two play-changers). */
-  havenDmg: 0.25,
+  /** Haven: and the Lumen's hits land harder while it stands there. 0.35 since batch 19 (25 Dec 2026, was 0.25), with the
+   * two below: the Lumen stood in the circle for 13% of a boss fight, so a solo boss took 85 s against 59 with High Noon. balance.md "The Lumen's play-changers". */
+  havenDmg: 0.35,
+  /** Haven: and the Sanctuary lasts this many seconds longer (it doubles the plain 6). */
+  havenLast: 6,
+  /** Haven: and costs this share of its light (60 -> 20). It has to cost less than Radiant Burst (25), or the Burst spends the light first: at 60 the
+   * circle sat ready and unpaid for in 76% of a room fight, and at 30 a hurt Lumen still never raised it. */
+  havenCost: 1 / 3,
   /** Chorus: every this-many Sunmotes, the target is struck twice. */
   chorusEvery: 8,
 };
@@ -739,7 +745,8 @@ export type Stance = 'anvil' | 'bellows';
 export const LUMEN_SNUFF: { dmg: number; cls: Partial<Record<ClassId, number>> } = { dmg: 3, cls: { emberwright: 2 } };
 
 export const LUMEN_CAPS = {
-  noonEvery: 4, noonBase: 40, noonPer: 1.5,
+  /** noonPer 1.1 since batch 19 (25 Dec 2026, was 1.5): High Noon ended a solo boss in 59 s, under the 60 s floor in half the places. */
+  noonEvery: 4, noonBase: 40, noonPer: 1.1,
   choirR: 170, choirDamage: 16,
 };
 
@@ -2923,10 +2930,11 @@ export class World {
 
   private baseCost(slot: number): number {
     const alt = this.altAt(slot);
-    if (alt) return alt.def.cost;
+    const haven = this.cls === 'lumen' && slot === 2 && this.rank('haven') > 0 ? CAPSTONES_2.havenCost : 1;
+    if (alt) return alt.def.cost * haven;
     if (this.cls === 'emberwright' && slot === 0) return Math.max(0, ABILITIES[0].cost - 6 * this.rank('rollingInferno') - TREE.tinderCost * this.tree('tinder'));
     if (this.cls === 'duskblade' && slot === 0 && this.rank('flurryStep') >= 2) return this.abilities[0].cost - 10;
-    return this.abilities[slot]?.cost ?? 0;
+    return (this.abilities[slot]?.cost ?? 0) * haven;
   }
 
   abilityCooldown(slot: number): number {
@@ -8050,7 +8058,7 @@ export class World {
   private sanctuary(canopy = false): void {
     const p = this.player;
     p.canopy = canopy;
-    p.sanctT = (6 + 2 * this.rank('lingeringSanctuary')) * (this.hasMythic('anchoredDawn') ? this.treasureNum('anchoredDawn') : 1);
+    p.sanctT = (6 + 2 * this.rank('lingeringSanctuary') + (this.rank('haven') > 0 ? CAPSTONES_2.havenLast : 0)) * (this.hasMythic('anchoredDawn') ? this.treasureNum('anchoredDawn') : 1);
     p.sanctX = p.x;
     p.sanctY = p.y;
     p.sanctTick = 0;
@@ -16303,9 +16311,9 @@ export const TIER_BOSS_HIT = 0.9;
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
   kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 0.9, 3: 1.3, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 1.7, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 5: 0.81, 6: 0.78, 10: 0.93, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.4, 4: 0.9, 5: 0.85, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
-  foundry: { emberwright: { 2: 1.3, 3: 1.27, 4: 1.35, 5: 1.25, 6: 0.95, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.72, 13: 0.76, 14: 0.76, 15: 1 }, duskblade: { 2: 0.89, 3: 1.07, 8: 1.19, 9: 1.19, 10: 1.17, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 1.11, 4: 0.82, 7: 1.24, 8: 1.47, 9: 1.3, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
+  foundry: { emberwright: { 2: 1.3, 3: 1.27, 4: 1.35, 5: 1.25, 6: 0.95, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.72, 13: 0.76, 14: 0.76, 15: 1 }, duskblade: { 2: 0.89, 3: 1.07, 8: 1.19, 9: 1.19, 10: 1.17, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 1.11, 4: 0.88, 7: 1.24, 8: 1.47, 9: 1.3, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
   glarewell: { emberwright: { 3: 0.8, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2, 9: 2.15, 10: 1.26, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 8: 1.25, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 7: 1.12, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 5: 0.84, 7: 1.06, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.69 } },
-  coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.99, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.83 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.07 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
+  coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.99, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.83 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.07 }, lumen: { 4: 1.22, 5: 1.36, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.94, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
   wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.93, 14: 0.5, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.68 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 14: 0.8 }, slagbinder: { 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
 };
 /**
