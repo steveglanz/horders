@@ -216,19 +216,21 @@ body.text-large #title .hub .prep-chip { font-size: 22px; }
   body.text-large #title #placePill .tp-does { font-size: 17px; line-height: 15px; }
   body.text-large #startBtn .go-do { font-size: 36px; }
 }
-@media (max-width: 399px) {
+/* Up to 429 px: at 400 to 414 (iPhone 16 Pro, most Androids) the hero's level ran under the sound button. */
+@media (max-width: 429px) {
   #title .hub-top { gap: 4px; }
   #title .hub-top .snd-cell { gap: 2px; }
-  #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { padding: 0 7px 0 5px; gap: 5px; }
+  #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { padding: 0 5px; gap: 5px; }
 }
 /* "Emberwright" shrinks first, then loses its end to five figures of embers; Settings never leaves the screen. */
 @media (max-width: 379px) {
+  #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { padding: 0 4px; gap: 3px; }
   #title .hub-top #heroChip:not([hidden]) { font-size: 18px; }
   #title .hub-top #heroChip .lv { padding: 1px 3px; font-size: 16px; }
 }
 @media (max-width: 559px) {
   body.tabs .hub.townmode .hub-top { grid-template-columns: auto minmax(0, auto) 1fr auto; }
-  #title .hub-top #heroChip { min-width: 0; }
+  #title .hub-top #heroChip { min-width: 0; max-width: 100%; }
   #title .hub-top #heroChip .th-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
 }
 @media (max-width: 359px), (orientation: landscape) and (max-height: 520px) and (max-width: 700px) {
