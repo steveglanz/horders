@@ -8,7 +8,7 @@
 // Batch 17 step 4: the loss is said on the loss screen (client/lossflow.ts) over #end: every #endBrief line
 // must be on it, uncut, on screen, in the pixel fonts, with no scroll and no empty band over a third.
 // Batch 17 step 6d: the Home card is on that screen too, so "home" reads its level row there.
-// Usage: npx vite build && node tools/endbriefshots.cjs <hero.json> <outDir>
+// Usage: npx vite build && node tools/endbriefshots.cjs tools/heroes/phone/kid-l9.json <outDir>
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const heroFile = process.argv[2]; const out = path.resolve(process.argv[3] || 'tools/shots');
@@ -107,5 +107,6 @@ const srv = http.createServer((q, r) => { const p = path.join(dist, new URL(q.ur
     await ctx.close();
   }
   await b.close(); srv.close();
+  console.log(bad ? `${bad} FAILED` : 'ALL PASS');
   process.exit(bad ? 1 : 0);
 })();

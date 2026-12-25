@@ -23,7 +23,8 @@
 // Also on any page error or console error.
 //
 //   npm run build && node tools/soakcheck.cjs            MINUTES=30 WARP=6 WINDOW_S=15 SEED=7 GRAPHICS=full OUT=dir
-// About 25 minutes wall on 4 cores with software WebGL, so it is NOT in CI (CI's 4-minute budget): run it before each
+// About 25 minutes wall on 4 cores with software WebGL, so it is NOT in CI (CI's 4-minute budget): it runs every
+// night (.github/workflows/phone-checks-nightly.yml, batch 19 step 8), and by hand before each
 // store build (docs/store/README.md). OUT=dir writes soak.json with every row.
 const { chromium } = require('playwright');
 const { runStarted } = require('./runlib.cjs');

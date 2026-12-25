@@ -27,8 +27,20 @@ floor cut-out a delve was left, fixed there too (2 textures in town after all 28
 
 Also before each store build: the latest **Phone checks nightly** run (`.github/workflows/phone-checks-nightly.yml`,
 every night at 04:41 UTC on main, or run it by hand) is green. It builds dist/ once and runs the phone screen checks
-side by side: `kidwordsshots` (plain and `SEAL=1`), `a11yshots` (+ `tools/cbsim.py`), `firstsealshots` (`SEAL=1`) and
-`keeperfit`; each job's shots and log are the `phone-<check>` artifact, and any FAIL turns the run red.
+side by side: `kidwordsshots` (plain and `SEAL=1`), `a11yshots` (+ `tools/cbsim.py`), `firstsealshots` (`SEAL=1`),
+`keeperfit`, and since batch 19 step 8 `uxaudit` (320, 390 and landscape; a tap area under 44 px fails), `bannerline`,
+`levelbadgecheck`, `wordshots`, `endbriefshots`, `soakcheck` and `coldstart` (a number, no gate). Each job's shots and log
+are the `phone-<check>` artifact, and any FAIL turns the run red. The last job, `report`, prints one table of them all.
+
+**Read last night's table** (any thread, one minute; nothing is posted, so nobody hears of a slip unless this is read):
+
+```
+RUN=$(gh api 'repos/steveglanz/horders/actions/workflows/phone-checks-nightly.yml/runs?branch=main&status=completed&per_page=1' --jq '.workflow_runs[0].id')
+JOB=$(gh api "repos/steveglanz/horders/actions/runs/$RUN/jobs" --jq '.jobs[]|select(.name=="report").id')
+gh api "repos/steveglanz/horders/actions/jobs/$JOB/logs" | sed 's/^[^ ]* //' | grep -E '^(## Phone|\| )'
+```
+
+The saves these checks play are in tools/heroes/phone/.
 
 ## Art checks: where each runs
 
