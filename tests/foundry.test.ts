@@ -61,7 +61,8 @@ describe('the Drowned Foundry', () => {
     // reached the 2 the bot boils at. Seed 5 boils on main and with the swing. Seed 3 (11 Dec): with the Bellows' Fury
     // and banked autos together seed 5's bot no longer boils (10 of seeds 1-12 still do); seed 3 boils in a 50 s fight.
     // Seed 4 (19 Dec, batch 15 step 9a: 0.8 s trash tells): seed 3 no longer boils; of seeds 1-8 main boils on 2, this on 1.
-    const w = new World({ seed: 4, route: ['twins', 'glass', 'crawlers', 'tidepair', 'maelra'], omens: [], invulnerable: true });
+    // Seed 2 (25 Dec 2026, a Fusion shows on the spot): seed 4 no longer boils; of seeds 1-24 main boils on 15, this on 16.
+    const w = new World({ seed: 2, route: ['twins', 'glass', 'crawlers', 'tidepair', 'maelra'], omens: [], invulnerable: true });
     let maxTemper = 0;
     let boiled = false;
     play(w, (x) => {
