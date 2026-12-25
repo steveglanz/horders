@@ -137,7 +137,7 @@ async function delve(b, kinds, size, view) {
         } else {
           const look = () => page.evaluate(() => {
             const s = window.__ember.scene(), t = document.getElementById('target');
-            return { frame: t.hidden ? '' : document.getElementById('tName').textContent, names: s.plates.filter((p) => p.visible && /Snuffer/.test(p.text)).length, bars: s.barRecs.length };
+            return { frame: t.hidden ? '' : document.getElementById('tName').textContent, names: (s.hd2d ? s.barRecs.filter((p) => p.named && /Snuffer/.test(p.name)) : s.plates.filter((p) => p.visible && /Snuffer/.test(p.text))).length, bars: s.barRecs.length };
           });
           const before = await look();
           await page.evaluate(() => { const s = window.__ember.scene(), e = s.world.enemies[window.__pin.i]; window.__pin.down = true; e.alive = false; s.handleEvents([{ type: 'kill', x: e.x, y: e.y, kind: 'nhevra' }]); });

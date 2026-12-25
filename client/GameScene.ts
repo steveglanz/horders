@@ -67,6 +67,7 @@ import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
+import { FoeTags, type TagWish } from './foetags';
 import { HERO_SPACE, heroSpace, OneNumber } from './herospace';
 import { barMarks, isUnderBar, type UnderBar } from './underbar';
 import { BESIDE, besideHero, sideOf, stepAside, type Box, clearSpot, clearY, offButtons, overlaps, signLift } from './besidehero';
@@ -309,12 +310,10 @@ const EDGE_SETS: Record<string, { big: string; small: string; light: string | nu
 
 /** heroBand: CSS px kept clear between your hero's middle and the HUD above or the action bar below (hero 56-64 px tall at 390x844, SIZE.heroPx). */
 const HERO_BAND = 48;
-/** How far (px, past half its width) a foe's name may slide out from under the party frames; further, it is left off. */
-const NAME_SLIDE = 40;
+/** How many times its 2D lift a tag stands over its foe's floor point in 3D, before the renderer has reported the foe's head. */
+const TAG_LIFT = 3.2;
 /** The edge of your coal's light (coldDraw): MASTER.hearth bone, never the gold of a ring to stand in. */
 const COAL_EDGE = 0xede3cf;
-/** Batch 16 step 5zzz: how far (px at zoom 1) a foe's name steps aside to clear your own figure; further, and it is left off. */
-const NAME_NUDGE = 24;
 /** Batch 17 step 11c: the gold words' colour, and the plate's words and arrow on a friend's turn (not yours to answer). */
 const SOAK_WORD = '#ffe08a', PLATE_FRIEND_WORD = '#f0ebe0', PLATE_FRIEND = 0xcfcac0;
 /**
@@ -739,6 +738,7 @@ export class GameScene extends Phaser.Scene {
     this.veinSprites = [];
     this.orbiterSprites = [];
     this.plates = [];
+    this.foeTags = new FoeTags();
     this.frameTimes = [];
     this.workTimes = [];
   }
@@ -4360,9 +4360,6 @@ export class GameScene extends Phaser.Scene {
       );
     }
     let plate = 0;
-    // A pack of the same elite (four Shoal Lurkers round a raft) shows its name once, over the topmost one: the
-    // same name printed over each stacks into an unreadable block on a phone.
-    const names: { x: number; y: number; text: string; color: string }[] = [];
     const bars: World['enemies'] = [];
     const trash: World['enemies'] = [];
     // Batch 16 step 5zzzza (small phone, 5zzzt panel: the Snuffers' names under "Max health 259 → 241" after the Queen fell):
@@ -4412,92 +4409,35 @@ export class GameScene extends Phaser.Scene {
     // Where enemy bars and names sit this frame, so an ally's name over one can step back (below).
     const foeBoxes: { l: number; r: number; t: number; b: number }[] = [];
     this.barRecs.length = 0;
-    const drawBar = (e: World['enemies'][number], hp: number, maxHp: number, ward: number, cast: World['enemies'][number] | undefined, x: number, top: number): void => {
-      const bw = e.def.rank === 'rare' ? 70 : 56;
-      // HD-2D: the overlay redraws these bars over the 3D view (foeEdgeMarks3d), at the foe's projected place.
-      if (this.hd2d) this.barRecs.push({ i: w.enemies.indexOf(e), pack: x !== e.x, sx: 0, sy: 0, x, y: e.y, top, bw, hp: Math.max(0, hp) / maxHp, col: NAME_COLOR[e.named >= 0 ? 'rare' : e.def.rank], cast: cast ? cast.castT / cast.castDur : -1, castCol: cast ? (w.canStop(cast) ? '#8fd8ff' : '#' + SOAK.toString(16).padStart(6, '0')) : '', ward: ward > 0 ? Math.min(1, (ward / maxHp) * 5) : 0 });
-      foeBoxes.push({ l: x - bw / 2, r: x + bw / 2, t: top - 3, b: top + (cast ? 13 : 6) });
-      b.fillStyle(0x000000, 0.6).fillRect(x - bw / 2, top, bw, 6);
-      b.fillStyle(hex(NAME_COLOR[e.named >= 0 ? 'rare' : e.def.rank]), 1).fillRect(x - bw / 2, top, (bw * Math.max(0, hp)) / maxHp, 6);
-      if (cast) {
-        b.fillStyle(0x000000, 0.7).fillRect(x - bw / 2, top + 8, bw, 5);
-        b.fillStyle(w.canStop(cast) ? 0x8fd8ff : SOAK, 1).fillRect(x - bw / 2, top + 8, (bw * cast.castT) / cast.castDur, 5);
-      }
-      if (ward > 0) b.fillStyle(0xe8f4ff, 0.95).fillRect(x - bw / 2, top - 3, bw * Math.min(1, (ward / maxHp) * 5), 3);
+    const shownFoe = this.hud.targetShown;
+    // Every foe that may wear a tag; client/foetags.ts has the last word on which do, and where. HD-2D: the overlay places
+    // and draws them over the 3D view, at the foes' projected heads (drawLabels3d).
+    const wantTag = (of: World['enemies'], x: number, name: string, trash = false): void => {
+      const e = of[0], i = w.enemies.indexOf(e), cast = of.length === 1 && !!e.castId;
+      let hp = 0, maxHp = 0, ward = 0, first = i;
+      for (const m of of) { hp += Math.max(0, m.hp); maxHp += m.maxHp; ward += m.ward; if (of.length > 1) first = Math.min(first, w.enemies.indexOf(m)); }
+      this.barRecs.push({
+        i, key: Math.round(w.enemies[first].spawnedAt * 1000) * 1000 + first, pack: x !== e.x, trash, x, y: e.y, top: e.y - e.def.radius - (trash ? 7 : 14),
+        bw: trash ? 30 : e.def.rank === 'rare' ? 70 : 56, hp: hp / maxHp, col: NAME_COLOR[e.named >= 0 ? 'rare' : e.def.rank],
+        cast: cast ? e.castT / e.castDur : -1, castCol: cast ? (w.canStop(e) ? '#8fd8ff' : '#' + SOAK.toString(16).padStart(6, '0')) : '',
+        ward: ward > 0 ? Math.min(1, (ward / maxHp) * 5) : 0, name, framed: i === shownFoe, far: Math.hypot(e.x - w.player.x, e.y - w.player.y), named: false,
+      });
     };
     for (const pk of packs) {
       if (pk.length < PACK_MIN) {
         for (const e of pk) {
-          const ex = e.x + this.asideOf(e);
-          const top = e.y - e.def.radius - 14;
-          drawBar(e, e.hp, e.maxHp, e.ward, e.castId ? e : undefined, ex, top);
-          if (e.named >= 0) this.namedMark(g, b, e, top, now);
+          const i = w.enemies.indexOf(e);
+          if (e.named >= 0) this.namedMark(g, b, e, e.y - e.def.radius - 14, now);
           // Phones (keep it simple): the foe in the target frame doesn't repeat its name over its head; its bar stays.
-          if (this.hud.compact && w.enemies.indexOf(e) === this.hud.targetShown) continue;
           // C2: a named elite shows its title in the rare colour.
-          names.push({ x: ex, y: top, text: e.named >= 0 ? w.namedName(w.enemies.indexOf(e)) : e.def.name, color: NAME_COLOR[e.named >= 0 ? 'rare' : e.def.rank] });
+          wantTag([e], e.x + this.asideOf(e), this.hud.compact && i === shownFoe ? '' : e.named >= 0 ? w.namedName(i) : e.def.name);
         }
         continue;
       }
-      const e = pk[0];
-      let hp = 0, maxHp = 0, ward = 0, x = 0;
-      for (const m of pk) { hp += Math.max(0, m.hp); maxHp += m.maxHp; ward += m.ward; x += m.x; }
-      x /= pk.length;
-      const top = e.y - e.def.radius - 14;
-      drawBar(e, hp, maxHp, ward, undefined, x, top);
-      names.push({ x, y: top, text: `${e.def.name} \u00d7${pk.length}`, color: NAME_COLOR[e.def.rank] });
+      wantTag(pk, pk.reduce((n, m) => n + m.x, 0) / pk.length, `${pk[0].def.name} \u00d7${pk.length}`);
     }
-    for (const e of trash) {
-      const ex = e.x + this.asideOf(e);
-      const bw = 30, top = e.y - e.def.radius - 7, hp = Math.max(0, e.hp) / e.maxHp, col = NAME_COLOR[e.def.rank];
-      if (this.hd2d) this.barRecs.push({ i: w.enemies.indexOf(e), pack: false, trash: true, sx: 0, sy: 0, x: e.x, y: e.y, top, bw, hp, col, cast: -1, castCol: '', ward: e.ward > 0 ? Math.min(1, (e.ward / e.maxHp) * 5) : 0 });
-      b.fillStyle(0x000000, 0.6).fillRect(ex - bw / 2, top, bw, 4);
-      b.fillStyle(hex(col), 1).fillRect(ex - bw / 2, top, bw * hp, 4);
-      if (e.ward > 0) b.fillStyle(0xe8f4ff, 0.95).fillRect(ex - bw / 2, top - 2, bw * Math.min(1, (e.ward / e.maxHp) * 5), 2);
-    }
-    names.sort((a, c) => a.y - c.y);
-    const hudBoxes = this.hudTopBoxes();
-    // Batch 16 step 5zzt (casual, 5zzr panel: "Fire Screen" cut to "creen" by the party frames): a name that would print
-    // under the frames slides out to their right, still by its foe; where it can't, only its bar shows. (The 3D view
-    // draws its names at its own spots: drawLabels3d does the same there.)
-    const frames = this.hd2d ? undefined : this.partyBox();
-    // Batch 16 step 5zzz (all three 5zzw testers lost their hero in the second room: "Cinderveil, Split Pot" printed across
-    // it): a foe's name that would cross your own figure, or a hit's name over your head, is left off; its bar stays.
-    // A name that only brushes your figure steps beside it.
-    const meNow = this.hd2d ? undefined : this.heroSpace2d();
-    const mine = this.hd2d ? [] : [meNow, ...this.floats.filter((f) => f.name && f.life > 0).map((f) => floatBox(f.txt))].filter((q) => !!q);
-    const slid: { t: Phaser.GameObjects.Text; l: number; r: number; top: number; b: number }[] = [];
-    const shown: typeof names = [];
-    for (const n of names) {
-      const base = n.text.replace(/ \u00d7\d+$/, '');
-      if (shown.some((q) => q.text.replace(/ \u00d7\d+$/, '') === base && Math.abs(q.x - n.x) < 110 && n.y - q.y < 70)) continue;
-      shown.push(n);
-      const t = this.plates[plate++];
-      if (t) {
-        setColorIf(t.setVisible(true).setText(n.text), n.color);
-        // Batch 16 step 5zk (small phone, 5zf panel: "st Weaver" cut at the left edge at 320, sp 014-room3.png): a foe
-        // near a side of the screen keeps its whole name on it.
-        const hw = t.displayWidth / 2, view = this.cameras.main.worldView;
-        let x = view.width > hw * 2 + 8 ? Math.min(Math.max(n.x, view.x + hw + 4), view.right - hw - 4) : n.x;
-        // Batch 16 step 5zz (small phone, 5zv panel, sp-015-r2b.png: "Frost Jar" / "Hoarfrost Warden" printed over the
-        // clock and the pause button at 320 px): a name that would print over the HUD's top row or its chip row is left
-        // off (its bar stays; a name dropped under them printed over the chips and the next name).
-        const y = n.y - 2, top = y - t.displayHeight;
-        if (hudBoxes.some((q) => x + hw > q.l && x - hw < q.r && y > q.t && top < q.b)) { t.setVisible(false); plate--; shown.pop(); continue; }
-        if (frames && x + hw > frames.l && x - hw < frames.r && y > frames.t && top < frames.b) {
-          const to = frames.r + hw + 4;
-          if (to - n.x > hw + NAME_SLIDE || to + hw > view.right) { t.setVisible(false); plate--; shown.pop(); continue; }
-          x = to;
-          slid.push({ t, l: x - hw, r: x + hw, top, b: y });
-        }
-        if (meNow) { const to = besideHero(x, hw, top, y, meNow, 2); if (Math.abs(to - x) <= NAME_NUDGE) x = to; }
-        if (mine.some((q) => overlaps({ l: x - hw, r: x + hw, t: top, b: y }, q))) { if (slid.at(-1)?.t === t) slid.pop(); t.setVisible(false); plate--; shown.pop(); continue; }
-        t.setPosition(x, y);
-        foeBoxes.push({ l: x - hw, r: x + hw, t: top, b: y });
-      }
-    }
-    // A slid name gives way to one that stands at its own foe.
-    for (const s of slid) if (this.plates.some((q, i) => i < plate && q !== s.t && q.visible && q.x - q.displayWidth / 2 < s.r && q.x + q.displayWidth / 2 > s.l && q.y > s.top && q.y - q.displayHeight < s.b)) s.t.setVisible(false);
+    for (const e of trash) wantTag([e], e.x + this.asideOf(e), '', true);
+    if (!this.hd2d) plate = this.foeTags2d(b, foeBoxes);
     for (; plate < this.plates.length; plate++) if (this.plates[plate].visible) this.plates[plate].setVisible(false);
     // An ally's name over an enemy's bar or name (the tank's, nearly always, since it stands in melee) hid the enemy's
     // health. The foe's plate matters more mid-fight and the class ring still says who the ally is, so the name fades
@@ -5946,7 +5886,90 @@ export class GameScene extends Phaser.Scene {
   private pingRecs: Ping[] = [];
   /** Where the 3D view drew each foe's bar and the name over it last frame (canvas CSS px), and where the foe stood then (x, y), by enemy slot; `named` when a name was drawn. */
   private nameBoxes = new Map<number, Box & { x: number; y: number; named: boolean }>();
-  private barRecs: { i: number; pack: boolean; trash?: boolean; sx: number; sy: number; x: number; y: number; top: number; bw: number; hp: number; col: string; cast: number; castCol: string; ward: number }[] = [];
+  /** Every foe that asked for a tag this frame; `named`: it got one with its name (client/foetags.ts). */
+  private barRecs: { i: number; key: number; pack: boolean; trash: boolean; x: number; y: number; top: number; bw: number; hp: number; col: string; cast: number; castCol: string; ward: number; name: string; framed: boolean; far: number; named: boolean }[] = [];
+  private foeTags = new FoeTags();
+
+  /** The foe tags in the 2D look (foeTags3d draws the 3D one's). Returns how many of `plates` are in use. */
+  private foeTags2d(b: Phaser.GameObjects.Graphics, foeBoxes: Box[]): number {
+    const view = this.cameras.main.worldView;
+    // Your hero's space, a hit's name, the top HUD and the party frames come first.
+    const taken = [this.heroSpace2d(), this.partyBox(), ...this.hudTopBoxes(), ...this.floats.filter((f) => f.name && f.life > 0).map((f) => floatBox(f.txt))].filter((q) => !!q);
+    // The nearest ones get the plates there are: a name's width has to be known before it is placed.
+    const plates = new Map<number, Phaser.GameObjects.Text>();
+    for (const q of this.barRecs.filter((r) => r.name).sort((x, y) => x.far - y.far).slice(0, this.plates.length)) {
+      const t = this.plates[plates.size];
+      setColorIf(t.setText(q.name), q.col);
+      plates.set(q.key, t);
+    }
+    const spots = this.foeTags.place(this.barRecs.map((q) => {
+      const t = plates.get(q.key);
+      return { key: q.key, x: q.x, y: q.top, bw: q.bw, h: q.trash ? 4 : q.cast >= 0 ? 13 : 6, name: t ? q.name : '', tw: t?.displayWidth ?? 0, th: (t?.displayHeight ?? 0) + 2, casting: q.cast >= 0, framed: q.framed, tells: q.hp < 1 || q.ward > 0, far: q.far };
+    }), taken, view.x + 4, view.right - 4, 1, this.world.time);
+    for (const q of this.barRecs) {
+      const s = spots.get(q.key), t = plates.get(q.key);
+      q.named = s?.nameX !== undefined;
+      t?.setVisible(q.named);
+      if (!s) continue;
+      if (t && q.named) t.setPosition(s.nameX!, s.y - 2);
+      foeBoxes.push(s.box);
+      const x = s.x - q.bw / 2, h = q.trash ? 4 : 6, wd = q.trash ? 2 : 3;
+      b.fillStyle(0x000000, 0.6).fillRect(x, s.y, q.bw, h);
+      b.fillStyle(hex(q.col), 1).fillRect(x, s.y, q.bw * q.hp, h);
+      if (q.cast >= 0) {
+        b.fillStyle(0x000000, 0.7).fillRect(x, s.y + 8, q.bw, 5);
+        b.fillStyle(hex(q.castCol), 1).fillRect(x, s.y + 8, q.bw * q.cast, 5);
+      }
+      if (q.ward > 0) b.fillStyle(0xe8f4ff, 0.95).fillRect(x, s.y - wd, q.bw * q.ward, wd);
+    }
+    return plates.size;
+  }
+
+  /** The foe tags over the 3D view. `taken`: what they give way to. Returns their boxes, and the names' own. */
+  private foeTags3d(g: CanvasRenderingContext2D, view: Hd2dView, taken: Box[], W: number, H: number, z: number, zb: number): { boxes: Box[]; names: Box[] } {
+    const st = this.plates[0].style, size = parseFloat(String(st.fontSize)) * z * this.plates[0].scaleY;
+    const boxes: Box[] = [], names: Box[] = [], at = new Map<number, { x: number; y: number }>();
+    g.font = `${st.fontStyle || ''} ${size}px ${st.fontFamily}`;
+    const wishes: TagWish[] = [];
+    for (const q of this.barRecs) {
+      q.named = false;
+      // A foe whose floor point is off screen gets no tag, as in 2D.
+      const p = view.project(q.x, q.y);
+      if (!p || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
+      at.set(q.key, p);
+      // Just over the foe's drawn sprite (the renderer reports its head), so it reads as that foe's.
+      const head = view.foeHead?.(q.i), h = (q.trash ? 4 : q.cast >= 0 ? 13 : 6) * zb;
+      wishes.push({
+        key: q.key, x: head && !q.pack ? head.x : p.x, y: head ? head.y - h - (q.trash ? 2 : 4) * zb : p.y + (q.top - q.y) * z * TAG_LIFT, bw: q.bw * zb, h,
+        name: q.name, tw: q.name ? g.measureText(q.name).width : 0, th: size + 2 * zb, casting: q.cast >= 0, framed: q.framed, tells: q.hp < 1 || q.ward > 0, far: q.far,
+      });
+    }
+    const spots = this.foeTags.place(wishes, taken, 4, W - 4, zb, this.world.time);
+    g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineJoin = 'round';
+    for (const q of this.barRecs) {
+      const s = spots.get(q.key), p = at.get(q.key);
+      if (!s || !p) continue;
+      boxes.push(s.box);
+      q.named = s.nameX !== undefined;
+      this.nameBoxes.set(q.i, { ...s.box, x: p.x, y: p.y, named: q.named });
+      const bw = q.bw * zb, x = s.x - bw / 2, h = (q.trash ? 4 : 6) * zb, wd = (q.trash ? 2 : 3) * zb;
+      g.globalAlpha = 0.6; g.fillStyle = '#000000'; g.fillRect(x, s.y, bw, h);
+      g.globalAlpha = 1; g.fillStyle = q.col; g.fillRect(x, s.y, bw * q.hp, h);
+      if (q.cast >= 0) {
+        g.globalAlpha = 0.7; g.fillStyle = '#000000'; g.fillRect(x, s.y + 8 * zb, bw, 5 * zb);
+        g.globalAlpha = 1; g.fillStyle = q.castCol; g.fillRect(x, s.y + 8 * zb, bw * q.cast, 5 * zb);
+      }
+      if (q.ward > 0) { g.globalAlpha = 0.95; g.fillStyle = '#e8f4ff'; g.fillRect(x, s.y - wd, bw * q.ward, wd); }
+      g.globalAlpha = 1;
+      if (s.nameX === undefined) continue;
+      const by = s.y - 2 * zb, tw = g.measureText(q.name).width;
+      names.push({ l: s.nameX - tw / 2, r: s.nameX + tw / 2, t: by - size, b: by });
+      if (st.strokeThickness) { g.lineWidth = st.strokeThickness * z; g.strokeStyle = st.stroke; g.strokeText(q.name, s.nameX, by); }
+      g.fillStyle = q.col;
+      g.fillText(q.name, s.nameX, by);
+    }
+    return { boxes, names };
+  }
   /** The 3D view's overlay for the phone edge chevrons (it covers the Phaser canvas they are drawn on in 2D). */
   private edgeCanvas: HTMLCanvasElement | null = null;
   /**
@@ -6287,16 +6310,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * HD-2D: foe health and cast bars, foe names, damage numbers and the soak, revive and gate texts, which the 2D
+   * HD-2D: foes' tags (foeTags3d), damage numbers and the soak, revive and gate texts, which the 2D
    * scene draws on its own (hidden) camera. Each goes at its projected floor point, at the same on-screen size as
-   * in 2D. Over-the-head items (bars, names) get lifted by the 2D offset times LIFT, since the 3D sprites stand up.
+   * in 2D.
    */
   private drawLabels3d(g: CanvasRenderingContext2D, view: Hd2dView, top: number, W: number, H: number): void {
     // The camera zoom maps world px to the game canvas, which runs at device resolution (main.ts); this overlay draws
     // in CSS px, so divide by that ratio or every name, number and bar comes out DPR times too big.
     const cw = this.game.canvas.getBoundingClientRect().width || 1;
     const z = this.cameras.main.zoom * (cw / this.game.canvas.width);
-    const LIFT = 3.2;
     // A foe whose floor point is off screen gets no bar, name or number, as in 2D, where they'd be outside the camera.
     const onScreen = (q: { x: number; y: number }) => q.x >= 0 && q.x <= W && q.y >= 0 && q.y <= H;
     // Bars are never drawn smaller than 2D's own size at zoom 1: on a zoomed-out phone they shrank to ~40 px, too
@@ -6310,125 +6332,48 @@ export class GameScene extends Phaser.Scene {
     // Batch 16 step 5zzzzzr: and the air round it that only your hero, the danger and one word may use (herospace.ts).
     const space = me ? heroSpace(me) : undefined;
     this.oneNumber.begin();
-    // Batch 16 step 5zzzzzc: a foe's bar steps off your figure too, as off another foe's bar (small phone: one lay across your face).
-    const placed: { l: number; r: number; t: number; b: number }[] = space ? [space] : [];
-    for (const r of this.barRecs) {
-      r.sx = r.sy = NaN;
-      const p = view.project(r.x, r.y);
-      if (!p || !onScreen(p)) continue;
-      // The bar sits just over the foe's drawn sprite (the renderer reports its head), so it reads as that foe's bar.
-      // QA, 23 Nov: lifting the 2D offset by a fixed LIFT left bars and names ~60-100 px above short foes.
-      const head = view.foeHead?.(r.i);
-      if (r.trash) {
-        // Trash: a small bar right on the foe's head, never stacked or lifted (design, 25 Nov).
-        const tw = r.bw * zb, tx = (head ? head.x : p.x) - tw / 2, ty = head ? head.y - 6 * zb : p.y + (r.top - r.y) * z * LIFT;
-        r.sx = tx + tw / 2; r.sy = ty;
-        if (ty < top || (space && overlaps({ l: tx, r: tx + tw, t: ty, b: ty + 4 * zb }, space))) continue;
-        g.globalAlpha = 0.6; g.fillStyle = '#000000'; g.fillRect(tx, ty, tw, 4 * zb);
-        g.globalAlpha = 1; g.fillStyle = r.col; g.fillRect(tx, ty, tw * r.hp, 4 * zb);
-        if (r.ward > 0) { g.globalAlpha = 0.95; g.fillStyle = '#e8f4ff'; g.fillRect(tx, ty - 2 * zb, tw * r.ward, 2 * zb); }
-        continue;
-      }
-      const h = r.cast >= 0 ? 13 : 6;
-      const bw = r.bw * zb;
-      let cxp = head && !r.pack ? head.x : p.x;
-      let y = head ? head.y - (h + 4) * zb : p.y + (r.top - r.y) * z * LIFT;
-      // Foes bunched together: a bar (with its name above it) that would land on one already placed steps up above
-      // it, so each name stays with its own bar (QA on #602: "Ember Spitter" and "Ashwall" printed on top of each other).
-      // The box is the bar, or its name where that is wider (measured, not a fixed 96 px: phone pass 25 Nov, a Dimhorn
-      // 50 px from two Snuffers had its bar stacked 75 px above it). A small overlap nudges the bar sideways instead.
-      const plate = this.plates.find((t) => t.visible && t.text && Math.abs(r.x - t.x) < 1 && Math.abs(r.top - (t.y + 2)) < 1);
-      let tw = 0;
-      if (plate) { g.font = `${plate.style.fontStyle || ''} ${parseFloat(String(plate.style.fontSize)) * z * plate.scaleY}px ${plate.style.fontFamily}`; tw = g.measureText(plate.text).width; }
-      const nameH = plate ? 16 * zb : 0, half = Math.max(bw / 2, tw / 2 + 3 * zb);
-      for (let k = 0; k < 8; k++) {
-        const hit = placed.find((q) => cxp - half < q.r && q.l < cxp + half && y - nameH < q.b && q.t < y + h * zb);
-        if (!hit) break;
-        const left = cxp <= (hit.l + hit.r) / 2;
-        const shift = left ? cxp + half - hit.l : hit.r - (cxp - half);
-        if (shift <= 14 * zb) cxp += left ? -(shift + 1) : shift + 1;
-        else y = hit.t - h * zb - 3 * zb;
-      }
-      const x = cxp - bw / 2;
-      placed.push({ l: cxp - half, r: cxp + half, t: y - nameH, b: y + h * zb });
-      this.nameBoxes.set(r.i, { ...placed[placed.length - 1], x: p.x, y: p.y, named: false });
-      r.sx = cxp; r.sy = y;
-      // Under the top row or a full-width panel the bar goes with its name (below), so neither clutters the HUD.
-      if (y < top) continue;
-      g.globalAlpha = 0.6; g.fillStyle = '#000000'; g.fillRect(x, y, bw, 6 * zb);
-      g.globalAlpha = 1; g.fillStyle = r.col; g.fillRect(x, y, bw * r.hp, 6 * zb);
-      if (r.cast >= 0) {
-        g.globalAlpha = 0.7; g.fillStyle = '#000000'; g.fillRect(x, y + 8 * zb, bw, 5 * zb);
-        g.globalAlpha = 1; g.fillStyle = r.castCol; g.fillRect(x, y + 8 * zb, bw * r.cast, 5 * zb);
-      }
-      if (r.ward > 0) { g.globalAlpha = 0.95; g.fillStyle = '#e8f4ff'; g.fillRect(x, y - 3 * zb, bw * r.ward, 3 * zb); }
-    }
+    let placed: Box[] = space ? [space] : [];
     g.globalAlpha = 1;
-    // Hit names first, then foes' names, which are left off where they would cross one (step 5zzz), then the rest.
-    const texts: { t: Phaser.GameObjects.Text; head: boolean; float?: boolean; name?: boolean; lift?: FloatText }[] = [
+    // Hit names first, then the foes' tags, which give way to them (foetags.ts), then the rest.
+    const texts: { t?: Phaser.GameObjects.Text; tags?: true; float?: boolean; name?: boolean; lift?: FloatText }[] = [
       // (Cousin Stamp's plate before all: names and numbers keep off whose turn it is, step 11c.)
-      ...(this.plateCall ? [{ t: this.soakText, head: false }] : []),
-      ...this.floats.filter((f) => f.life > 0 && f.name).map((f) => ({ t: f.txt, head: false, float: true, name: true, lift: f })),
-      ...this.plates.map((t) => ({ t, head: true })),
+      ...(this.plateCall ? [{ t: this.soakText }] : []),
+      ...this.floats.filter((f) => f.life > 0 && f.name).map((f) => ({ t: f.txt, float: true, name: true, lift: f })),
+      { tags: true },
       // (The Sealed Jar's sign before the floating words: they keep off its odds, step 5zzzs.)
-      { t: this.jarText, head: false },
-      ...this.floats.filter((f) => f.life > 0 && !f.name).sort(bigFirst).map((f) => ({ t: f.txt, head: false, float: true, name: f.name, lift: f })),
-      ...this.gateTexts.map((t) => ({ t, head: false })),
-      ...(this.plateCall ? [] : [{ t: this.soakText, head: false }]),
-      { t: this.reviveText, head: false },
+      { t: this.jarText },
+      ...this.floats.filter((f) => f.life > 0 && !f.name).sort(bigFirst).map((f) => ({ t: f.txt, float: true, name: f.name, lift: f })),
+      ...this.gateTexts.map((t) => ({ t })),
+      ...(this.plateCall ? [] : [{ t: this.soakText }]),
+      { t: this.reviveText },
     ];
-    const heads: { l: number; r: number; t: number; b: number; text: string }[] = [];
-    // Batch 16 step 5zzt: names keep out from under the party frames, and hit names off the mid-screen pop, as in 2D.
+    let heads: Box[] = [];
+    // Batch 16 step 5zzt: foes' tags keep out from under the party frames, and hit names off the mid-screen pop, as in 2D.
     const cr = this.game.canvas.getBoundingClientRect(), pr = this.hudCover.party, pop = this.hud.popBox;
     // Combat numbers already drawn this frame: one hit on a tight pack lands the same number on the same spot (QA
     // playtest: "68" three times over), and the 3D tilt squashes the gap between them, so a number that would sit on
     // another steps up above it.
     const nums: { l: number; r: number; t: number; b: number }[] = [];
     let firstSign3d: SignBox | null = null;
-    for (const { t, head, float, name, lift } of texts) {
+    for (const { t, tags, float, name, lift } of texts) {
+      if (tags) {
+        // The top row, the boss or quest panel and the party frames cover them.
+        const taken: Box[] = [...placed, ...nums, { l: -W, r: 2 * W, t: -H, b: top }];
+        if (pr) taken.push({ l: pr.left - cr.left, r: pr.right - cr.left, t: pr.top - cr.top, b: pr.bottom - cr.top });
+        const q = this.foeTags3d(g, view, taken, W, H, z, zb);
+        placed = [...placed, ...q.boxes]; heads = q.names;
+        continue;
+      }
       if (!t || !t.visible || !t.text || t.alpha <= 0) continue;
-      // A name sits on its foe's bar: project the foe's own floor point (the bar record just below it) and lift.
-      let p: { x: number; y: number } | null;
-      if (head) {
-        const bar = this.barRecs.find((r) => Math.abs(r.x - t.x) < 1 && Math.abs(r.top - (t.y + 2)) < 1);
-        if (bar && !Number.isNaN(bar.sy)) p = { x: bar.sx, y: bar.sy - 2 * zb };
-        else {
-          const q = bar ? view.project(bar.x, bar.y) : view.project(t.x, t.y);
-          if (!q || !onScreen(q)) continue;
-          p = bar ? { x: q.x, y: q.y + (t.y - bar.y) * z * LIFT } : q;
-        }
-      } else if (t === this.soakText && this.plateCall) p = this.plate3d(g, view, z, nums);
-      else p = view.project(t.x, t.y);
-      if (!p || !onScreen(p)) continue;
-      // A name under the top row, or the boss or quest panel, stays hidden.
-      if (head && p.y < top) continue;
+      const p0 = t === this.soakText && this.plateCall ? this.plate3d(g, view, z, nums) : view.project(t.x, t.y);
+      if (!p0 || !onScreen(p0)) continue;
+      let p = p0;
       const st = t.style;
       const size = parseFloat(String(st.fontSize)) * z * t.scaleY;
       g.font = `${st.fontStyle || ''} ${size}px ${st.fontFamily}`;
       g.textAlign = 'center';
       g.textBaseline = t.originY >= 1 ? 'bottom' : t.originY <= 0 ? 'top' : 'middle';
       g.globalAlpha = t.alpha;
-      // Two of a kind whose names the 3D view's foreshortening pushes together: the second is dropped, as 2D drops
-      // a name within 110 x 70 of the same one.
-      if (head) {
-        const tw = g.measureText(t.text).width;
-        const box = { l: p.x - tw / 2, r: p.x + tw / 2, t: p.y - size, b: p.y };
-        if (pr && box.l < pr.right - cr.left && box.r > pr.left - cr.left && box.t < pr.bottom - cr.top && box.b > pr.top - cr.top) {
-          const x = pr.right - cr.left + 4 + tw / 2;
-          if (x - p.x > tw / 2 + NAME_SLIDE || x + tw / 2 > W) continue;
-          box.l = x - tw / 2; box.r = x + tw / 2; p = { x, y: p.y };
-          if (heads.some((q) => q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b)) continue;
-        }
-        if (heads.some((q) => q.text === t.text && q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b)) continue;
-        if (space) {
-          const to = besideHero(p.x, tw / 2, box.t, box.b, space, 2);
-          if (Math.abs(to - p.x) <= NAME_NUDGE * zb) { p = { x: to, y: p.y }; box.l = to - tw / 2; box.r = to + tw / 2; }
-        }
-        if ((space && overlaps(box, space)) || nums.some((q) => overlaps(box, q))) continue;
-        heads.push({ ...box, text: t.text });
-        const own = this.barRecs.find((r) => Math.abs(r.x - t.x) < 1 && Math.abs(r.top - (t.y + 2)) < 1);
-        if (own) this.nameBoxes.set(own.i, { ...this.nameBoxes.get(own.i)!, l: Math.min(box.l, own.sx - own.bw * zb / 2), r: Math.max(box.r, own.sx + own.bw * zb / 2), t: box.t, b: Math.max(box.b, own.sy + 6 * zb), named: true });
-      }
       if (float) {
         const tw = g.measureText(t.text).width;
         const dmg = !!lift?.num;
