@@ -14,8 +14,10 @@
 // It FAILS when anything grows delve over delve: the last delve's town data, nodes and listeners more than 10% over
 // the town after the first round of places (delve 4: each place's art and foe sheets are made the first time it is
 // played, so delve 2's town hasn't seen Glarewell or Coldmarrow yet; the roadmap's "delve 2" assumed one place); the
-// whole heap more than 10% over delve 12's; and per place, the last visit's programs or median frame more than 10% over that
-// place's first visit from delve 2 on (frames: and over FRAME_SLACK_MS, 20: rAF lands on 60 Hz steps, so a median moves 16.7 ms at a time (83 -> 100 ms)).
+// whole heap more than 10% over delve 12's; and per place, the last visit's programs or the late visits' median frame more than 10% over that
+// place's first from delve 2 on (frames: and over FRAME_SLACK_MS, 20: rAF lands on 60 Hz steps, so a median moves 16.7 ms at a time (83 -> 100 ms)).
+// Frames compare the median of a place's first three visits (from delve 2) with its last three (batch 20 step 5): one visit
+// against one is a coin toss on a slow runner (Kiln 333 350 350 367 350 367 ms, 367 ms at delve 1 too: red by 1 ms).
 // Geometries and textures are judged in town, not at the window's end (batch 16 step 2): mid-run the count is whatever
 // has been drawn so far, so it moves with what is on screen (Kiln geo 46 -> 51 with 67 -> 74 draws, Foundry 41 -> 46,
 // Coldmarrow tex 58 -> 68 with 50 -> 58 draws, none left in town). In town it is what runs left behind: it must stay
@@ -45,6 +47,8 @@ const GROW = 1.1;
 /** The delve the whole heap is judged from (see the top: compiled code is still filling before it). */
 const HEAP_FROM = 12;
 const GPU_SLACK = Number(process.env.GPU_SLACK || 2);
+/** Frames are compared over this many visits to a place at each end of the session (see the top). */
+const FRAME_VISITS = 3;
 const FRAME_SLACK_MS = Number(process.env.FRAME_SLACK_MS || 20);
 /** Four places at tiers inside their bands, one hero that may enter them all (tools/heroes/matrix, as matrix.ts uses). */
 const PLACES = [
@@ -205,9 +209,11 @@ async function fakeCloud(page) {
         console.log(`${p.place} ${k}: delve ${a.i} ${a[k]}, delve ${b.i} ${b[k]} ${ok ? 'ok' : 'GROWS'}`);
         if (!ok) fail(`${p.place} ${k} grew more than 10%: delve ${a.i} ${a[k]} -> delve ${b.i} ${b[k]}`);
       }
-      const ok = b.medianMs <= Math.max(a.medianMs * GROW, a.medianMs + FRAME_SLACK_MS);
-      console.log(`${p.place} frame median: delve ${a.i} ${a.medianMs} ms, delve ${b.i} ${b.medianMs} ms ${ok ? 'ok' : 'SLOWER'}`);
-      if (!ok) fail(`${p.place} median frame slower: delve ${a.i} ${a.medianMs} ms -> delve ${b.i} ${b.medianMs} ms`);
+      const n = Math.min(FRAME_VISITS, Math.floor(vs.length / 2));
+      const early = median(vs.slice(0, n).map((r) => r.medianMs)), late = median(vs.slice(-n).map((r) => r.medianMs));
+      const ok = late <= Math.max(early * GROW, early + FRAME_SLACK_MS);
+      console.log(`${p.place} frame median: first ${n} visits ${early} ms, last ${n} ${late} ms ${ok ? 'ok' : 'SLOWER'} (${vs.map((r) => r.medianMs).join(' ')})`);
+      if (!ok) fail(`${p.place} median frame slower: first ${n} visits ${early} ms -> last ${n} ${late} ms`);
     }
   }
   if (errs.length) fail(`${errs.length} error(s): ${errs.slice(0, 5).join(' || ')}`);

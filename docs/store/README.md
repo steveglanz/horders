@@ -20,7 +20,8 @@ iOS Home Screen icon (`client/public/apple-touch-icon.png`) come from the same s
 `npm run build && OUT=<dir> node tools/soakcheck.cjs` plays the 3D build at 390x844 in one page for 30 game-minutes
 (15 delves over the Kiln, Foundry, Glarewell and Coldmarrow, average bot, seed 7) and fails if the JS heap, DOM nodes,
 listeners, the renderer's GPU geometries, textures or shader programs, or the median frame grow delve over delve
-(more than 10%). About 17 minutes wall on 4 cores (25 Dec), too long for CI: it runs nightly, and before every store build; keep the log
+(more than 10%). The heap is split by a snapshot: the game's data is judged from delve 4, the whole heap from delve 12,
+because until then the browser is still compiling the game's functions (its compiled code grows, fills once, and is printed). About 17 minutes wall on 4 cores (25 Dec), too long for CI: it runs nightly, and before every store build; keep the log
 with the build. First run 16 Dec 2026 (roadmap batch 8 step 3): GPU textures grew about 70 a delve (360 -> 920), fixed in
 client/hd2d/renderer.ts destroy(); logs in project files horders/engineering/soak-30min/. 25 Dec 2026 (batch 19 step 1b): one
 floor cut-out a delve was left, fixed there too (2 textures in town after all 28 delves); logs in horders/engineering/batch19-step1b/.
@@ -29,7 +30,7 @@ Also before each store build: the latest **Phone checks nightly** run (`.github/
 every night at 04:41 UTC on main, or run it by hand) is green. It builds dist/ once and runs the phone screen checks
 side by side: `kidwordsshots` (plain and `SEAL=1`), `a11yshots` (+ `tools/cbsim.py`), `firstsealshots` (`SEAL=1`),
 `keeperfit`, and since batch 19 step 8 `uxaudit` (320, 390 and landscape; a tap area under 44 px fails), `bannerline`,
-`levelbadgecheck`, `wordshots`, `endbriefshots`, `soakcheck` and `coldstart` (a number, no gate). Each job's shots and log
+`levelbadgecheck`, `wordshots`, `endbriefshots`, `soakcheck` and `coldstart` (in turns with the pinned old build c35590b; main's wait over 10% longer fails). Each job's shots and log
 are the `phone-<check>` artifact, and any FAIL turns the run red. The last job, `report`, prints one table of them all.
 
 **Read last night's table** (any thread, one minute; nothing is posted, so nobody hears of a slip unless this is read):
@@ -62,6 +63,7 @@ for the build), and where it runs. "PR" = a job in .github/workflows/ci.yml, so 
 | `node tools/a11yshots.cjs <out>` (colour-blind, large text, no shake, 3D) | see the tool | ~6 min | nightly, Phone checks nightly (above; too slow for a PR) |
 | `node tools/soakcheck.cjs` (30-minute 3D session) | growth delve over delve | ~11 min | before each store build (above) |
 | `node tools/coldstart.cjs` | report only (no GPU on the runner) | ~1 min | PR, `never-lose (kiln)`, never fails |
+| `OLD=<an old build's dist> RUNS=9 NUMBER=1 WAYS=app node tools/coldstart.cjs` | today's PHONE WAIT over 10% longer than the old build's, the two loaded in turns | ~5 min, twice that when it is over the bar | nightly, Phone checks nightly (old build: c35590b) |
 | `tools/artsheet.cjs`, `tools/fxperf.cjs`, `tools/hubperf.cjs`, `tools/killperf.cjs`, `tools/partyperf.cjs`, every `tools/*shots.cjs` and `docs/art/*/shots.cjs` | nothing: shots and numbers for a person to judge | varies | thread |
 
 To make another art tool a PR job: give it a `CHECK=1` pass/fail (exit 1), time it, and add a line to the `art` matrix in
