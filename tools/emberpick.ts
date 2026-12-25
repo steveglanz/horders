@@ -10,7 +10,11 @@
 //             at a time; carries in a lull, and brings a taken ember to the brazier at once
 //   unaware   the same, but an ember taken by accident isn't noticed for UNAWARE s (8): goes on "fighting" with no attack
 //   grab      goes for the embers with the pack up, on purpose
+//   fighter   the panel driver's own hands (fightHands) on ORDERS, "stay:nearest" by default, at 180 for a ranged class (batch 16
+//             step 5zzzzzi): wants no ember while any foe of the room is up, so one taken off a last foe counts too.
+//             With none up, or an ember in hand, the bot plays
 // An accident: taken with a fight on (more than one of the room's foes within 320), by a player who wasn't going for it.
+// For the fighter, any taken with a foe of the room up; "near" counts them by how many foes stood within 320.
 import { readFileSync } from 'fs';
 import { EMBER_JOB, World, type Input } from '../sim/world';
 import { BOT_EMBER, botChoose, reactBot } from '../sim/bot';
@@ -19,6 +23,7 @@ import { JOB_ROLL } from '../sim/halls';
 import { heatForRun } from '../sim/content/heat';
 import type { DungeonId } from '../sim/content/dungeon';
 import type { ClassId } from '../sim/content/emberwright';
+import { fightHands, parseOrders } from './playdriver.cjs';
 import { toolOmens, toolRules } from './omenopt';
 
 const E = process.env;
@@ -42,7 +47,7 @@ function close(w: World, r = 320): number {
 for (const at of (E.PLACES ?? 'coldmarrow:4').split(',')) for (const player of (E.PLAYERS ?? 'casual,step,unaware').split(',')) {
   const [dungeon, t] = at.split(':'), tier = Number(t);
   BOT_EMBER.fightN = player === 'grab' ? 99 : 1;
-  const rooms: { seed: number; dead: boolean; lost: number; t: number; acc: number; first: number; handsOff: number }[] = [];
+  const rooms: { seed: number; dead: boolean; lost: number; t: number; acc: number; first: number; handsOff: number; near: number[] }[] = [];
   for (let seed = a; seed <= (b ?? a); seed++) {
     const w = new World({
       seed, dungeon: dungeon as DungeonId, tier, cls, halls: true, omens: toolOmens(tier, seed, { OMENS: 'client', WEEK: '2972' }), rules: toolRules(tier), grit: 0,
@@ -52,14 +57,16 @@ for (const at of (E.PLACES ?? 'coldmarrow:4').split(',')) for (const player of (
     const bot = reactBot(0.5, 0.5, { forget: 0.9, stepErr: 0.5, salt: seed });
     const k = w.halls!.packs.findIndex((p) => p.job);
     if (k < 0) continue;
-    const r = { seed, dead: false, lost: 0, t: 0, acc: 0, first: -1, handsOff: 0 };
+    const r = { seed, dead: false, lost: 0, t: 0, acc: 0, first: -1, handsOff: 0, near: [] as number[] };
     let t0 = -1, backTill = 0, standTill = 0, blind = 0, wants = false;
+    const hands = {}, orders = parseOrders(`${E.ORDERS ?? (melee ? 'stay:nearest' : 'stay:nearest range:180 back:60 skills:1,3 low:2')} stops:low hp:0`.split(' '), cls);
     const act = (): Input => {
       const inp = bot(w);
       if (!w.emberJob) { wants = false; return inp; }
       const p = w.player, hold = w.carrying(0), n = close(w);
-      wants = player === 'grab' || (!hold && n <= BOT_EMBER.fightN);
+      wants = player === 'grab' || (!hold && (player === 'fighter' ? close(w, 1e4) === 0 : n <= BOT_EMBER.fightN));
       if (player === 'casual' || player === 'grab') return inp;
+      if (player === 'fighter') { if (hold || wants) return inp; delete (hands as { stop?: string }).stop; return fightHands(w, orders, hands) as Input; }
       if (hold ? w.time >= blind : wants) return inp;
       // The driver's feet: step off a foe right on you, then stand and shoot; walk up to the nearest one out of range.
       const foes = w.enemies.filter((e) => e.alive).map((e) => ({ e, d: Math.hypot(e.x - p.x, e.y - p.y) })).sort((x, y) => x.d - y.d);
@@ -78,9 +85,9 @@ for (const at of (E.PLACES ?? 'coldmarrow:4').split(',')) for (const player of (
       if (w.halls!.packs[k].state !== 'awake') continue;
       if (t0 < 0) t0 = w.time;
       if (w.emberJob && !had && w.carrying(0)) {
-        const n = close(w), acc = !wants && n > 1;
+        const n = close(w), acc = !wants && (n > 1 || player === 'fighter');
         if (r.first < 0) r.first = w.time - t0;
-        if (acc) { r.acc++; if (player === 'unaware') blind = w.time + UNAWARE; }
+        if (acc) { r.acc++; r.near.push(n); if (player === 'unaware') blind = w.time + UNAWARE; }
       }
       if (w.emberJob && w.carrying(0) && close(w) > 1) r.handsOff += 1 / 30;
       for (const ev of w.events) if (ev.type === 'playerHurt' && ev.amount > 0) r.lost += ev.amount / w.player.maxHp;
@@ -92,5 +99,5 @@ for (const at of (E.PLACES ?? 'coldmarrow:4').split(',')) for (const player of (
   if (E.VERBOSE) for (const r of rooms) console.log(JSON.stringify(r, (_, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));
   const hit = rooms.filter((r) => r.acc), not = rooms.filter((r) => !r.acc);
   const row = (v: typeof rooms) => `${v.filter((r) => r.dead).length}/${v.length} lost, health ${pct(med(v.map((r) => r.lost)))} med ${pct(mean(v.map((r) => r.lost)))} avg`;
-  console.log(`${at} ${cls} ${player}: ${row(rooms)}, ${mean(rooms.map((r) => r.t)).toFixed(0)} s, attack off with a fight on ${mean(rooms.map((r) => r.handsOff)).toFixed(1)} s | rooms with an accident ${hit.length} (${rooms.reduce((s, r) => s + r.acc, 0)} taken) | with: ${row(hit)} | without: ${row(not)}`);
+  console.log(`${at} ${cls} ${player}: ${row(rooms)}, ${mean(rooms.map((r) => r.t)).toFixed(0)} s, attack off with a fight on ${mean(rooms.map((r) => r.handsOff)).toFixed(1)} s | rooms with an accident ${hit.length} (${rooms.reduce((s, r) => s + r.acc, 0)} taken) ${player === 'fighter' ? `, near ${[0, 1, 2, 3, 4].map((k) => `${k === 4 ? '4+' : k}:${rooms.reduce((s, r) => s + r.near.filter((x) => Math.min(x, 4) === k).length, 0)}`).join(' ')}` : ''} | with: ${row(hit)} | without: ${row(not)}`);
 }

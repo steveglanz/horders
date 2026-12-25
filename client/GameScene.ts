@@ -46,6 +46,7 @@ import { hd2dFx, hd2dModule, hd2dWarmedFor, hideHd2dLoading, type Hd2dView } fro
 import { dangerAt } from './hd2d/danger';
 import { swingReachFor } from './hd2d/simconsts';
 import { finishTextures, FRAMES, SPRITE_RES, WORLD_BOSS_SHEET } from './textures';
+import { CARRY } from './carryart';
 import { PROP_PX, propTex, upright } from './propart';
 import { MAELRA_VENT3D_PX, maelraVentTex3d, ventTex3d } from './ventart';
 import { LAVA_REACH, RAFT3D_DECK, dropBanks, floorPx, floorTex3d, lavaBanks, type FloorArt } from './floorart';
@@ -230,6 +231,8 @@ export const AIM_HEAL_NUM = { color: '#b8ffc8', size: 30 };
 
 /** Characters draw a little larger than their hitboxes so they read on phones. */
 const BASE = 1.15 / SPRITE_RES;
+/** How big the ember in a hero's hands is drawn in 2D, in prop scale: about as wide as the hero. */
+const CARRY_2D = 0.55;
 /** Bosses and rares: big sprites that idle-animate and get a softer hit flash. */
 /** A hero's sprite sheet. The Emberwright's is the original 'player' sheet; an Anvil Slagbinder wears the slab. */
 const heroTex = (cls: string, stance?: string): string => (cls === 'emberwright' ? 'player' : cls === 'slagbinder' && stance === 'anvil' ? 'slagbinderAnvil' : cls);
@@ -2047,6 +2050,11 @@ export class GameScene extends Phaser.Scene {
         // On the floor, so the 3D view shows it too: a warm glow and a bright ring round the carrier's feet.
         g.fillStyle(hexNum(MASTER.fire[2]), 0.2 + 0.12 * pulse).fillCircle(q.x, q.y, 40);
         g.lineStyle(4, hexNum(MASTER.fire[4]), 0.85).strokeCircle(q.x, q.y, 40 + 3 * pulse);
+        // Batch 16 step 5zzzzzi: and the ember itself, held up over their head (client/carryart.ts). The 3D view draws its own.
+        if (!this.bridge) {
+          const img = own ? this.player : this.allies.find((a) => a.hero === m.carrier)?.img, s = CARRY_2D;
+          if (img) this.prop('paCarry', Math.floor(now * CARRY.fps / 1000) % CARRY.frames, img.x, img.y - img.displayHeight * 0.42 + CARRY.sink * PROP_PX * s, { scale: s, depth: 6.1 });
+        }
         return;
       }
       g.fillStyle(hexNum(MASTER.fire[2]), 0.16 + 0.1 * pulse).fillCircle(m.x, m.y, 26);

@@ -67,6 +67,7 @@ import { buildAnvil3d } from './anvil3d';
 import { buildOskel3d } from './oskel3d';
 import type { HallsMap } from '../../sim/halls';
 import { MASTER } from '../style';
+import { CARRY, carryFrames } from '../carryart';
 
 /** 3D units per world unit: the 560-unit arena becomes an 8-unit room. */
 const S = 1 / 70;
@@ -2063,6 +2064,16 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   })();
   const youMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(youCanvas), depthTest: false, depthWrite: false, transparent: true }));
   youMark.scale.set(YOU_MARK.size, YOU_MARK.size, 1); youMark.renderOrder = 10; youMark.frustumCulled = false; youMark.visible = false; scene.add(youMark);
+  // The ember in a hero's hands (batch 16 step 5zzzzzi, client/carryart.ts): held up over the head while they carry it, over
+  // everything, so a still says why the attack has stopped. One sprite a carrier (one draw, youMark's program), only then.
+  const carryMats = carryFrames().map((c) => new THREE.SpriteMaterial({ map: canvasTex(c, { nearest: true }), depthTest: false, depthWrite: false, transparent: true }));
+  const carried: THREE.Sprite[] = [];
+  const carriedFor = (i: number): THREE.Sprite => {
+    let m = carried[i];
+    if (!m) { m = carried[i] = new THREE.Sprite(carryMats[0]); m.center.set(0.5, 0); m.renderOrder = 9; m.frustumCulled = false; m.visible = false; scene.add(m); }
+    return m;
+  };
+  carriedFor(0); // there from the start, so picking one up mid-fight builds nothing
   // Planted glow (PLANT, plant to shoot, 13 Dec 2026): your ranged hero (SIM.plantClasses) has stood still long enough
   // that its basic attack is at full power. A ring of light in the class colour round the feet ring, clear in the middle
   // (batch 17 step 11o: its white-hot core and wide pale halo washed out the very hero it marked), which
@@ -3586,10 +3597,25 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
           heroDiscs.setMatrixAt(nRing++, hfM.makeScale(0, 0, 0).setPosition(x, FLOOR + 0.028, z));
         }
       }
+      // The ember they carry: its arms' lower rows lie over the shoulders, the coal stands clear of the head. It bobs with
+      // the step and ducks with a roll. Names and the green arrow go up over it (carryUp).
+      const holds = !dead && h.mesh.visible && (p.swallowT ?? 0) <= 0 && w.carrying(i);
+      const carryUp = holds ? (CARRY.h - CARRY.sink) * h.grid.px : 0;
+      if (holds || carried[i]) {
+        const m = carriedFor(i);
+        m.visible = holds;
+        if (holds) {
+          const step = moving && !rolling ? (strideN % 2 ? 1 : 0) : 0;
+          const y = (nameTop(h) - CARRY.sink * h.grid.px) * (rolling ? 0.6 : 1) + step * h.grid.px;
+          m.material = carryMats[Math.floor(t * CARRY.fps + i) % carryMats.length];
+          m.scale.set(CARRY.w * h.grid.px, CARRY.h * h.grid.px, 1);
+          m.position.set(x + fx * lunge, FLOOR + bob + y * tiltCos, z + fz * lunge - y * tiltSin);
+        }
+      }
       if (i === 0) {
         youMark.visible = party && (p.swallowT ?? 0) <= 0;
         if (youMark.visible) {
-          const headY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1) + YOU_MARK.lift + YOU_MARK.bob * Math.sin(t * 4);
+          const headY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1) + carryUp + YOU_MARK.lift + YOU_MARK.bob * Math.sin(t * 4);
           youMark.position.set(x, FLOOR + headY * tiltCos, z - headY * tiltSin);
         }
       }
@@ -3602,12 +3628,13 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       else if (meBox && h.mesh.visible && !dead) heroCover += coverOf(meBox, bodyBox(x, z, 0, HERO_BODY_W, nameTop(h)));
       // The name floats just over the figure's own head (sets differ in height since the 11 Dec size pass); the overlay
       // draws it there (view.heroHead). Not while the Craw holds them (the hero is hidden).
-      const nameY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1);
+      const nameY = Math.max(1.62, (h.grid.H - h.grid.pad - (h.grid.top ?? 0)) * h.grid.px + 0.22) * (dead ? 0.45 : 1) + carryUp;
       const hh = (heroHeads[i] ??= { x: 0, z: 0, h: 0, at: 0 });
       hh.x = x; hh.h = FLOOR + nameY * tiltCos; hh.z = z - nameY * tiltSin; hh.at = h.mesh.visible ? frameNo : -1;
     }
     for (let i = w.heroes.length; i < heroes.length; i++) if (heroes[i]) { dropHero(heroes[i]); delete heroes[i]; }
     for (let i = w.heroes.length; i < tracers.length; i++) if (tracers[i]) tracers[i].trail.visible = false;
+    for (let i = w.heroes.length; i < carried.length; i++) if (carried[i]) carried[i].visible = false;
     heroRings.count = heroDiscs.count = nRing; heroBlobs.count = nBlob;
     heroRings.instanceColor!.needsUpdate = heroDiscs.instanceColor!.needsUpdate = true;
     heroRings.instanceMatrix.needsUpdate = heroDiscs.instanceMatrix.needsUpdate = heroBlobs.instanceMatrix.needsUpdate = true;
@@ -4428,7 +4455,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       // The pillar and stone kits belong to the view, not the room on screen: freed even when the last room had none
       // (each run's unfreed stone post stayed in the shared renderer, Foundry 44 -> 50 over a 30-minute soak).
       for (const g of [pillarGeo, pillarLook?.geo, stoneGeo, coldStone?.geo, beehive, sootG]) free(g);
-      for (const m of [pillarLook?.mat, stoneMat, coldStone?.mat, beehiveM]) free(m);
+      for (const m of [pillarLook?.mat, stoneMat, coldStone?.mat, beehiveM, ...carryMats]) free(m);
       // The composer frees only its own two targets: each pass (the bloom's mip chain) and each light's shadow map too.
       for (const ps of composer?.passes ?? []) ps.dispose();
       composer?.dispose();

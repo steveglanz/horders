@@ -12,6 +12,7 @@
  */
 import Phaser from 'phaser';
 import { HURT_CB } from './settings';
+import { CARRY, carryFrames } from './carryart';
 
 /** tools/kit/glaze.py RAMPS, darkest first. */
 export const R = {
@@ -88,6 +89,15 @@ export function add(scene: Phaser.Scene, key: string, w: number, h: number, fram
   const ctx = tex.getContext();
   frames.forEach((p, f) => p.paint(ctx, f * w, alpha ? (x, y) => alpha(x, y, f) : undefined));
   frames.forEach((_, f) => tex.add(String(f), 0, f * w, 0, w, h));
+  tex.refresh();
+  tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+}
+
+/** The same for frames already drawn on canvases of their own (client/carryart.ts, shared with the 3D view). */
+function addCanvases(scene: Phaser.Scene, key: string, w: number, h: number, frames: HTMLCanvasElement[]): void {
+  const tex = scene.textures.createCanvas(key, w * frames.length, h);
+  if (!tex) return;
+  frames.forEach((c, f) => { tex.getContext().drawImage(c, f * w, 0); tex.add(String(f), 0, f * w, 0, w, h); });
   tex.refresh();
   tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
 }
@@ -647,6 +657,7 @@ const PROPS: Record<string, (sc: Phaser.Scene) => void> = {
   paBrazier: (sc) => add(sc, 'paBrazier', 28, 24, [brazier()]),
   paFlame: (sc) => add(sc, 'paFlame', 16, 16, flame()),
   paEmber: (sc) => add(sc, 'paEmber', 12, 10, ember()),
+  paCarry: (sc) => addCanvases(sc, 'paCarry', CARRY.w, CARRY.h, carryFrames()),
   paCoal: (sc) => add(sc, 'paCoal', 16, 12, bankedCoal()),
   paShard: (sc) => add(sc, 'paShard', 18, 28, mirrorShard()),
   paFrost: (sc) => add(sc, 'paFrost', 68, 68, [frostPatch(34)], () => 0.85),
