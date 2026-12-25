@@ -45,7 +45,7 @@ hero.equipped = { ...hero.equipped, ring: 'o1', hands: 'o2' };
     await page.screenshot({ path: `${out}/${tag}-bags.png` });
     const card = {};
     for (const it of fresh) {
-      card[it.id] = await page.evaluate((id) => { window.__ember.hub().openItem(id); return document.querySelector('#sheetBody .swap-stats').textContent.replace(/^If you equip it: /, '').replace(/ · /g, ', '); }, it.id);
+      card[it.id] = await page.evaluate((id) => { window.__ember.hub().openItem(id); return document.querySelector('#sheetBody .swap-stats').textContent.replace(/^[^:]+: /, ''); }, it.id);
       await page.waitForTimeout(250);
       if (it.id === 'n1') await page.screenshot({ path: `${out}/${tag}-card.png` });
     }

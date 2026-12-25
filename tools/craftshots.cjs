@@ -37,7 +37,8 @@ const states = [['rank0', 0, 520], ['rank2', 2, 900], ['rank5', 5, 300]];
       await page.evaluate(() => document.getElementById('bagBtn').click());
       await page.waitForTimeout(400);
       const info = await page.evaluate(() => {
-        const head = [...document.querySelectorAll('#bagList .sec-h')].find((e) => /Delver's Craft/.test(e.textContent));
+        const head = [...document.querySelectorAll('#bagList :is(.sec-h, .bfold)')].find((e) => /Delver's Craft/.test(e.textContent));
+        if (head?.matches('details')) head.open = true;
         head?.scrollIntoView({ block: 'start' });
         const btn = document.querySelector('#bagList [data-craft]');
         return { head: !!head, chips: document.querySelectorAll('#bagList [data-crafted]').length, btn: btn ? (btn.disabled ? 'disabled' : 'enabled') : 'none' };
@@ -52,7 +53,7 @@ const states = [['rank0', 0, 520], ['rank2', 2, 900], ['rank5', 5, 300]];
         await page.waitForTimeout(300);
         const after = await page.evaluate(() => ({ embers: window.__ember.hero().embers, craft: window.__ember.hero().craft, chips: document.querySelectorAll('#bagList [data-crafted]').length }));
         if (after.embers !== 120 || after.craft !== 1 || after.chips !== 1) errs.push(`learn: ${JSON.stringify(after)}`);
-        await page.evaluate(() => [...document.querySelectorAll('#bagList .sec-h')].find((e) => /Delver's Craft/.test(e.textContent))?.scrollIntoView({ block: 'start' }));
+        await page.evaluate(() => [...document.querySelectorAll('#bagList :is(.sec-h, .bfold)')].find((e) => /Delver's Craft/.test(e.textContent))?.scrollIntoView({ block: 'start' }));
         await page.waitForTimeout(250);
         await page.screenshot({ path: path.join(out, `${tag}-forge-craft-learned.png`) });
       }

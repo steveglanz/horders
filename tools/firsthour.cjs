@@ -239,7 +239,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
       await page.waitForTimeout(500);
       const what = await page.evaluate(() => {
         const vis = (id) => { const e = document.getElementById(id); return !!e && !e.hidden; };
-        const r = vis('bag') ? 'Bags & Forge' : vis('sheet') ? `sheet ${document.getElementById('sheetTitle').textContent.trim()}` : `tab ${window.__ember.hub().tab}`;
+        const r = vis('bag') ? 'Bags & Forge' : vis('sheet') ? document.getElementById('sheet').dataset.hand === 'item' ? 'sheet item' : `sheet ${document.getElementById('sheetTitle').textContent.trim()}` : `tab ${window.__ember.hub().tab}`;
         // Back out the way a player would (the hub's back stack follows these; a stray history.back() leaves the page).
         if (vis('sheet')) document.querySelector('#sheet .sheet-x').click();
         else if (vis('bag')) document.getElementById('bagClose').click();
