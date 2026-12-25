@@ -222,6 +222,11 @@ const WRACK_CLIMB = { foes: 1, hit: 1, cls: { duskblade: 0.85, bulwark: 0.8, lum
  */
 const KILN_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.6, bulwark: 0.85, lumen: 0.85, slagbinder: 0.9 } as Partial<Record<ClassId, number>> };
 const GLARE_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.85 } as Partial<Record<ClassId, number>> };
+/**
+ * 25 Dec 2026: the Cutwick keeps her tier 3 share of the hits at tiers 6-8 too (tiers 4-5 ease her boss fight in ENTRY_BOSS). A casual
+ * in the gear a player has there won 46 of 128, the lowest class at every one of them. balance.md "The Glarewell for casual players".
+ */
+const GLARE_CUTWICK = { foes: 1, hit: 1, cls: { duskblade: 0.6 } as Partial<Record<ClassId, number>> };
 const COLD_CLIMB = { foes: 1, hit: 1, cls: { emberwright: 0.85, lumen: 0.75, slagbinder: 0.85 } as Partial<Record<ClassId, number>> };
 /**
  * HARDER (Steve's playtest, 12 Dec 2026: his son "just circled around things, didn't take enough damage, was too fast").
@@ -278,7 +283,7 @@ export const HARDER = {
   early: {
     kiln: { 11: KILN_CLIMB, 12: KILN_CLIMB, 13: KILN_CLIMB, 14: KILN_CLIMB },
     foundry: { 2: { foes: 1.3, hit: 1.15, cls: { duskblade: 0.6, bulwark: 0.8 } }, 3: { foes: 1.2, hit: 1.1, cls: { duskblade: 0.55, bulwark: 0.75 } }, 4: { foes: 1, hit: 0.9, cls: { duskblade: 0.55, bulwark: 0.7 } } },
-    glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } }, 11: GLARE_CLIMB, 12: GLARE_CLIMB, 13: GLARE_CLIMB, 14: GLARE_CLIMB },
+    glarewell: { 3: { foes: 1.3, hit: 1.2, cls: { duskblade: 0.6 } }, 6: GLARE_CUTWICK, 7: GLARE_CUTWICK, 8: GLARE_CUTWICK, 11: GLARE_CLIMB, 12: GLARE_CLIMB, 13: GLARE_CLIMB, 14: GLARE_CLIMB },
     coldmarrow: { 4: { foes: 1.15, hit: 1.3 }, 11: COLD_CLIMB, 12: COLD_CLIMB, 13: COLD_CLIMB, 14: COLD_CLIMB },
     wrackline: { 5: { foes: 1.1, hit: 1.25 }, 11: WRACK_CLIMB, 12: WRACK_CLIMB, 13: WRACK_CLIMB, 14: WRACK_CLIMB },
   } as Partial<Record<DungeonId, Record<number, { foes: number; hit: number; cls?: Partial<Record<ClassId, number>> }>>>,
@@ -3707,7 +3712,7 @@ export class World {
     // Batch 17 step 12f: a climbing hero's first visit to tier 15 (FIRST_TOP), health only.
     const first = this.firstTop && solo ? FIRST_TOP.boss[this.dungeonId]?.[this.cls] ?? 1 : 1;
     const tf = t ?? 1;
-    return { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party * lead) * tf * first, hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : leadHit) * soloTierHit(tf) };
+    return { hp: e.hp * (solo ? e.cls?.[this.cls] ?? 1 : party * lead) * tf * first, hit: e.hit * (solo ? e.clsHit?.[this.cls] ?? 1 : leadHit) * soloTierHit(tf) * (solo && !this.keyLevel ? SOLO_TIER_HIT[this.dungeonId]?.[this.cls]?.[this.tier] ?? 1 : 1) };
   }
 
   /**
@@ -14715,10 +14720,16 @@ export class World {
     for (const t of this.telegraphs) t.alive = false;
   }
 
+  /** Kindled Dead's hit, before tierDamage and HARDER: alone, never over OMEN_TUNING.kindledShare of the hero's health (not on a Key). */
+  private kindledHit(): number {
+    if (this.heroes.length > 1 || this.keyLevel) return OMEN_TUNING.kindledDamage;
+    return Math.min(OMEN_TUNING.kindledDamage, (this.player.maxHp * OMEN_TUNING.kindledShare) / (this.tierDamage * this.harderHit));
+  }
+
   private omensOnKill(e: Enemy): void {
     if (e.def.rank === 'boss' || this.stress) return;
     if (this.hasOmen('kindledDead') && e.def.rank !== 'normal') {
-      const t = this.addTelegraph('circle', e.x, e.y, OMEN_TUNING.kindledRadius, 0, 0, OMEN_TUNING.kindledDelay, OMEN_TUNING.kindledDamage, 'hit', -1, OMENS.kindledDead.name);
+      const t = this.addTelegraph('circle', e.x, e.y, OMEN_TUNING.kindledRadius, 0, 0, OMEN_TUNING.kindledDelay, this.kindledHit(), 'hit', -1, OMENS.kindledDead.name);
       // Batch 16 step 5zj: the hit is named for the fire ("Fire Circle!"); the cause stays the Omen for the loss lesson.
       if (t) t.blow = OMENS.kindledDead.hit;
     }
@@ -16069,7 +16080,7 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // 38 losses in 80 runs came at the Glass Heir. Table: docs/design/fight-danger.md "Batch 17 step 1b".
   // LUMEN_REACH and the cannon's 340 (24 Dec 2026): Slagbinder shares at Glarewell 7 (new, 0.95) and Coldmarrow 10 (1.13 -> 1.05), as his fights ran
   // 97 and 91 s on the gate seeds; seeds 1-24 now 67 and 72 s (68 and 79 before). Hoard 15's Emberwright lead 2.25 -> 2.4 (59 s on the gate, now 61).
-  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5 }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06, slagbinder: 0.95 }, clsHit: { emberwright: 0.45 } } },
+  glarewell: { 3: { hp: 2.4, hit: 0.35, cls: { emberwright: 1.25 } }, 4: { hp: 1.4, hit: 0.45, cls: { emberwright: 1.15 }, clsHit: { duskblade: 0.75 } }, 5: { hp: 1.45, hit: 0.5, clsHit: { duskblade: 0.6 } }, 7: { hp: 1.45, hit: 0.6, cls: { emberwright: 1.8, lumen: 1.4, bulwark: 1.06, slagbinder: 0.95 }, clsHit: { emberwright: 0.45 } } },
   coldmarrow: { 4: { hp: 1.45, hit: 0.64, cls: { slagbinder: 1.35, lumen: 1.05 } }, 5: { hp: 1.4, hit: 0.67, cls: { slagbinder: 1.3 } }, 6: { hp: 1.25, hit: 0.77, cls: { slagbinder: 1.25, lumen: 1.2, emberwright: 1.15 } }, 10: { hp: 2.2, hit: 0.4, cls: { emberwright: 1.4, lumen: 1.1, duskblade: 0.85, slagbinder: 1.05 } } },
   // Batch F4 (21 Dec 2026): on the two-fight Wrackline map Lumen's t13 Hessa fight ran 108 s on the fast gate at 0.8 (main 73). 0.74: gate 87 s, gwrun probe seeds 1-12 65 s (main 92).
   // Batch 17 step 12b (23 Dec 2026): t13's class shares (1.5 / 1.29 / 0.88 / 0.74 / 1 before) re-fitted to a hero a player has
@@ -16236,7 +16247,7 @@ export const TIER_BOSS_HIT = 0.9;
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
   kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 1.26, 3: 1.38, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 2.0, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 5: 0.81, 6: 0.78, 10: 0.93, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.4, 4: 0.9, 5: 0.85, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
   foundry: { emberwright: { 2: 1.3, 3: 1.27, 4: 1.35, 5: 1.25, 6: 0.95, 7: 1.67, 8: 2.2, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.72, 13: 0.76, 14: 0.76, 15: 0.74 }, duskblade: { 2: 0.89, 3: 1.07, 9: 1.19, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 0.91, 4: 0.82, 8: 1.47, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
-  glarewell: { emberwright: { 3: 0.8, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2.3, 9: 2.15, 10: 1.26, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 8: 1.25, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 7: 1.12, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 5: 0.84, 7: 1.06, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.69 } },
+  glarewell: { emberwright: { 3: 0.8, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2, 9: 2.15, 10: 1.26, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 8: 1.25, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 7: 1.12, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 5: 0.84, 7: 1.06, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.69 } },
   coldmarrow: { emberwright: { 4: 1.45, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.8, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.83 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.27 }, lumen: { 4: 1.22, 5: 1.18, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.88, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
   wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.75, 14: 0.5, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.79 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 14: 0.8 }, slagbinder: { 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
 };
@@ -16256,6 +16267,15 @@ export const FIRST_TOP: { level: number; boss: Partial<Record<DungeonId, Partial
     coldmarrow: { emberwright: 0.82, duskblade: 0.69, slagbinder: 0.95 },
     wrackline: { emberwright: 0.6, duskblade: 0.71, bulwark: 0.76, slagbinder: 0.95 },
   },
+};
+/**
+ * 25 Dec 2026: a lone hero's share of a boss's hits at one tier, on top of the row and soloTierHit (not on a Key run). The
+ * Glass Heir's hits on the Emberwright jumped about 2.5 times from tier 7 (whose ENTRY_BOSS row has clsHit 0.45) to tier 8
+ * (TIER_BOSS has no such share) while her fight stayed as long: a casual won 12 of 32 at tier 8 and 14 of 32 at tier 9, all but
+ * one loss at the boss. Table: docs/design/balance.md "The Glarewell for casual players".
+ */
+export const SOLO_TIER_HIT: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
+  glarewell: { emberwright: { 8: 0.5, 9: 0.5 } },
 };
 /** A longer solo fight's hits (share over 1) soften by the square root; a shorter one keeps its hits. */
 export const soloTierHit = (share: number): number => (share > 1 ? 1 / Math.sqrt(share) : 1);
