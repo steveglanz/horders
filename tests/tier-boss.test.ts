@@ -74,11 +74,17 @@ describe('Key bosses past the tier cap', () => {
     KEYS.bossFull = 0;
     try { expect(at(20)).toBeUndefined(); } finally { KEYS.bossFull = was; }
   });
-  it('holds for every class in every solo place: bigger, never harder-hitting', () => {
+  it('a class listed in bossHitBy takes its own share of her hits (batch 20 step 1)', () => {
+    for (const [cls, share] of Object.entries(KEYS.bossHitBy)) {
+      const plain = at(0, 15, { cls })!, key = at(KEYS.bossFull, 15, { cls })!;
+      expect(key.hit, cls).toBeCloseTo(plain.hit * share!);
+    }
+  });
+  it('is bigger for every class in every solo place, and never hits harder where the class has no share of its own', () => {
     for (const d of SOLO_DUNGEON_IDS) for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as const) {
       const e = new World({ seed: 1, dungeon: d, tier: 15, cls, keyLevel: 20 }).entryBoss!;
       expect(e.hp, `${d} ${cls}`).toBeGreaterThan(1);
-      expect(e.hit, `${d} ${cls}`).toBeLessThan(1);
+      if (!KEYS.bossHitBy[cls]) expect(e.hit, `${d} ${cls}`).toBeLessThan(1);
     }
   });
 });
@@ -93,7 +99,7 @@ describe('KEYS.bossOwn: a Key boss keeps the share it was fitted with', () => {
       const e = new World({ seed: 1, dungeon: d as DungeonId, tier: MAX_TIER, cls: cls as 'bulwark', keyLevel: KEYS.bossFull }).entryBoss!;
       expect(own, `${d} ${cls}`).not.toBe(SOLO_TIER_SHARE[d as DungeonId]?.[cls as 'bulwark']?.[MAX_TIER]);
       expect(e.hp, `${d} ${cls}`).toBeCloseTo(plain * own! * by);
-      expect(e.hit, `${d} ${cls}`).toBeCloseTo(row.hit * (row.clsHit?.[cls as 'bulwark'] ?? 1) * soloTierHit(own!) * KEYS.bossHit);
+      expect(e.hit, `${d} ${cls}`).toBeCloseTo(row.hit * (row.clsHit?.[cls as 'bulwark'] ?? 1) * soloTierHit(own!) * (KEYS.bossHitBy[cls as 'bulwark'] ?? KEYS.bossHit));
     }
   });
 });

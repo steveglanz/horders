@@ -16,8 +16,13 @@ describe('Kindled Dead: one Fire Circle', () => {
     expect(hit).toBeGreaterThan(0);
     expect(hit).toBeLessThanOrEqual(maxHp * OMEN_TUNING.kindledShare + 1e-6);
   });
-  it('is not capped on a Key', () => {
-    const { hit, maxHp } = circle('duskblade', { keyLevel: 5 });
+  // Batch 20 step 1: a Key's level had grown it past everything else in the rooms.
+  for (const keyLevel of [5, 40]) it(`is capped the same on a Key +${keyLevel}`, () => {
+    const { hit, maxHp } = circle('duskblade', { tier: 15, keyLevel });
+    expect(hit).toBeCloseTo(maxHp * OMEN_TUNING.kindledShare);
+  });
+  it('is not capped in a party', () => {
+    const { hit, maxHp } = circle('duskblade', { tier: 15, keyLevel: 20, party: [{ cls: 'lumen' }], partySize: 2 });
     expect(hit).toBeGreaterThan(maxHp * OMEN_TUNING.kindledShare);
   });
 });
