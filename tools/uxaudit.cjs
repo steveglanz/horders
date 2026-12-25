@@ -152,7 +152,9 @@ const check = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }) =>
 }, { roots, blocks });
 
 const HUD_ROOTS = ['#hud', '#actionbar'];
-const HUD_BLOCKS = ['#level', '#hud .row .hp', '#hud .row .stat', '#pauseBtn', '#omenChips > *', '#buffs > *', '#party', '#quests', '#target', '#actionbar', '#banner', '#hallsMapBtn'];
+// While a banner speaks, the foe's name moves onto its health bar and the banner takes the name's row (ui.ts sayHead), so
+// then only the bar counts.
+const HUD_BLOCKS = ['#level', '#hud .row .hp', '#hud .row .stat', '#pauseBtn', '#omenChips > *', '#buffs > *', '#party', '#quests', '#target:not(.said)', '#target.said #tBar', '#actionbar', '#banner', '#hallsMapBtn'];
 // Batch 16 step 5m: Settings' display choices, set before the page loads (the small phone panel plays Large text + CB).
 const DISPLAY = { ...(process.env.TEXT ? { text: process.env.TEXT } : {}), ...(process.env.CB === '1' ? { palette: 'colorblind' } : {}) };
 

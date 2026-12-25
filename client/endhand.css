@@ -24,7 +24,7 @@ body.text-large #end { --z: 1.14px; }
 #end #endTitle { margin-top: 10px; font: 400 calc(46 * var(--z))/1 var(--sign); text-shadow: 0 4px 0 var(--clay1); }
 #end.win #endTitle { color: var(--gold4); text-shadow: 0 4px 0 var(--clay1); }
 #end.loss #endTitle { color: #ffd0c4; text-shadow: 0 4px 0 #5e2420; }
-#end #endSub { margin-top: 7px; font-size: calc(20 * var(--z)); color: var(--ash4); }
+#end #endSub { text-wrap: balance; margin-top: 7px; font-size: calc(20 * var(--z)); color: var(--ash4); }
 #end #endBrief { font-size: calc(19 * var(--z)); line-height: 1.1; font-weight: 400; }
 #end #endCause { margin-top: 8px; font-size: calc(19 * var(--z)); line-height: 1; color: #ffb9a3; }
 

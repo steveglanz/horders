@@ -104,7 +104,7 @@ const PLACES = (process.env.PLACES || 'kiln,coldmarrow,ashvents').split(',');
         if (om) {
           await tapAt(om.box);
           const t = await page.evaluate(() => document.getElementById('tip')?.innerHTML ?? '');
-          const lines = (t.match(/Omen:/g) || []).length;
+          const lines = (t.match(/<b>(?!This delve)/g) || []).length;
           check(lines === om.n, `(c) the Omen chip lists ${lines} of ${om.n} Omens`);
           await hideTip();
         } else console.log('     (c) no Omens on this delve');
