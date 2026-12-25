@@ -327,7 +327,8 @@ describe('the opening ends at home', () => {
     const h = newHero();
     h.runs = 1;
     h.wins = 1;
-    const w = new World({ seed: 1, dungeon: 'kiln', tier: 1, cls: 'emberwright', halls: true, unlockLevel: 1, nextItemId: h.nextItemId });
+    // A seed the bot wins (it loses about 1 in 10; LAST_FOE, 5zzzzzj, reshuffled seed 1 into a loss to a Hound at the boss).
+    const w = new World({ seed: 2, dungeon: 'kiln', tier: 1, cls: 'emberwright', halls: true, unlockLevel: 1, nextItemId: h.nextItemId });
     while (w.state !== 'ended' && w.time < 900) {
       if (w.state === 'draft') { w.choose(botChoose(w)); continue; }
       w.step(botInput(w));
