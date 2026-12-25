@@ -41,6 +41,15 @@ export function wallHeight(nz: number): number {
   return NEAR_H;
 }
 
+/**
+ * Batch 16 step 5zzzzzk (24 Dec panel: "hero drawn standing on the wall"): a wall as low as NEAR_H is a kerb, `wall` tall with
+ * a `cap` on it that hangs over the outer side only. (It stood 0.35 with a 0.24 cap reaching in over the floor, and hid a
+ * hero's feet up to 38 world units from it.)
+ */
+export const KERB = { wall: 0.14, cap: 0.1 };
+/** The dark beyond the walls lies this far over the floor, so a mark that reaches past the edge is cut off there; the walls' line hides the cut. */
+const BEYOND = 0.07;
+
 /** One wall piece: centre (world units), length (world units), outward normal (world x, y), and whether it rings an island. */
 export interface WallPiece { x: number; y: number; len: number; nx: number; ny: number; island?: boolean }
 
@@ -140,6 +149,22 @@ export function clearance(m: HallsMap, corridor: number, p: WallPiece, S: number
     for (let d = 8; d < 280; d += 8) if (onFloor(m, corridor, x, y - d)) { best = Math.min(best, d); break; }
   }
   return best === Infinity ? Infinity : ((best - 12) * S) / 0.88;
+}
+
+/** The map from above, white with its floor (grown by `grow`, to the middle of the walls) in black; `w` x `d` world units round (cx, cy). */
+function floorCut(m: HallsMap, corridor: number, cx: number, cy: number, w: number, d: number, grow: number): THREE.CanvasTexture {
+  const N = 2048, c = document.createElement('canvas'), f = N / Math.max(w, d);
+  c.width = Math.round(w * f); c.height = Math.round(d * f);
+  const k = c.getContext('2d')!;
+  k.fillStyle = '#fff'; k.fillRect(0, 0, c.width, c.height);
+  k.setTransform(f, 0, 0, f, (w / 2 - cx) * f, (d / 2 - cy) * f);
+  k.fillStyle = k.strokeStyle = '#000'; k.lineJoin = 'round'; k.lineWidth = 2 * grow;
+  // Outlines only: an island is a plinth on the floor, not the dark beyond.
+  for (const [l] of loopsOf(m)) { k.beginPath(); for (let i = 0; i < l.length; i += 2) k.lineTo(l[i], l[i + 1]); k.closePath(); k.fill(); k.stroke(); }
+  k.lineWidth = corridor + 2 * grow; k.lineCap = 'butt';
+  for (const q of m.corridors) { const { x1, y1, x2, y2 } = corridorEnds(m, q); k.beginPath(); k.moveTo(x1, y1); k.lineTo(x2, y2); k.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  return t;
 }
 
 /** Sets a floor geometry's uvs from its world position, so every room and corridor shares one seamless tiling. */
@@ -263,8 +288,10 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const r of m.rooms) { x0 = Math.min(x0, r.x - r.r); x1 = Math.max(x1, r.x + r.r); y0 = Math.min(y0, r.y - r.r); y1 = Math.max(y1, r.y + r.r); }
   const gw = (x1 - x0) * S + 40, gd = (y1 - y0) * S + 40;
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(gw, gd), new THREE.MeshStandardMaterial({ color: o.ground, roughness: 1 }));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(((x0 + x1) / 2) * S, FLOOR - 0.02, ((y0 + y1) / 2) * S); ground.receiveShadow = true; group.add(ground);
+  // Step 5zzzzzk (veteran: "marks and fire drawn over the pit"): it lies just over the marks' own height, cut away where
+  // there is floor (floorCut), so whatever is drawn on the floor ends at the wall. Same one draw.
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(gw, gd), new THREE.MeshStandardMaterial({ color: o.ground, roughness: 1, alphaMap: floorCut(m, o.corridor, ((x0 + x1) / 2), (y0 + y1) / 2, gw / S, gd / S, (WALL_T / 2) / S), alphaTest: 0.5 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.set(((x0 + x1) / 2) * S, FLOOR + BEYOND, ((y0 + y1) / 2) * S); ground.receiveShadow = true; group.add(ground);
 
   // Walls: one instanced batch of bricks and one of caps per chunk.
   const pieces = hallsWalls(m, o.corridor, o.doorRoom);
@@ -319,6 +346,11 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
       if (top === null) {
         // Islands stand HEARTH_H all round (low enough by design, so the clearance cap would only make them uneven).
         const h = heightOf(p);
+        if (h === NEAR_H && !p.island) {
+          put(walls, nw, p, WALL_T / 2, 0, KERB.wall, len, WALL_T); col.copy(wallCol).multiplyScalar(shade); walls.setColorAt(nw++, col);
+          put(caps, nc, p, (WALL_T + CAP.over / 2) / 2, KERB.wall, KERB.cap, len * 1.02, WALL_T + CAP.over / 2); capCol(nc++, 1);
+          return;
+        }
         put(walls, nw, p, WALL_T / 2, 0, h, len, WALL_T); col.copy(wallCol).multiplyScalar(shade); walls.setColorAt(nw++, col);
         put(caps, nc, p, WALL_T / 2, h, CAP.h, len * 1.02, WALL_T + CAP.over); capCol(nc++, 1);
         return;
@@ -485,7 +517,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
         return { x: rm.x * S, z: (rm.y - Math.max(0, t) * 0.6) * S, y: FLOOR + 0.006, yaw: 0, size: 2 * h * S, room: i };
       }
       return { x: rm.x * S, z: rm.y * S, y: FLOOR + (onIsland ? HEARTH_H + 0.004 : 0.006), yaw: solid ? 0 : ((i * 7 + 3) % 4) * (Math.PI / 2) + (i % 2 ? 0.3 : -0.2), size: 2 * half * S, room: i };
-    }).filter((a) => a.room !== o.doorRoom); // batch 18 step 1: none in the door's alcove, where it stood in the open door's light
+    }).filter((a) => a.room !== o.doorRoom && a.size > 0); // batch 18 step 1: none in the door's alcove, where it stood in the open door's light
     const lm = landmarkMesh(o.place!, at);
     const sm = solid ? solidMesh(o.place!, at, !o.saver) : null;
     if (sm) group.add(sm);
@@ -621,8 +653,9 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     theme: (i) => themes[i] ?? THEMES.ash,
     update(mm, cx, cz, hx, hy, t) {
       const dt = Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
-      // On screen: the camera shows about 9 units either side and from 12 ahead to 6 behind the hero (the foe cull's box).
-      for (const c of chunks) c.g.visible = c.x + c.r > cx - 10 && c.x - c.r < cx + 10 && c.z + c.r > cz - 14 && c.z - c.r < cz + 7;
+      // On screen: the camera shows about 9 units either side and from 12 ahead to 8 behind the hero on a tall phone (at 6 a
+      // corridor stopped short at the foot of the screen, and the next room's vent cones stood there without their room).
+      for (const c of chunks) c.g.visible = c.x + c.r > cx - 10 && c.x - c.r < cx + 10 && c.z + c.r > cz - 14 && c.z - c.r < cz + 9;
       const guard = mm.packs.find((p) => p.guard);
       const open = !guard || guard.state === 'cleared';
       openK = Math.max(0, Math.min(1, openK + (open ? dt : -dt) * 1.5));

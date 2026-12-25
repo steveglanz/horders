@@ -85,7 +85,7 @@ const ORDERS = /Stop blue casts|Walk out|Stand in gold|step back|Watch |Save |Wi
       await page.waitForTimeout(400);
       await shot(end);
       check(r.open, `${tag} ${end}: More opens the card`);
-      check(past ? (end === 'win' ? /^Hurt most by Ashbuck/.test(r.lesson) : r.lesson === '') && !ORDERS.test(r.all) && !EXPLAINS.test(r.all) : r.lesson !== '', `${tag} ${end}: lesson "${r.lesson}" (${ORDERS.exec(r.all)?.[0] ?? ''}${EXPLAINS.exec(r.all)?.[0] ?? ''})`);
+      check(past ? (end === 'win' ? /^In the last fight, hurt most by Ashbuck/.test(r.lesson) : r.lesson === '') && !ORDERS.test(r.all) && !EXPLAINS.test(r.all) : r.lesson !== '', `${tag} ${end}: lesson "${r.lesson}" (${ORDERS.exec(r.all)?.[0] ?? ''}${EXPLAINS.exec(r.all)?.[0] ?? ''})`);
       if (end === 'loss') check(/^Hurt most by Ashbuck/.test(r.cause), `${tag} ${end}: still says what happened ("${r.cause}")`);
     }
     check(!errs.length, `${tag} no page errors ${errs.slice(0, 2).join(' | ')}`);
