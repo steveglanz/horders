@@ -272,9 +272,11 @@ export type BannerNext = { title: string; sub: string; next?: BannerNext } & Ban
 
 /** Banner text into the pause menu's HTML. */
 /** The More screen's line on the effect a won Key went to: how far it is, and what it does (now, or once it's there). */
-function steerNote(st: KeyFxSteer): string {
+function steerNote(st: KeyFxSteer, on?: string): string {
   const c = steered(st);
-  if ('trick' in c) return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${TALENTS[c.id].text}`;
+  // Step 5zzzzzk: one trick is worn at a time, so a second one learned says the first is still on.
+  const swap = 'trick' in c && cardDone(c) && on && on !== c.id ? ` You still wear ${TALENTS[on as TalentId].name}: swap on the Hero tab.` : '';
+  if ('trick' in c) return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${TALENTS[c.id].text}${swap}`;
   return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${keyFxLine(c).replace(/^[^:]*: /, '')}`;
 }
 
@@ -1145,7 +1147,10 @@ export class Hud {
       if (el) down = el.offsetHeight - slot.soft;
     }
     box.classList.toggle('said', said);
-    $('fxRow').classList.toggle('wait', said && !this.headOrder);
+    // Step 5zzzzzk (small phone: a job's chip read through "Ember set"): a big word with no foe frame under it stands on the
+    // chips just the same, so they wait for it too.
+    const bare = !slot && $('ding').classList.contains('head') && $('ding').classList.contains('show') && performance.now() - this.dingAt < DING_LIFE;
+    $('fxRow').classList.toggle('wait', bare || (said && !this.headOrder));
     box.classList.toggle('order', this.headOrder);
     box.classList.toggle('slim', this.headOrder || down > 0 || (said && !$('tCast').hidden));
     if (down === this.headDown) return;
@@ -1365,7 +1370,7 @@ export class Hud {
       const order = ['A', 'S', 'B', 'C', 'F', 'D', 'E'];
       // Steve, 23 Dec: it listed every pack, its answer and the boss from the first step. Now only what you have met.
       const packs = w.halls!.packs.filter((p) => !p.skipped && p.state !== 'asleep').sort((a, b) => order.indexOf(a.role) - order.indexOf(b.role));
-      const door = (p: (typeof packs)[number]) => (p.guard ? ' (door guard)' : p.fork === 'hard' ? ' (hard door)' : p.fork === 'easy' ? ' (easy door)' : '');
+      const door = (p: (typeof packs)[number]) => (p.guard ? ' (door guard)' : '');
       const row = (name: string, done: boolean, now: boolean) => `<div class="q${done ? ' done' : ''}${now ? ' now' : ''}"><div class="qn">${name}</div></div>`;
       $('quests').innerHTML = `<h3>${w.dungeonDef.name}</h3>`
         + packs.map((p) => row(ENCOUNTERS[p.enc].name + door(p), p.state === 'cleared', p.state === 'awake')).join('')
@@ -2708,7 +2713,7 @@ export class Hud {
         // Batch 6 fix step 6a: a new best Key raises the Forge cap; say so once, where the Key is.
         // Batch 16 step 5zzzzzd (veteran: +19 "new best" after "Your best Key (+22)"): it is this place's best, so it says "here".
         // Batch 16 step 5zzzzl: the effect this win went to, in full.
-        if (rewards.keySteer) notes.push(`<span class="steer-note">${steerNote(rewards.keySteer)}</span>`);
+        if (rewards.keySteer) notes.push(`<span class="steer-note">${steerNote(rewards.keySteer, hero?.tricks?.on)}</span>`);
         if (rewards.keyCapUp) also.push(`<b>New best Key here: the Forge can now raise items ${rewards.keyCapUp === 1 ? 'one more level' : `${rewards.keyCapUp} more levels`}</b>`);
         bi.key = { from: rewards.keyFrom, to: keyTo, time: s.time, par: keyPar(s.dungeon), own: rewards.keyOwn };
       }
@@ -2984,11 +2989,11 @@ export class Hud {
   }
 
   /** Batch 16 step 5zzzzl: the player sent the won Key to another effect: the end screen's two lines about it follow. */
-  steered(st: KeyFxSteer): void {
+  steered(st: KeyFxSteer, on?: string): void {
     for (const d of $('endBrief').children) if (d.textContent === this.steerWas) d.textContent = steerLine(st);
     this.steerWas = steerLine(st);
     const n = document.querySelector('#end .steer-note');
-    if (n) n.innerHTML = steerNote(st);
+    if (n) n.innerHTML = steerNote(st, on);
   }
   private steerWas = '';
 

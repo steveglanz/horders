@@ -15,7 +15,7 @@ fs.mkdirSync(out, { recursive: true });
 const SEED = process.env.SEED || '5';
 // Step 5zzzzx: a hero with no trick yet is offered the class's two skill tricks; one with both, the effects.
 const EFFECTS = /(Second Firing|Thick Glaze|First Score|Hot Rim)/, TRICKS = /(Brush Fire|Poker Step)/;
-const hero = (raise, wear, last) => {
+const hero = (raise, wear, last, second) => {
   const h = JSON.parse(fs.readFileSync(path.join(__dirname, 'heroes/hero-h10-keys.json'), 'utf8'));
   h.keys = { ...h.keys, kiln: 46 }; h.keyBest = { ...h.keyBest, kiln: 45 };
   for (const it of h.inventory) if (Object.values(h.equipped).includes(it.id)) {
@@ -25,6 +25,7 @@ const hero = (raise, wear, last) => {
     if (raise && k >= 0) it.keyFx = { id: ['secondFiring', 'thickGlaze', 'firstScore', 'hotRim'][k], rank: 1 };
   }
   if (last) h.fxWork = { brushFire: 4, pokerStep: 4 };
+  if (second) { h.fxWork = { pokerStep: 4 }; h.tricks = { known: ['brushFire'], on: 'brushFire' }; }
   if (raise) h.tricks = { known: ['brushFire', 'pokerStep'], on: 'pokerStep' };
   if (raise) h.fxWork = { secondFiring: 4, thickGlaze: 4, firstScore: 4, hotRim: 4 };
   if (wear) {
@@ -47,8 +48,8 @@ const srv = http.createServer((q, r) => {
   const b = await chromium.launch();
   let bad = 0;
   const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
-  const one = async ([W, H, text, raise, wear, last]) => {
-    const tag = `${W}x${H} ${text} ${raise ? 'raise' : 'new'}${wear ? ' wear' : ''}${last ? ' last' : ''}`;
+  const one = async ([W, H, text, raise, wear, last, second]) => {
+    const tag = `${W}x${H} ${text} ${raise ? 'raise' : 'new'}${wear ? ' wear' : ''}${last ? ' last' : ''}${second ? ' second' : ''}`;
     const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
     await ctx.route('https://*.supabase.co/**', (r) => r.abort());
     await ctx.route('https://challenges.cloudflare.com/**', (r) => r.abort());
@@ -56,7 +57,7 @@ const srv = http.createServer((q, r) => {
       if (sessionStorage.getItem('seeded')) return;
       localStorage.clear(); localStorage.setItem('horders.hero.v1', sv); sessionStorage.setItem('seeded', '1');
       localStorage.setItem('horders.display.v1', JSON.stringify(d));
-    }, [hero(raise, wear, last), { text }]);
+    }, [hero(raise, wear, last, second), { text }]);
     const page = await ctx.newPage();
     const errs = []; page.on('pageerror', (e) => errs.push(e.message));
     const shot = (n) => page.screenshot({ path: path.join(out, `${tag.replace(/ /g, '-')}-${n}.png`) });
@@ -67,7 +68,7 @@ const srv = http.createServer((q, r) => {
     await page.waitForTimeout(400);
     const sheet = await page.evaluate(() => document.querySelector('#sheetBody .key-fxline')?.innerText ?? '');
     await shot('1-sheet');
-    ok((raise ? /^Every win: pick an effect to work on/ : /^Every win: pick a skill trick to work on/).test(sheet) && /Yours: .*1\/3 \(4 of 5 wins\)/.test(sheet) === raise, `(${tag}) sheet: "${sheet}"`);
+    if (!second) ok((raise ? /^Every win: pick an effect to work on/ : /^Every win: pick a skill trick to work on/).test(sheet) && /Yours: .*1\/3 \(4 of 5 wins\)/.test(sheet) === raise, `(${tag}) sheet: "${sheet}"`);
     await page.locator('#sheetBody [data-key]').tap();
     await page.waitForFunction(() => {
       const s = window.__ember.scene(); const w = s?.world; if (!w) return false;
@@ -90,6 +91,16 @@ const srv = http.createServer((q, r) => {
     });
     const chest = await look();
     await shot('2-chest');
+    if (second) {
+      // Step 5zzzzzk: a trick learned while another is worn: the card and the end screen say it isn't on yet.
+      await page.locator('#winflow [data-fx="pokerStep"]').tap(); await page.waitForTimeout(300);
+      const got = await look(), card = got.cards.find((c) => c.id === 'pokerStep'); await shot('2b-picked');
+      ok(card.tick && /Learned\. Wear it on the Hero tab/.test(card.text) && !got.cut.length, `(${tag}) card: ${card.text}, cut: ${JSON.stringify(got.cut)}`);
+      await page.locator('#winflow .wf-more').click(); await page.waitForTimeout(600); await shot('3-end');
+      const note = await page.evaluate(() => document.querySelector('#end .steer-note')?.textContent ?? '');
+      ok(/^Learned: Poker Step/.test(note) && /You still wear Brush Fire: swap on the Hero tab\.$/.test(note) && !errs.length, `(${tag}) end: ${note} ${errs[0] ?? ''}`);
+      return ctx.close();
+    }
     ok(chest.cards.length === 2 && chest.cards.filter((c) => c.on).length === 1 && chest.cards.every((c) => (raise ? EFFECTS : TRICKS).test(c.text) && (raise ? /Would be rank 2/ : last ? /Would be learned/ : /Would be 1 of 5/).test(c.text) && !c.tick && c.next === 1 && c.lit === (raise || last ? 4 : 0)), `(${tag}) cards: ${JSON.stringify(chest.cards)}`);
     ok(!chest.cut.length && chest.wear === !!wear, `(${tag}) chest screen: Wear button ${chest.wear}, cut: ${JSON.stringify(chest.cut)}`);
     const from = chest.cards.find((c) => c.on)?.id, to = chest.cards.find((c) => !c.on)?.id;
@@ -99,7 +110,7 @@ const srv = http.createServer((q, r) => {
     await shot('2b-picked');
     const read = () => page.evaluate(() => { const h = JSON.parse(localStorage.getItem('horders.hero.v1')); return { work: h.fxWork ?? {}, known: h.tricks?.known ?? [], ranks: Object.fromEntries(h.inventory.filter((i) => i.keyFx).map((i) => [i.keyFx.id, i.keyFx.rank])) }; });
     const saved = await read();
-    const said = (cs, id) => cs.every((c) => c.on === (c.id === id) && c.tick === c.on && /Would be/.test(c.text));
+    const said = (cs, id) => cs.every((c) => c.on === (c.id === id) && c.tick === c.on && /Would be/.test(c.text) === !c.on);
     ok(said(moved.cards, to) && !moved.cut.length && (last ? saved.known.join() === to && saved.work[from] === 4 && !saved.work[to] : raise ? saved.ranks[to] === 2 && saved.ranks[from] === 1 && saved.work[from] === 4 && !saved.work[to] : saved.work[to] === 1 && !saved.work[from]), `(${tag}) tap moves the win ${from} -> ${to}, saved: ${JSON.stringify(saved)}`);
     if (last) {
       // The tester's own path: the trick given up by a tap comes back with one, and is given up again for the rest of the check.
@@ -136,7 +147,8 @@ const srv = http.createServer((q, r) => {
   };
   const jobs = [[430, 932, 'normal', false], [430, 932, 'normal', true], [320, 568, 'normal', false], [320, 568, 'large', true],
     [320, 568, 'large', false, true], [320, 568, 'normal', true, true], [844, 390, 'normal', false, true], [844, 390, 'large', true],
-    [430, 932, 'normal', false, false, true], [320, 568, 'large', false, false, true]];
+    [430, 932, 'normal', false, false, true], [320, 568, 'large', false, false, true],
+    [430, 932, 'normal', false, false, false, true], [320, 568, 'large', false, false, false, true]];
   const only = process.env.ONLY; // e.g. ONLY=844x390
   if (only) jobs.splice(0, jobs.length, ...jobs.filter(([w, h]) => `${w}x${h}` === only));
   for (let i = 0; i < jobs.length; i += 4) await Promise.all(jobs.slice(i, i + 4).map((j) => one(j).catch((e) => ok(false, `(${j.join(' ')}) ${e.message.split('\n')[0]}`))));

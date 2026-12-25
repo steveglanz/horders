@@ -743,7 +743,9 @@ export const SOLID: Partial<Record<string, { geo: () => THREE.BufferGeometry; ve
   crucibleBoss: { geo: crucibleBossSolid, ventH: 0.46 },
   smeltery: { geo: () => colossusLegs(false), ventH: 0.75 },
   smelteryBoss: { geo: () => colossusLegs(true), ventH: 0.75 },
-  ashvents: { geo: ventStacks, ventH: ASH_STACKS.h },
+  // Batch 16 step 5zzzzzk (both casuals, 24 Dec panel: fighters stood inside the cones): nothing in the sim stops you there, so
+  // the cones stand at the wall too, as in the boss room.
+  ashvents: { geo: ventStacks, ventH: ASH_STACKS.h, wall: true },
   flue: { geo: flueChimney, ventH: 0 },
   // Batch 18 step 2: these were painted flat on the floor in the middle of the fight.
   hoard: { geo: chestSolid, ventH: 0, wall: true },
