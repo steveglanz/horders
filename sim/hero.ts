@@ -1802,6 +1802,20 @@ export function salvageAllPlan(hero: HeroProfile): { items: Item[]; embers: numb
  * same spare crit. Every pick raises the whole set's score, so it ends, at a set no single swap betters.
  */
 export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
+  return bestSet(hero, items);
+}
+
+/**
+ * Batch 16 step 5zzzzzs (5zzzzzq panel: "Equip best: +11.0% move speed, -36 health, -2.0% damage"): the pieces of `items` a
+ * one-tap button may put on. As lootUpgrades, but it leaves out every trade (wearMoves): no step takes health, damage, move
+ * speed or an effect, alone or beside the others, and nor do all of them together. A trade is put on by hand, from its card.
+ */
+export function freeUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
+  return bestSet(hero, items, true);
+}
+
+/** lootUpgrades' pick, or with `free` freeUpgrades'. */
+function bestSet(hero: HeroProfile, items: Item[], free = false): { item: Item; gain: number }[] {
   const ids = new Set(items.map((i) => i.id));
   // Batch L step L2: scored as it would be worn, with the slot's Forge levels carried over.
   const trial: HeroProfile = { ...wornPreview(hero, items), equipped: { ...hero.equipped } };
@@ -1810,6 +1824,12 @@ export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
   const pool = trial.inventory.filter((i) => ids.has(i.id) || worn.has(i.id))
     .map((it) => ({ it, base: itemScore(it) + weaponEdge(hero, it) }));
   const gains = new Map<Slot, number>();
+  const own = (id: string) => hero.inventory.find((i) => i.id === id)!;
+  /** With `free`: putting this on takes nothing, from the set picked so far or from what the hero wears now. */
+  const takesNothing = (it: Item): boolean => {
+    const picked = SLOTS.map((s) => (s === it.slot ? it.id : trial.equipped[s])).filter((id): id is string => !!id && !worn.has(id)).map(own);
+    return !wearMoves(hero, [own(it.id)]).trade && !wearMoves(trial, [it]).trade && !wearMoves(hero, picked).trade;
+  };
   for (;;) {
     const now = new Map<Slot, { room: number; score: number }>();
     for (const slot of SLOTS) {
@@ -1823,7 +1843,7 @@ export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
       const { room, score } = now.get(it.slot)!;
       const gain = base - wastedScore(it.stats, room) - score;
       // The margin keeps rounding from swapping two equal pieces for ever.
-      if (gain > Math.max(1e-6, best?.gain ?? 0) && !losesEffect(trial, it)) best = { it, gain };
+      if (gain > Math.max(1e-6, best?.gain ?? 0) && !losesEffect(trial, it) && (!free || takesNothing(it))) best = { it, gain };
     }
     if (!best) break;
     trial.equipped[best.it.slot] = best.it.id;
@@ -1842,11 +1862,28 @@ export function lootUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
  * the folded loot's "N better than yours" all name an upgrade by both numbers. The rest still show in Bags by heroScore.
  */
 export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
+  return raisesGear(hero, items, lootUpgrades(hero, items));
+}
+
+/**
+ * Batch 16 step 5zzzzzs: what the chest, the end screens and the town call better, and all their one-tap buttons wear:
+ * freeUpgrades that raise gear score as well, so no such button ever lowers a number.
+ */
+export function betterGear(hero: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
+  return raisesGear(hero, items, freeUpgrades(hero, items), true);
+}
+
+/** Of `items`, the trades for a worn piece, as their rows in the Bags say (wearVerdict). No button puts one on unasked. */
+export function tradesFor(hero: HeroProfile, items: Item[]): Item[] {
+  const worn = new Set(Object.values(hero.equipped));
+  return items.filter((it) => !worn.has(it.id) && wearVerdict(hero, it).kind === 'trade');
+}
+
+function raisesGear(hero: HeroProfile, items: Item[], ups: { item: Item; gain: number }[], free = false): { item: Item; gain: number }[] {
   const wornIlvl = (u: { item: Item }): number | undefined => {
     const id = hero.equipped[u.item.slot];
     return id ? hero.inventory.find((i) => i.id === id)?.ilvl : undefined;
   };
-  const ups = lootUpgrades(hero, items);
   // Batch L step L2: a piece's item level as it would be worn (the slot's Forge levels carried over).
   const ilvlOf = (u: { item: Item }) => asWorn(hero, u.item).ilvl;
   const swaps = ups.filter((u) => wornIlvl(u) !== undefined).sort((a, b) => (ilvlOf(b) - wornIlvl(b)!) - (ilvlOf(a) - wornIlvl(a)!));
@@ -1860,6 +1897,8 @@ export function gearUpgrades(hero: HeroProfile, items: Item[]): { item: Item; ga
     const cur = trial.inventory.find((i) => i.id === was);
     const as = trial.inventory.find((i) => i.id === u.item.id)!;
     if (cur && heroScore(trial, as) <= heroScore(trial, cur)) continue;
+    // The same with one of freeUpgrades left out: a piece that took nothing beside it may take something now.
+    if (free && wearMoves(hero, [...kept, u].map((k) => k.item)).trade) continue;
     trial.equipped[u.item.slot] = u.item.id;
     const next = gearScore(trial);
     if (next > score) {
@@ -1907,12 +1946,11 @@ export function effectLed(hero: HeroProfile, a: Item, b: Item): boolean {
 
 /**
  * Bags' "Equip best" (Steve, 25 Nov: "an auto equip or equip best button that puts on your highest gear score"): in
- * every slot, wears the bag's strongest piece for this hero (heroScore, which the end screen's Equip upgrade uses too:
- * crit past 100% counts for nothing) when it beats what is worn there or the slot is empty. It doesn't weigh set bonuses.
- * Returns the pieces put on and the score gained.
+ * every slot, wears the bag's strongest piece for this hero that takes nothing for it (freeUpgrades) when it beats what is
+ * worn there or the slot is empty. It doesn't weigh set bonuses. Returns the pieces put on and the score gained.
  */
 export function equipBest(hero: HeroProfile): { items: Item[]; gain: number } {
-  const ups = lootUpgrades(hero, hero.inventory);
+  const ups = freeUpgrades(hero, hero.inventory);
   for (const u of ups) equip(hero, u.item.id);
   return { items: ups.map((u) => u.item), gain: ups.reduce((a, u) => a + u.gain, 0) };
 }
@@ -2512,16 +2550,14 @@ export const EFFECT_LOST = 'an effect lost';
 /** And when it brings one in place of another. */
 const OTHER_EFFECT = 'a different effect';
 
-/** A fall of health, damage or move speed under this share (of the hero's whole) is still said, but doesn't make a piece a trade. */
-export const TRADE_FROM = 0.01;
-
 /**
  * Batch 16 step 5zzzzzm (5zzzzzl panel: "Better than your worn ring: iLvl 5 to 9, but -17 health" named the cost and never
  * the gain, and the bag gave another damage number for the same helm): what putting `items` on, all together, changes for
  * this hero. The one answer for the chest, the item card, Equip best and the end screens: whole points of max health,
  * percent of damage (gearPower: power, attack speed and crit together) and points of move speed. An effect is said when
  * one comes off or changes, or when it is what the hero gets for a fall, or for no number at all.
- * `trade`: it takes health, damage, move speed or an effect for what it gives, so it is never called better.
+ * `trade`: it takes health, damage, move speed or an effect for what it gives, so it is never called better. Any fall it
+ * says makes it one, however small (step 5zzzzzs: "Better than yours: ... -1.0% damage").
  */
 export function wearMoves(hero: HeroProfile, items: readonly Item[]): WearMoves {
   const before = equippedItems(hero);
@@ -2540,8 +2576,7 @@ export function wearMoves(hero: HeroProfile, items: readonly Item[]): WearMoves 
   else if (gets && (down.length || !up.length)) up.push('a new effect');
   else if (!up.length && lootGain(hero, items) > 0) up.push('a stronger effect');
   if (loses && !gets) down.push(EFFECT_LOST);
-  const base = CLASSES[hero.cls ?? 'emberwright'].baseHp + a.hp;
-  return { up, down, trade: loses || -hp > base * TRADE_FROM || Math.max(-dmg, -speed) > 100 * TRADE_FROM };
+  return { up, down, trade: loses || down.length > 0 };
 }
 
 /** wearMoves as one line, gains first: "+9 health, +4.6% move speed, -6.1% damage". */
@@ -2555,8 +2590,9 @@ export interface WearVerdict { kind: 'better' | 'trade' | 'worse' | 'same'; word
 
 /**
  * Batch 16 step 5zzzzzo (5zzzzzl panel: bag pieces were pictures without names or a verdict): what a piece in the bag is to
- * this hero, in one line, the same on its row and on its card. It agrees with Equip best on its own: better or a trade
- * when Equip best would put it on (lootUpgrades), weaker or a poor trade when it wouldn't. Numbers are wearMoves'.
+ * this hero, in one line, the same on its row and on its card. Better: Equip best would put it on alone (freeUpgrades). A
+ * trade: as strong a pick (lootUpgrades), but it takes something, so only its own card puts it on. Weaker or a poor trade:
+ * neither. Numbers are wearMoves'.
  */
 export function wearVerdict(hero: HeroProfile, it: Item): WearVerdict {
   const m = wearMoves(hero, [it]);

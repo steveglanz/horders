@@ -3,7 +3,7 @@ import { RELICS, RelicId, isRelicBlueprint } from '../sim/content/relics';
 import { firstClearRarity } from '../sim/world';
 import {
   achievementView, collectionOf, keyLevelOf, keyPlayed, keysOpen, pickKey, topKeyWon, wearCosmetic,
-  HeroProfile, characterOf, switchClass, lootUpgrades, gearUpgrades, higherButWeaker, equipBest, equip, equipPreview, wearMoves, wearVerdict, wearWords, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
+  HeroProfile, characterOf, switchClass, lootUpgrades, betterGear, freeUpgrades, tradesFor, higherButWeaker, equipBest, equip, equipPreview, wearVerdict, wearWords, equippedItems, gearScore, gearText, gearDelta, heroMaxLevel, heroXpToNext, heroScore, itemScore,
   grantBossReward, BOSS_SHARE, bossRewards, bossShare, BLUEPRINT_VIEW_AT, blueprintBook, relicBook, charactersMade, resetCharacter, pointsAvailable, salvage, salvageAll, salvageAllPlan, spendPoint, gritFor, resetTree, altsOn, altsPicked, cacheChoices, pickCache, treasureLine, savedRuns, type CacheReward,
   firstWinPlaces, grownEmbers, grownPlace, placeOpen,
 } from '../sim/hero';
@@ -333,21 +333,16 @@ export class Hub {
     return h.inventory.filter((i) => !set.has(i.id)).length;
   }
 
-  /** Batch 16 step 5zzzzzm: "Better gear to wear" is for pieces that take nothing for it; a trade waits for the player in Bags. */
-  private betterGear(h: HeroProfile, items: Item[]): { item: Item; gain: number }[] {
-    return gearUpgrades(h, items).filter((u) => !wearMoves(h, [u.item]).trade);
-  }
-
   /**
    * The item-score gain of the unseen items that beat what you wear (0 when none does). Batch 16 step 5zz part 2: "beat"
-   * is the one gear verdict (gearUpgrades: stronger AND a higher gear score), so the Forge's "Better gear to wear" never
+   * is the one gear verdict (betterGear: stronger, nothing taken AND a higher gear score), so the Forge's "Better gear to wear" never
    * lights for a piece the chest called "stronger stats, but lower iLvl" (it said "Better gear" beside the chest's
    * "The ring you wear is better").
    */
   private newUpgradeGain(): number {
     const h = this.hero();
     const set = new Set(this.seen[h.cls ?? 'emberwright'] ?? h.inventory.map((i) => i.id));
-    return Math.round(this.betterGear(h, h.inventory.filter((i) => !set.has(i.id))).reduce((a, u) => a + u.gain, 0));
+    return Math.round(betterGear(h, h.inventory.filter((i) => !set.has(i.id))).reduce((a, u) => a + u.gain, 0));
   }
 
   private markSeen(): void {
@@ -632,7 +627,7 @@ export class Hub {
     // said "New". Now a plain "Equip", which outranks "New" like Upgrade/Refire, and opens the bags as before.
     // Batch 16 step 5zzzzk (casual: opened the Forge, put nothing on, and the plate went back to "Upgrade gear"): it stays while
     // a better piece is unworn, opened or not. "Upgrade" there would spend embers on the piece about to be replaced.
-    const wear = this.betterGear(h, h.inventory).length ? 'Equip' : '';
+    const wear = betterGear(h, h.inventory).length ? 'Equip' : '';
     // Batch 8 step 4: past the caps the raise the embers pay for is a Refire; the plate says so ("Refire ready") until
     // the embers no longer cover one (forgeReady, the same check as the win screen's progress line).
     const refire = !!buy && !!forgeReady(h)?.refire;
@@ -837,7 +832,7 @@ export class Hub {
     $('heroBadge').hidden = pts === 0;
     $('heroBadge').title = pts ? `${pts} talent ${pts === 1 ? 'point' : 'points'} to spend` : '';
     const fresh = $('bag').hidden ? this.newItems() : 0;
-    // Design (23 Nov): an unseen item that beats what you wear (the end screen's "Equip upgrade", gearUpgrades, the one gear verdict) marks
+    // Design (23 Nov): an unseen item that beats what you wear (the end screen's "Equip upgrade", betterGear, the one gear verdict) marks
     // the tab with its gear score gain instead of a plain count, until it is worn or the bags are opened.
     const up = fresh ? this.newUpgradeGain() : 0;
     $('bagBadge').hidden = fresh === 0;
@@ -2314,11 +2309,11 @@ export class Hub {
       // pieces new since the last look come first in the bag, under their own line.
       const spare = sorted.filter((i) => !worn.has(i.id) && this.freshIds.has(i.id)).concat(sorted.filter((i) => !worn.has(i.id) && !this.freshIds.has(i.id)));
       // Batch 16 step 5zzzzzo: rows with a name and a verdict; past the new ones and the first few, the rest is one line.
-      // What Equip best would put on comes right after the new pieces, so it is never in the fold.
-      const best = new Set(lootUpgrades(h, h.inventory).map((u) => u.item.id));
-      const rank = (i: Item) => (this.freshIds.has(i.id) ? 0 : best.has(i.id) ? 1 : 2);
+      // What is better or a trade comes right after the new pieces, so it is never in the fold.
+      const best = new Set(freeUpgrades(h, h.inventory).map((u) => u.item.id)), swaps = new Set(lootUpgrades(h, h.inventory).map((u) => u.item.id));
+      const rank = (i: Item) => (this.freshIds.has(i.id) ? 0 : best.has(i.id) ? 1 : swaps.has(i.id) ? 2 : 3);
       spare.sort((a, b) => rank(a) - rank(b));
-      const lead = spare.filter((i) => rank(i) < 2).length;
+      const lead = spare.filter((i) => rank(i) < 3).length;
       const top = spare.length <= BAG_ROWS + 1 ? spare.length : Math.max(BAG_ROWS, lead);
       // Batch 15 step 13e (kid, new player, min-maxer: "Gear score", "iLvl" and the tile icons unexplained): the first
       // time a hero opens the Bags one lit line says both, and it stays until the Bags close.
@@ -2449,11 +2444,11 @@ export class Hub {
   }
 
   /**
-   * "Equip best" (Steve, 25 Nov): one tap puts on the highest gear-score piece in every slot. Shown only while the bag
-   * holds something better than what is worn, with how many pieces it puts on; green, as an upgrade is good.
+   * "Equip best" (Steve, 25 Nov): one tap puts on the strongest piece in every slot that takes nothing for it (step
+   * 5zzzzzs: a trade is put on from its own card). Shown only while the bag holds one; green, as an upgrade is good.
    */
   private equipBestBtn(h: HeroProfile): string {
-    const ups = lootUpgrades(h, h.inventory);
+    const ups = freeUpgrades(h, h.inventory);
     if (!ups.length) return '';
     // It counts the pieces rather than a score: the header's gear score is the average item level, while upgrades are
     // picked by heroScore, so a score here wouldn't match what the header then shows.
@@ -2468,9 +2463,10 @@ export class Hub {
    * new since the last look, so a full bag isn't nagged about old rings.
    */
   private equipLeftOut(h: HeroProfile): string {
-    const ups = new Set(lootUpgrades(h, h.inventory).map((u) => u.item.id)), worn = new Set(Object.values(h.equipped));
+    const ups = new Set(freeUpgrades(h, h.inventory).map((u) => u.item.id)), worn = new Set(Object.values(h.equipped));
+    const trades = new Set(tradesFor(h, h.inventory).map((i) => i.id));
     const left = h.inventory.filter((i) => !worn.has(i.id) && !ups.has(i.id) && (ups.size > 0 || this.freshIds.has(i.id)))
-      .map((it) => ({ it, why: higherButWeaker(h, it) })).filter((q) => q.why).sort((a, b) => b.it.ilvl - a.it.ilvl)[0];
+      .map((it) => ({ it, why: trades.has(it.id) ? `A trade: ${wearWords(h, [it])}` : higherButWeaker(h, it) })).filter((q) => q.why).sort((a, b) => b.it.ilvl - a.it.ilvl)[0];
     return left ? `<div class="hint ebest-left">${left.it.name} stays in the bag. ${left.why}.</div>` : '';
   }
 
