@@ -2877,10 +2877,11 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
   // rim and leaves only a dry ring round her (OVERFLOW.safeR). While it warns, the slag creeps in from the arena edge and
   // her safe ring pulses gold; once risen it is a churning, glowing sheet everywhere outside the ring, with a bright
   // crust line where it laps at the dry floor; on the ebb it drains back to the rim.
+  const FLOOD_LIP = new THREE.Color(1.8, 0.9, 0.3);
   const floodMat = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, inner: { value: 99 }, outer: { value: 8 }, ctr: { value: new THREE.Vector2() }, opacity: { value: 0 } },
+    uniforms: { time: { value: 0 }, inner: { value: 99 }, outer: { value: 8 }, ctr: { value: new THREE.Vector2() }, opacity: { value: 0 }, lipCol: { value: FLOOD_LIP.clone() } },
     vertexShader: 'varying vec2 vW; void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; gl_Position = projectionMatrix * viewMatrix * wp; }',
-    fragmentShader: `uniform float time; uniform float inner; uniform float outer; uniform vec2 ctr; uniform float opacity; varying vec2 vW;
+    fragmentShader: `uniform float time; uniform float inner; uniform float outer; uniform vec2 ctr; uniform float opacity; uniform vec3 lipCol; varying vec2 vW;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
       void main() {
@@ -2891,7 +2892,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         vec3 crust = vec3(0.16, 0.035, 0.01), hot = vec3(1.5, 0.45, 0.08);
         vec3 col = mix(crust, hot, smoothstep(0.5, 0.72, k));
         float lip = 1.0 - smoothstep(0.0, 0.22, d - inner);
-        col += vec3(1.8, 0.9, 0.3) * lip;
+        col += lipCol * lip;
         float a = opacity * (0.82 + 0.18 * lip) * (1.0 - smoothstep(outer - 0.3, outer, length(vW)));
         gl_FragColor = vec4(col, a);
       }`,
@@ -2961,6 +2962,13 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     for (const c of coneTex.values()) { paintConeTel(c.t.image as HTMLCanvasElement, c.kind, c.half); c.t.needsUpdate = true; }
     if (swingTex) { paintSwingCone(swingTex.image as HTMLCanvasElement, SIM.swingArc / 2); swingTex.needsUpdate = true; }
     dangerMat.color.set(p.hit).multiplyScalar(1.4);
+    // Batch 16 step 5zzzzzh: the hurting marks with a look of their own (the Kiln Mother's hot quarters and rings, Ondrel's
+    // slag, a Decree's scorch, the Overflow's lip) wear the colour-blind danger colour too; their own colours come back with
+    // the standard palette. Foes' red outlines and feet rings say "foe", not "a hit lands here", so they stay red.
+    const cb = p.hit !== '#ff3b6b', hurt = new THREE.Color(p.hit), bad = cb ? hurt : BAD;
+    km.setBad(bad); slag.setBad(bad);
+    if (cb) { scorchMat.color.copy(hurt).multiplyScalar(1.6); floodMat.uniforms.lipCol.value.copy(hurt).multiplyScalar(1.8); }
+    else { scorchMat.color.copy(SCORCH); floodMat.uniforms.lipCol.value.copy(FLOOD_LIP); }
   };
   const telBaseGeo = (() => {
     // The fill sits 0.004 over its ring (0.024 against 0.02, as the old meshes were placed), in the quad's local z.
@@ -3048,7 +3056,8 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     }
   }
   /* Decrees: a molten scorch ring round the holder and a burning crown over them. */
-  const scorchMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.9, 0.25), transparent: true, opacity: 0.55, depthWrite: false });
+  const SCORCH = new THREE.Color(2.4, 0.9, 0.25);
+  const scorchMat = new THREE.MeshBasicMaterial({ color: SCORCH, transparent: true, opacity: 0.55, depthWrite: false });
   const crownMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.2, 0.8) });
   // Ondrel's Homeward Hammer (Hammerdeep): a real hammer that wheels through the air, lies head-down rattling as it is
   // called home, then streaks back to him. The 2D one is drawn above the floor layer, so the bridge never carried it.
