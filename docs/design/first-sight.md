@@ -1398,3 +1398,17 @@ Tags also give way to your hero's space (herospace.ts, unchanged), the HUD, the 
 **What it costs.** Fewer tags: in a pack you see a foe's health only where there is room for its bar, so some hurt foes show none. At 430 names and bars come and go about as often as before (2.3 -> 2.4 a second), and more for the Cutwick (1.2 -> 2.5); at 320 less (3.5 -> 2.0).
 
 **Left.** Bodies still overlap bodies: this moves tags, not foes. The 41 casts at 320 with no bar are nearly all in the Foundry, as before; I think they are foes up under the foe frame, not traced. **Not checked:** a real phone, fresh players, landscape, raids; 2D only in one Foundry room. Calls, open to Steve's veto: all of it.
+
+## Batch 19 step 4 (25 Dec 2026): the slips the third scoring found
+Words and places are design calls open to Steve's veto. No fight number changed. Check: `npm run build && node tools/slips19s4.cjs <out>` (about a minute).
+
+| Slip | Before | Now |
+|---|---|---|
+| a. A new hero's Omen banner | Two lines at 320, 51 px | One line, 23 px: "Foe trick: Warded. Foes shield themselves once." (`OMENS[].short`). The whole rule is in the pause menu |
+| b. The win's headline on the detail screen | "Cousin Fork falls. Wick will hear of this.", two lines at 320 for 11 of 12 bosses | "Cousin Fork falls.", one line for all 12. A headline that still wraps breaks evenly |
+| c. Embers on a loss | "Kept 12", the tile +16 | Both 16: what the foes' bags paid counts as carried, on a win too. A Deed's or a set's embers keep their own line. The Deeper Door says "and 18 more embers", what it pays |
+| d. The way arrow under the Omen strip | 4 px under it, pointing up at an icon | At least 26 px under it |
+| e. The Forge's sign past the caps | "Refire ready" and "Refire" | "Refire" |
+| f. A friend's name and bar don't answer a tap | | Left as it is: the rows lie where a left thumb steers, and a row that takes the touch stops your hero in a fight. The class picture and the tags answer (step 5zzzzzt); a Lumen's rows take a tap because it aims her heal |
+| g. The Omens tip | Eight Omens: 110 words, 78% of a 320x568 screen | 35 words, 55%: a name and a few words each. The whole rules are in the pause menu |
+| h. A room's name over the foe frame's name | | Not a fault: while a banner speaks, the foe's name moves onto its health bar ("Hound 100%") and the banner takes the name's row (step 5zzzy). In 40 looks at each size no name was lost and no bar covered. `uxaudit` counted the empty row; it now checks the bar instead |

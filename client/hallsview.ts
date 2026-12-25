@@ -862,7 +862,9 @@ export class HallsView {
       // A phone's banner can stand low, over the action bar: only one up top pushes the arrow down.
       if (!q || !q.height || (id === 'banner' && q.bottom - f.rect.top > H / 2)) continue;
       const qb = q.bottom - f.rect.top, ql = q.left - f.rect.left, qr = q.right - f.rect.left;
-      if (ey - 18 < qb && ex + 18 > ql && ex - 18 < qr) ey = qb + 18;
+      // Batch 19 step 4 (veteran, 5zzzzzv panel): right under the Omen strip and pointing up, it read as marking an Omen.
+      const gap = id === 'omenChips' && Math.sin(a) < 0 ? 40 : 18;
+      if (ey - gap < qb && ex + 18 > ql && ex - 18 < qr) ey = qb + gap;
     }
     this.arrow.hidden = false;
     this.arrowAt = { l: ex - 18, r: ex + 18, t: ey - 18, b: ey + 18 };
