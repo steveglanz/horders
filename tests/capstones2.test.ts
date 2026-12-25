@@ -314,6 +314,12 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
     inner.talents.haven = 1;
     inner.sanctuary();
     expect(w.player.sanctT).toBeCloseTo(plain * 2);
+    // The skill's own words follow (pause menu, HUD chip): they said 6s and 60 light with Haven held.
+    expect(w.abilityText(2)).toContain('for 12s');
+    inner.talents.haven = 0;
+    expect(w.abilityText(2)).toBe(w.abilities[2].text);
+    expect(w.abilityText(2)).toContain('for 6s');
+    inner.talents.haven = 1;
     expect(w.abilityCost(2)).toBeCloseTo(cost0 / 3);
     expect(w.abilityCost(2)).toBeLessThan(w.abilityCost(0));
     expect(TALENTS.haven.tip).toContain(`${CAPSTONES_2.havenLast}s longer`);

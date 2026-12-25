@@ -37,7 +37,7 @@ Ring of Ash and Killing Rhythm have no Fusion yet; Fusion Blueprints can add the
 | **Rim Rush** | Momentum + Shield Wake (Vanguard) | Charge brings Rim Smash back at once, and a Rim Smash within 3 s of the Charge deals double damage |
 | **Spike Bloom** | Spiked Shield + Thornwall (Retribution) | Raising Anvil Skin hits every foe within 150 px for 60 + 30 per Spiked Shield rank, double on elites and bosses |
 | **Noon Flash** | Searing Radiance + High Noon (Dawn) | Each Radiant Burst also fires the High Noon sunbeam (it spends Brilliance as ever; the beam's own 4 s timer runs on) |
-| **Lamp Walk** | Gleam Guard + Haven (Grace) | While Sanctuary is up, each Radiant Burst moves it under your feet, so Haven's cut comes along |
+| **Lamp Walk** | Gleam Guard + Haven (Grace) | While Sanctuary is up, each Radiant Burst moves it under your feet, so Haven comes along |
 | **Crack Line** | Packed Shot + Breakpoint (Clinker) | A charged shot held at least halfway leaves every foe it went through Brittle (after a full shot shatters them) |
 | **Hot Coat** | Quickset + Twin Coat (Forge) | Putting on Molten Plating fires a full charged shot at your target at once; the cannon keeps its rhythm |
 
