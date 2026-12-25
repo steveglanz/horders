@@ -67,6 +67,7 @@ import { telemetry } from './telemetry';
 import { capstoneBanner } from '../sim/content/words5n';
 import { BEHIND_BOSS_ALPHA, heroBehindBoss, placeBeside, type SignBox } from './overlap5ze';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from './heroedge';
+import { heroSpace, OneNumber } from './herospace';
 import { barMarks, isUnderBar, type UnderBar } from './underbar';
 import { BESIDE, besideHero, sideOf, stepAside, type Box, clearSpot, clearY, offButtons, overlaps, signLift } from './besidehero';
 import { NEAR_HERO, oneWord, takesName } from './heroline';
@@ -4462,7 +4463,7 @@ export class GameScene extends Phaser.Scene {
     // Batch 16 step 5zzz (all three 5zzw testers lost their hero in the second room: "Cinderveil, Split Pot" printed across
     // it): a foe's name that would cross your own figure, or a hit's name over your head, is left off; its bar stays.
     // A name that only brushes your figure steps beside it.
-    const meNow = this.hd2d ? undefined : this.heroBox();
+    const meNow = this.hd2d ? undefined : this.heroSpace2d();
     const mine = this.hd2d ? [] : [meNow, ...this.floats.filter((f) => f.name && f.life > 0).map((f) => floatBox(f.txt))].filter((q) => !!q);
     const slid: { t: Phaser.GameObjects.Text; l: number; r: number; top: number; b: number }[] = [];
     const shown: typeof names = [];
@@ -6305,8 +6306,11 @@ export class GameScene extends Phaser.Scene {
     const hh = view.heroHead?.(this.world.acting), hf = view.project(this.player.x, this.player.y);
     const tall = hh && hf ? Math.max(0, hf.y - hh.y) : 0;
     const me: Box | null = hh && tall ? { l: hh.x - tall * 0.3, r: hh.x + tall * 0.3, t: hh.y, b: hh.y + tall } : null;
+    // Batch 16 step 5zzzzzr: and the air round it that only your hero, the danger and one word may use (herospace.ts).
+    const space = me ? heroSpace(me) : undefined;
+    this.oneNumber.begin();
     // Batch 16 step 5zzzzzc: a foe's bar steps off your figure too, as off another foe's bar (small phone: one lay across your face).
-    const placed: { l: number; r: number; t: number; b: number }[] = me ? [me] : [];
+    const placed: { l: number; r: number; t: number; b: number }[] = space ? [space] : [];
     for (const r of this.barRecs) {
       r.sx = r.sy = NaN;
       const p = view.project(r.x, r.y);
@@ -6318,7 +6322,7 @@ export class GameScene extends Phaser.Scene {
         // Trash: a small bar right on the foe's head, never stacked or lifted (design, 25 Nov).
         const tw = r.bw * zb, tx = (head ? head.x : p.x) - tw / 2, ty = head ? head.y - 6 * zb : p.y + (r.top - r.y) * z * LIFT;
         r.sx = tx + tw / 2; r.sy = ty;
-        if (ty < top || (me && overlaps({ l: tx, r: tx + tw, t: ty, b: ty + 4 * zb }, me))) continue;
+        if (ty < top || (space && overlaps({ l: tx, r: tx + tw, t: ty, b: ty + 4 * zb }, space))) continue;
         g.globalAlpha = 0.6; g.fillStyle = '#000000'; g.fillRect(tx, ty, tw, 4 * zb);
         g.globalAlpha = 1; g.fillStyle = r.col; g.fillRect(tx, ty, tw * r.hp, 4 * zb);
         if (r.ward > 0) { g.globalAlpha = 0.95; g.fillStyle = '#e8f4ff'; g.fillRect(tx, ty - 2 * zb, tw * r.ward, 2 * zb); }
@@ -6415,11 +6419,11 @@ export class GameScene extends Phaser.Scene {
           if (heads.some((q) => q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b)) continue;
         }
         if (heads.some((q) => q.text === t.text && q.l < box.r && box.l < q.r && q.t < box.b && box.t < q.b)) continue;
-        if (me) {
-          const to = besideHero(p.x, tw / 2, box.t, box.b, me, 2);
+        if (space) {
+          const to = besideHero(p.x, tw / 2, box.t, box.b, space, 2);
           if (Math.abs(to - p.x) <= NAME_NUDGE * zb) { p = { x: to, y: p.y }; box.l = to - tw / 2; box.r = to + tw / 2; }
         }
-        if ((me && overlaps(box, me)) || nums.some((q) => overlaps(box, q))) continue;
+        if ((space && overlaps(box, space)) || nums.some((q) => overlaps(box, q))) continue;
         heads.push({ ...box, text: t.text });
         const own = this.barRecs.find((r) => Math.abs(r.x - t.x) < 1 && Math.abs(r.top - (t.y + 2)) < 1);
         if (own) this.nameBoxes.set(own.i, { ...this.nameBoxes.get(own.i)!, l: Math.min(box.l, own.sx - own.bw * zb / 2), r: Math.max(box.r, own.sx + own.bw * zb / 2), t: box.t, b: Math.max(box.b, own.sy + 6 * zb), named: true });
@@ -6429,7 +6433,10 @@ export class GameScene extends Phaser.Scene {
         const dmg = !!lift?.num;
         // Whole on the screen, as in 2D (batch 17 step 11f: the 3D tilt put a call-out by the right edge past it).
         if (!dmg && tw + 8 < W) p = { x: Math.min(W - 4 - tw / 2, Math.max(4 + tw / 2, p.x)), y: p.y };
-        if (me && dmg) p = { x: besideHero(p.x, tw / 2, p.y - size / 2, p.y + size / 2, me, 2), y: p.y };
+        if (space && dmg) {
+          if (!this.oneNumber.offer({ l: p.x - tw / 2, r: p.x + tw / 2, t: p.y - size / 2, b: p.y + size / 2 }, space)) { lift!.life = 0; t.setVisible(false); continue; }
+          p = { x: besideHero(p.x, tw / 2, p.y - size / 2, p.y + size / 2, space, 2), y: p.y };
+        }
         const box = { l: p.x - tw / 2, r: p.x + tw / 2, t: p.y - size / 2, b: p.y + size / 2 };
         // To the nearest clear spot above or below the words already here (step 5zzz: foes' names too), the banner and the
         // pop, and under the top HUD, as in 2D. It keeps its step (`lift`) from frame to frame, so it doesn't hop about.
@@ -6437,7 +6444,7 @@ export class GameScene extends Phaser.Scene {
           .map((q) => ({ l: q!.left - cr.left, r: q!.right - cr.left, t: q!.top - cr.top, b: q!.bottom - cr.top }));
         // Nor behind the buttons, nor on your own figure: a hit's name goes over your head if there is room.
         if (this.hudCover.bar) hud.push({ l: this.hudCover.barL - cr.left, r: W, t: this.hudCover.bar - cr.top, b: H });
-        const word = name || !!lift?.heal || !!lift?.near, own = me && dmg ? [me] : [], y0 = p.y, was = lift?.lift ?? 0;
+        const word = name || !!lift?.heal || !!lift?.near, own = space && !word ? [space] : [], y0 = p.y, was = lift?.lift ?? 0;
         box.t += was; box.b += was;
         if (box.t < top) { box.b += top + 2 - box.t; box.t = top + 2; }
         const taken = [...nums, ...heads, ...hud, ...own];
@@ -6463,6 +6470,8 @@ export class GameScene extends Phaser.Scene {
         if (lift && dmg && (y === undefined || Math.abs(y - y0) > NUM_STRAY * zb)) { lift.life = 0; t.setVisible(false); continue; } // no room for one more number
         // A word that finds no spot clear of everything still keeps off the HUD's own.
         y ??= clearY(box, hud, top, H, 1) ?? (box.t + box.b) / 2;
+        // Nor on your figure: a word with nowhere else to go is left off (herospace.ts).
+        if (lift && me && overlaps({ ...box, t: y - size / 2, b: y + size / 2 }, me)) { lift.life = 0; t.setVisible(false); continue; }
         if (lift) lift.lift = y - y0;
         box.t = y - size / 2; box.b = y + size / 2;
         nums.push(box);
@@ -9497,7 +9506,9 @@ export class GameScene extends Phaser.Scene {
     if (!a || a.born !== e.spawnedAt) a = this.asides[i] = { x: 0, side: 0, born: e.spawnedAt };
     // A boss keeps its spot (your hero fades behind her, heroBehindBoss), and so does what is built into the floor.
     const still = e.def.rank === 'boss' || e.def.stationary || this.world.player.hp <= 0;
-    const rx = ((this.player.displayWidth + s.displayWidth) * HERO_EDGE.bodyW) / 2, ry = ((this.player.displayHeight + s.displayHeight) * HERO_EDGE.bodyH) / 2;
+    // (Step 5zzzzzr: in 3D by the bodies drawn there. A hound is three times as wide as its 2D sheet, so it hid you all the same.)
+    const at3 = this.hd2d?.foeBeside?.(i);
+    const rx = at3 ? at3.rx : ((this.player.displayWidth + s.displayWidth) * HERO_EDGE.bodyW) / 2, ry = at3 ? at3.ry : ((this.player.displayHeight + s.displayHeight) * HERO_EDGE.bodyH) / 2;
     a.side = sideOf(dx, a.side);
     const to = still || rx <= 0 || ry <= 0 ? 0 : stepAside(dx, dy, rx, ry, a.side);
     a.x += (to - a.x) * Math.min(1, dt / BESIDE.ease);
@@ -9509,7 +9520,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Foe slot i's feel this frame: its push (world units) and white flash (0 to 1), or null when it has none. */
-  hitFx(i: number): { x: number; y: number; flash: number } | null {
+  hitFx(i: number): { x: number; y: number; flash: number; /** The part of `x` that is its step aside (standAside): its feet go with it. */ aside?: number } | null {
     const k = this.knocks[i], e = this.world.enemies[i];
     // BOSS_FURY: a Cracked boss reels (crackReel), on top of any push from a hit.
     if (e?.alive && i === this.world.bossIndex && this.world.time < this.world.furyCrackUntil) {
@@ -9518,12 +9529,12 @@ export class GameScene extends Phaser.Scene {
     }
     const a = this.asides[i];
     const off = e?.alive && a && a.born === e.spawnedAt && Math.abs(a.x) > 0.1 ? a.x : 0;
-    const rest = off ? { x: off, y: 0, flash: 0 } : null;
+    const rest = off ? { x: off, y: 0, flash: 0, aside: off } : null;
     if (!k || !e || !e.alive || k.born !== e.spawnedAt) return rest;
     const age = this.time.now - k.at;
     if (age >= Math.max(k.ms, k.flashMs)) { this.knocks[i] = undefined; return rest; }
     const c = k.ms > 0 ? knockCurve(age / k.ms) * k.amp : 0;
-    return { x: k.ux * c + off, y: k.uy * c, flash: age < k.flashMs ? k.mix : 0 };
+    return { x: k.ux * c + off, y: k.uy * c, flash: age < k.flashMs ? k.mix : 0, aside: off };
   }
 
   /** A kill breaks into clay shards that fly out and stay on the floor (the 3D view, or the 2D look's own). */
@@ -9789,14 +9800,21 @@ export class GameScene extends Phaser.Scene {
 
   /** Batch 16 step 5zzv (3 testers: the numbers hide my hero): a damage number that would land on your figure stands beside it. */
   private numbersOffHero(gap: number): void {
-    const hero = this.heroBox();
+    const hero = this.heroSpace2d();
     if (!hero) return;
-    for (const f of this.floats) {
-      if (!f.num || f.life <= 0) continue;
+    // (Step 5zzzzzr: one of them at a time, the biggest; the rest are left off, herospace.ts.)
+    this.oneNumber.begin();
+    for (const f of this.floats.filter((q) => q.num && q.life > 0).sort(bigFirst)) {
+      if (!this.oneNumber.offer(floatBox(f.txt), hero)) { f.life = 0; f.txt.setVisible(false); continue; }
       const hh = f.txt.displayHeight / 2;
       f.txt.x = besideHero(f.txt.x, f.txt.displayWidth / 2, f.txt.y - hh, f.txt.y + hh, hero, gap);
     }
   }
+
+  /** Batch 16 step 5zzzzzr: who gets the one spot beside you for a damage number (herospace.ts). */
+  private oneNumber = new OneNumber();
+  /** Your hero's space in 2D (world units, herospace.ts). */
+  private heroSpace2d(): Box | undefined { const me = this.heroBox(); return me && heroSpace(me); }
 
   /** Your own figure as drawn in 2D (world units), or undefined while it isn't. */
   private heroBox(): Box | undefined {
@@ -9814,7 +9832,7 @@ export class GameScene extends Phaser.Scene {
   private numbersApart(top: number, bottom: number, gap: number, buttons?: Box): void {
     const nums = this.floats.filter((f) => f.num && f.life > 0).sort(bigFirst);
     if (!nums.length) return;
-    const hero = this.heroBox();
+    const hero = this.heroSpace2d();
     const taken = [
       ...(hero ? [hero] : []),
       ...(buttons ? [buttons] : []),

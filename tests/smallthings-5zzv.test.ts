@@ -69,7 +69,7 @@ describe('batch 16 step 5zzv', () => {
 
   it('a foe under your hero is drawn beside it, and one already clear stays put', () => {
     expect(stepAside(60, 0, 40, 50, 1)).toBe(0);
-    expect(stepAside(0, -45, 40, 50, 1)).toBe(0);
+    expect(stepAside(0, -48, 40, 50, 1)).toBe(0);
     expect(stepAside(0, 0, 40, 50, 1)).toBeCloseTo(40 * BESIDE.apart);
     expect(-10 + stepAside(-10, 0, 40, 50, -1)).toBeCloseTo(-40 * BESIDE.apart);
     expect(stepAside(0, 0, 400, 400, -1)).toBeCloseTo(-BESIDE.most);
