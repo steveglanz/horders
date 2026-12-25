@@ -45,7 +45,7 @@ import { openInspect, type InspectHero, type InspectSpark } from './inspect';
 import { furyPlan } from './furybar';
 import { asShown } from './cbwords';
 import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
-import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equippedItems, gearDelta, gearScore, gearText, gearUpgrades, higherButWeaker, statUpgrades, wearMoves, wearWords, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor, rarityWords, rollWords } from '../sim/hero';
+import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equipPreview, equippedItems, gearDelta, gearScore, gearText, betterGear, higherButWeaker, statUpgrades, tradesFor, wearVerdict, wearWords, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor, rarityWords, rollWords } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
 import { clock, mastery } from '../sim/mastery';
@@ -2520,27 +2520,30 @@ export class Hud {
    * Design (23 Nov): a run's loot that beats what you wear gets one small "Equip upgrade" button under the loot, so a
    * player who never opens Bags still wears the chest's upgrade. One tap equips the best new piece for each slot it
    * improves, then the button is gone. Nothing shows when no piece is an upgrade. Batch 14 fix 7a: pieces come from
-   * gearUpgrades, so the gear change it prints is never negative (a better-stat, lower-level piece stays in Bags).
+   * betterGear, so neither the gear change nor any number it prints is negative (trades and lower-level pieces stay in Bags).
    */
   private upgradeButton(rewards: RunRewards, hero: HeroProfile): void {
-    const ups = gearUpgrades(hero, rewards.items);
-    if (!ups.length) return;
+    // Batch 16 step 5zzzzzs: with nothing better, the trade the chest shows gets the button instead, plain and named one.
+    const better = betterGear(hero, rewards.items).map((u) => u.item);
+    const swapId = better.length ? undefined : chestPick(rewards, hero).swapId;
+    const pieces = swapId ? rewards.items.filter((i) => i.id === swapId) : better;
+    if (!pieces.length) return;
     // Batch 14 fix 5d: the button counts in gear score, the same number as the end line "Equip: gear A to B" above
     // it (it said "+107", the summed item scores, so one upgrade showed two numbers).
-    const before = gearScore(hero), after = gearIfEquipped(hero, rewards.items);
+    const before = gearScore(hero), after = swapId ? gearScore(equipPreview(hero, pieces[0]).hero) : gearIfEquipped(hero, rewards.items);
     const delta = gearDelta(before, after);
     // Batch 16 step 5zzzzzm: the button says what it does to you, as the chest does; only pieces that take nothing are upgrades.
-    const pieces = ups.map((u) => u.item), does = wearWords(hero, pieces);
-    const what = pieces.some((it) => wearMoves(hero, [it]).trade) ? (ups.length === 1 ? 'it' : `all ${ups.length}`) : ups.length === 1 ? 'upgrade' : `${ups.length} upgrades`;
+    const does = wearWords(hero, pieces);
+    const what = swapId ? 'the trade' : pieces.length === 1 ? 'upgrade' : `${pieces.length} upgrades`;
     const b = document.createElement('button');
-    b.className = 'eqUp';
+    b.className = swapId ? 'eqUp swap' : 'eqUp';
     b.type = 'button';
     // The same sound as equipping from Bags (client/audio/ui.ts).
     b.dataset.sfx = 'equip';
-    b.textContent = `Equip ${what}: ${does}`;
-    b.setAttribute('aria-label', `Equip ${ups.map((u) => u.item.name).join(' and ')}, ${does}${delta ? `: gear score ${gearText(before)} to ${gearText(after)}` : ''}`);
+    b.textContent = `${swapId ? 'Make' : 'Equip'} ${what}: ${does}`;
+    b.setAttribute('aria-label', `Equip ${pieces.map((i) => i.name).join(' and ')}, ${does}${delta ? `: gear score ${gearText(before)} to ${gearText(after)}` : ''}`);
     b.addEventListener('click', () => {
-      for (const u of ups) equip(hero, u.item.id);
+      for (const i of pieces) equip(hero, i.id);
       this.onGearChange?.();
       // Retag the loot cards and the header count in place (a fresh render would replay the deal-in).
       const on = new Set(Object.values(hero.equipped));
@@ -2757,10 +2760,9 @@ export class Hud {
       // Batch 16 step 5zzv (casual, 5zzr panel: a lost delve's list doesn't say if a piece beats yours): the better pieces
       // carry a tag and the head counts them, in the one gear verdict (gearUpgrades, statUpgrades).
       // Batch 16 step 5zzzzzm: one that takes health, damage or an effect for what it gives is a trade, not better.
-      const ups = gearUpgrades(hero, rewards.items);
-      const trades = new Set(ups.filter((u) => wearMoves(hero, [u.item]).trade).map((u) => u.item.id));
-      const better = new Set(ups.map((u) => u.item.id).filter((id) => !trades.has(id)));
-      const strongerIds = new Set(statUpgrades(hero, rewards.items).map((u) => u.item.id));
+      const better = new Set(betterGear(hero, rewards.items).map((u) => u.item.id));
+      const trades = new Set(tradesFor(hero, rewards.items).map((it) => it.id));
+      const strongerIds = new Set(statUpgrades(hero, rewards.items).map((u) => u.item.id).filter((id) => !better.has(id) && !trades.has(id)));
       const stronger = strongerIds.size;
       // Batch 16 step 5zzzs: a higher item level that still isn't better says why, as Bags would show it raising gear score.
       const lowTag = (it: Item) => { const n = higherButWeaker(hero, it); return n ? `<span class="tagE tagLow">${n}</span>` : ''; };
@@ -2819,7 +2821,7 @@ export class Hud {
       $('rewards').querySelectorAll<HTMLElement>('.item').forEach((el) => {
         const it = rewards.items[Number(el.dataset.i)];
         // Once it is on, the piece itself has the level (equip raises it), so the tip works it out as it opens.
-        if (it) setTip(el, () => itemHtml(it, new Set(Object.values(hero.equipped)).has(it.id) ? '<span class="tagE">Equipped</span>' : '', worn, [...gearUpgrades(hero, rewards.items), ...statUpgrades(hero, rewards.items)].some((u) => u.item.id === it.id) ? asWorn(hero, it).ilvl : undefined));
+        if (it) setTip(el, () => itemHtml(it, new Set(Object.values(hero.equipped)).has(it.id) ? '<span class="tagE">Equipped</span>' : '', worn, ['better', 'trade'].includes(wearVerdict(hero, it).kind) ? asWorn(hero, it).ilvl : undefined));
       });
       this.upgradeButton(rewards, hero);
     }
@@ -2920,15 +2922,17 @@ export class Hud {
     if ($('end').classList.contains('openloss')) this.openingLossFlow(w);
     if (home) this.homeFlow(w, home, rewards, hero);
     if (!s.victory && rewards && hero && !$('end').classList.contains('home')) {
-      const ups = gearUpgrades(hero, rewards.items), trades = ups.filter((u) => wearMoves(hero, [u.item]).trade).length, better = ups.length - trades;
-      const does = ups.length ? `: ${wearWords(hero, ups.map((u) => u.item))}` : '';
+      const better = betterGear(hero, rewards.items), trades = tradesFor(hero, rewards.items);
+      // The numbers are the better pieces', which the Wear button puts on; a lone trade says its own.
+      const named = better.length ? better.map((u) => u.item) : trades.length === 1 ? trades : [];
+      const does = named.length ? `: ${wearWords(hero, named)}` : '';
       const worn = rewards.items.filter((it) => Object.values(hero.equipped).includes(it.id)).length;
       const raised = (rewards.treasures ?? []).filter((t) => t.ilvl && equippedItems(hero).some((i) => i.treasure === t.treasure)).length;
       const n = rewards.items.length;
       showLossFlow({
         title: $('endTitle').textContent ?? '', sub: $('endSub').textContent ?? '', blow: bi.blow, lines, 
-        embers: rewards.carriedEmbers ?? 0, better: ups.length, trades,
-        pieces: n ? lootFoldLine(n, better, worn, raised, statUpgrades(hero, rewards.items).length, trades) + does : '',
+        embers: rewards.carriedEmbers ?? 0, better: better.length,
+        pieces: n ? lootFoldLine(n, better.length, worn, raised, statUpgrades(hero, rewards.items).length, better.length ? 0 : trades.length) + does : '',
         xp: hero.level >= heroMaxLevel() || !rewards.heroXp ? undefined : { level: hero.level, gained: rewards.heroXp, share: hero.xp / heroXpToNext(hero.level) },
         cause: w.player.lastHurtBy, ...(this.lossArt?.() ?? {}),
       });

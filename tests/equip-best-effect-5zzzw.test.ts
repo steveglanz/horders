@@ -26,7 +26,10 @@ describe('5zzzw Equip best weighs a weapon effect by what it does', () => {
     expect(itemScore(glass()) - 12.1 * 2.4).toBeGreaterThan(itemScore(tongs()) - 13 * 2.4);
     expect(lootUpgrades(h, h.inventory).filter((u) => u.item.slot === 'weapon')).toEqual([]);
     equip(h, 'glass');
-    expect(equipBest(h).items.map((i) => i.id)).toContain('tongs');
+    // Step 5zzzzzs: one effect for another is a trade, so Equip best leaves the pick to you.
+    expect(lootUpgrades(h, h.inventory).map((u) => u.item.id)).toContain('tongs');
+    expect(equipBest(h).items.map((i) => i.id)).not.toContain('tongs');
+    equip(h, 'tongs');
     expect(lootUpgrades(h, h.inventory).filter((u) => u.item.slot === 'weapon')).toEqual([]);
   });
 

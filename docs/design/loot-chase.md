@@ -1525,9 +1525,9 @@ The 5zzzzzl panel, the fourth in a row on this: "Better than your worn ring: iLv
 
 **Built (design call, open to Steve's veto):**
 
-1. **"Better" only when it takes nothing.** A piece that takes health, damage, move speed (since step 5zzzzzo) or an effect is "A trade": "A trade for your worn ring: +9.7% damage, -17 health". A fall under 1% is said but makes no trade (`TRADE_FROM`).
+1. **"Better" only when it takes nothing.** A piece that takes health, damage, move speed (since step 5zzzzzo) or an effect is "A trade": "A trade for your worn ring: +9.7% damage, -17 health". A fall under 1% is said but makes no trade (`TRADE_FROM`; since section 50 any fall it says makes one).
 2. **The same numbers everywhere, gains first** (`wearMoves`, `wearWords`, sim/hero.ts): max health, damage (power, attack speed and crit together) and move speed. The chest, the item card, Equip best and the end screens all use them. The chest no longer says "iLvl 17 to 20"; the card does.
-3. **Equip best says what it does before the tap**: "+20.1% damage, -34 health", in place of "2 upgrades". It still puts trades on: they win as often, and refusing them would leave a hero in old gear.
+3. (Changed in section 50: it leaves trades.) **Equip best says what it does before the tap**: "+20.1% damage, -34 health", in place of "2 upgrades". It still puts trades on: they win as often, and refusing them would leave a hero in old gear.
 4. "Better gear to wear" in town lights only for a piece that takes nothing. A trade turned down is not nagged about.
 
 **Left out of the numbers:** pickup range (it scores 0, section 27) and set bonuses, which Equip best has never weighed.
@@ -1537,3 +1537,34 @@ The 5zzzzzl panel, the fourth in a row on this: "Better than your worn ring: iLv
 **Not measured:** Keys (these careers end near tier 15), parties, a person playing.
 
 Checks: tests/honest-gear-5zzzzzm.test.ts; `npx vite build && node tools/honest5zzzzzm.cjs <out>` (chest, card and Equip best agree on three phone sizes); `PRICE=1 node tools/gearstory5zzzn.cjs <out> <hero.json>`.
+
+## 50. Step 5zzzzzs (25 Dec 2026): "best" never costs
+
+The 5zzzzzq panel: section 49's words were read right by everyone who met them, but "Equip best" still put trades on: "+11.0% move speed, -36 health, -2.0% damage". This turns round section 49's point 3.
+
+**Built (design calls, open to Steve's veto):**
+
+1. **Every green button wears only what takes nothing** (`freeUpgrades`, `betterGear`, sim/hero.ts): Equip best, the chest's Wear, the end screen's Equip upgrade, the loss screen's Wear. No health, damage, move speed or effect falls, piece by piece or together. If a slot has a small free gain and a bigger trade, it takes the free one.
+2. **Any fall it prints makes a trade**, down to -1 health. The 1% allowance is gone.
+3. **One card, one piece.** When a chest holds a Treasure you wouldn't wear and a better piece for the same slot, the better one is shown and the Treasure is named under it. "Wear both" says its total.
+4. **A trade is one tap of its own.** With nothing better in the run, the chest shows the trade with a plain dark "Make the trade". In the Bags it is put on from its card; better pieces are listed before trades.
+5. The Hero tab's "Damage" is now "Damage per hit": a gear verdict's damage counts attack speed and crit too.
+
+**Does a hero fall behind?** `tools/freecareer.ts`: five classes, two seeds each, four hours, average bot, all spares broken down after each delve. Averages of ten careers:
+
+| What the hero puts on | Delves won | Best Key | Damage | Gear score |
+|---|---|---|---|---|
+| Old Equip best (trades too) | 59.1 of 63.8 | +14.8 | x13.0 | 41.8 |
+| Falls under 1% let through | 55.3 of 60.1 | +11.3 | x10.7 | 38.7 |
+| Only the new button | 54.8 of 61.0 | +10.6 | x11.0 | 38.6 |
+| The new button, and one trade a delve by hand when nothing is better | 57.2 of 62.2 | +12.8 | x12.2 | 40.4 |
+
+- Section 49 found one trade wins as often as the old piece, and the roadmap row took that to mean nothing is lost by leaving them. **Over four hours that isn't so**: never taking one costs about four Key levels. All reach tier 16, and the share of delves won is 90% against 93%.
+- Taking the offered trades wins back about half. That is why the chest offers a trade by itself and doesn't only leave it in the Bags. Ten careers a row, so differences of a Key or two may be chance.
+- Bots and sims use `equipBest` in four tools (betterworth, gearfalls, keycareer, pastcaps): their careers now run a little behind older numbers. To compare with an old run, wear `lootUpgrades` instead.
+
+**Picture test.** Six testers, five new screens each: all 30 answers named the right pieces and the right numbers, and all took Equip best. All six turned the lone trade down (-36 health). Two testers on the old screens: both refused Equip best, both were unsure which helm "Wear the helm" meant. Left over: the chest doesn't say how the second helm compares (four of six wondered).
+
+**Not measured:** a person playing, Key wins at a fixed Key, parties.
+
+Checks: tests/best-never-costs-5zzzzzs.test.ts; `npx vite build && node tools/bestcosts5zzzzzs.cjs <out>` (Bags, four chests and the Hero tab on three phone sizes).

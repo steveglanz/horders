@@ -11,7 +11,7 @@
  * field is hero.pastSeen (what the line last said).
  * No new system. Pure (no DOM), so tests/end-brief.test.ts checks it and tools/pastcaps.ts counts it.
  */
-import { equippedItems, gearScore, gearText, gearUpgrades, wornPreview, type HeroProfile, type RunRewards } from './hero';
+import { equippedItems, gearScore, gearText, betterGear, wornPreview, type HeroProfile, type RunRewards } from './hero';
 import { canUpgrade, pastCaps, refireOpen } from './forge';
 import { FUSIONS, TALENTS } from './content/emberwright';
 import { cardDone, heldFx, keyFxOdds, steered, tricksOpen, type FxId, type KeyFxFind, type KeyFxSteer } from './keyfx';
@@ -43,9 +43,9 @@ export function forgeReadyLine(r: { item: Item; refire: boolean }): string {
   return head.length + name.length <= PROGRESS_LINE_MAX ? head + name : `${head}your ${SLOT_WORD[r.item.slot]}`;
 }
 
-/** Gear score with the run's better pieces worn (what the end screen's "Equip upgrade" button would give: gearUpgrades, so never lower). */
+/** Gear score with the run's better pieces worn (what the end screen's "Equip upgrade" button would give: betterGear, so never lower). */
 export function gearIfEquipped(h: HeroProfile, items: Item[]): number {
-  const ups = gearUpgrades(h, items);
+  const ups = betterGear(h, items);
   if (!ups.length) return gearScore(h);
   const swapped = { ...wornPreview(h, items), equipped: { ...h.equipped } };
   for (const u of ups) swapped.equipped[u.item.slot] = u.item.id;

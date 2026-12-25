@@ -137,6 +137,7 @@ body.text-large #end { --z: 1.14px; }
 #end #rewards .firstSight { margin: 8px 0 6px; font-size: calc(18 * var(--z)); line-height: 1.05; color: var(--ash4); }
 #end #rewards .eqUp { width: calc(100% - 6px); min-height: 50px; margin: 15px 3px 5px; padding: 2px 12px 5px; border: 0; border-radius: 0; font: 400 calc(23 * var(--z))/1 var(--sans); color: #fffbea; text-shadow: 0 2px 0 rgba(12, 9, 11, 0.6); background: #356b54; box-shadow: var(--pixel), inset 0 3px 0 #7fbf9f, inset 0 -4px 0 #234a3a; }
 #end #rewards .eqUp:active { translate: 0 2px; transform: none; filter: brightness(1.15); box-shadow: var(--pixel), inset 0 3px 0 #7fbf9f, inset 0 -4px 0 #234a3a; }
+#end #rewards .eqUp.swap, #end #rewards .eqUp.swap:active { background: #3a2d2c; box-shadow: var(--pixel), inset 0 3px 0 #6a5650, inset 0 -4px 0 #241b1f; }
 #end #rewards .lootRest > summary { min-height: 50px; font-size: calc(20 * var(--z)); color: var(--ash4); background: var(--line); }
 #end #rewards .eqDone { margin-top: 12px; text-align: left; font-size: calc(20 * var(--z)); color: var(--good); }
 #end #rewards .lootFold { width: calc(100% - 6px); min-height: 50px; margin: 9px 3px 5px; padding: 8px 12px 10px; border: 0; border-radius: 0; font: 400 calc(21 * var(--z))/1 var(--sans); color: var(--ash5); background: var(--ash0); box-shadow: var(--pixel), var(--iron); }
