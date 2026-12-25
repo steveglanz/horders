@@ -65,14 +65,17 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     await page.screenshot({ path: `${OUT}/hud-top-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: 90 } });
     const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#level') ? 'level' : document.elementFromPoint(x, y)?.id, [b.cx, b.cy]);
     check(hit === 'level', `${W} the badge's middle hits the badge (${hit})`);
+    // A tap is handled a frame or two later, and the software GPU's frames are long (CI, 25 Dec: over 250 ms, a false FAIL).
+    // Well under the 6 s after which the tip goes by itself, so a hidden tip is the tap's doing.
+    const tipIs = (up) => page.waitForFunction((up) => { const t = document.getElementById('tip'); return (!!t && !t.hidden) === up; }, up, { timeout: 2500, polling: 50 }).catch(() => {});
     const tip = () => page.evaluate(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.textContent : ''; });
     await page.touchscreen.tap(b.cx, b.cy);
-    await page.waitForTimeout(250);
+    await tipIs(true);
     const t1 = await tip();
     check(/^Run level: your level for this run only/.test(t1), `${W} tap shows the tip: "${t1.slice(0, 60)}..."`);
     await page.screenshot({ path: `${OUT}/tip-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: Math.min(H, 220) } });
     await page.touchscreen.tap(b.cx, b.cy);
-    await page.waitForTimeout(250);
+    await tipIs(false);
     check((await tip()) === '', `${W} a second tap hides it`);
     await page.touchscreen.tap(b.cx, b.cy);
     await page.waitForTimeout(6500);
