@@ -1,4 +1,46 @@
-# Store screenshots and graphics (v7, batch 10 step 8, 17 Dec 2026)
+# Store screenshots and graphics (v8, batch 20 step 6, 25 Dec 2026)
+
+v8 made in 3D on 25 Dec 2026 from main 29de64b (#1748) plus this step's own pull request. Full-size files and a contact
+sheet are in the project files under `horders/visuals/store/v8/`. 27 files, all RGB (checked with Pillow): 13 `phonemid-*`
+(1206 x 2622), 13 `phone-*` (1290 x 2796), `feature-1b-kilnmother.png` (1024 x 500). Nothing has been uploaded.
+Made with `npm run build && node tools/storeshots.cjs <out> phonemid phone feature seal`. Quicker on 4 cores: three copies
+at once, each with its own `ONLY=` (say `ONLY=6-raid,9-colossus`), about 10 minutes for the whole set.
+
+What v8 shows that v7 (17 Dec) didn't: the redrawn town, our own lettering, the new fight screen, floors, props and hero
+moves, and the reward screen.
+- **`12-chest` is new**: a chest open on a Treasure. A real delve from the town to its end, with the foes cut to 1 health so
+  it is over in seconds, so its time and damage are low; the piece is what the game dropped.
+- **`1-hub` is a real save** (`tests/fixtures/real-saves/panel16-hero-h10-emberwright.json`, level 20) on its second visit, so
+  every building is open. It was a made-up hero with made-up gear.
+- **Fix found by the pictures:** on phones 400 to 414 px wide (this very size) the hero's level ran under the sound button;
+  so did a five-figure ember count from 360 px up. Fixed in `client/townhand.css`.
+
+Store order for v8 (Apple takes up to 10, Google Play up to 8):
+1. `1b-kilnmother`, 2. `1-hub`, 3. `12-chest`, 4. `6-raid`, 5. `5-maelra`, 6. `9-colossus`, 7. `8-pressworks`,
+8. `11-seal` (Google Play stops here), 9. `3-ondrel-party`, 10. `10-regent` (Apple stops here); `7-ysmeret`,
+`2-nhevra` and `4-lensmother` are spares. A fight now leads, because the first picture is the one most people see; the
+chest is third, since loot is what brings players back. Both are design calls, open to Steve's veto.
+
+`11-seal` still reads "Not on sale yet": re-shoot that one scene in a store build once the `horders.seal` product exists,
+and don't upload it before.
+
+Stores' pages read again on 25 Dec 2026: Apple's required iPhone size is still the medium Dynamic Island (1206 x 2622), up
+to 10, no alpha; Google Play still takes 2 to 8 and wants three 9:16 or taller at 1080 x 1920 or more for games. **New on Apple's page:**
+iPhone Duo sizes (1398 x 2034 outer, 2007 x 2853 inner), "Starting in April 2027, screenshots will be required for any app
+using the iOS 27.1 SDK or later." Nothing to do for a 1.0 built before then; check the page on the day.
+
+## Script changes (25 Dec 2026, v8)
+
+- Fights run at 12x until the boss has been in for 5 s, then 3x, so a scene takes well under a minute.
+- `gap`: freeze only with the boss at least that far from the hero, so she doesn't cover them (Kiln Mother).
+- `soon: '<World clock>'`: set that clock to 1 s, for a move that comes late (the Banked Queen's Long Night, which v6 and a
+  first v8 try missed).
+- `say` holds the boss's line up while the picture is taken; on software GL that takes longer than the line stands.
+- `ONLY=` also takes `1-hub` and `12-chest`.
+
+---
+
+# v7 (batch 10 step 8, 17 Dec 2026)
 
 v7 made from main e426a6c in 3D on 17 Dec 2026 with `npm run build && node tools/storeshots.cjs <out> phonemid phone feature`
 (about 30 minutes on software GL). Full-size files and a contact sheet are in the project files under
@@ -87,7 +129,7 @@ Under load some fights missed their freeze condition within the script's time li
 `timeout <scene>`) and were shot at that moment instead of mid-wind-up; every frame was looked at and
 shows the boss and the party in a fight.
 
-## The shots, in store order (v6)
+## The shots, in v6's store order (today's is at the top)
 
 1. `1-hub`: the Town of Wick at night with the Hearth, Forge, Trade Hall, Long Hall and Notice Board.
 2. `1b-kilnmother`: the Kiln Mother breathing fire, the red cone telling you to get behind her.

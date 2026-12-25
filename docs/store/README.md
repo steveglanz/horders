@@ -71,8 +71,8 @@ ci.yml if it runs in about 3 minutes or less; slower ones go in art-nightly.yml.
 
 The screenshots are too large to keep in the repo (about 2 MB each), so they are
 regenerated on demand. Previews of the current set are in `docs/art/store/`; the
-full-size set was last made on 15 Dec 2026 from main (3D look on by default), and
-is in the project files under `horders/visuals/store/v5/`. Sizes and what each store requires:
+full-size set was last made on 25 Dec 2026 (v8), and
+is in the project files under `horders/visuals/store/v8/`. Sizes and what each store requires:
 [screenshots.md](screenshots.md).
 
 The closed test (Checkpoint 7), every step from Steve's go to testers playing, is in `closed-test.md`. The listing text and name check are in `listing.md`; age rating in `age-rating.md`; App Privacy, Data safety and the iOS privacy manifest in `privacy-answers.md`.
@@ -88,18 +88,9 @@ The closed test (Checkpoint 7), every step from Steve's go to testers playing, i
 | `landscape-*.png` | 2796 × 1290 | phone landscape |
 | `desktop-*.png` | 1920 × 1080 | web / desktop listing |
 
-The shots, in store order (the full list, with the Kiln Mother second, is in `screenshots.md`):
+The shots and their store order are in [screenshots.md](screenshots.md).
 
-1. **Hub**: the delve cards, difficulty tiers and this week's Omens.
-2. **The Banked Queen**: the Coldmarrow boss winding up the Long Night, the floor going dark around the hero's Hearthcoal.
-3. **The Iron Uncle**: the Hammerdeep group boss with a full party of four,
-   mid-Anvilfall, with the party frames and the tank call-out.
-4. **The Glass Heir**: the Glarewell boss sweeping her lens.
-5. **Dowager Bellows**: the Drowned Foundry boss over her steam vents.
-6. **Grandmother Slag**: the raid, a party of four, a Ladle Pour tipping over the tank.
-7. **Cousin Fork**: the Ashvents group boss opening her Twin Vents, with a Slagbinder (the fifth class) leading a party of four, a Cinder Sump under the boss and Bellow Slam winding up.
-
-Name a target to make only that set (and `ONLY=2-nhevra,6-raid` to remake only those fights): `icons`, `phone`, `phonemid`, `ipad`, `landscape`, `desktop`, `feature`.
+Name a target to make only that set (and `ONLY=2-nhevra,6-raid` to remake only those fights): `icons`, `phone`, `phonemid`, `ipad`, `landscape`, `desktop`, `feature`, `seal`.
 The game loads with `?hires=1` so the canvas renders at the full 3× of the phone sizes.
 
 ## Trailer capture
