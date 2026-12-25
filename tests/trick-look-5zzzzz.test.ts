@@ -6,15 +6,18 @@ import { cueFor } from '../client/audio/cues';
 import { SOUNDS, type SoundId } from '../client/audio/sounds';
 import { render } from '../client/audio/synth';
 import { makeSmears, SMEARS, TRICK_LOOKS, type TrickKind } from '../client/hd2d/smears';
+import { CHEST_TRICK_KINDS, type ChestTrickKind } from '../sim/content/chesttricks';
 import { CLASS_IDS } from '../sim/content/classes';
 import { FUSIONS, type ClassId, type TalentId } from '../sim/content/emberwright';
 import { World, type Input, type SimEvent } from '../sim/world';
 import { phoneShare } from '../tools/mixcheck';
 import { soundDistance } from '../tools/sfxdistance';
 
+/** Batch 20 step 2: the chests' tricks are checked in tests/chest-tricks-20s2.test.ts. */
+type FusionTrick = Exclude<TrickKind, ChestTrickKind>;
 type Trick = Extract<SimEvent, { type: 'trick' }>;
 /** The presses that play each trick: a slot, 'charge' (hold Q, let go) or 'walk' (away from the Sanctuary). */
-const PRESS: Record<TrickKind, (number | 'charge' | 'walk')[]> = {
+const PRESS: Record<FusionTrick, (number | 'charge' | 'walk')[]> = {
   brushFire: [0, 0], pokerStep: [1], redSpill: [2], shearSpin: [0], rimRush: [1, 0], spikeBloom: [2], noonFlash: [0], lampWalk: [2, 'walk', 0], crackLine: ['charge'], hotCoat: [0],
 };
 /** One fight against a foe that neither moves nor dies: every event from the presses on. */
@@ -33,7 +36,7 @@ function play(cls: ClassId, id: TalentId, trick: TalentId | undefined): SimEvent
   expect(foe).toBeDefined();
   const hold = () => { foe.hp = foe.maxHp = 1e8; foe.x = foe.px = p.x + 70; foe.y = foe.py = p.y; };
   hold(); said.length = 0;
-  for (const s of PRESS[id as TrickKind]) {
+  for (const s of PRESS[id as FusionTrick]) {
     hold(); p.heat = 100; p.cds = p.cds.map(() => 0);
     if (s === 'walk') { p.x += 120; continue; }
     if (s === 'charge') { go(60, { hold: 0 }); go(2); } else go(1, { cast: s });
@@ -67,7 +70,7 @@ describe('a skill trick shows when it works', () => {
   it('each has a look of its own in the 3D view, and it goes again', () => {
     let now = 1;
     const s = makeSmears(new THREE.Scene(), 0.4, 0.5, () => now);
-    expect(Object.keys(TRICK_LOOKS).sort()).toEqual(CLASS_IDS.flatMap((c) => FUSIONS[c]).sort());
+    expect(Object.keys(TRICK_LOOKS).sort()).toEqual([...CLASS_IDS.flatMap((c) => FUSIONS[c]), ...CHEST_TRICK_KINDS].sort());
     for (const id of Object.keys(TRICK_LOOKS) as TrickKind[]) for (const echo of [false, true]) {
       s.trick(id, 0, 0, 1, 2, echo);
       expect(s.draw(now + 0.05), id).toBeGreaterThan(0);
@@ -80,7 +83,7 @@ describe('a skill trick shows when it works', () => {
 
   it('each has a sound of its own, short, heard on a phone and unlike its skill\'s and the class\'s other trick', () => {
     const R = 22050, pcm = (id: SoundId) => render(SOUNDS[id], R);
-    const SKILL: Record<TrickKind, SoundId> = {
+    const SKILL: Record<FusionTrick, SoundId> = {
       brushFire: 'emberWave', pokerStep: 'emberBlink', redSpill: 'duskExecute', shearSpin: 'bladeSwing', rimRush: 'bulwarkSlam', spikeBloom: 'bulwarkBastion',
       noonFlash: 'lumenBurst', lampWalk: 'lumenBurst', crackLine: 'chargedShot', hotCoat: 'slagPlate',
     };
@@ -90,7 +93,7 @@ describe('a skill trick shows when it works', () => {
         const x = pcm(ids[k]);
         expect(x.length / R, id).toBeLessThan(0.7);
         expect(phoneShare(x, R), id).toBeGreaterThan(0.25);
-        for (const other of [SKILL[id as TrickKind], ids[1 - k]]) { const d = soundDistance(x, pcm(other), R); expect(d, `${id} vs ${other} ${d.toFixed(3)}`).toBeGreaterThan(0.22); }
+        for (const other of [SKILL[id as FusionTrick], ids[1 - k]]) { const d = soundDistance(x, pcm(other), R); expect(d, `${id} vs ${other} ${d.toFixed(3)}`).toBeGreaterThan(0.22); }
       }
       expect(cueFor({ type: 'trick', id: FUSIONS[cls][0], hero: 1, x: 0, y: 0, angle: 0, r: 1 }, { cls, acting: 0 })!.vol).toBeLessThan(1);
     }

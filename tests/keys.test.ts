@@ -26,7 +26,7 @@ describe("Delver's Keys (P3)", () => {
     expect(keyScale(5).hp).toBeCloseTo(1 + 5 * KEYS.hpPerLevel, 9);
     const plain = new World({ seed: 3, tier: 7, omens: [] });
     const keyed = new World({ seed: 3, tier: 7, omens: [], keyLevel: 5 });
-    expect(keyed.tierDamage / plain.tierDamage).toBeCloseTo(keyScale(5).dmg, 9);
+    expect(keyed.tierDamage / plain.tierDamage).toBeCloseTo(keyScale(5, 'kiln', 'emberwright').dmg, 9);
     expect(keyed.summary().keyLevel).toBe(5);
     expect(plain.summary().keyLevel).toBeUndefined();
   });
@@ -36,7 +36,7 @@ describe("Delver's Keys (P3)", () => {
     expect(keyScale(10, 'coldmarrow', 'emberwright').hp).toBeCloseTo(1 + 10 * KEYS.hpPerLevel * by.hp, 9);
     expect(keyScale(10, 'coldmarrow', 'emberwright').dmg).toBeCloseTo(1 + 10 * KEYS.dmgPerLevel * by.dmg, 9);
     expect(keyScale(10, 'coldmarrow', 'duskblade')).toEqual(keyScale(10));
-    expect(keyScale(10, 'kiln', 'emberwright')).toEqual(keyScale(10));
+    expect(keyScale(10, 'kiln', 'emberwright').dmg).toBeCloseTo(1 + 10 * KEYS.dmgPerLevel * KEYS.growBy.emberwright!.kiln!.dmg, 9);
     expect(keyScale(0, 'coldmarrow', 'emberwright')).toEqual({ hp: 1, dmg: 1 });
     const run = (cls: 'emberwright' | 'duskblade') => {
       const at = (keyLevel?: number) => new World({ seed: 3, tier: 15, dungeon: 'coldmarrow', cls, omens: [], keyLevel }).tierDamage;

@@ -2,6 +2,7 @@
  * Batch 16 step 5n (all-8 panel, 20 Dec 2026, the small things): the player-facing lines this step adds, kept here (no
  * DOM) so tests can read them. Words open to Steve's veto (docs/design/first-sight.md "Batch 16 step 5n").
  */
+import { ruleText } from './ruletext';
 import { MYTHICS, RING_FX, STATS, TREASURES, WEAPON_FX, ringFxLine, type Item, type Stat } from './items';
 
 /**
@@ -54,4 +55,13 @@ function effectsOf(it: Item): Map<string, string> {
 export function effectsLost(it: Item, cur: Item, short = false): string[] {
   const has = effectsOf(it);
   return [...effectsOf(cur)].filter(([id]) => !has.has(id)).map(([id, name]) => (id === cur.ringFx && !short ? ringFxLine(cur).replace(/\.$/, '') : name));
+}
+
+/** Batch 20 step 2: what `it` does that `cur` doesn't, as its card says it; '' when it is a set's piece or nothing new. */
+export function newEffectLine(it: Item, cur: Item): string {
+  const has = effectsOf(cur);
+  if (it.ringFx && !has.has(it.ringFx)) return ringFxLine(it);
+  if (it.weaponFx && !has.has(it.weaponFx)) return ruleText({ weaponFx: it.weaponFx }, it.rank ?? 1);
+  if (it.mythic && !has.has(it.mythic)) return ruleText({ mythic: it.mythic }, it.rank ?? 1);
+  return '';
 }

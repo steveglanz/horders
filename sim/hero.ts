@@ -13,7 +13,9 @@ import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from './content/dungeon';
 import { KEYS, keyEmbers, keyIlvl, keyPar, keyPieceShare, keyStep, keyTier } from './content/keys';
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
-import { RIVAL, addRival, breakDead, rivalDue } from './rival';
+import { RIVAL, addRival, breakDead, findTrick, rivalDue } from './rival';
+import type { TrickId } from './content/tricks';
+import type { ChestTrickId } from './content/chesttricks';
 import { fxHeld, homeFx, offerKeyFx, withSlotFx, type FxId, type KeyFxSteer } from './keyfx';
 import { effectsLost } from './content/words5n';
 import { asWorn, carryForge, keyForgeLead, pastCaps } from './forge';
@@ -106,7 +108,10 @@ export interface HeroProfile {
   /** Batch 16 step 5zzzzl: won Keys spent on each effect's next rank (sim/keyfx.ts). */
   fxWork?: Partial<Record<FxId, number>>;
   /** Batch 16 step 5zzzzx: the skill tricks won Keys taught this character, and the one worn (content/tricks.ts). */
-  tricks?: { known: TalentId[]; on: TalentId };
+  tricks?: { known: TrickId[]; on: TrickId };
+  /** Batch 20 step 2: won chests in a row that taught no trick (sim/rival.ts), and the last trade a chest offered (its slot and Treasure). */
+  trickDry?: number;
+  rivalWas?: string;
   /** Batch 6 fix step 6c: per solo place, this character's `runs` count at its last win there that took the fire (grownPlace). */
   fireTaken?: Partial<Record<DungeonId, number>>;
   /** Batch 7 fix step 5c: per group place or raid, this character's `runs` count at the last sure Treasure from there (SURE_TREASURE). */
@@ -192,7 +197,7 @@ export function altsOn(cls: ClassId, h: Pick<HeroProfile, 'alt' | 'alts' | 'leve
 }
 
 /** P5: embers are not here. One purse is shared by every class (see shareEmbers and economy.md). */
-export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'keyPick', 'fxWork', 'tricks', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
+export const CHARACTER_KEYS = ['level', 'xp', 'passives', 'inventory', 'equipped', 'pity', 'runs', 'wins', 'bestTime', 'maxTier', 'lastTier', 'grit', 'keys', 'keyBest', 'keyPick', 'fxWork', 'tricks', 'trickDry', 'rivalWas', 'fireTaken', 'treasureAt', 'bestClear', 'bestTry', 'pastSeen', 'rushBest', 'stance', 'alt', 'alts'] as const;
 export type Character = Pick<HeroProfile, (typeof CHARACTER_KEYS)[number]>;
 
 function freshCharacter(): Character {
@@ -450,6 +455,8 @@ export type RunSummaryKey = Pick<RunSummary, 'victory' | 'keyLevel'>;
 export interface RunRewards {
   /** Batch 16 step 5zzzzl: the effects this won Key offered, and the one it went to (sim/keyfx.ts). */
   keySteer?: KeyFxSteer;
+  /** Batch 20 step 2: the skill trick this chest taught (content/chesttricks.ts); it is known, not worn. */
+  trick?: ChestTrickId;
   heroXp: number;
   /** Batch L step L1: the chest a won delve opened (loot-chase.md section 6); its items are also in `items`. */
   chest?: RunChest;
@@ -1324,7 +1331,9 @@ export function applyRun(
   homeFx(hero, fxBefore);
   // Batch 19 step 6: past the caps the chest brings one piece that is a real question, and what is weaker breaks down.
   const due = rivalDue(hero, seed, s, loot.chest, ownKey);
-  const rival = due ? addRival(hero, seed, s, loot.chest!) : undefined;
+  // Batch 20 step 2: a skill trick this hero doesn't know comes before a trade.
+  const trick = due ? findTrick(hero, seed) : undefined;
+  const rival = due && !trick ? addRival(hero, seed, s, loot.chest!) : undefined;
   if (rival) {
     if (!fresh.includes(rival)) { fresh.push(rival); loot.chest!.items.push(rival); }
     if (rival.treasure && !foundBefore.includes(rival.treasure)) foundBefore.push(rival.treasure);
@@ -1346,7 +1355,7 @@ export function applyRun(
   }
   // The chest lists everything that came out of it, even a Treasure copy that ranked up the held one (then in `treasures`, not in the bags).
   const chest = loot.chest;
-  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(rival ? { rival: rival.id } : {}), ...(broke ? { broke } : {}), ...(keySteer ? { keySteer } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...(foundBefore.length ? { foundBefore } : {}), ...tries, ...collection, ...achievements };
+  return { ...(bp ? { blueprint: bp.id, blueprintFirst: bp.first } : {}), ...(chest ? { chest } : {}), ...(bagEmbers ? { bagEmbers } : {}), heroXp, items: fresh.filter((it) => hero.inventory.includes(it)), ...(treasures.length ? { treasures } : {}), ...(rival ? { rival: rival.id } : {}), ...(trick ? { trick } : {}), ...(broke ? { broke } : {}), ...(keySteer ? { keySteer } : {}), ...(stillOn.length ? { wornInRun: stillOn } : {}), ...(put.hp ? { wornHp: put.hp } : {}), levelsGained: levels, embersGained: hero.embers - embersBefore, carriedEmbers: carried, bountyEmbers: bountyEmbersPaid, ...bounty, ...(newBest ? { newBest } : {}), ...(bestBefore !== undefined ? { bestBefore } : {}), ...cache, ...key, ...(fire.embers ? { fireEmbers: fire.embers } : {}), ...(forgePay ? { forgeEmbers: forgePay } : {}), ...(sure ? { sureTreasure: sure.treasure } : {}), ...(foundBefore.length ? { foundBefore } : {}), ...tries, ...collection, ...achievements };
 }
 
 /**

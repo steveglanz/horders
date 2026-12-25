@@ -12,6 +12,9 @@ const TRICKS = {
   brushFire: ['emberwright', [0, 0], 20], pokerStep: ['emberwright', [1], 0], redSpill: ['duskblade', [2], 0], shearSpin: ['duskblade', [0], 0],
   rimRush: ['bulwark', [1, 0], 14], spikeBloom: ['bulwark', [2], 0], noonFlash: ['lumen', [0], 0], lampWalk: ['lumen', [2, 0], 30],
   crackLine: ['slagbinder', ['charge'], 0], hotCoat: ['slagbinder', [0], 0],
+  // Batch 20 step 2: a chest's tricks. (Live Wick needs a kill and Spare Taper a spent charge: this room has neither.)
+  'indraught:0': ['duskblade', [0], 0], 'spiltCoals:0': ['emberwright', [0], 0], 'kilnThump:2': ['duskblade', [2], 0], 'quickDraught:1': ['duskblade', [1], 0],
+  'slipCoat:0': ['bulwark', [0], 0], 'wetClay:0': ['lumen', [0], 0], 'lentHeat:0': ['slagbinder', [0], 0], 'fastBellows:2': ['slagbinder', [2], 0],
 };
 const ONLY = (process.env.ONLY || Object.keys(TRICKS).join()).split(',');
 /** Ticks after the last press at which a frame is taken. */

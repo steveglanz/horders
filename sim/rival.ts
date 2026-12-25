@@ -9,10 +9,13 @@
  */
 import { Rng } from './rng';
 import { classHp } from './statsheet';
-import { equippedItems, gearPower, heroScore, keyLevelOf, loadoutFrom, makeItem, statsAt, wearVerdict, equipPreview, type HeroProfile, type RunChest } from './hero';
+import { altsOn, equippedItems, gearPower, heroScore, keyLevelOf, loadoutFrom, makeItem, statsAt, wearVerdict, equipPreview, type HeroProfile, type RunChest } from './hero';
 import { pastCaps } from './forge';
 import { keyPieceShare } from './content/keys';
-import { RARITY, SLOTS, TREASURES, TREASURE_MAX_RANK, type Item, type Slot } from './content/items';
+import { GROUP_HOARD, RARITY, SLOTS, TREASURES, TREASURE_MAX_RANK, type Item, type Slot } from './content/items';
+import { chestTrickOf, chestTricksOf, type ChestTrickId } from './content/chesttricks';
+import { trickMissing } from './content/tricks';
+import { tricksOpen } from './keyfx';
 import type { RunSummary } from './world';
 
 export const RIVAL = {
@@ -34,20 +37,56 @@ export function rivalDue(hero: HeroProfile, seed: number, s: RunSummary, chest: 
   return share >= 1 || new Rng(seed ^ 0x21a7c3d).next() < share;
 }
 
-/** Whether putting `it` on is a real question: better or a trade, for a gain a player can feel. */
-function realQuestion(hero: HeroProfile, it: Item): boolean {
+/**
+ * Batch 20 step 2 (loot-chase.md section 54): how often such a chest teaches a skill trick instead of bringing a rival. `share` of them,
+ * and always the one after `dry` without: about one in four, so a class's 30 or so last about ten hours of play.
+ */
+export const TRICK_FIND = { on: true, share: 0.15, dry: 4 };
+
+/**
+ * The chest's skill trick, learned (not worn): one this hero doesn't know, once the class's two Fusion tricks are known.
+ * Kinds they have on no skill yet come first, so the first ten finds are ten different effects. Undefined when none is due or left.
+ */
+export function findTrick(hero: HeroProfile, seed: number): ChestTrickId | undefined {
+  if (!TRICK_FIND.on || !hero.tricks || tricksOpen(hero).length) return undefined;
+  const known = hero.tricks.known, cls = hero.cls ?? 'emberwright';
+  const left = chestTricksOf(cls).filter((id) => !known.includes(id) && !trickMissing(cls, id, altsOn(cls, hero)));
+  if (!left.length) return undefined;
+  const rng = new Rng(seed ^ 0x51f3a9c7);
+  if (rng.next() >= TRICK_FIND.share && (hero.trickDry ?? 0) < TRICK_FIND.dry) {
+    hero.trickDry = (hero.trickDry ?? 0) + 1;
+    return undefined;
+  }
+  delete hero.trickDry;
+  const met = new Set(known.map((id) => chestTrickOf(id)?.kind));
+  const fresh = left.filter((id) => !met.has(chestTrickOf(id)!.kind));
+  const from = fresh.length ? fresh : left;
+  const id = from[rng.int(from.length)];
+  hero.tricks = { ...hero.tricks, known: [...known, id] };
+  return id;
+}
+
+/** What a rival is, for never offering the same one twice in a row. */
+const rivalKey = (it: Item) => `${it.slot}:${it.treasure ?? ''}`;
+
+/** Whether putting `it` on is a real question: better or a trade, for a gain a player can feel. With `effect`, only better or for another effect: a trade of numbers alone isn't one. */
+function realQuestion(hero: HeroProfile, it: Item, effect: boolean): boolean {
   const v = wearVerdict(hero, it);
   if (v.kind !== 'better' && v.kind !== 'trade') return false;
+  const gains = v.parts.some((p) => /^a .*effect$/.test(p));
+  if (effect && v.kind === 'trade' && !gains) return false;
   const before = equippedItems(hero), after = equippedItems(equipPreview(hero, it).hero);
   const a = gearPower(hero, before), b = gearPower(hero, after);
   const speed = loadoutFrom(hero.passives, after).speedMult - loadoutFrom(hero.passives, before).speedMult;
-  return v.parts.some((p) => /^a .*effect$/.test(p)) || b.dmg / a.dmg - 1 >= RIVAL.min / 100
+  return gains || b.dmg / a.dmg - 1 >= RIVAL.min / 100
     || (b.hp - a.hp) / (classHp(hero.cls ?? 'emberwright') + a.hp) >= RIVAL.min / 100 || speed >= RIVAL.min / 100;
 }
 
 /**
  * Makes the rival and puts it in the bags: a Treasure the hero holds but doesn't wear, raised to the level worn in its slot
- * (with a fresh roll when its own is no match), or a plain Mythic. Slots are tried in random order. A new piece takes the
+ * (with a fresh roll when its own is no match), or a plain Mythic. Slots are tried in random order:
+ * first for a better piece or another effect, then for a trade of numbers alone (batch 20 step 2). Never the one the last
+ * chest offered, nor a group place's Treasure, whose rule does nothing in a solo Key. A new piece takes the
  * id `i${hero.nextItemId}`. Undefined when nothing found is a real question.
  */
 export function addRival(hero: HeroProfile, seed: number, s: RunSummary, chest: RunChest): Item | undefined {
@@ -56,7 +95,9 @@ export function addRival(hero: HeroProfile, seed: number, s: RunSummary, chest: 
   const mix = <T>(list: readonly T[]): T[] => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = rng.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // Rings stay rare (batch L step L3): only from the two chests that hold them.
   const slots = mix(SLOTS.filter((sl: Slot) => sl !== 'ring' || chest.kind === 'gilded' || chest.kind === 'hoard'));
-  for (const slot of slots) {
+  const was = hero.rivalWas;
+  delete hero.rivalWas;
+  for (const effect of [true, false]) for (const slot of slots) {
     const cur = worn.find((i) => i.slot === slot);
     if (!cur) continue;
     // A piece's own Forge levels are the worn one's, so putting it on lifts it no further.
@@ -65,9 +106,9 @@ export function addRival(hero: HeroProfile, seed: number, s: RunSummary, chest: 
     const floor = heroScore(hero, cur) * (1 - RIVAL.near);
     /** The strongest of `tries` that is a real question. */
     const best = (tries: Item[]): Item | undefined => tries.map((it) => ({ it, score: heroScore(hero, it) })).filter((x) => x.score >= floor).sort((a, b) => b.score - a.score)
-      .find(({ it }) => realQuestion({ ...hero, inventory: [...worn, it] }, it))?.it;
+      .find(({ it }) => realQuestion({ ...hero, inventory: [...worn, it] }, it, effect))?.it;
     const roll = (spare?: Item) => makeItem(rng, id, slot, 'mythic', cur.ilvl, cls, s.dungeon, spare ? { ...TREASURES[spare.treasure!], slot } : undefined, !spare);
-    for (const spare of mix(hero.inventory.filter((i) => i.treasure && i.slot === slot && i.id !== cur.id && i.ilvl < cur.ilvl))) {
+    for (const spare of mix(hero.inventory.filter((i) => i.treasure && i.slot === slot && i.id !== cur.id && i.ilvl < cur.ilvl && rivalKey(i) !== was && !GROUP_HOARD.includes(TREASURES[i.treasure].place)))) {
       const base: Item = { ...spare, ...forged, rival: true, rank: Math.min(TREASURE_MAX_RANK, (spare.rank ?? 1) + 1), ilvl: cur.ilvl };
       const tries = [{ ...base, stats: statsAt(spare, cur.ilvl) }];
       for (let k = 0; k < RIVAL.rolls; k++) {
@@ -75,8 +116,9 @@ export function addRival(hero: HeroProfile, seed: number, s: RunSummary, chest: 
         tries.push({ ...base, rarity: r.rarity, stats: r.stats, ...(r.strong ? { strong: true as const } : {}), ...(r.ringFx ? { ringFx: r.ringFx } : {}) });
       }
       const hit = best(tries);
-      if (hit) return Object.assign(spare, hit);
+      if (hit) { hero.rivalWas = rivalKey(hit); return Object.assign(spare, hit); }
     }
+    if (`${slot}:` === was) continue;
     // A plain piece has no power of its own: past the caps the hero holds that power's Treasure (convertBag would take it).
     const plain = Array.from({ length: RIVAL.plainRolls }, (): Item => {
       const it: Item = { ...roll(), ...forged, rival: true };
@@ -88,6 +130,7 @@ export function addRival(hero: HeroProfile, seed: number, s: RunSummary, chest: 
     if (hit) {
       hero.nextItemId++;
       hero.inventory.push(hit);
+      hero.rivalWas = rivalKey(hit);
       return hit;
     }
   }

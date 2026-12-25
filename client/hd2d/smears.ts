@@ -12,8 +12,9 @@
  * Batch 16 step 5zzzzz: the skill tricks' own looks (TRICK_LOOKS) are drawn here too, so they cost no draw of their own.
  */
 import * as THREE from 'three';
+import type { ChestTrickKind } from '../../sim/content/chesttricks';
 
-export type TrickKind = 'brushFire' | 'pokerStep' | 'redSpill' | 'shearSpin' | 'rimRush' | 'spikeBloom' | 'noonFlash' | 'lampWalk' | 'crackLine' | 'hotCoat';
+export type TrickKind = 'brushFire' | 'pokerStep' | 'redSpill' | 'shearSpin' | 'rimRush' | 'spikeBloom' | 'noonFlash' | 'lampWalk' | 'crackLine' | 'hotCoat' | ChestTrickKind;
 export type SmearKind = 'bulwark' | 'duskblade' | 'foe' | 'slagbinder' | 'emberwright' | TrickKind;
 
 /** The most smears on screen at once; past it the oldest goes. */
@@ -48,6 +49,17 @@ export const SMEARS: Record<SmearKind, { ramp: [string, string, string, string];
   lampWalk: { ramp: ['#fffbe0', '#ffe9a8', '#ffc861', '#b8843a'], hot: 1.4, reach: 1, inner: 0, dur: 0.5 },
   crackLine: { ramp: ['#fff4e4', '#e8d8c4', '#b89a80', '#2a1c18'], hot: 1.1, reach: 1, inner: 0, dur: 0.6 },
   hotCoat: { ramp: ['#fff3c8', '#ffb440', '#e4681e', '#6e3a2c'], hot: 1.8, reach: 1, inner: 0, dur: 0.36 },
+  // Batch 20 step 2: a chest's tricks, in the ground's own colours: air, wet clay, coals, candle light.
+  indraught: { ramp: ['#c2e2ec', '#8fb8ca', '#66899c', '#3f5a70'], hot: 0.8, reach: 1, inner: 0, dur: 0.45 },
+  kilnThump: { ramp: ['#fff0dc', '#e8c49a', '#a87f5c', '#574234'], hot: 1.2, reach: 1, inner: 0, dur: 0.36 },
+  spiltCoals: { ramp: ['#ffe9a0', '#ffa336', '#d9691c', '#5a3020'], hot: 1.5, reach: 1, inner: 0, dur: 0.6 },
+  slipCoat: { ramp: ['#f3e6d2', '#dcc9ae', '#b39c82', '#7a6a5c'], hot: 0.9, reach: 1, inner: 0, dur: 0.45 },
+  wetClay: { ramp: ['#f0e2d0', '#c4a488', '#8e735e', '#46382f'], hot: 1, reach: 1, inner: 0, dur: 0.55 },
+  lentHeat: { ramp: ['#fffbe0', '#ffe07a', '#f0a83a', '#8a5a24'], hot: 1.5, reach: 1, inner: 0, dur: 0.5 },
+  quickDraught: { ramp: ['#f2fff8', '#aee6cc', '#62a88e', '#2f5a50'], hot: 1.3, reach: 1, inner: 0, dur: 0.36 },
+  fastBellows: { ramp: ['#ffffff', '#ffe6b8', '#f2b45c', '#8a6038'], hot: 1.5, reach: 1, inner: 0, dur: 0.32 },
+  liveWick: { ramp: ['#ffffe8', '#fff08a', '#e8c040', '#7a6428'], hot: 1.7, reach: 1, inner: 0, dur: 0.4 },
+  spareTaper: { ramp: ['#ffffff', '#dcd2ff', '#a08ce0', '#4c4280'], hot: 1.5, reach: 1, inner: 0, dur: 0.45 },
 };
 const KINDS = Object.keys(SMEARS) as SmearKind[];
 
@@ -81,6 +93,16 @@ export const TRICK_LOOKS: Record<TrickKind, { on: TrickShape[]; echo?: TrickShap
   lampWalk: { on: [{ shape: SHAPE.line, half: 0.3, inner: LINE.motes }, { shape: SHAPE.ring, half: Math.PI, size: 1.5, end: true }] },
   crackLine: { on: [{ shape: SHAPE.line, half: 0.26, inner: LINE.crack }] },
   hotCoat: { on: [{ shape: SHAPE.burst, half: 0.6, size: 1.7 }, { shape: SHAPE.line, half: 0.24, inner: LINE.beam }, { shape: SHAPE.flames, half: Math.PI, size: 0.9 }] },
+  indraught: { on: [{ shape: SHAPE.ring, half: Math.PI, r: 0.8 }] },
+  kilnThump: { on: [{ shape: SHAPE.rims, half: Math.PI }] },
+  spiltCoals: { on: [{ shape: SHAPE.jets, half: Math.PI, r: 1.35 }, { shape: SHAPE.flames, half: Math.PI, r: 1.2 }] },
+  slipCoat: { on: [{ shape: SHAPE.ring, half: Math.PI, size: 1.5 }] },
+  wetClay: { on: [{ shape: SHAPE.jets, half: Math.PI }] },
+  lentHeat: { on: [{ shape: SHAPE.flames, half: Math.PI, size: 1.1 }] },
+  quickDraught: { on: [{ shape: SHAPE.rims, half: Math.PI, size: 1.4 }] },
+  fastBellows: { on: [{ shape: SHAPE.burst, half: 0.9, size: 1.5 }] },
+  liveWick: { on: [{ shape: SHAPE.spikes, half: Math.PI, size: 1.1 }] },
+  spareTaper: { on: [{ shape: SHAPE.ring, half: Math.PI, size: 1.1 }] },
 };
 
 export interface Smears {

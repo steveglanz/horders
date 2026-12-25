@@ -183,3 +183,11 @@ body #sheet[data-hand="reset"] .sheet-acts .rs-go { flex-grow: 1.6; }
 }
 /* Batch 16 step 5zzzzx: what each skill trick does, under its name. */
 #title #classes .stance .trk { display: block; margin-top: 3px; font: 400 calc(16 * var(--z))/1.1 var(--sans); letter-spacing: 0; text-transform: none; color: #84c2a0; }
+/* Batch 20 step 2: past a handful, the tricks not worn wait behind a tap. */
+#title #classes .trickfold { grid-column: 1 / -1; flex: 1 0 100%; width: 100%; text-align: left; }
+#title #classes .trickfold .stance { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#title #classes .trickfold > summary { display: flex; align-items: center; gap: 6px; min-height: 44px; list-style: none; justify-content: center; cursor: pointer; font: 400 calc(18 * var(--z))/1 var(--sans); color: var(--ash4); }
+#title #classes .trickfold > summary::-webkit-details-marker { display: none; }
+#title #classes .trickfold > summary:focus-visible { outline: 3px solid var(--ash5); outline-offset: 2px; }
+#title #classes .trickfold .chev { flex: none; width: 8px; height: 14px; background: var(--ash4); clip-path: polygon(0 0, 25% 0, 25% 14%, 50% 14%, 50% 28%, 75% 28%, 75% 43%, 100% 43%, 100% 57%, 75% 57%, 75% 72%, 50% 72%, 50% 86%, 25% 86%, 25% 100%, 0 100%); }
+#title #classes .trickfold[open] .chev { transform: rotate(90deg); }
