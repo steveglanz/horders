@@ -1146,3 +1146,46 @@ Average player, boss median s and wins. Tier 15, Pressworks and Ashvents: both c
 **Casual player** (`tools/roomfeel.ts`, full-skill bots, client Omens, 16 seeds, before -> after): Crucible Lumen t15 16 -> 16 won, 59 -> 68 s; Strongroom Bulwark t15 16 -> 16, 62 -> 76; Flue Bulwark t15 14 -> 15, 62 -> 68; Flue Lumen t12 16 -> 16, 52 -> 70, and t15 28 -> 30 of 32, 61 -> 68; Smeltery Lumen t15 15 -> 14, 62 -> 69; Pressworks t14 Slagbinder 13 -> 12, Lumen 12 -> 16; t15 Slagbinder 11 -> 15, Lumen 13 -> 14; t10 Slagbinder 15 -> 16, 62 -> 86 s.
 
 Not measured: parties of two or more real heroes. In raids they keep the row; in the Pressworks they meet the new health. At Smeltery t10 the average Emberwright wins only 13 of 24 here, with average-skill bots; not looked into.
+
+## The Bulwark's play-changers (25 Dec 2026)
+Batch 19 step 2a found that a solo Bulwark's boss lasted about twice as long with Warpath or Thornwall as with Shield Wake. Now the three end a boss in about the same time, so the pick is how you want to play: keep swinging, hold your ground and parry, or Charge in again and again.
+
+**Why they were apart.**
+- *Shield Wake* (43 s): 80 damage, tripled on big foes, on every Charge, and a pressed hit counts 1.9 times on a boss.
+- *Warpath* (86 s): one 60-damage blast every fourth swing, an automatic hit (0.7 on a boss).
+- *Thornwall* (96 s): three quarters of each hit. A boss lands about 10-20 blows a fight and they are soft, so all it gave back was about 2% of the boss's health.
+
+**Now** (`CAPSTONES_2`).
+- *Shield Wake*: the tripling on big foes (`wakeBig`) is gone. 80 damage and the stun, on every foe.
+- *Warpath*: `warpathBig` 1.5, so 90 on elites and bosses.
+- *Thornwall*: `thornBlow` 300. Each blow you take, or parry, also hits the elites and bosses around you for 300, at most once a second. The share it gives back is unchanged, and unblockable ticks (heat, lava) don't count.
+
+**Solo, average player**, each play-changer forced (`SPARKS.bulwark.change`), 13 cells (Kiln t2/5/9, Foundry t4/8, Glarewell t3/8/13, Coldmarrow t5/12, Wrackline t7/13/15), seeds 711-718, which no fit used:
+
+| | Warpath | Thornwall | Shield Wake | All |
+|---|---|---|---|---|
+| Boss before | 86 s | 96 s | 43 s | |
+| Boss after | 77 s | 74 s | 73 s | |
+| Won before | 98 of 104 | 90 | 104 | 292 of 312 |
+| Won after | 102 | 100 | 96 | 298 |
+
+Every cell's median over all three was 72-88 s and is 64-86 s. Shield Wake gives up some safety: it now loses at Kiln t9 (5 of 8) and Wrackline t15 (5 of 8), where the other two win 6 and 7-8.
+
+**Casual player** on career saves, natural drafts, seeds 1001-1036, Kiln t4 and t7, Foundry t5, Glarewell t8, Coldmarrow t7: 125 -> 136 of 180 won, no place down by more than 2 of 36. By play-changer: Warpath 64 -> 59 s, Thornwall 101 -> 62 s (22 of 30 -> 33 of 33), Shield Wake 39 -> 60 s (40 -> 37 of 41).
+
+**Delver's Keys**, `tools/keycareer.ts` seeds 7 and 8: Keys won in hours 14-20 112 of 174 (64%) -> 100 of 162 (62%), inside 55-75%.
+
+**Parties he leads** (Crucible t10, Strongroom t12, Smeltery t12, Flue t13, Hammerdeep t6, Pressworks t12, Ashvents t9, seeds 801-809): 59 -> 61 of 63 won, bosses 61-76 -> 63-80 s. He deals 12-23% of the boss's health (13-27% before).
+
+**Gate.** Every place passes but two party rows, refreshed here. On the gate's own seeds 1-6 the Pressworks Lumen reads 87 s (baseline 72) and the Crucible t15 Emberwright 58 s (baseline 86; already 66 without this change). On seeds 301-318 they go 80 -> 73 s and 72 -> 67 s, 17 -> 17 and 15 -> 18 of 18 won, so it is the six seeds, not the fights.
+
+**The other classes**, same method, four cells (Foundry t4, Glarewell t8, Coldmarrow t12, Wrackline t7), seeds 901-908, boss s (mean over cells). Not changed:
+
+| Class | | | |
+|---|---|---|---|
+| Emberwright | Conflagration 54 | Ring of Ash 69 | Long Poker 78 |
+| Cutwick | Whirling Dusk (`bladeStorm`) 63 | Crimson Tide 70 | Killing Rhythm 66 |
+| Lumen | High Noon 60 | Haven 84, and 26 of 32 won against 30 and 31 | Choir of Dawn 68 |
+| Slagbinder | Twin Coat 65 | Breakpoint 77 | Slag Tide 86 (Foundry and Glarewell only) |
+
+The Cutwick is even. The Lumen's Haven is the one worth a step: slowest and least safe.

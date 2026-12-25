@@ -133,6 +133,9 @@ type Inner2 = Inner & {
   bastion(): void;
   sanctuary(): void;
   sunmote(t: number): void;
+  shieldParry(from: number): void;
+  hurtPlayer(amount: number, src?: number, unblockable?: boolean, cause?: string): void;
+  rng: { chance(p: number): boolean };
 };
 
 describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
@@ -197,21 +200,66 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
     const off = sweep(false);
     expect(off).toBeGreaterThan(0);
     expect(sweep(true)).toBeCloseTo(off);
-    expect(TALENTS.thornwall.text).toContain('three quarters');
+    expect(TALENTS.thornwall.tip).toContain('Three quarters');
+    expect(TALENTS.thornwall.tip).toContain(`${CAPSTONES_2.thornBlow} damage`);
     expect(CAPSTONES_2.thornReflect).toBe(0.75);
   });
 
-  it('Shield Wake: the shockwave hits big foes twice as hard, even when Charge starts up close', () => {
+  it('Shield Wake: the shockwave hits a big foe too, no harder than any other, even when Charge starts up close', () => {
+    const hit = (wake: boolean) => {
+      const { w, inner } = w2('bulwark');
+      if (wake) inner.talents.shieldWake = 1;
+      const p = w.player;
+      const big = w.enemies[inner.spawn('cinderBrute', p.x + 60, p.y)];
+      big.hp = 1e6;
+      inner.rebuildHash();
+      inner.rng.chance = () => false;
+      inner.charge();
+      return 1e6 - big.hp;
+    };
+    // Charge's own hit on its target (35), then the shockwave's 80 on top.
+    expect(hit(true) / hit(false)).toBeCloseTo((35 + CAPSTONES_2.wakeDamage) / 35);
+  });
+
+  it('Thornwall: a blow taken or parried hits a big foe back, at most once per thornRest', () => {
     const { w, inner } = w2('bulwark');
-    inner.talents.shieldWake = 1;
+    inner.talents.thornwall = 1;
     const p = w.player;
-    const big = w.enemies[inner.spawn('cinderBrute', p.x + 60, p.y)];
-    big.hp = 1e6;
+    p.shieldT = 0; p.ward = 0;
+    const i = inner.spawn('cinderBrute', p.x + 60, p.y);
+    const j = inner.spawn('ashling', p.x - 60, p.y);
+    for (const k of [i, j]) w.enemies[k].hp = 1e6;
     inner.rebuildHash();
-    const before = big.hp;
-    inner.charge();
-    // Charge's own hit on its target (35) plus the wake's doubled shockwave.
-    expect(before - big.hp).toBeGreaterThanOrEqual(35 + CAPSTONES_2.wakeDamage * CAPSTONES_2.wakeBig - 1);
+    const lost = (k: number, f: () => void) => { const h = w.enemies[k].hp; f(); return h - w.enemies[k].hp; };
+    const first = lost(i, () => inner.hurtPlayer(10, i));
+    const soon = lost(i, () => inner.hurtPlayer(10, i));
+    expect(first).toBeGreaterThan(CAPSTONES_2.thornBlow);
+    expect(soon).toBeLessThan(CAPSTONES_2.thornBlow / 5);
+    p.thornAt = -99;
+    // A parry strikes back too, at big foes only.
+    expect(lost(i, () => inner.shieldParry(i))).toBeGreaterThanOrEqual(CAPSTONES_2.thornBlow);
+    p.thornAt = -99;
+    expect(lost(j, () => inner.shieldParry(i))).toBe(0);
+    // An unblockable tick (heat, lava) does not.
+    p.thornAt = -99;
+    expect(lost(i, () => inner.hurtPlayer(1, -1, true, 'lava'))).toBeLessThan(CAPSTONES_2.thornBlow / 5);
+    // Nor does any of it without the card.
+    inner.talents.thornwall = 0;
+    expect(lost(i, () => inner.shieldParry(i))).toBe(0);
+  });
+
+  it('Warpath: the fourth sweep blasts big foes harder', () => {
+    const blast = (kind: string) => {
+      const { w, inner } = w2('bulwark');
+      const e = w.enemies[inner.spawn(kind, w.player.x + 40, w.player.y)];
+      e.hp = 1e6;
+      inner.rebuildHash();
+      inner.rng.chance = () => false;
+      const at = (path: number) => { inner.talents.warpath = path; w.player.swings = 3; const h = e.hp; inner.shieldSweep(w.enemies.indexOf(e)); inner.rebuildHash(); return h - e.hp; };
+      const plain = at(0);
+      return at(1) - plain;
+    };
+    expect(blast('cinderBrute') / blast('ashling')).toBeCloseTo(CAPSTONES_2.warpathBig);
   });
 
   it('Long Poker: a stab hits elites and bosses three times as hard as a normal foe', () => {

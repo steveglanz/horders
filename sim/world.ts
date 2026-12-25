@@ -508,14 +508,18 @@ export const CAPSTONES_2 = {
    * for a flat amount plus this share of the damage those hits did, and staggers them.
    */
   grudgeEvery: 4, grudgeRadius: 150, grudgeDamage: 30, grudgeShare: 2, grudgeStun: 0.5,
-  /** Shield Wake: the shockwave where Charge lands (radius, damage, stun seconds). */
+  /** Shield Wake: the shockwave where Charge lands (radius, damage, stun seconds). The same on every foe since batch 19 (25 Dec 2026): tripled on
+   * big foes it ended a solo boss in 43 s, against 86 with Warpath and 96 with Thornwall. balance.md "The Bulwark's play-changers". */
   wakeRadius: 120, wakeDamage: 80, wakeStun: 1,
-  /** Shield Wake: the shockwave hits elites, rares and bosses this many times as hard (3 since CP4: at 2 its Wrackline 13 boss fights ran 99 s against Warpath 72). */
-  wakeBig: 3,
   /** Thornwall: the share of each hit always turned back (it hits every foe around you). One thing per card since 12 Dec:
    * the old "Shield Sweep x3 while Anvil Skin is up" half went, and the share grew from 0.15 (bot wins Kiln t1/Foundry t4/Glarewell t7 seeds 1-16: 43/48, main 44/48). 0.75 since batch 10
    * step 6 (17 Dec): at 0.5 it won Wrackline t13 22/40 against Shield Wake 36 and Warpath 31 (each alone); 0.75 wins 30/40. */
   thornReflect: 0.75,
+  /** Thornwall: every blow the Bulwark takes or parries also hits the elites, rares and bosses around it (and the one that struck) for this much, at
+   * most once per `thornRest` s. A boss lands about 10-20 blows a fight and they are soft, so the share alone was 2% of its health (batch 19, 25 Dec 2026). */
+  thornBlow: 300, thornRest: 1,
+  /** Warpath: the blast hits elites, rares and bosses this many times as hard (batch 19: 86 -> 77 s on a solo boss). */
+  warpathBig: 1.5,
   /** Conflagration: the blast's extra hit on the orb's own target, as a share of the orb's damage. 2 since batch 10 step 6
    * (17 Dec): at 0.5 it was the weak play-changer everywhere (each changer alone, seeds 1-20: Kiln t1 14/20 vs 20/20,
    * Foundry t4 boss 127 s vs 66-72, Glarewell t7 21/40 vs 27-28/40), so the other two filled over 40% of winning builds. */
@@ -1193,6 +1197,8 @@ export interface Player {
   /** Parry (PARRY): when the shield was last raised, whether this raise has a parry window, and parries made. */
   raiseAt?: number;
   parryOpen?: boolean;
+  /** Thornwall: when it last struck back at a big foe. */
+  thornAt?: number;
   parries?: number;
   /** Light motes (LIGHT_MOTE): Sunmote hits toward the next mote. */
   moteHits?: number;
@@ -6354,6 +6360,7 @@ export class World {
     }
     if (this.cls === 'bulwark') {
       amount = this.bulwarkMitigate(amount, src);
+      if (!unblockable) this.thornBlow(src);
       if (amount <= 0) return;
     } else if (p.ward > 0) {
       // Shields (Gleam Guard) soak the hit first.
@@ -6492,6 +6499,7 @@ export class World {
     if (e && e.alive && !e.def.stationary && !e.castId) e.stunT = Math.max(e.stunT, e.def.rank === 'boss' ? PARRY.bossStagger : PARRY.stagger);
     this.events.push({ type: 'shieldParry', x: p.x, y: p.y, hero: this.acting });
     this.rally(this.acting, 'guard');
+    this.thornBlow(from);
   }
 
   // ---------------------------------------------------------------- action bar
@@ -8071,6 +8079,26 @@ export class World {
     return armor * (p.bastionT > 0 ? 0.4 : 1) * guard * tree;
   }
 
+  /** Thornwall: a blow taken or parried strikes back at the elites, rares and bosses around the Bulwark, and at whoever dealt it. */
+  private thornBlow(src: number): void {
+    const p = this.player;
+    if (this.turningBack || this.rank('thornwall') === 0 || this.time - (p.thornAt ?? -99) < CAPSTONES_2.thornRest) return;
+    const hit: number[] = [];
+    this.forEachNear(p.x, p.y, 160, (i) => {
+      const e = this.enemies[i];
+      if (e.alive && e.def.rank !== 'normal' && dist2(p.x, p.y, e.x, e.y) <= sq(120 + e.def.radius)) hit.push(i);
+    });
+    if (src >= 0 && this.enemies[src].alive && this.enemies[src].def.rank !== 'normal' && !hit.includes(src)) hit.push(src);
+    if (!hit.length) return;
+    p.thornAt = this.time;
+    this.turningBack = true;
+    try {
+      for (const i of hit) this.damageEnemy(i, CAPSTONES_2.thornBlow * this.dmgMult, false);
+    } finally {
+      this.turningBack = false;
+    }
+  }
+
   /** Armor, Anvil Skin, the Ward shield, Resolve gain, and damage turned back. Returns what gets through. */
   /**
    * Melee forgiveness for new heroes: 1 at tier 1, fading to 0 by tier 4, so the
@@ -8223,7 +8251,7 @@ export class World {
       const wr = 210;
       this.forEachNear(p.x, p.y, wr + 40, (i) => {
         const e = this.enemies[i];
-        if (dist2(p.x, p.y, e.x, e.y) <= sq(wr + e.def.radius)) this.damageEnemy(i, dmg * 2, true);
+        if (dist2(p.x, p.y, e.x, e.y) <= sq(wr + e.def.radius)) this.damageEnemy(i, dmg * 2 * (e.def.rank === 'normal' ? 1 : CAPSTONES_2.warpathBig), true);
       });
       this.events.push({ type: 'explode', x: p.x, y: p.y, r: wr });
     }
@@ -8335,7 +8363,7 @@ export class World {
       this.forEachNear(p.x, p.y, wr + 40, (i) => {
         const e = this.enemies[i];
         if (dist2(p.x, p.y, e.x, e.y) > sq(wr + e.def.radius)) return;
-        this.damageEnemy(i, CAPSTONES_2.wakeDamage * (e.def.rank === 'normal' ? 1 : CAPSTONES_2.wakeBig) * this.dmgMult, true);
+        this.damageEnemy(i, CAPSTONES_2.wakeDamage * this.dmgMult, true);
         if (e.alive && !e.def.stationary) e.stunT = Math.max(e.stunT, CAPSTONES_2.wakeStun);
       });
       this.events.push({ type: 'explode', x: p.x, y: p.y, r: wr });
