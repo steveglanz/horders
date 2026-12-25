@@ -45,6 +45,8 @@ export interface LossFlowInput extends LossArt {
   pieces: string;
   /** How many pieces the Wear button puts on. */
   better: number;
+  /** How many of them are trades (sim/hero.ts wearMoves), so not called better. */
+  trades?: number;
   xp?: { level: number; gained: number; share: number };
   /** Player.lastHurtBy: which hazard to draw when there is no foe. */
   cause?: string;
@@ -79,6 +81,7 @@ export interface EndCard extends LossArt {
   tip?: string;
   tipHead?: string;
   better?: number;
+  trades?: number;
   /** The row that gives way to the Wear button on a phone on its side. */
   pieces?: string;
   xp?: LossFlowInput['xp'];
@@ -327,7 +330,7 @@ class LossFlow {
     const wear = this.q<HTMLButtonElement>('.lf-wear');
     wear.hidden = !input.better || !document.querySelector('#rewards .eqUp');
     wear.disabled = false;
-    wear.textContent = input.better === 1 ? 'Wear the better piece' : `Wear all ${input.better} better pieces`;
+    wear.textContent = input.better === 1 ? (input.trades ? 'Wear it' : 'Wear the better piece') : `Wear all ${input.better}${input.trades ? '' : ' better pieces'}`;
 
     this.q('.lf-back').hidden = input.back === false;
     this.q('.lf-more').hidden = input.more === false;

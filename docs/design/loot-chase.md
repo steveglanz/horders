@@ -1500,3 +1500,40 @@ At the same Key it wins as often and faster; the ladder then takes it to Keys th
 **Not measured:** the browser's own 20-hour run with these classes, a person playing, parties (unchanged by the rule), Bulwark Keys below tier 15 after the change.
 
 Files: project files horders/design/key-classes-25dec/ (one log a career, saved heroes, `ks.py` for the tables).
+
+## 49. Step 5zzzzzm (25 Dec 2026): one honest answer on a new piece
+
+The 5zzzzzl panel, the fourth in a row on this: "Better than your worn ring: iLvl 5 to 9, but -17 health". It names the cost and never the gain. One tester trusted it and went from 266 to 232 health. For one helm the chest said -6.1% damage and the bag -14.8%.
+
+**Why the earlier fixes didn't settle it.** "Better" is a sum over six stats and an effect (`heroScore`). Sections 24 to 47 made that sum right for the hero, or named what falls. None said what the sum was for, so every honest cost read as a contradiction. The chest's damage counted power, attack speed and crit together; the bag listed each alone under the same word.
+
+**Measured first** (`tools/betterworth.ts`: 20 careers, five classes, two hours each, average bot). Each piece called better over a worn one, alone, as it would be worn. Then the same delves in the gear before and after.
+
+| Of 303 pieces called better | |
+|---|---|
+| Nothing falls | 202 |
+| One of health and damage rises, the other falls | 86 |
+| One falls, neither rises (paid in move speed or an effect) | 15 |
+
+| Delves won | Old piece | New piece | Of |
+|---|---|---|---|
+| 91 of the 101 that cost something, one tier up | 677 | 693 | 728 |
+| The worst of them and of the lower-iLvl ones (47 pieces whose damage plus half their health falls), four tiers up | 414 | 424 | 564 |
+
+- So the choice is sound: a third of "better" pieces cost something, and they fight about as well as the old piece, no worse. Both gaps are inside chance. Even the worst ones hold, mostly on move speed.
+- But as well is not better. The word was wrong, not the pick.
+
+**Built (design call, open to Steve's veto):**
+
+1. **"Better" only when it takes nothing.** A piece that takes health, damage or an effect is "A trade": "A trade for your worn ring: +9.7% damage, -17 health". A fall under 1% is said but makes no trade (`TRADE_FROM`).
+2. **The same numbers everywhere, gains first** (`wearMoves`, `wearWords`, sim/hero.ts): max health, damage (power, attack speed and crit together) and move speed. The chest, the item card, Equip best and the end screens all use them. The chest no longer says "iLvl 17 to 20"; the card does.
+3. **Equip best says what it does before the tap**: "+20.1% damage, -34 health", in place of "2 upgrades". It still puts trades on: they win as often, and refusing them would leave a hero in old gear.
+4. "Better gear to wear" in town lights only for a piece that takes nothing. A trade turned down is not nagged about.
+
+**Left out of the numbers:** pickup range (it scores 0, section 27) and set bonuses, which Equip best has never weighed.
+
+**Turned down:** having Equip best refuse trades, or the worst of them (the second table); asking on each piece (one more choice after most wins).
+
+**Not measured:** Keys (these careers end near tier 15), parties, a person playing.
+
+Checks: tests/honest-gear-5zzzzzm.test.ts; `npx vite build && node tools/honest5zzzzzm.cjs <out>` (chest, card and Equip best agree on three phone sizes); `PRICE=1 node tools/gearstory5zzzn.cjs <out> <hero.json>`.

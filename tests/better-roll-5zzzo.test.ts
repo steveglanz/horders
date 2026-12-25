@@ -151,7 +151,7 @@ describe('5zzzo a better roll is better for its hero', () => {
   });
 
   // Batch 16 step 5zzzzzg (small phones: 259 to 238 and 259 to 241 from pieces that put themselves on).
-  it('a run never puts on a piece that costs health or damage; the chest asks, with the price', () => {
+  it('a run never puts on a piece that costs health or damage; the chest asks, with what it gives and takes', () => {
     const coat = (id: string, stats: Item['stats']): Item => ({ id, slot: 'chest', rarity: 'rare', ilvl: 10, name: id, stats });
     const old = () => coat('old', [{ stat: 'vitality', value: 21 }, { stat: 'haste', value: 5 }]);
     const w = new World({ seed: 1, dungeon: 'kiln', tier: 2, cls: 'emberwright', gear: [old()] });
@@ -170,11 +170,11 @@ describe('5zzzo a better roll is better for its hero', () => {
     h.inventory.push(old(), drop);
     h.equipped = { chest: 'old' };
     const ask = () => chestPick({ items: [drop], embersGained: 0, heroXp: 0, levelsGained: 0 } as unknown as RunRewards, h).up;
-    expect(ask()).toBe('Better than your worn chest piece: iLvl 10 to 12, but -21 health');
+    expect(ask()).toBe('A trade for your worn chest piece: +52.4% damage, -21 health');
     drop.stats = [{ stat: 'vitality', value: 90 }];
-    expect(ask()).toMatch(/iLvl 10 to 12, but -4\.8% damage$/);
+    expect(ask()).toMatch(/^A trade for your worn chest piece: \+69 health, -4\.8% damage$/);
     drop.stats = [{ stat: 'power', value: 60 }, { stat: 'vitality', value: 30 }];
-    expect(ask()).toBe('Better than your worn chest piece: iLvl 10 to 12');
+    expect(ask()).toBe('Better than your worn chest piece: +9 health, +52.4% damage');
   });
 
   it('the chest names the piece before the health it cost', () => {

@@ -14909,7 +14909,7 @@ export class World {
    * Adds an item to this run's haul and wears it right away if it is an upgrade,
    * unless that would take off a piece of a set whose 2- or 3-piece bonus is active, or cost max health or damage
    * (batch 16 step 5zzzzzg: half the pieces a run put on over another in a hero's first hour did). Such a piece waits in
-   * the bags, and the chest asks with what it costs (wearCost).
+   * the bags, and the chest asks, saying what it gives and takes (wearMoves).
    */
   private pickUp(item: Item): void {
     // A copy of a Treasure this hero wears plays at the worn one's rank for the rest of the run (applyRun merges them).

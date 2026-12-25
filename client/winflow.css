@@ -59,6 +59,8 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow .wf-up { font: 400 22px/1.1 'Wick Text', monospace; color: #84c2a0; }
 /* Batch 16 step 5zzn: the other best find by name, in the green of good news, and health lost in the in-run line's colour. */
 #winflow .wf-also { font: 400 19px/1.05 'Wick Text', monospace; color: #84c2a0; max-width: 100%; }
+/* Batch 16 step 5zzzzzm: a trade isn't in the green of good news. */
+#winflow :is(.wf-up, .wf-also).trade { color: #e8d9b8; }
 /* Batch 16 step 5zzzzl: the effects a won Key offers, two cards side by side; the marked one has this win. */
 #winflow .wf-steer { width: 100%; margin-top: 6px; }
 #winflow .wf-steer[hidden] { display: none; }

@@ -13,6 +13,7 @@ import { KEYS, keyEmbers, keyIlvl, keyPar, keyPieceShare, keyStep, keyTier } fro
 import { CACHE, CacheRewardKind, CacheState, cacheEmbers, cacheOpened, cachePlace, cacheRng, cacheState } from './content/cache';
 import { Rng } from './rng';
 import { fxHeld, homeFx, offerKeyFx, withSlotFx, type FxId, type KeyFxSteer } from './keyfx';
+import { effectsLost } from './content/words5n';
 import { asWorn, carryForge, keyForgeLead, pastCaps } from './forge';
 import { GRIT, MAX_TIER } from './content/scaling';
 import { bountyEmbers } from './content/bounty';
@@ -2500,10 +2501,56 @@ export function swapCost(h: Pick<HeroProfile, 'cls' | 'passives'>, before: Item[
   return { hp: Math.max(0, Math.round(a.hp - b.hp)), dmg: Math.max(0, round1((1 - b.dmg / a.dmg) * 100)) };
 }
 
-/** What putting `it` on would cost this hero, in words: "-21 health, -3.4% damage", or '' when it costs neither. */
-export function wearCost(hero: HeroProfile, it: Item): string {
-  const c = swapCost(hero, equippedItems(hero), equippedItems(equipPreview(hero, it).hero));
-  return [c.hp ? `-${c.hp} health` : '', c.dmg ? `-${c.dmg.toFixed(1)}% damage` : ''].filter(Boolean).join(', ');
+/** The words for what wearing something changes: what goes up, then what goes down, each "+9 health" or "-6.1% damage". */
+export interface WearMoves { up: string[]; down: string[]; trade: boolean }
+
+/** What wearMoves says when a piece takes an effect off and brings none. */
+export const EFFECT_LOST = 'an effect lost';
+
+/** A fall of health or damage under this share (of the hero's whole) is still said, but doesn't make a piece a trade. */
+export const TRADE_FROM = 0.01;
+
+/**
+ * Batch 16 step 5zzzzzm (5zzzzzl panel: "Better than your worn ring: iLvl 5 to 9, but -17 health" named the cost and never
+ * the gain, and the bag gave another damage number for the same helm): what putting `items` on, all together, changes for
+ * this hero. The one answer for the chest, the item card, Equip best and the end screens: whole points of max health,
+ * percent of damage (gearPower: power, attack speed and crit together) and points of move speed. An effect is said when
+ * one comes off or changes, or when it is what the hero gets for a fall, or for no number at all.
+ * `trade`: it takes health, damage or an effect for what it gives, so it is never called better.
+ */
+export function wearMoves(hero: HeroProfile, items: readonly Item[]): WearMoves {
+  const before = equippedItems(hero);
+  const worn = items.reduce((h, it) => equipPreview(h, it).hero, hero);
+  const after = equippedItems(worn);
+  const a = gearPower(hero, before), b = gearPower(hero, after);
+  const hp = Math.round(b.hp - a.hp), dmg = round1((b.dmg / a.dmg - 1) * 100);
+  const speed = round1((loadoutFrom(hero.passives, after).speedMult - loadoutFrom(hero.passives, before).speedMult) * 100);
+  const swaps = items.map((it) => ({ on: after.find((i) => i.id === it.id), off: before.find((i) => i.slot === it.slot) }));
+  const gets = swaps.some(({ on, off }) => on && effectsLost(off ?? { ...on, ringFx: undefined, weaponFx: undefined, mythic: undefined, treasure: undefined }, on).length > 0);
+  const loses = swaps.some(({ on, off }) => on && off && effectsLost(on, off).length > 0);
+  const said = [{ v: hp, text: `${Math.abs(hp)} health` }, { v: dmg, text: `${Math.abs(dmg).toFixed(1)}% damage` }, { v: speed, text: `${Math.abs(speed).toFixed(1)}% move speed` }];
+  const up = said.filter((m) => m.v > 0).map((m) => `+${m.text}`), down = said.filter((m) => m.v < 0).map((m) => `-${m.text}`);
+  const led = swaps.some(({ on, off }) => on && off && effectLed(hero, on, off));
+  if (gets && loses) up.push(led ? 'a stronger effect' : 'a different effect');
+  else if (gets && (down.length || !up.length)) up.push('a new effect');
+  else if (!up.length && lootGain(hero, items) > 0) up.push('a stronger effect');
+  if (loses && !gets) down.push(EFFECT_LOST);
+  const base = CLASSES[hero.cls ?? 'emberwright'].baseHp + a.hp;
+  return { up, down, trade: loses || -hp > base * TRADE_FROM || -dmg > 100 * TRADE_FROM };
+}
+
+/** wearMoves as one line, gains first: "+9 health, +4.6% move speed, -6.1% damage". */
+export function wearWords(hero: HeroProfile, items: readonly Item[]): string {
+  const m = wearMoves(hero, items);
+  return [...m.up, ...m.down].join(', ');
+}
+
+/** How much more `items` score than what they replace, as worn (heroScore). */
+function lootGain(hero: HeroProfile, items: readonly Item[]): number {
+  return items.reduce((n, it) => {
+    const cur = equippedItems(hero).find((i) => i.slot === it.slot);
+    return n + heroScore(hero, asWorn(hero, it)) - (cur ? heroScore(hero, cur) : 0);
+  }, 0);
 }
 
 /**

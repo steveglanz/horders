@@ -21,7 +21,7 @@ describe('win screen chest (hand-crafted UI step 1)', () => {
     const p = chestPick(rewards([rarer, better]), hero);
     expect(p.name).toBe('Piece n1');
     expect(p.kind).toBe('Common gloves');
-    expect(p.up).toBe('Fills your empty gloves slot: iLvl 25');
+    expect(p.up).toBe('Fills your empty gloves slot: +20.8% damage');
     expect(p.wear).toBe(1);
     expect(p.more).toBe(1);
   });
@@ -94,7 +94,7 @@ describe('win screen chest (hand-crafted UI step 1)', () => {
     const p = chestPick(rewards([hood, coat], { chest: { kind: 'wooden', items: [coat] } }), hero);
     expect(p.name).toBe("Cousin Fork's Hood");
     expect(p.kind).toBe('Epic helm, found on a foe');
-    expect(p.up).toBe('Better than your worn helm: iLvl 40 to 45');
+    expect(p.up).toBe('Better than your worn helm: +1.5% damage');
     expect(p.wear).toBe(1);
     expect(p.wearSlot).toBeUndefined();
     expect(moreLine(p)).toBe('From the chest: Piece c1');
@@ -141,7 +141,7 @@ describe('win screen chest (hand-crafted UI step 1)', () => {
     hero.inventory.push(hood, t);
     const p = chestPick(rewards([hood, t], { chest: { kind: 'wooden', items: [t] } }), hero);
     expect(p.heading).toBe('TREASURE');
-    expect(p.also).toBe('Better than yours: Piece f1 (Epic helm)');
+    expect(p.also).toBe('Better than yours: Piece f1 (Epic helm: +1.5% damage)');
     expect([p.wear, p.wearSlot]).toEqual([1, 'head']);
   });
 

@@ -60,11 +60,14 @@ export function keyButton(played: number, next: number, own?: number): string {
 /**
  * Batch 12 step 6: past the caps the end screen's loot folds to this one line, the rows a tap away. `better`: pieces
  * that beat what is worn (gearUpgrades: better by item score and gear score); `equipped`: pieces now worn (after the Equip upgrade button);
+ * `trades`: how many more would take health, damage or an effect for what they give (sim/hero.ts wearMoves), so are never called better;
  * `raised`: worn Treasures a copy raised (TreasureNote.ilvl, batch L step L7b); `stronger`: statUpgrades (batch 16 5zz).
  */
-export function lootFoldLine(n: number, better: number, equipped = 0, raised = 0, stronger = 0): string {
+export function lootFoldLine(n: number, better: number, equipped = 0, raised = 0, stronger = 0, trades = 0): string {
   const pieces = `${n} ${n === 1 ? 'piece' : 'pieces'}`;
-  if (better > 0) return `${pieces}, ${n === 1 ? 'better than yours' : `${better} better than yours`}`;
+  const swap = trades ? `${trades} ${trades === 1 ? 'trade' : 'trades'}` : '';
+  if (better > 0) return `${pieces}, ${n === 1 ? 'better than yours' : `${better} better than yours`}${swap && `, ${swap}`}`;
+  if (trades > 0) return `${pieces}, ${n === 1 ? 'a trade for yours' : `${swap} for yours`}`;
   if (equipped > 0) return `${pieces}, ${n === 1 ? 'now equipped' : `${equipped} equipped`}`;
   // Batch L step L7b: a Key chest's copy of a worn Treasure raised it (the copy itself is not among the pieces).
   if (raised > 0) return `${pieces} · ${raised === 1 ? 'a worn piece' : `${raised} worn pieces`} went up`;
@@ -77,8 +80,8 @@ export function lootFoldLine(n: number, better: number, equipped = 0, raised = 0
  * Batch 16 step 5zzv: the unfolded loot list's head, after "3 items": " · 1 better", " · 1 equipped", " · none better",
  * or nothing when a piece has stronger stats at a lower item level (neither better nor worse, as above).
  */
-export function lootVerdict(n: number, better: number, equipped: number, stronger: number): string {
-  const said = [better ? `${better} better` : '', equipped ? `${equipped} equipped` : ''].filter(Boolean);
+export function lootVerdict(n: number, better: number, equipped: number, stronger: number, trades = 0): string {
+  const said = [better ? `${better} better` : '', trades ? `${trades} ${trades === 1 ? 'trade' : 'trades'}` : '', equipped ? `${equipped} equipped` : ''].filter(Boolean);
   if (said.length) return ` · ${said.join(' · ')}`;
   return stronger > 0 || n === 0 ? '' : n === 1 ? ' · not better' : ' · none better';
 }

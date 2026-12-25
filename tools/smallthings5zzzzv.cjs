@@ -227,7 +227,7 @@ const RUNS = {
       return { up, before: a };
     });
     await o.page.waitForTimeout(300); await shot(o.page, 'best');
-    ok(/1 upgrade/.test(r.up) && /^Sulphur Ring stays in the bag\. Higher iLvl, /.test(r.before), `(${tag}) best: ${JSON.stringify(r)}`);
+    ok(/^Equip best\+/.test(r.up) && /^Sulphur Ring stays in the bag\. Higher iLvl, /.test(r.before), `(${tag}) best: ${JSON.stringify(r)}`);
     return o;
   },
 
