@@ -2,7 +2,7 @@
  * The loss screen (client/lossflow.ts, batch 17 step 4). The win screen's hand: its fonts (lettering.css; #end.flowing is in
  * winflow.css, which lossflow.ts loads through winflow.ts), its shaped plates and its big button.
  */
-body.lf-on > :not(#lossflow, #game, #end) { visibility: hidden; }
+body.lf-on > :not(#lossflow, #game, #end, #tip) { visibility: hidden; }
 body.lf-on #game { filter: blur(3px) saturate(0.45); }
 
 #lossflow {

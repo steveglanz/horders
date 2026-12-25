@@ -903,7 +903,7 @@ export class Hub {
     const gear = SLOTS.map((slot) => {
       const it = items.find((i) => i.slot === slot);
       return it
-        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="it-pic" aria-hidden="true">${pieceIcon(slot, 32, it.name)}</span><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}" title="Set piece">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
+        ? `<button type="button" class="slot" data-slot="${slot}" data-sfx="click" style="--rc:${RARITY[it.rarity].color}"><span class="it-pic" aria-hidden="true">${pieceIcon(slot, 32, it.name)}</span><span class="sl"><span>${SLOT_LABEL[slot]}</span><span>${it.set ? `<span class="setmark" style="color:${SET_COLOR}">${pix(SET_ICON[it.set], 16)}</span>` : ''}${it.ilvl}</span></span><span class="nm">${it.name}</span>${bisRow(bis[slot])}</button>`
         : `<button type="button" class="slot empty" data-slot="${slot}" data-sfx="click"><span class="it-pic" aria-hidden="true">${pieceIcon(slot, 32)}</span><span class="sl"><span>${SLOT_LABEL[slot]}</span></span><span class="nm">Empty</span>${bisRow(bis[slot])}</button>`;
     }).join('');
     // The character's tree (sim/content/trees.ts): its three branches, 3 nodes and a keystone each.
@@ -935,7 +935,7 @@ export class Hub {
         <summary><span class="ks">Gear <b data-gs>${gearText(gearScore(h))}</b></span><span class="ks">${worn}/${SLOTS.length} worn</span>`
           + `<span class="ks ${pts ? 'pts' : ''}">${pts ? `${pts} talent ${pts === 1 ? 'point' : 'points'}` : 'Talents'}</span><i class="chev" aria-hidden="true"></i></summary>
         <div class="kit-cols"><div>
-        <div class="sec-h"><span>Gear</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>
+        <div class="sec-h"><span>Gear</span><span class="gold" data-gs title="${FIRST_SIGHT.bags}">Gear score ${gearText(gearScore(h))}</span></div>
         <div class="gear">${gear}</div>
         <div class="sec-h"><span>Stats</span><span class="muted">As you start a delve</span></div>
         <div class="hstats">${sheet.map((r) => `<button class="hstat" data-st="${r.id}" data-sfx="click"><span class="sn">${r.name}</span><b>${r.total}</b>`
@@ -1070,6 +1070,8 @@ export class Hub {
       })();
     $('classes').querySelectorAll<HTMLButtonElement>('[data-alt]').forEach((b) =>
       b.addEventListener('click', () => {
+        // Batch 16 step 5zzzzzt: a tap on the pick already made says what it is (it did nothing you could see).
+        if (b.classList.contains('on')) { toggleTip(b); return; }
         const id = b.dataset.alt as AltId;
         const rest = altsPicked(cls, h).filter((x) => x !== id);
         h.alts = b.dataset.on === '1' ? [...rest, id] : rest;
@@ -1082,7 +1084,8 @@ export class Hub {
     $('classes').querySelectorAll<HTMLButtonElement>('[data-trick]').forEach((b) =>
       b.addEventListener('click', () => {
         const id = b.dataset.trick as TalentId;
-        if (!h.tricks || h.tricks.on === id) return;
+        if (!h.tricks) return;
+        if (h.tricks.on === id) { toggleTip(b); return; }
         h.tricks.on = id;
         this.save();
         this.render();
@@ -1090,6 +1093,7 @@ export class Hub {
     $('classes').querySelector<HTMLButtonElement>('[data-seal-open]')?.addEventListener('click', () => this.openSeal());
     $('classes').querySelectorAll<HTMLButtonElement>('[data-stance]').forEach((b) =>
       b.addEventListener('click', () => {
+        if (b.classList.contains('on')) { toggleTip(b); return; }
         h.stance = b.dataset.stance as 'anvil' | 'bellows';
         this.save();
         this.render();
@@ -1098,6 +1102,7 @@ export class Hub {
       b.addEventListener('click', () => {
         // Each class is its own hero, with its own level, talents, gear and bags.
         if (sealed(h, { cls: b.dataset.cls as typeof cls })) return;
+        if (b.dataset.cls === cls) { toggleTip(b); return; }
         switchClass(h, b.dataset.cls as typeof cls);
         this.keyNext = null;
         this.tier = startTier(h);
@@ -2330,7 +2335,7 @@ export class Hub {
       // time a hero opens the Bags one lit line says both, and it stays until the Bags close.
       if (newcomer(h.runs ?? 0) && !h.tipsSeen?.includes('bags')) { (h.tipsSeen ??= []).push('bags'); this.save(); this.bagsHint = true; }
       const hint = this.bagsHint ? `<div class="hint firstSight" data-bagshint>${FIRST_SIGHT.bags}${sorted.some((i) => i.set) ? ` ${FIRST_SIGHT.bagsSet}` : ''}</div>` : '';
-      $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
+      $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs title="${FIRST_SIGHT.bags}">Gear score ${gearText(gearScore(h))}</span></div>`
         + hint
         // Batch 17 step 6b: what you wear hangs on a rack of six pegs, always in the same order; a bare peg shows what goes there.
         + `<div class="rack">${SLOTS.map((s) => {
@@ -2358,7 +2363,7 @@ export class Hub {
         b.addEventListener('click', () => this.openItem(it.id));
       });
     } else {
-      $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs>Gear score ${gearText(gearScore(h))}</span></div>`
+      $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs title="${FIRST_SIGHT.bags}">Gear score ${gearText(gearScore(h))}</span></div>`
         + this.equipBestBtn(h) + this.equipLeftOut(h) + this.craftHtml(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
         const isWorn = worn.has(it.id);
         return `<div class="item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', wornSets, asWorn(h, it).ilvl)}<div class="acts">${this.itemActs(it, isWorn)}</div></div>`;
