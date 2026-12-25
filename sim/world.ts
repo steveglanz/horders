@@ -3136,13 +3136,14 @@ export class World {
    * stays too while it has a rank left, now offering that rank (without it a hero could no longer stack a Spark, and the
    * Emberwright won 65 of 92 Kiln runs, not 72; with it 72).
    * A Spark that completes a Fusion becomes that Fusion on the spot (25 Dec 2026). A delve is two deals, so waiting for
-   * the next deal showed one in 5-8% of delves while 25-34% ended holding both parts. Not in the opening, tuned without it.
+   * the next deal showed one in 5-8% of delves while 25-34% ended holding both parts. Not in the opening, tuned without it,
+   * nor for Fill bots: a raid is tuned on the ranks they take instead (Smeltery Lumen party 73 of 144 won with it, 95 without, 88 before).
    */
   private leftOfDeal(took: DraftOption): DraftOption[] {
     const p = this.player;
     if (took.relic || !p.dealTakes || --p.dealTakes < 1) return [];
     p.dealTook = took.id;
-    const made = this.firstDelve || this.rematch || !fusesWith(took.id).length ? undefined : this.readyFusion();
+    const made = this.firstDelve || this.rematch || (this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots) || !fusesWith(took.id).length ? undefined : this.readyFusion();
     return this.choices.flatMap((o) => {
       if (o !== took) return [o];
       if (made) return [{ id: made, nextRank: 1 }];

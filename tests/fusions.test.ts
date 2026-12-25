@@ -97,6 +97,23 @@ describe('Fusions (top ten step 2)', () => {
     }
   });
 
+  it('on the spot is for real heroes: a Fill bot ranks its Spark up and waits for the next deal', () => {
+    const w = new World({ seed: 5, cls: 'lumen', tier: 4, omens: [], party: [{ cls: 'emberwright', name: 'a' }, { cls: 'emberwright', name: 'b' }], partySize: 3, fillBots: 1 } as never);
+    for (const h of [1, 2]) {
+      w.use(h);
+      (w as unknown as Inner).talents = { phoenixLance: 1 };
+      w.player.pendingLevels = 2;
+      w.player.dealTakes = 2;
+      w.choices = [{ id: 'quickcast', nextRank: 1 }, { id: 'mend', nextRank: 1 }];
+    }
+    w.use(0);
+    w.state = 'draft';
+    w.choose(0, 1);
+    w.choose(0, 2);
+    expect(w.choicesOf(1)[0]).toEqual({ id: 'pokerStep', nextRank: 1 });
+    expect(w.choicesOf(2)[0]).toEqual({ id: 'quickcast', nextRank: 2 });
+  });
+
   it('Brush Fire: Flame Wave sets a foe burning, and a foe already burning bursts onto its neighbour', () => {
     const { w, inner } = world('emberwright');
     inner.talents = { searingBurn: 1, conflagration: 1, brushFire: 1 };

@@ -76,4 +76,8 @@ Won Delver's Keys teach a Fusion's own effect for good, without its parts (loot-
 | Delves that offer one | 195 of 2,602 (7%, first 75 min) | 439 of 1,629 (27%, first 45 min) |
 | Own Keys won, three hour-14 Emberwright saves, 10 seeds a place | 120 of 150 | 116 of 150 |
 
+**Fill bots keep the old rule.** With it, the Lumen's Smeltery party won 73 of 144 (88 before); with only the real hero getting it, 95. A raid is tuned on the ranks the bots take instead.
+
+**The gate's baseline is rewritten for five places** (Coldmarrow, Glarewell, Wrackline, Hammerdeep, Smeltery). A new card reshuffles a six-seed cell: it read some bosses at 50-58 s and others at 91-95 s. On 40 seeds a class in the five solo places every boss median stays in 60-90 s (63-82 s), and no class's wins move by more than 4 of 40. Two watched party cells, 40 seeds: Hammerdeep Cutwick 39 of 40 before and after, boss about 8 s longer (81-85 s); Smeltery Emberwright 31 then 30 of 40, 69-72 s.
+
 Not measured: Key wins of the other four classes. Still true: a Spark that completes a Fusion with a delve's very last pick brings nothing. Checks: tests/fusions.test.ts, tools/fusionshots.cjs.
