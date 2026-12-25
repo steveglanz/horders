@@ -636,7 +636,7 @@ export class Hub {
     // Batch 16 step 5zzzzk (casual: opened the Forge, put nothing on, and the plate went back to "Upgrade gear"): it stays while
     // a better piece is unworn, opened or not. "Upgrade" there would spend embers on the piece about to be replaced.
     const wear = betterGear(h, h.inventory).length ? 'Equip' : '';
-    // Batch 8 step 4: past the caps the raise the embers pay for is a Refire; the plate says so ("Refire ready") until
+    // Batch 8 step 4: past the caps the raise the embers pay for is a Refire; the plate's tag says so until
     // the embers no longer cover one (forgeReady, the same check as the win screen's progress line).
     const refire = !!buy && !!forgeReady(h)?.refire;
     const raise = refire ? 'Refire' : 'Upgrade';
@@ -663,7 +663,7 @@ export class Hub {
       const sp = TOWN_SPOTS[b];
       const tag = tagOf(b);
       const bd = tag !== 'New' || b === firstNew ? tag : b === 'board' ? boardRest : '';
-      const does = b === 'forge' && badge.forge === 'Equip' ? 'Better gear to wear' : b === 'forge' && refire ? 'Refire ready' : BUILDING_DOES[b];
+      const does = b === 'forge' && badge.forge === 'Equip' ? 'Better gear to wear' : BUILDING_DOES[b];
       return `<button class="town-plate${this.townNew.has(b) ? ' fresh' : ''}" data-b="${b}" data-sfx="open" style="left:${sp.px * s}px;top:${plateTop(b, s)}px">`
         + `<span class="tn">${BUILDING_NAME[b]}${does !== BUILDING_DOES[b] ? `<small class="ready">${does}</small>` : fresh ? `<small>${does}</small>` : ''}</span>${bd ? `<b class="tb${bd === 'New' ? ' new' : bd === '•' ? ' dot' : ''}">${bd === '•' ? '' : bd}</b>` : ''}</button>`;
     }).join('') + (home ? '' : BUILDINGS.filter((b) => !st.lit[b]).map((b) => {

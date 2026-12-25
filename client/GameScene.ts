@@ -3046,7 +3046,7 @@ export class GameScene extends Phaser.Scene {
             const heat = w.heat ? HEATS[w.heat] : undefined;
             // (A twist's floor marks, Vent Floor's soot rings, read as traps: the banner says they're only marks.)
             if (heat) next = { title: `This delve: ${heat.name}`, sub: `${heat.text}${HEAT_FLOOR_NOTE[heat.id] ? ` ${HEAT_FLOOR_NOTE[heat.id]}` : ''}`, shortTitle: `Twist: ${heat.name}`, unlisted: true, oneLine: true, short: `${heat.short}${HEAT_FLOOR_SHORT[heat.id] ? ` ${HEAT_FLOOR_SHORT[heat.id]}` : ''}`, next };
-            for (const o of w.omens.slice().reverse()) next = { title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, shortTitle: `Foe trick: ${OMENS[o].name}`, unlisted: true, oneLine: true, next };
+            for (const o of w.omens.slice().reverse()) next = { title: `Omen (foe trick): ${OMENS[o].name}`, sub: OMENS[o].text, short: OMENS[o].short, shortTitle: `Foe trick: ${OMENS[o].name}`, unlisted: true, oneLine: true, next };
           }
           this.hud.banner(title, sub, !!coach, next, coach === undefined ? { shortTitle: title === def.name ? SHORT_TITLE[ev.id] : undefined, oneLine: true } : {});
           break;

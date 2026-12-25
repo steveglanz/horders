@@ -675,8 +675,10 @@ export class Hud {
       + (heat ? `<span data-heat style="--gc:${HEAT_ICON[heat.id].color}">${pix(HEAT_ICON[heat.id].px, 16)}</span>` : '')
       + '</button>';
     const btn = chips.querySelector<HTMLButtonElement>('button')!;
-    setTip(btn, () => ids.map((id) => `<b>Omen: ${OMENS[id].name}</b><br>${OMENS[id].text}`)
-      .concat(heat ? [`<b>This delve: ${heat.name}</b><br>${heat.text}`] : []).join('<br>'));
+    // Batch 19 step 4 (a Key's four to eight Omens were a wall of rules): a few words each, as on the Omens sheet. The whole
+    // rules are in the pause menu.
+    setTip(btn, () => ids.map((id) => `<b>${OMENS[id].name}</b><br>${OMENS[id].short}`)
+      .concat(heat ? [`<b>This delve: ${heat.name}</b><br>${heat.short}`] : []).join('<br>'));
     // A longer list stays up longer: 4 s for one line, +2 s for each more, at most 12 s.
     const ms = Math.min(12000, 4000 + 2000 * (ids.length + (heat ? 1 : 0) - 1));
     setTipLife(btn, ms);
@@ -2670,7 +2672,8 @@ export class Hud {
         bi.level = { level: hero.level, skills: fresh.map((f) => f.replace(/ \(.*\)$/, '')) };
       }
       // 1.0 CP3 (vision.md, "What a loss pays"): every fight cleared sends embers home, and a loss keeps them all.
-      const carried = rewards.carriedEmbers ?? 0;
+      // Batch 19 step 4 (a loss said "Kept 12 embers" and its Embers tile +16): what the foes' bags paid was carried too.
+      const carried = (rewards.carriedEmbers ?? 0) + (rewards.bagEmbers ?? 0);
       bi.carried = carried;
       if (carried) also.push(s.victory ? `<b>Carried home +${carried} embers</b>` : `<b>You fell, but kept the ${carried} ${carried === 1 ? 'ember' : 'embers'} you carried</b>`);
       // Batch 4 step 6b: a loss on the tier ladder builds Grit for the next try here (hub.ts gritLine says it on the Delve
@@ -2841,7 +2844,7 @@ export class Hud {
     // The Tide is the Foundry's rising water; anywhere else a loss is plainly a fall (QA playtest, 23 Nov).
     $('endTitle').textContent = s.victory ? 'Victory' : lossTitle(w.heroes.length, w.dungeonId === 'foundry');
     $('endSub').textContent = s.victory
-      ? `${ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0]} falls. Wick will hear of this.`
+      ? `${ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0]} falls.`
       : w.bossSpawned
         ? `So close. ${ENCOUNTERS[w.dungeonDef.boss].name.split(',')[0]} still stands.`
         // CP2 Kiln panel (27 Nov): naming the fight here ("Hollow Wardens bested you") clashed with the line below, which
@@ -2943,7 +2946,7 @@ export class Hud {
       showLossFlow({
         title: $('endTitle').textContent ?? '', sub: $('endSub').textContent ?? '', blow: bi.blow, lines, 
         blowTip: bi.blow ? felledWhat(w.player.lastHurtBy) : '',
-        embers: rewards.carriedEmbers ?? 0, better: better.length,
+        embers: bi.carried ?? 0, better: better.length,
         pieces: n ? lootFoldLine(n, better.length, worn, raised, statUpgrades(hero, rewards.items).length, better.length ? 0 : trades.length) + does : '',
         xp: hero.level >= heroMaxLevel() || !rewards.heroXp ? undefined : { level: hero.level, gained: rewards.heroXp, share: hero.xp / heroXpToNext(hero.level) },
         cause: w.player.lastHurtBy, ...(this.lossArt?.() ?? {}),
@@ -3059,7 +3062,7 @@ export class Hud {
     box.innerHTML = `<div class="dd-top"><b>The Deeper Door</b><span>${pastSeal ? 'One room past the Seal' : `Tier ${w.tier + DEEPER.tiers}`}</span></div>`
       + `<div>${pastSeal ? 'A peek behind the Seal: one hard room' : 'One more hard room'} past the boss. Its heat rises after ${DEEPER.heat.at} s.</div>`
       + '<ul>'
-      + `<li class="dd-win">Win: a Rare or better item${carried ? `, and your ${carried} embers again` : ''}</li>`
+      + `<li class="dd-win">Win: a Rare or better item${carried ? `, and ${carried} more embers` : ''}</li>`
       + `<li class="dd-lose">Fall: keep the boss's loot${stake ? `, lose ${stake} ${stake === 1 ? 'ember' : 'embers'}` : ''}</li>`
       + '<li>Leave: keep everything</li>'
       + '</ul>'
