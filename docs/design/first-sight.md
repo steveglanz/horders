@@ -1366,3 +1366,35 @@ Both veterans in the 5zzzzzq panel asked for it. I tapped every chip, tag and ic
 **Design calls, open to Steve's veto.** All the new lines, "(gold circle)" after the name, and the mark by the set name in the gear card.
 
 **Not checked.** A real phone, the 3D look, fresh testers. The lines for boss versions, two flames, phases and boil-over were not tapped in a live fight. Picture: docs/art/chip-taps/taps-320.jpg.
+
+## Foe tags stand apart (25 Dec 2026, from the 5zzzzzv panel)
+
+Checks: `npm run build && node tools/foetags.cjs <out>` (`PART=map,boss`, `SIZES=`, `PLACES=`, `CLS=`, `SEC=`, `DIST=`, `SNAP=`; ten runs take about a minute and a half), `tests/foetags.test.ts`. Picture docs/art/foe-tags/before-after.jpg (top before, bottom after, the same moments).
+
+**The finding.** Five of six testers lost most Clarity to foes' names, bars and bodies on top of each other.
+
+**Measured first.** A tag is a foe's name and health bar. The same fights replayed on both builds, 3D, Emberwright, seed 1, up to 20 s each: rooms from the second fight on in the five solo places; bosses from 40% health in the Kiln, Coldmarrow, Wrackline and Hammerdeep (the Dowager and the Glass Heir showed no helpers with tags, nor did Iron Uncle in his 20 s).
+
+| | 320 rooms | 430 rooms | 320 bosses | 430 bosses |
+|---|---|---|---|---|
+| **Time with two tags touching** | **14.7 -> 0%** | **16.4 -> 0%** | **1.7 -> 0%** | **1.3 -> 0%** |
+| Tags standing off their own foe | 36 -> 8% | 34 -> 7% | 21 -> 3% | 20 -> 3% |
+| Tags up at once | 2.8 -> 1.0 | 4.1 -> 1.8 | 0.6 -> 0.2 | 0.7 -> 0.3 |
+| of them with a name | 1.3 -> 0.6 | 2.7 -> 1.2 | 0.4 -> 0.2 | 0.5 -> 0.2 |
+| Foes with another's tag on them | 0.59 -> 0.41 | 0.74 -> 0.57 | 0.13 -> 0.01 | 0.11 -> 0.01 |
+| Casts that show their bar | 105 -> 104 of 145 | 173 -> 168 of 173 | none | none |
+
+So the old rule mostly kept tags off each other by stacking them up, and that made the heap: a third stood by some other foe. The Cutwick in Coldmarrow and with a party in the Hammerdeep: touching 2.1 -> 0% (320) and 20 -> 0% (430).
+
+**The rule (call)**, client/foetags.ts, 3D and 2D:
+1. **At its own foe.** Over its head, or up to 14 px aside. Never stacked.
+2. **Who goes first.** A foe mid-cast, the foe in the target frame, tags already up, then the nearest.
+3. **No room.** The name goes, then the bar. A foe mid-cast steps over what is in its way instead: its bar is what you stop.
+4. **One name a kind.** Of five Snuffers one says so.
+5. **Nothing to say.** A full bar with no name isn't drawn.
+
+Tags also give way to your hero's space (herospace.ts, unchanged), the HUD, the party frames and a hit's name. It replaces six older patches: stacking, the name-twice rules, the slide out from the party frames and the nudge off your figure.
+
+**What it costs.** Fewer tags: in a pack you see a foe's health only where there is room for its bar, so some hurt foes show none. At 430 names and bars come and go about as often as before (2.3 -> 2.4 a second), and more for the Cutwick (1.2 -> 2.5); at 320 less (3.5 -> 2.0).
+
+**Left.** Bodies still overlap bodies: this moves tags, not foes. The 41 casts at 320 with no bar are nearly all in the Foundry, as before; I think they are foes up under the foe frame, not traced. **Not checked:** a real phone, fresh players, landscape, raids; 2D only in one Foundry room. Calls, open to Steve's veto: all of it.
