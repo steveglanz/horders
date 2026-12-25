@@ -1425,6 +1425,10 @@
     .ab:has(.ftag) .cd { font-size: calc(var(--ab) * 0.28); padding-top: calc(var(--ab) * 0.25); }
     .ab.holdable::after { right: 7px; top: 7px; width: 9px; height: 9px; }
     .ab.roll { height: max(40px, calc(var(--ab) * 0.62)); display: flex; align-items: center; justify-content: center; gap: 8px; }
+    /* Batch 19 step 3 (polish.md S2): the slab is drawn 40 px tall on most phones; its tap area runs 4 px on below it,
+       away from the skills above. Nothing in it is wider than the slab, so it needs no clipping. */
+    .ab.roll { overflow: visible; }
+    .ab.roll::before { content: ''; position: absolute; inset: 0 0 -4px; }
     .ab.roll svg { position: static; translate: none; margin: 0; width: calc(var(--ab) * 0.38); height: calc(var(--ab) * 0.38); }
     .ab.roll .n { position: static; font-size: calc(var(--ab) * 0.18); }
     .ab.roll .cd { place-items: center end; padding: 0 calc(var(--ab) * 0.16) 0 0; font-size: calc(var(--ab) * 0.26); }
