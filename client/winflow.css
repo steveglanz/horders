@@ -60,7 +60,7 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 /* Batch 16 step 5zzn: the other best find by name, in the green of good news, and health lost in the in-run line's colour. */
 #winflow .wf-also { font: 400 19px/1.05 'Wick Text', monospace; color: #84c2a0; max-width: 100%; }
 /* Batch 16 step 5zzzzzm: a trade isn't in the green of good news. */
-#winflow :is(.wf-up, .wf-also).trade { color: #e8d9b8; }
+#winflow .wf-up.trade { color: #e8d9b8; }
 /* Batch 16 step 5zzzzl: the effects a won Key offers, two cards side by side; the marked one has this win. */
 #winflow .wf-steer { width: 100%; margin-top: 6px; }
 #winflow .wf-steer[hidden] { display: none; }
@@ -90,6 +90,10 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
   background: #4a8a70; border: 3px solid #140f12; box-shadow: inset 0 3px 0 #7fbf9f, inset 0 -3px 0 #2f5c49;
   clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px);
 }
+/* Batch 16 step 5zzzzzs: a trade's button is plain: green is only for what takes nothing. */
+#winflow .wf-wear.swap { background: #3a2d2c; box-shadow: inset 0 3px 0 #6a5650, inset 0 -3px 0 #241b1f; }
+#winflow .wf-wear .does { display: block; font-size: 18px; line-height: 1.05; color: #cbeccd; }
+#winflow .wf-wear:has(.does) { padding-block: 5px 7px; }
 #winflow .wf-wear:disabled { background: #2f3a35; color: #9b8f8c; box-shadow: none; cursor: default; }
 #winflow .wf-wear[hidden] { display: none; }
 

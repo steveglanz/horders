@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
-import { effectScore, equipBest, losesEffect, lootUpgrades, salvageAllPlan, type HeroProfile } from '../sim/hero';
+import { effectScore, equipBest, losesEffect, lootUpgrades, salvageAllPlan, wearVerdict, type HeroProfile } from '../sim/hero';
 import { effectsLost } from '../sim/content/words5n';
 import type { Item, RingFxId } from '../sim/content/items';
 
@@ -48,11 +48,13 @@ describe('batch 16 step 5zzy', () => {
     expect(losesEffect(h, other)).toBe(false);
   });
 
-  it('a clearly stronger ring still replaces it', () => {
+  it('a clearly stronger ring is a trade for it, one Equip best leaves to you (step 5zzzzzs)', () => {
     const h = save();
     const strong: Item = { ...ring(h, 'i1516'), id: 'big', ilvl: 85, forged: 64, stats: ring(h, 'i1431').stats.map((s) => ({ ...s, value: s.value * 1.5 })) };
     h.inventory.push(strong);
-    expect(equipBest(h).items.map((i) => i.id)).toEqual(['big']);
+    expect(lootUpgrades(h, h.inventory).map((u) => u.item.id)).toEqual(['big']);
+    expect(wearVerdict(h, strong).kind).toBe('trade');
+    expect(equipBest(h).items).toEqual([]);
   });
 
   it('the compare line names the effect you would lose, and only that', () => {
