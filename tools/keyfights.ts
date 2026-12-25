@@ -18,10 +18,10 @@ import { toolRules } from './omenopt';
 const env = process.env;
 if (env.HPL) KEYS.hpPerLevel = Number(env.HPL);
 if (env.BOSS !== undefined) KEYS.bossFull = Number(env.BOSS);
-if (env.BOSS_HIT) KEYS.bossHit = Number(env.BOSS_HIT);
 if (env.DMGL) KEYS.dmgPerLevel = Number(env.DMGL);
 const hero: HeroProfile & { cls?: ClassId } = JSON.parse(readFileSync(env.HERO!, 'utf8'));
 const cls = (hero.cls ?? env.CLS ?? 'emberwright') as ClassId;
+if (env.BOSS_HIT) KEYS.bossHitBy[cls] = Number(env.BOSS_HIT);
 if (env.GROW) for (const g of env.GROW.split(',')) { const [d, hp, dmg] = g.split(':'); (KEYS.growBy[cls] ??= {})[d as DungeonId] = { hp: Number(hp), dmg: Number(dmg) }; }
 const places = (env.PLACES ?? SOLO_DUNGEON_IDS.join(',')).split(',') as DungeonId[];
 const n = Number(env.SEEDS ?? 8), s0 = Number(env.S0 ?? 1), who = env.WHO ?? 'avg';
