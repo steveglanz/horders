@@ -284,7 +284,7 @@ export interface ChestPick {
   wear?: number;
   /** Batch 16 step 5zzn: the slot the Wear button names when its one piece isn't the one shown ("Wear the helm"). */
   wearSlot?: Slot;
-  /** Batch 16 step 5zzzzzs: what the Wear button does in all, when it puts on more than one piece. */
+  /** Batch 16 step 5zzzzzs: what the Wear button does in all, when it puts on more than one piece; under a new trick, the one it takes the place of. */
   wearDoes?: string;
   /** Batch 16 step 5zzzzzm: the shown piece is a trade (it takes health, damage or an effect for what it gives). */
   trade?: boolean;
@@ -498,11 +498,13 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   if (rewards?.trick && hero) {
     const cls = hero.cls ?? 'emberwright', alts = altsOn(cls, hero), slot = chestTrickOf(rewards.trick)!.slot;
     const skill = (ALT_OPTIONS[cls].find((o) => o.slot === slot && alts.includes(o.id))?.def ?? CLASSES[cls].abilities[slot]).name;
-    const now = hero.tricks && hero.tricks.on !== rewards.trick ? `One trick at a time. Yours now: ${trickName(hero.tricks.on)}` : undefined;
-    return finish({
+    const p = finish({
       heading: 'SKILL TRICK', kind: `For ${skill}`, name: trickName(rewards.trick), icon: 'trick', rarity: 'legendary', trick: rewards.trick,
-      line: trickText(rewards.trick, cls, alts), up: ups.length ? 'Learned for good. Use it from the Hero tab' : now, more: 0, copies: untold.length,
+      up: trickText(rewards.trick, cls, alts), more: 0, copies: untold.length,
     });
+    if (!p.wear) p.wearDoes = hero.tricks && hero.tricks.on !== rewards.trick ? `in place of ${trickName(hero.tricks.on)}` : undefined;
+    else p.also = ['Use it from the Hero tab', p.also].filter(Boolean).join('. ');
+    return p;
   }
   // Batch 19 step 6: the piece made as a real question leads over a worn piece that only went up by a level or so, which is
   // named under it. A rarity, a rank or a better roll on a worn piece is bigger news and still leads.

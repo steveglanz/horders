@@ -1076,7 +1076,7 @@ export class Hub {
         const known = h.tricks?.known ?? [], fold = known.length > TRICKS_SHOWN;
         const row = (ids: readonly TrickId[]) => `<div class="stance" role="group" aria-label="Skill trick">${ids.map(trickBtn).join('')}</div>`;
         const tricks = !h.tricks ? '' : `<p class="altlock">Skill trick</p>${row(fold ? [h.tricks.on] : known)}`
-          + (fold ? `<details class="trickfold"><summary>Swap it: ${known.length - 1} more<i class="chev" aria-hidden="true"></i></summary>${row(known.filter((id) => id !== h.tricks!.on).reverse())}</details>` : '');
+          + (fold ? `<details class="trickfold"><summary>Your other tricks: ${known.length - 1}<i class="chev" aria-hidden="true"></i></summary>${row(known.filter((id) => id !== h.tricks!.on).reverse())}</details>` : '');
         const note = next ? `<p class="altlock" title="${next.def.name}: ${next.def.text}"><b>Level ${next.level}:</b> swap ${CLASSES[cls].abilities[next.slot].name} for ${next.def.name}</p>` : '';
         return rows + tricks + note;
       })();

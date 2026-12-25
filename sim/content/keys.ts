@@ -16,6 +16,8 @@ const BULWARK_KEYS = { hp: 0.6, dmg: 1.5 };
 const SLAG_KEYS = { hp: 1, dmg: 1.3 };
 /** The Lumen's: hits 1.3 in batch 19 step 2d, 1.1 since its Key bosses hit harder (batch 20 step 1, `bossHitBy`). */
 const LUMEN_KEYS = { hp: 1, dmg: 1.1 };
+/** The Emberwright's: hits 1.2 since chests teach skill tricks (batch 20 step 2: she won 83% of late Keys with them, 80% without). */
+const EMBER_KEYS = { hp: 1, dmg: 1.2 };
 
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
@@ -68,7 +70,7 @@ export const KEYS = {
    * x1.1 since batch 20 step 1 (section 53).
    */
   growBy: {
-    emberwright: { coldmarrow: { hp: 1.3, dmg: 2 } },
+    emberwright: { kiln: EMBER_KEYS, foundry: EMBER_KEYS, glarewell: EMBER_KEYS, coldmarrow: { hp: 1.3, dmg: 2.2 }, wrackline: EMBER_KEYS },
     bulwark: { kiln: BULWARK_KEYS, foundry: BULWARK_KEYS, glarewell: BULWARK_KEYS, coldmarrow: BULWARK_KEYS, wrackline: BULWARK_KEYS },
     slagbinder: { kiln: SLAG_KEYS, foundry: SLAG_KEYS, glarewell: SLAG_KEYS, coldmarrow: SLAG_KEYS, wrackline: SLAG_KEYS },
     lumen: { kiln: LUMEN_KEYS, foundry: LUMEN_KEYS, glarewell: LUMEN_KEYS, coldmarrow: LUMEN_KEYS, wrackline: LUMEN_KEYS },
