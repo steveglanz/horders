@@ -27,6 +27,7 @@ async function open(browser, [W, H], hero) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await ctx.addInitScript((h) => { if (!sessionStorage.getItem('s')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('s', '1'); } }, fs.readFileSync(path.join(HEROES, hero), 'utf8'));
   await ctx.route('https://**', (r) => r.abort());
+  await ctx.route('https://*.supabase.co/**', (r) => r.abort()); // never the live game server (tests/live-server.test.ts)
   const page = await ctx.newPage();
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`));
   await page.goto(`http://127.0.0.1:${srv.address().port}/?hd2d=0&god=1&seed=7`);
