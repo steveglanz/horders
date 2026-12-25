@@ -1285,7 +1285,25 @@ So words were hardly ever printed on the figure itself (0-0.2%): earlier fixes h
 
 **Six picture testers.** 11 crowded moments, each before and after; a tester saw each moment once, mixed. Right on their hero: 33 of 33 before, 33 of 33 after. Over the 90% bar, but the old game passes it too, so pointing does not show the change (a still picture gives time to look). "How quickly did you find it", 1 to 5: 2.8 -> 3.4; better in 8 moments, the same in 3, worse in none.
 
-**Left.** Bosses' bodies behind you are dimmed, not moved (Dowager 28% of the figure before and after, Kiln Mother 27 -> 25%). All six testers said a white glare washes the hero out in the Glarewell moments. A long hit name is most of a 320 px screen wide. **Not checked:** a real phone, fresh players, landscape, the other raids, the 2D view by eye.
+**Left.** Bosses' bodies behind you are dimmed, not moved (Dowager 28% of the figure before and after, Kiln Mother 27 -> 25%). All six testers said a white glare washes the hero out in the Glarewell moments. (Fixed 25 Dec 2026, next section.) A long hit name is most of a 320 px screen wide. **Not checked:** a real phone, fresh players, landscape, the other raids, the 2D view by eye.
+
+## The white glare on the hero (25 Dec 2026, left by step 5zzzzzr)
+
+Checks: `npm run build && node tools/herowhite.cjs <out>` (`SIZES=`, `PART=map,boss`, `PLACES=`, `CLS=`, `SEC=`, `DIST=`), `tests/herowhite.test.ts`. Picture docs/art/hero-white/before-after.jpg (top before, bottom after).
+
+**Two causes, neither of them the room's light.**
+1. The second of the Emberwright's four hit frames was a plain white cut-out in the free pack, and the 3D bloom spread it. Every hit, in every place, blanked the figure for about 0.06 s. No other hero has such a frame. It is left out now; the flinch, the red ring and the red screen edge still say you were hit.
+2. When a Glare lands the whole screen washes pale (0.55, or 0.33 if you hid), and the wash lay over the hero. In 3D it now fades in round the figure (HERO_SPACE.wash); the 2D look always drew it under the hero. The same goes for the wash when a boss falls. The flash, the cast bar and the shadows to hide in are as before.
+
+**Measured**, Glarewell, Emberwright, seed 1, the same fight replayed on both builds:
+
+| | 320 | 430 |
+|---|---|---|
+| Rooms: fight time with the figure a pale blot | 2.6 -> 0% | 3.1 -> 0% |
+| Boss: the same | 0.5 -> 0% | 0.5 -> 0% |
+| Light and dark left in the figure in the wash (61 without it) | 47.4 -> 56.5 | 47.0 -> 56.1 |
+
+That wash was a Glare hidden from (0.33 at most). One that hits you was only looked at in the picture. The boss runs are 14 s before and 12 s after. **Not checked:** a real phone, fresh testers. Calls, open to Steve's veto: both.
 
 ## Batch 16 step 5zzzzzt (25 Dec 2026): every chip and icon answers a tap
 
