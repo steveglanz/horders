@@ -1219,3 +1219,34 @@ casual is a model: no person has played this.
 
 Checks: tests/last-foe-5zzzzzj.test.ts, tools/lastfoe5zzzzzj.cjs (picture, 3D). roomfeel takes LASTFOE='{"taken":1,"named":1,"pace":1}'
 to turn it off. Data: project files horders/design/batch16-step5zzzzzj/.
+
+## The Pressworks' Hand Press (25 Dec 2026)
+
+Step 5zzzzzj left the Pressworks t12 at 38% of a casual's rooms with over 12 s on one lone foe. Two reasons, one of them ours:
+
+1. **The heaviest foe is the one left over.** Five of the place's six named foes are the Hand Press (1500 health before the
+   named foe's double), and heroes and bots break everything else first, so it is alone with all its health in most of its
+   rooms. The Ashvents names a lighter foe about half the time, and its Firebox has carried a 0.83 share since step 5j.
+2. **The measure used heroes the door turns away.** `hero-t10` is level 8-11; the place opens at level 12. On fresh seeds with
+   the same files set to level 12, t12 was 28% before this change, not 38%.
+
+**Design call (Steve may veto).** `PLACE_HP.pressworks.kinds.handPress` 0.75: every Hand Press has a quarter less health. Its blows,
+its warnings, the other foes and Cousin Stamp are untouched.
+
+| Casual, five classes, with LAST_FOE in | before | 0.75 | 0.65 |
+|---|---|---|---|
+| Rooms over 12 s on one lone foe, seeds 13-24 (fresh), t10 + t12 + t15 | 56 of 356 (16%) | 16 of 357 (4%) | 5 of 357 (1%) |
+| ... t10 / t12 / t15 | 8 / 28 / 11% | 2 / 7 / 4% | 1 / 3 / 0% |
+| Room length, median, t10 / t12 / t15 | 23 / 28 / 23 s | 20 / 25 / 21 s | 20 / 24 / 19 s |
+| Wins | 165 of 180 | 159 of 180 | 157 of 180 |
+| Cousin Stamp, median, t10 / t12 / t15 | 75 / 63 / 64 s | 71 / 60 / 62 s | 73 / 65 / 59 s |
+| The old row: t12, `hero-t10`, seeds 7-12 | 38% | 28% | not run |
+
+0.75 over 0.65: it is enough, and it keeps more of the fight. The wins are inside chance: the largest falls were
+the Slagbinder and Lumen at t15 (11 to 8 of 12 each); on 24 more seeds the
+Slagbinder won 19 before and 21 after, Lumen 18 and 20.
+
+**Still true:** an under-levelled t12 party still drags in 28% of its rooms. The Hammerdeep t5 has the same shape (its named Anvil Guard,
+25% of rooms) and was not changed. The casual is a model: no person has played this.
+
+Checks: tests/place-kind-hp.test.ts. Data and scripts: project files horders/design/pressworks-rooms-25dec/.

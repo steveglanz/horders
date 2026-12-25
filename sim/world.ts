@@ -16265,7 +16265,9 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; c
   // (lumen lead + fill bots, hero-t10 / hero-t13). Named before -> after, seeds 1-20: Pressworks 10 56 -> 42 s,
   // Strongroom 12 58 -> 38, Smeltery 12 58 -> 40, Flue 12 57 -> 41; trash 28-30 -> 18-23 s; wins 10 -> 11/20, 20/20,
   // 17 -> 16/20, 19 -> 18/20. Bosses keep ENTRY_BOSS (boss share unchanged).
-  pressworks: { foes: 0.8, boss: 1 },
+  // 25 Dec 2026 (fight-danger.md "The Pressworks' Hand Press"): five of its six named foes are the Hand Press, the heaviest
+  // foe there, and the party leaves it at full health until the rest are dead. Its own share, as the Ashvents' Firebox.
+  pressworks: { foes: 0.8, boss: 1, kinds: { handPress: 0.75 } },
   // Batch 16 step 5j (docs/design/fight-danger.md "Step 5j"): one foe kind's own share (`kinds`, on top of `foes`). The
   // Ashvents' Firebox and Chimney Pot fight as the Cinder Brute and Ember Spitter with their stats (variety.test), so the
   // place takes the cut, not the foe list. With the panel's saves (casual-bulwark-l10, kid-ember-l9, Fill t9, seeds 1-10,
