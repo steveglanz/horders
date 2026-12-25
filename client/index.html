@@ -277,11 +277,17 @@
   #buffs > .buff.debuff { white-space: normal; max-width: 100%; border-radius: 10px; }
   #buffs > .buff.felled { --bc: #ff9a8a; white-space: normal; border-radius: 10px; }
   #buffs > .buff:is(.ember, .hearth) { --bc: var(--gold); white-space: normal; border-radius: 10px; }
-  /* Batch 16 step 5l: every HUD chip answers a tap with its line (client/ui.ts tapTip). The chips are 18 px tall; the
+  /* Batch 16 step 5l: every HUD chip answers a tap with its line (client/tips.ts). The chips are 18 px tall; the
      invisible ::before gives each a taller target without moving anything (the Omen chip's trick). */
-  #buffs .buff[data-tip], #next[data-tip], #tPhase[data-tip] { pointer-events: auto; position: relative; -webkit-tap-highlight-color: transparent; }
+  #buffs .buff[data-tip], #next[data-tip], #timer[data-tip], #tTitle[data-tip], #tPhase[data-tip], #tNext[data-tip] { pointer-events: auto; position: relative; -webkit-tap-highlight-color: transparent; }
   #buffs .buff[data-tip]::before { content: ''; position: absolute; inset: -8px -2px; }
-  #next[data-tip]::before, #tPhase[data-tip]::before { content: ''; position: absolute; inset: -6px -4px; }
+  #next[data-tip]::before, #timer[data-tip]::before, #tTitle[data-tip]::before, #tPhase[data-tip]::before { content: ''; position: absolute; inset: -6px -4px; }
+  /* Batch 16 step 5zzzzzt: the rest of the fight's marks. In a party row only the picture and the tag take the touch. */
+  #tBar[data-tip], .pf[data-tip] :is(.gtile, .pfr, .pfd), .pfrev[data-tip] { pointer-events: auto; -webkit-tap-highlight-color: transparent; }
+  .pf[data-tip] .gtile { position: relative; }
+  .pf[data-tip] .gtile::before { content: ''; position: absolute; inset: -3px -8px; }
+  .kset { white-space: nowrap; }
+  .kmark { display: inline-block; vertical-align: middle; line-height: 0; margin-right: 3px; }
 
   #quests { position: fixed; right: max(12px, env(safe-area-inset-right)); top: 70px; z-index: 10; pointer-events: none; width: 200px; font-size: 12px; text-shadow: 0 1px 3px #000; }
   #quests h3 { margin: 0 0 4px; font-family: var(--serif); font-size: 13px; color: var(--gold); font-weight: 600; }
@@ -2283,7 +2289,7 @@
   <div id="quests"></div>
   <div id="target" hidden>
     <div class="tname"><span id="tName"></span><span id="tTitle"></span><span id="tPhase"></span></div>
-    <div class="bar"><div id="tFill"></div><div id="tWard" hidden></div><div id="tNotches"></div><span id="tPct"></span></div>
+    <div class="bar" id="tBar"><div id="tFill"></div><div id="tWard" hidden></div><div id="tNotches"></div><span id="tPct"></span></div>
     <div id="tNext" hidden></div>
     <div id="tCast" hidden><div id="tCastFill"></div><span id="tCastName"></span></div>
   </div>
@@ -2476,7 +2482,7 @@
     <header class="bag-top">
       <button class="round" id="bagBack" aria-label="Back">&#8249;</button>
       <div><h2>Bags &amp; Forge</h2><div class="muted small" id="bagSub"></div></div>
-      <div class="pill ember"><i class="coin"></i><span id="bagEmbers">0</span></div>
+      <div class="pill ember" title="Embers: salvage gear for them, spend them at the Forge"><i class="coin"></i><span id="bagEmbers">0</span></div>
     </header>
     <div class="muted small bag-help">Salvage spare gear for embers, then spend them at the Forge: Upgrade raises item level, Temper swaps the weakest bonus stat for a random other one.</div>
     <div id="bagList"></div>

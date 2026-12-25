@@ -132,14 +132,18 @@ const PLACES = (process.env.PLACES || 'kiln,coldmarrow,ashvents').split(',');
         });
         await page.waitForTimeout(500);
         if (process.env.DEBUG) console.log('     dbg', JSON.stringify(await page.evaluate(() => { const s = window.__ember.scene(), w = s.world, p = w.player; return { paused: s.scene.isPaused(), state: w.state, n: w.enemies.filter((e) => e.alive).length, near: w.enemies.filter((e) => e.alive && e.ward > 0).map((e) => [e.kind, e.def.rank, Math.round(Math.hypot(e.x - p.x, e.y - p.y))]), boss: w.bossIndex, hidden: document.getElementById('target').hidden }; })));
+        // While a line speaks over the frame, its own words are hidden (#target.said): wait for them to come back.
+        await page.waitForFunction(() => { const e = document.getElementById('tPhase'); return !document.getElementById('target').hidden && getComputedStyle(e).visibility === 'visible' && /shield|Warded/.test(e.textContent); }, null, { timeout: 20000, polling: 100 }).catch(() => {});
         const fr = await page.evaluate(() => { const t = document.getElementById('target'); const e = document.getElementById('tPhase'); if (t.hidden) return null; const r = e.getBoundingClientRect(); return { text: e.textContent, tip: e.getAttribute('data-tip'), box: { x: r.x, y: r.y, width: r.width, height: r.height } }; });
-        if (ward && fr && /Break its shield/.test(fr.text)) {
+        if (ward && fr && /Break its shield|Warded/.test(fr.text)) {
           await page.evaluate(() => window.__ember.scene().scene.pause());
+          await page.waitForTimeout(400); // the frame steps down as a room's banner comes: measure it once it stands still
+          fr.box = await page.evaluate(() => { const r = document.getElementById('tPhase').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
           await tapAt(fr.box);
           const t = await tipText();
           check(!!t && t === fr.tip, `(d) foe frame "${fr.text}" answers a tap: "${t}"`);
           await hideTip();
-        } else check(false, `(d) no foe frame with "Break its shield" (${fr ? `"${fr.text}"` : 'frame hidden'})`);
+        } else check(false, `(d) no foe frame with "Break its shield" or "Warded" (${fr ? `"${fr.text}"` : 'frame hidden'})`);
 
         // The Blueprint tag on a draft card, once per size (Kiln): a tap shows its line and picks nothing.
         if (place === 'kiln') {
