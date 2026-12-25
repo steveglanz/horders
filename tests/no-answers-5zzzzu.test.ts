@@ -27,7 +27,7 @@ describe('no answers after the first few delves', () => {
   it('the end card says what happened and never what to do, won or lost', () => {
     for (const run of RUNS) for (const victory of [false, true]) for (const more of [{}, { key: 19 }, { tier: 15 }]) {
       const m = mastery({ ...base, ...run, ...more, victory, past: true });
-      expect(m.lesson, JSON.stringify(run)).toMatch(victory ? /^(Hurt (most|only) by [^.]*\.)?$/ : /^$/);
+      expect(m.lesson, JSON.stringify(run)).toMatch(victory ? /^(In the last fight, hurt (most|only) by [^.]*\.)?$/ : /^$/);
       expect(mastery({ ...base, ...run, ...more, victory }).lesson).not.toBe(''); // a newcomer still has one
     }
   });
@@ -35,7 +35,7 @@ describe('no answers after the first few delves', () => {
     const m = mastery({ ...base, past: true, player: { castsMissed: 5, interrupts: 2, lastHurtBy: 'Ashbuck', hurtBy: { Ashbuck: 9 } } });
     expect(m.tiles).toEqual([{ label: 'Blue casts stopped', value: '2 of 7', clean: false }]);
     expect(m.blow).toMatch(/^Felled by Ashbuck/);
-    expect(mastery({ ...base, past: true, victory: true, player: { tells: 9, dodges: 4, hurtBy: { Ashbuck: 80, Crock: 20 } } }).lesson).toBe('Hurt most by Ashbuck (80%) and Crock (20%).');
+    expect(mastery({ ...base, past: true, victory: true, player: { tells: 9, dodges: 4, hurtBy: { Ashbuck: 80, Crock: 20 } } }).lesson).toBe('In the last fight, hurt most by Ashbuck (80%) and Crock (20%).');
     expect(mastery({ ...base, past: true, victory: true, player: { tells: 4, dodges: 4 } }).lesson).toBe('Clean run.');
   });
   it('a new skill is named, not explained', () => {

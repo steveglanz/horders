@@ -677,7 +677,7 @@ function runEnded(w: World): void {
       heroArt: m?.standingFrame?.(`hero:${w.cls}`) ?? null,
       onOpen: (p) => audio.chestOpened(p.rarity),
       // Batch 16 step 5zzzzl: the won Key goes to another of the effects it offered.
-      onSteer: (id) => { if (rewards?.keySteer && steerKeyFx(hero, rewards.keySteer, id)) { save(); hub.render(); hud.steered(rewards.keySteer); } },
+      onSteer: (id) => { if (rewards?.keySteer && steerKeyFx(hero, rewards.keySteer, id)) { save(); hub.render(); hud.steered(rewards.keySteer, hero.tricks?.on); } },
       still: display.shake === 'off',
       past: !newcomer(hero.wins ?? 0),
       // The loot design's chest (sim/content/chests.ts, PR #1486): wooden, iron, gilded or hoard.
