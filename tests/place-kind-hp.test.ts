@@ -3,20 +3,22 @@ import { World, PLACE_HP } from '../sim/world';
 import { LIKE } from '../sim/content/enemies';
 
 // Batch 16 step 5j (docs/design/fight-danger.md "Step 5j built"): the Ashvents cut two long rooms with a per-kind share.
+// 25 Dec 2026 ("The Pressworks' Hand Press" there): so does the Pressworks, whose named foe is nearly always the Hand Press.
 type Inner = { spawn(kind: string, x: number, y: number): number; enemies: { maxHp: number }[] };
 
-function world(dungeon: 'ashvents' | 'hammerdeep'): Inner {
+function world(dungeon: 'ashvents' | 'pressworks'): Inner {
   return new World({
-    seed: 3, dungeon, tier: 9, cls: 'emberwright', heroLevel: 9,
+    seed: 3, dungeon, tier: dungeon === 'pressworks' ? 10 : 9, cls: 'emberwright', heroLevel: 9,
     party: [{ cls: 'bulwark', name: 'b1' }, { cls: 'lumen', name: 'b2' }, { cls: 'duskblade', name: 'b3' }], fillBots: 3,
   } as never) as unknown as Inner;
 }
 
 describe('PLACE_HP kinds', () => {
-  it('the Ashvents Firebox and Chimney Pot carry their share of the health of the foe they fight as', () => {
-    const kinds = PLACE_HP.ashvents?.kinds ?? {};
-    expect(Object.keys(kinds).sort()).toEqual(['chimneyPot', 'firebox']);
-    const w = world('ashvents');
+  const PLACE_KINDS = { ashvents: ['chimneyPot', 'firebox'], pressworks: ['handPress'] } as const;
+  for (const place of ['ashvents', 'pressworks'] as const) it(`the ${place} foes with a share carry it of the health of the foe they fight as`, () => {
+    const kinds = PLACE_HP[place]?.kinds ?? {};
+    expect(Object.keys(kinds).sort()).toEqual([...PLACE_KINDS[place]]);
+    const w = world(place);
     for (const [k, share] of Object.entries(kinds)) {
       expect(share).toBeGreaterThan(0.5);
       expect(share).toBeLessThan(1);
@@ -26,6 +28,6 @@ describe('PLACE_HP kinds', () => {
     }
   });
   it('no other place has a per-kind share yet', () => {
-    for (const [id, t] of Object.entries(PLACE_HP)) if (id !== 'ashvents') expect(t?.kinds, id).toBeUndefined();
+    for (const [id, t] of Object.entries(PLACE_HP)) if (!(id in PLACE_KINDS)) expect(t?.kinds, id).toBeUndefined();
   });
 });
