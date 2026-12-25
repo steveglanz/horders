@@ -584,7 +584,7 @@ class WinFlow {
       ic.className = 'wf-icon';
       ic.setAttribute('aria-hidden', 'true');
       drawIcon(ic.getContext('2d')!, icon, 0, 0);
-      cell.append(ic, Object.assign(document.createElement('b'), {}), Object.assign(document.createElement('span'), { textContent: cls }));
+      cell.append(ic, Object.assign(document.createElement('b'), {}), Object.assign(document.createElement('span'), { textContent: cls === 'damage' ? 'your damage' : cls }));
       ledger.appendChild(cell);
     }
     root.addEventListener('click', (e) => {

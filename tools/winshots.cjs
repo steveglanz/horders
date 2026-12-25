@@ -21,7 +21,7 @@ const srv = http.createServer((q, r) => {
 }).listen(0);
 let bad = 0;
 const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) bad++; };
-const ROWS = ['#stats', '#endBoss', '#endShape', '#endTalents', '#endMastery .m-tiles'];
+const ROWS = ['#stats', '#endAll'];
 const look = (page) => page.evaluate((rows) => {
   const shown = (sel) => { const e = document.querySelector(sel); return !!e && !!e.offsetParent && e.getBoundingClientRect().height > 0; };
   const end = document.querySelector('#end');
@@ -34,7 +34,7 @@ const look = (page) => page.evaluate((rows) => {
     // 13 Dec: the button must show without a scroll (it sits in the sticky button row) and nothing may cover it.
     moreInView: (() => { const r = more.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && more.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })(),
     endTop: document.querySelector('#end').scrollTop,
-    firstOpened: (() => { const e = [...document.querySelectorAll('#stats, #endBoss, #endShape, #endTalents')].find((x) => x.offsetHeight); if (!e) return null; const r = e.getBoundingClientRect(); return { id: e.id, top: Math.round(r.top) }; })(), scrollH: document.querySelector('#end').scrollHeight, h: innerHeight,
+    firstOpened: (() => { const e = [...document.querySelectorAll('#stats, #endAll')].find((x) => x.offsetHeight); if (!e) return null; const r = e.getBoundingClientRect(); return { id: e.id, top: Math.round(r.top) }; })(), scrollH: document.querySelector('#end').scrollHeight, h: innerHeight,
   };
 }, ROWS);
 (async () => {
@@ -73,7 +73,7 @@ const look = (page) => page.evaluate((rows) => {
     console.log(tag, 'short:', JSON.stringify(A));
     check(`${tag} won`, A.title === 'Victory');
     check(`${tag} Hero XP and Loot show`, A.xp && A.loot);
-    check(`${tag} rows filled (stats, world boss, chips, Sparks, tiles)`, Object.values(A.filled).every(Boolean));
+    check(`${tag} rows filled (stats, Every number)`, Object.values(A.filled).every(Boolean));
     if (phone) {
       check(`${tag} short screen hides ${ROWS.join(', ')}`, Object.values(A.rows).every((v) => !v));
       check(`${tag} More button shows`, A.more === 'More about this delve');

@@ -132,12 +132,14 @@ function readSeen(): Record<string, string[]> {
 }
 const SLOT_LABEL: Record<Slot, string> = { weapon: 'Weapon', head: 'Head', chest: 'Chest', hands: 'Hands', ring: 'Ring', trinket: 'Amulet' };
 
-/** Batch L step L5: the best-in-slot block of a Hero tab slot's tip: which piece, where it drops, what is missing. */
+/**
+ * Batch L step L5: the best-in-slot block of a Hero tab slot's tip. Batch 16 step 5zzzzzf: worn, it is one line; else which
+ * piece, where it drops and what yours still lacks.
+ */
 function bisTipHtml(b: BestInSlot, slotWord: string): string {
-  const gaps = bisGaps(b);
-  return `<div class="info bis-tip" style="--rc:${RARITY[b.rarity].color}"><div class="st"><b>${bisLine(b, slotWord)}</b></div>`
-    + `<div class="st">From ${b.where}.</div>${b.needs ? `<div class="st">${b.needs}.</div>` : ''}`
-    + `<div class="st ${b.met ? 'bis-ok' : 'bis-gap'}">${b.met ? `${townPix('tick')} You wear your best in slot.` : `Still needs: ${gaps.join(', ')}.`}</div></div>`;
+  const say = b.met ? `<div class="st bis-ok">${townPix('tick')} Best in slot</div>`
+    : `<div class="st"><b>${bisLine(b, slotWord)}</b></div><div class="st">From ${b.where}.</div>${b.worn ? `<div class="st bis-gap">Yours still needs: ${bisGaps(b).join(', ')}.</div>` : ''}`;
+  return `<div class="info bis-tip" style="--rc:${RARITY[b.rarity].color}">${say}</div>`;
 }
 
 /** A role's class glyph in a small tinted tile (the Bulwark is the tank, the Lumen the healer). */
@@ -2046,6 +2048,14 @@ export class Hub {
       + '</div>';
   }
 
+  /** Batch 16 step 5zzzzzf: what a raise adds and a Temper swaps, one line under the buttons that opens. A blocked raise says why. */
+  private forgeFold(it: Item): string {
+    const up = canUpgrade(this.hero(), it), next = this.forgeNext(it), swap = this.temperNext(it);
+    if (!up.ok && up.equipFirst) return next + swap;
+    const names = [next && (up.refire ? 'Refire' : 'Upgrade'), swap && 'Temper'].filter(Boolean);
+    return names.length ? `<details class="sfold" data-f="forge"><summary><span>What ${names.join(' and ')} ${names.length > 1 ? 'change' : 'changes'}</span><i class="chev" aria-hidden="true"></i></summary>${next}${swap}</details>` : '';
+  }
+
   /** The stat a Temper would reroll on `it`, as its card shows it: "Precision (+3.1% crit chance)". */
   private temperWord(it: Item): string {
     const t = temperTarget(it);
@@ -2234,20 +2244,24 @@ export class Hub {
     if (firstForge) { (h.tipsSeen ??= []).push('forge'); this.save(); }
     const cur = isWorn ? undefined : equippedItems(h).find((i) => i.slot === it.slot);
     const body = `<div class="item sheet-item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', sets, asWorn(h, it).ilvl)}</div>`
-      + (cur ? `<div class="sec-h"><span>Wearing now</span><span class="muted">Gear score ${this.swapDelta(h, it)}</span></div>`
-        + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${piecePic(cur)}${itemHtml(cur, '', sets)}</div>` : '')
-      // Batch 16 step 5zzzs: it was a heading, "Equipped · Gear score 16.8", with nothing under it.
-      + (isWorn ? `<div class="gs-row"><span>Your gear score</span><span class="gold" data-gs>${gearText(gearScore(h))}</span></div>` : '')
+      + (cur
+        // Batch 16 step 5zzzzzf: the worn piece is one line, its card a tap away; the swap's lines below say the difference.
+        ? `<details class="sfold" data-f="cur" style="--rc:${RARITY[cur.rarity].color}"><summary><span>Wearing now: <b>${cur.name}</b>, iLvl ${cur.ilvl}</span><i class="chev" aria-hidden="true"></i></summary>`
+        + `<div class="gs-row"><span>If you swap</span><span>Gear score ${this.swapDelta(h, it)}</span></div>`
+        + `<div class="item sheet-item cur" style="--rc:${RARITY[cur.rarity].color}">${piecePic(cur)}${itemHtml(cur, '', sets)}</div></details>` : '')
       + (cur && higherButWeaker(h, it) ? `<div class="hint swap-low">${higherButWeaker(h, it)}${newcomer(h.runs ?? 0) ? ': gear score counts iLvl only' : ''}.</div>` : '')
       + (cur ? this.swapStats(it, cur) : '')
       + `<div class="sheet-acts">${this.itemActs(it, isWorn)}</div>`
-      + this.forgeNext(it) + this.temperNext(it)
+      + this.forgeFold(it)
       // Batch 14 fix 7f (18 Dec panel: "Upgrade 6 / Temper 7" read as levels, "Temper" and "iLvl" unexplained): the first
       // item a hero opens says it lit, the costs first; after that the plain grey line.
       + (firstForge ? `<div class="hint firstSight">${amuletTemper(it) ? FIRST_SIGHT.forgeAmulet : FIRST_SIGHT.forge}</div>`
         : newcomer(h.runs ?? 0) ? `<div class="hint">Upgrade raises item level. ${amuletTemper(it) ? '' : 'Temper swaps the weakest bonus stat for a random other one. '}Salvage breaks spare gear into embers.</div>` : '');
+    // A raise draws the card again: what you had opened on this piece stays open.
+    const shown = !$('sheet').hidden && $('sheet').dataset.item === it.id ? [...$('sheetBody').querySelectorAll<HTMLElement>('details[open]')].map((d) => d.dataset.f ?? '') : [];
     openSheet(SLOT_LABEL[it.slot], body, 'item');
     $('sheet').dataset.item = it.id;
+    $('sheetBody').querySelectorAll<HTMLDetailsElement>('details').forEach((d) => { d.open = shown.includes(d.dataset.f ?? ''); });
     this.bindActs($('sheetBody'), (done, gone) => {
       this.openBag();
       if (gone) $('sheet').hidden = true;
