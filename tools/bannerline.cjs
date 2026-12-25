@@ -4,6 +4,7 @@
 // Needs a build in dist/. [SEED=n] node tools/bannerline.cjs [outDir] [omens comma] [small|pro] [heat]
 const { chromium, devices } = require('playwright');
 const http = require('http'); const fs = require('fs'); const path = require('path');
+const { shot } = require('./runlib.cjs');
 const out = process.argv[2] || 'docs/ux/banner-line'; const omens = (process.argv[3] || 'warded').split(',').filter(Boolean);
 const size = process.argv[4] || 'small'; const heat = process.argv[5] || 'ventFloor';
 const LINE_MAX = 40;
@@ -37,7 +38,7 @@ const CTX = { pro: { ...devices['iPhone 15 Pro Max'] }, small: { viewport: { wid
     const s = await page.evaluate(() => { const b = document.getElementById('banner'); if (!b.classList.contains('show') || b.classList.contains('warn')) return null; return { text: `${document.getElementById('bannerTitle').textContent} | ${document.getElementById('bannerSub').textContent}`, h: b.getBoundingClientRect().height }; });
     if (s && s.text !== seen[seen.length - 1]?.text) {
       seen.push(s);
-      await page.screenshot({ path: path.join(out, `${size}-${seen.length}.png`) });
+      await shot(page, { path: path.join(out, `${size}-${seen.length}.png`) });
       const ok = size !== 'small' || s.h <= LINE_MAX;
       if (!ok) fails++;
       console.log(`${ok ? 'ok    ' : 'FAILED'} ${Math.round(s.h)} px  ${s.text}`);
@@ -46,7 +47,7 @@ const CTX = { pro: { ...devices['iPhone 15 Pro Max'] }, small: { viewport: { wid
   }
   await page.evaluate(() => window.__ember.scene().hud.setPaused(true, window.__ember.scene().world));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: path.join(out, `${size}-pause.png`) });
+  await shot(page, { path: path.join(out, `${size}-pause.png`) });
   const log = await page.evaluate(() => [...document.querySelectorAll('#pauseLog .po')].map((e) => e.textContent));
   console.log('pause "Recent messages":', log.length ? '\n  ' + log.join('\n  ') : '(none)');
   if (size === 'small' && seen.some((s) => s.text.endsWith('…')) && !log.length) { fails++; console.log('FAILED shortened banners but no pause list'); }

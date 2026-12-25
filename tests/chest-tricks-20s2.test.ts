@@ -1,4 +1,4 @@
-// Batch 20 step 2 (docs/design/loot-chase.md section 53): past the caps a won chest can teach a skill trick, one of ten kinds
+// Batch 20 step 2 (docs/design/loot-chase.md section 54): past the caps a won chest can teach a skill trick, one of ten kinds
 // on one of the hero's four skills. Every one works in the sim when worn and only then; a chest never repeats one, never
 // offers the same trade twice in a row, and the chest and the Hero tab have the words.
 import { readFileSync } from 'fs';

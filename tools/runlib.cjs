@@ -1,5 +1,5 @@
 // Shared by the hand checks (tools/*.cjs) and the nightly draw sweep (docs/art/rim-draws/sweep.cjs).
-//   const { runStarted, holdPhase, pastWin } = require('./runlib.cjs');
+//   const { runStarted, holdPhase, pastWin, shot } = require('./runlib.cjs');
 
 /**
  * Waits until a delve is really being played: running, past tick `ticks`.
@@ -67,4 +67,18 @@ async function pastWin(page) {
   throw new Error(`the win screen never went away: ${met.join(' > ')}`);
 }
 
-module.exports = { runStarted, holdPhase, pastWin };
+/**
+ * page.screenshot, taken once more if it times out (batch 20 step 5). On a runner's software GPU a picture now and then
+ * never comes back (uxaudit at 390, 25 Dec 2026, after 40 clean screens), which says nothing about the game. A second
+ * time-out in a row, or any other error, fails as before.
+ */
+async function shot(page, options) {
+  try { return await page.screenshot(options); }
+  catch (e) {
+    if (e.name !== 'TimeoutError') throw e;
+    console.log(`note: the picture ${options.path ?? ''} hung, taken again`);
+    return page.screenshot(options);
+  }
+}
+
+module.exports = { runStarted, holdPhase, pastWin, shot };

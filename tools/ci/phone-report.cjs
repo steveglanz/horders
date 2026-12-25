@@ -22,7 +22,7 @@ const rows = names.map((name) => {
     notes = said.length ? said.slice(0, SHOWN) : lines.slice(-SHOWN);
     if (said.length > SHOWN) notes.push(`and ${said.length - SHOWN} more, in the log`);
   } else if (state === 'NO RESULT') notes = ['crashed, timed out or never started: open its job'];
-  if (name === 'coldstart') notes.push(...lines.filter((l) => /^coldstart app: (TITLE TO PLAY|PHONE WAIT)/.test(l)).map((l) => l.replace(/^coldstart app: /, '')));
+  if (name === 'coldstart') notes.push(...lines.filter((l) => /^coldstart app: (TITLE TO PLAY|PHONE WAIT|AGAINST OLD BUILD)/.test(l)).map((l) => l.replace(/^coldstart app: /, '')));
   return { name, state, notes };
 });
 

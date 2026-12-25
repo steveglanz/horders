@@ -38,7 +38,7 @@ export function rivalDue(hero: HeroProfile, seed: number, s: RunSummary, chest: 
 }
 
 /**
- * Batch 20 step 2 (section 53): how often such a chest teaches a skill trick instead of bringing a rival. `share` of them,
+ * Batch 20 step 2 (loot-chase.md section 54): how often such a chest teaches a skill trick instead of bringing a rival. `share` of them,
  * and always the one after `dry` without: about one in four, so a class's 30 or so last about ten hours of play.
  */
 export const TRICK_FIND = { on: true, share: 0.15, dry: 4 };

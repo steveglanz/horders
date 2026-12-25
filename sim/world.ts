@@ -14867,9 +14867,9 @@ export class World {
     for (const t of this.telegraphs) t.alive = false;
   }
 
-  /** Kindled Dead's hit, before tierDamage and HARDER: alone, never over OMEN_TUNING.kindledShare of the hero's health (not on a Key). */
+  /** Kindled Dead's hit, before tierDamage and HARDER: alone, never over OMEN_TUNING.kindledShare of the hero's health (Keys too since batch 20 step 1). */
   private kindledHit(): number {
-    if (this.heroes.length > 1 || this.keyLevel) return OMEN_TUNING.kindledDamage;
+    if (this.heroes.length > 1) return OMEN_TUNING.kindledDamage;
     return Math.min(OMEN_TUNING.kindledDamage, (this.player.maxHp * OMEN_TUNING.kindledShare) / (this.tierDamage * this.harderHit));
   }
 

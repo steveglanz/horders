@@ -6,9 +6,10 @@
 //   CLS=lumen SEED=7 [HERO=<save.json>] [FROM=3.5] [TO=20] [GROW=foundry:1.3:2,...] npx vite-node tools/keycareer.ts
 // DROPS=1 (batch 19 step 6) also counts, over every delve from hour DFROM (10) on, how far each piece found sits below the
 // worn one and how many delves in a row gave nothing worth a look (loot-chase.md section 51 has the words).
-// WEAR=trade also puts on every trade the chest offers; WEAR=trick (or trade,trick) every skill trick, as it is found (batch 20 step 2).
-// The effects line: won chests that taught a skill trick, or offered a trade with a Treasure not worn since the save. TRICKS=0 teaches none. SALVAGE=1 taps Salvage all after each delve. The last line counts the spares.
-// GROW tries KEYS.growBy rows for the class (place:health:damage). DUMP=<prefix> saves the hero at hours 8, 11, 14 and 17.
+// WEAR=trade also puts on every trade the chest offers; WEAR=trick (or trade,trick) every skill trick, as it is found (batch 20
+// step 2). TRICKS=0 teaches none. SALVAGE=1 taps Salvage all after each delve. The effects line: won chests that taught a skill
+// trick, or offered a trade with a Treasure not worn since the save. The last line counts the spares.
+// GROW tries KEYS.growBy rows for the class (place:health:damage), BOSS_HIT its KEYS.bossHitBy. DUMP=<prefix> saves the hero at hours 8, 11, 14 and 17.
 import { readFileSync, writeFileSync } from 'fs';
 import { World, type WorldOptions } from '../sim/world';
 import { botChoose, botInput, reactBot } from '../sim/bot';
@@ -26,6 +27,7 @@ import type { ClassId } from '../sim/content/emberwright';
 const env = process.env;
 const cls = (env.CLS ?? 'emberwright') as ClassId, seed = Number(env.SEED ?? 7), week = Number(env.WEEK ?? 2972);
 if (env.GROW) for (const g of env.GROW.split(',')) { const [d, hp, dmg] = g.split(':'); (KEYS.growBy[cls] ??= {})[d as DungeonId] = { hp: Number(hp), dmg: Number(dmg) }; }
+if (env.BOSS_HIT) KEYS.bossHitBy[cls] = Number(env.BOSS_HIT);
 const h: HeroProfile = JSON.parse(readFileSync(env.HERO ?? `tools/heroes/matrix/${cls}/hero-l18.json`, 'utf8'));
 h.cls = cls;
 toTreasures(h);
@@ -33,7 +35,7 @@ let clock = Number(env.FROM ?? 3.5) * 3600, groupAt = clock, rushAt = clock, las
 const end = Number(env.TO ?? 20) * 3600;
 const groupLast: Partial<Record<DungeonId, number>> = {};
 const dumps = env.DUMP ? [8, 11, 14, 17] : [];
-const rows: { hr: number; place: DungeonId; key: number; won: boolean; t: number }[] = [];
+const rows: { hr: number; place: DungeonId; key: number; won: boolean; t: number; boss: number; hurt: number }[] = [];
 /** DROPS: one row a delve. `gap`: worn iLvl less the piece's, each piece as found and as it would be worn (Forge levels carried). */
 interface Drops { mode: string; won: boolean; gap: number[]; as: number[]; kinds: string[]; up: number; big: boolean }
 const drops: Drops[] = [];
@@ -70,7 +72,7 @@ for (let i = 60; clock < end; i++) {
     ...(fill.length ? { party: fill.map((c) => ({ cls: c, gear: standInGear(gear), passives: botTree(c, h.level - 1), unlockLevel: h.level })), partySize: 1 + fill.length, fillBots: fill.length } : {}),
   } as WorldOptions);
   const drive = reactBot(0.3, 1, { forget: 0.2, stepErr: 0.5, salt: sd });
-  let drafts = 0;
+  let drafts = 0, b0 = -1, b1 = -1, hurt = 0; // the boss fight: when it began and last ran, health it took (1 = a full bar)
   while (w.state !== 'ended' && w.time < 900) {
     if (w.state === 'draft') {
       const who = Math.max(0, w.heroes.findIndex((_, k) => w.choicesOf(k).length > 0));
@@ -82,7 +84,15 @@ for (let i = 60; clock < end; i++) {
       continue;
     }
     // The bots of a filled party play at full skill, as in the game.
-    if (!fill.length) { w.step(drive(w)); continue; }
+    if (!fill.length) {
+      w.step(drive(w));
+      if (level && w.encounterDef.id === w.dungeonDef.boss && w.enemies.some((e) => e.alive && e.def.rank === 'boss')) {
+        if (b0 < 0) b0 = w.time;
+        b1 = w.time;
+        for (const ev of w.events) if (ev.type === 'playerHurt' && ev.amount > 0) hurt += ev.amount / w.player.maxHp;
+      }
+      continue;
+    }
     w.step(w.heroes.map((_, k) => { w.use(k); const inp = k ? botInput(w) : drive(w); w.use(0); return inp; }));
   }
   const s = w.summary();
@@ -118,13 +128,17 @@ for (let i = 60; clock < end; i++) {
   }
   clock += w.time + drafts * 4 + 45; // firsthour's end screen, town and Delve sheet
   last = mode;
-  if (level) rows.push({ hr: clock / 3600, place, key: level, won: s.victory, t: w.time });
-  if (env.V) console.log(`${i} ${(clock / 3600).toFixed(2)}h ${mode || 'plain'} ${place} +${level} ${s.victory ? 'WIN' : 'LOSS'} ${Math.round(w.time)}s gear ${worn().toFixed(1)} embers ${h.embers} best +${best0} trick ${h.tricks?.on ?? '-'}`);
+  if (level) rows.push({ hr: clock / 3600, place, key: level, won: s.victory, t: w.time, boss: b0 < 0 ? -1 : b1 - b0, hurt });
+  if (env.V) console.log(`${i} ${(clock / 3600).toFixed(2)}h ${mode || 'plain'} ${place} +${level} ${s.victory ? 'WIN' : 'LOSS'} ${Math.round(w.time)}s${b0 < 0 ? '' : ` boss ${Math.round(b1 - b0)}s -${Math.round(100 * hurt)}%`} gear ${worn().toFixed(1)} embers ${h.embers} best +${best0} trick ${h.tricks?.on ?? '-'}`);
 }
 const pct = (r: typeof rows) => `${r.filter((x) => x.won).length}/${r.length}=${Math.round((100 * r.filter((x) => x.won).length) / Math.max(1, r.length))}%`;
 const inH = (a: number, b: number) => rows.filter((r) => r.hr >= a && r.hr < b);
 const late = inH(14, 99);
 console.log(`${cls} s${seed} h5-8 ${pct(inH(5, 8))} h8-11 ${pct(inH(8, 11))} h11-14 ${pct(inH(11, 14))} h14-20 ${pct(late)} | ${[...SOLO_DUNGEON_IDS].map((d) => `${d} ${pct(late.filter((r) => r.place === d))}`).join(' ')} | top won +${topKeyWon(h)} gear ${worn().toFixed(1)}`);
+// Batch 20 step 1: where the late Keys were lost, and what the boss is like for those who reach it.
+const mid = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
+const met = late.filter((r) => r.boss >= 0), fell = late.filter((r) => !r.won);
+console.log(`  h14-20 bosses: ${fell.filter((r) => r.boss >= 0).length} of ${fell.length} lost Keys fell to the boss | won in a median ${Math.round(mid(met.filter((r) => r.won).map((r) => r.boss)))}s | took a median ${Math.round(100 * mid(met.map((r) => r.hurt)))}% of a health bar`);
 if (env.DROPS) {
   const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
   const row = (name: string, d: Drops[]) => {

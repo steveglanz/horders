@@ -1,5 +1,5 @@
 /**
- * Batch 20 step 2 (docs/design/loot-chase.md section 53): skill tricks a chest teaches. Three veterans turned down every
+ * Batch 20 step 2 (docs/design/loot-chase.md section 54): skill tricks a chest teaches. Three veterans turned down every
  * matched trade ("+2.3% damage, -25 health") and asked for an effect that changes how a button plays. Late heroes hold both
  * of their class's Fusion tricks (content/tricks.ts) by about hour 8, so these are the ones left to find: one of the kinds
  * below on one of the hero's four skills. Like every trick it is learned for good and one is worn at a time, so a find
