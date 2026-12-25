@@ -237,6 +237,12 @@ function slagCast(w: World, skill: number): number | undefined {
   if (can(w, 2) && (bigOnMe || hurt > 0.45 || touching >= 3 || (bigNear && hurt > 0.25))) return 2;
   if (can(w, 0) && (p.plateUntil ?? -1) <= w.time && (hurt > 0.1 || bigNear || touching >= 1 || w.heroes.length > 1)) return 0;
   if (can(w, 1) && hurt > 0.5 && touching >= 2) return 1;
+  // Slag Tide: Recoil is also a hit on whatever is close, so leap off a big foe or a crowd (never in the middle of a charge).
+  if (can(w, 1) && w.rank('slagTide') > 0 && w.chargeLevel < 0 && w.phase === 'fight') {
+    let close = 0;
+    for (const e of w.enemies) if (e.alive && dhypot(e.x - p.x, e.y - p.y) < SLAG_KIT.tideRadius + e.def.radius) close += e.def.rank === 'normal' ? 1 : 3;
+    if (close >= 3) return 1;
+  }
   return undefined;
 }
 

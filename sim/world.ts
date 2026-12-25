@@ -649,6 +649,7 @@ export const SLAG_KIT = {
   /** Party only: the Anvil's damage cut when it has allies (a party tank also has a healer). */
   partyAnvilArmor: 0.2,
   everMoltenRefund: 15, heartAt: 0.3, heartShare: 0.25, heartEvery: 30,
+  /** Slag Tide: the wave Recoil leaves where the leap began. It broke at the landing until 25 Dec 2026, 150 px from the foes, and hit almost nothing. balance.md "The Slagbinder's play-changers". */
   tideRadius: 120, tideDamage: 60, tideStun: 1,
   hailEvery: 4, shatterMult: 1.25,
   /** Party only: Cooling Shell's cut on allies (its own wearer keeps shellCut), and plating poured on an ally. */
@@ -7488,24 +7489,29 @@ export class World {
     p.px = p.x;
     p.py = p.y;
     p.shieldT = Math.max(p.shieldT, 0.4);
-    // Landing: small foes are shoved aside; Slag Tide turns it into a stunning wave.
-    const tide = this.rank('slagTide') > 0;
-    const r = tide ? SLAG_KIT.tideRadius : 90;
-    this.forEachNear(p.x, p.y, r + 40, (i) => {
+    // Landing: small foes are shoved aside.
+    this.forEachNear(p.x, p.y, 90 + 40, (i) => {
       const e = this.enemies[i];
       const dx = e.x - p.x;
       const dy = e.y - p.y;
       const d = dhypot(dx, dy) || 1;
-      if (d > r + e.def.radius) return;
-      if (e.def.rank === 'normal' && !e.def.stationary) {
-        e.x += (dx / d) * 60;
-        e.y += (dy / d) * 60;
-      }
-      if (tide) {
+      if (d > 90 + e.def.radius || e.def.rank !== 'normal' || e.def.stationary) return;
+      e.x += (dx / d) * 60;
+      e.y += (dy / d) * 60;
+    });
+    // Slag Tide: a wave breaks where the leap began, on the foes being left behind (covering an ally: where it lands).
+    if (this.rank('slagTide') > 0) {
+      const wx = ally >= 0 ? p.x : x1;
+      const wy = ally >= 0 ? p.y : y1;
+      const r = SLAG_KIT.tideRadius;
+      this.forEachNear(wx, wy, r + 40, (i) => {
+        const e = this.enemies[i];
+        if (dist2(wx, wy, e.x, e.y) > sq(r + e.def.radius)) return;
         this.damageEnemy(i, SLAG_KIT.tideDamage * this.dmgMult, true);
         if (e.alive && !e.def.stationary) e.stunT = Math.max(e.stunT, SLAG_KIT.tideStun);
-      }
-    });
+      });
+      this.events.push({ type: 'explode', x: wx, y: wy, r });
+    }
     this.events.push({ type: 'dash', hero: this.acting, x1, y1, x2: p.x, y2: p.y, dodge: true });
   }
 
@@ -16176,7 +16182,8 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // wins 62 / 61 / 64 -> 62 / 69 / 70 of 72.
   // Batch 20 step 4 (25 Dec 2026): t7 1.98 -> 1.7. All four leads but the Slagbinder bring the same party, and it took 86-93 s
   // for each of them. docs/design/balance.md "The last ten boss lengths".
-  hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.65 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 1.85 } },
+  // t4 slagbinder (25 Dec 2026): his party has no Emberwright and sat on the 60 s floor (62 s). balance.md "The Slagbinder's play-changers".
+  hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.65, slagbinder: 1.12 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 1.85 } },
     7: { hp: 0.88, hit: 0.48, party: { emberwright: 1.7 } }, 8: { hp: 0.88, hit: 0.48, party: { emberwright: 1.95 } }, 9: { hp: 0.86, hit: 0.48, party: { emberwright: 2 } },
     10: { hp: 0.9, hit: 0.6, party: { emberwright: 1.7 } }, 11: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 12: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 13: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 14: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 15: { hp: 0.8, hit: 0.6, party: { emberwright: 1.6 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
@@ -16333,7 +16340,7 @@ export const TIER_BOSS_HIT = 0.9;
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
   kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.7, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 0.9, 3: 1.3, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 1.7, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 5: 0.81, 6: 0.78, 10: 0.93, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.4, 4: 0.9, 5: 0.85, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
   foundry: { emberwright: { 2: 1.3, 3: 1.45, 4: 1.52, 5: 1.5, 6: 1.08, 7: 1.95, 8: 2.4, 9: 2.55, 10: 1.22, 11: 0.77, 12: 0.8, 13: 0.86, 14: 0.96, 15: 1 }, duskblade: { 2: 0.89, 3: 1.07, 8: 1.19, 9: 1.19, 10: 1.17, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 1.11, 4: 0.88, 7: 1.24, 8: 1.47, 9: 1.3, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
-  glarewell: { emberwright: { 3: 0.8, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2, 9: 2.15, 10: 1.26, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 8: 1.25, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 7: 1.12, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 4: 1.16, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 5: 0.84, 7: 1.06, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.69 } },
+  glarewell: { emberwright: { 3: 0.8, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2, 9: 2.15, 10: 1.26, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 8: 1.25, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 7: 1.12, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 4: 1.16, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 5: 0.84, 7: 1.18, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.69 } },
   coldmarrow: { emberwright: { 4: 1.45, 5: 1.25, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.99, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.69 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.07 }, lumen: { 4: 1.38, 5: 1.36, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.94, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
   wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.93, 13: 1.22, 14: 0.5, 15: 0.92 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.68 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 12: 1.13, 14: 0.8 }, slagbinder: { 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
 };
