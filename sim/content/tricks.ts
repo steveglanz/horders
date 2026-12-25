@@ -6,6 +6,10 @@
  */
 import { FUSIONS, TALENTS, type ClassId, type TalentId } from './emberwright';
 import { ALT_OPTIONS, CLASSES, type AltId } from './classes';
+import { CHEST_TRICKS, chestTrickOf, chestTrickText, chestTricksOf, type ChestTrickId } from './chesttricks';
+
+/** A trick a hero can know: a Fusion's effect (won Keys teach it) or a chest's (content/chesttricks.ts). */
+export type TrickId = TalentId | ChestTrickId;
 
 /** `short`: the chest card's line. `text`: its whole line, where the Fusion's own names a Spark the trick doesn't have. `needs`: the skill slots it plays on; with one swapped for an ability option it does nothing. */
 export const TRICKS: Partial<Record<TalentId, { short: string; text?: string; needs: number[] }>> = {
@@ -21,16 +25,25 @@ export const TRICKS: Partial<Record<TalentId, { short: string; text?: string; ne
   hotCoat: { short: 'Molten Plating fires your cannon', needs: [0] },
 };
 
-/** A trick's whole line. */
-export const trickText = (id: TalentId): string => TRICKS[id]?.text ?? TALENTS[id].text;
+/** A trick's name. */
+export const trickName = (id: TrickId): string => { const c = chestTrickOf(id); return c ? CHEST_TRICKS[c.kind].name : TALENTS[id as TalentId].name; };
+
+/** A trick's whole line. A chest's names the skill it sits on, so it needs the class. */
+export function trickText(id: TrickId, cls: ClassId = 'emberwright', alts: readonly AltId[] = []): string {
+  return chestTrickOf(id) ? chestTrickText(cls, id as ChestTrickId, alts) : TRICKS[id as TalentId]?.text ?? TALENTS[id as TalentId].text;
+}
+
+/** The line on its card and its button. */
+export const trickShort = (id: TrickId, cls: ClassId, alts: readonly AltId[] = []): string => TRICKS[id as TalentId]?.short ?? trickText(id, cls, alts).replace(/\.$/, '');
 
 /** The skill an ability option has swapped out from under this trick, by name; undefined when the trick works. */
-export function trickMissing(cls: ClassId, id: TalentId, alts: readonly AltId[] = []): string | undefined {
-  const slot = TRICKS[id]?.needs.find((s) => ALT_OPTIONS[cls].some((o) => o.slot === s && alts.includes(o.id)));
+export function trickMissing(cls: ClassId, id: TrickId, alts: readonly AltId[] = []): string | undefined {
+  const c = chestTrickOf(id);
+  const slot = (c ? (c.kind === 'spareTaper' ? [c.slot] : []) : TRICKS[id as TalentId]?.needs ?? []).find((s) => ALT_OPTIONS[cls].some((o) => o.slot === s && alts.includes(o.id)));
   return slot === undefined ? undefined : CLASSES[cls].abilities[slot].name;
 }
 
 /** The trick a run gives its hero: this class's own, and only with the skills it plays on. */
-export function trickFor(cls: ClassId, id: string | undefined, alts?: readonly AltId[]): TalentId | undefined {
-  return FUSIONS[cls].find((f) => f === id && !trickMissing(cls, f, alts));
+export function trickFor(cls: ClassId, id: string | undefined, alts?: readonly AltId[]): TrickId | undefined {
+  return [...FUSIONS[cls], ...chestTricksOf(cls)].find((f) => f === id && !trickMissing(cls, f, alts));
 }

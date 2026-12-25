@@ -13,6 +13,7 @@ import { Rng } from './rng';
 import { equippedItems, keyLevelOf, type HeroProfile, type RunSummaryKey } from './hero';
 import { pastCaps } from './forge';
 import { FUSIONS, type TalentId } from './content/emberwright';
+import type { TrickId } from './content/tricks';
 import { KEYS, keyPieceShare } from './content/keys';
 import { KEY_FX_RANKS, RING_FX_IDS, SLOTS, keyFxValue, ringFxValue, type Item, type KeyFx, type RingFxId, type Slot } from './content/items';
 
@@ -104,7 +105,7 @@ function putStep(h: HeroProfile, c: KeyCard): void {
 function takeStep(h: HeroProfile, c: KeyCard): void {
   setWork(h, c.id, c.had);
   if ('trick' in c) {
-    const known = h.tricks?.known.filter((id) => id !== c.id) ?? [];
+    const known: TrickId[] = h.tricks?.known.filter((id) => id !== c.id) ?? [];
     if (!known.length) delete h.tricks;
     else h.tricks = { known, on: h.tricks!.on === c.id ? known[0] : h.tricks!.on };
     return;

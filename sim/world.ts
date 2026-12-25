@@ -16,7 +16,8 @@ import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './c
 import { KEYS, keyBoss, keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
 import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, fusesWith, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
-import { trickFor } from './content/tricks';
+import { trickFor, trickText, type TrickId } from './content/tricks';
+import { CHEST_TRICK, chestTrickOf, type ChestTrickKind } from './content/chesttricks';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, heroScore, loadoutFrom, rollDrop, swapCost } from './hero';
 import { TREE, TreeNodeId } from './content/trees';
@@ -1090,8 +1091,12 @@ export interface Player {
   blueprints?: TalentId[];
   /** 1.0 CP4 step 4: the Relic Blueprints this hero's account holds; each adds a Relic to the Relic pick's pool. */
   relicBps?: RelicId[];
-  /** Batch 16 step 5zzzzx: the skill trick this hero wears (content/tricks.ts): that Fusion's own effect, all run. */
-  trick?: TalentId;
+  /** Batch 16 step 5zzzzx: the skill trick this hero wears (content/tricks.ts): that Fusion's own effect, all run, or a chest's on one skill (content/chesttricks.ts). */
+  trick?: TrickId;
+  /** Batch 20 step 2: Lent Heat's free press (until when, and the slot that lent it) and Fast Bellows' end. */
+  lentUntil?: number;
+  lentBy?: number;
+  bellowsUntil?: number;
   /** Character level that sets which action-bar slots this hero has unlocked (SLOT_UNLOCK in content/classes.ts). Unset means all 4. */
   unlockLevel?: number;
   /** Slots open whatever unlockLevel says (WorldOptions.bonusSlots: the opening's Forge upgrade). */
@@ -1308,7 +1313,7 @@ export type SimEvent =
    * look and sound. A blow round (x, y) out to `r`, facing `angle`; for one that travels, from (x, y) along `angle` for `r`.
    * `echo`: its other beat (a burning foe bursting for Brush Fire, Charge readying the smash for Rim Rush).
    */
-  | { type: 'trick'; id: TalentId; hero: number; x: number; y: number; angle: number; r: number; echo?: true }
+  | { type: 'trick'; id: TalentId | ChestTrickKind; hero: number; x: number; y: number; angle: number; r: number; echo?: true }
   /** Glarewell: a Glare went off; `hit` is whether it caught the hero in the light. */
   | { type: 'glare'; x: number; y: number; hit: boolean }
   | { type: 'brandBurst'; x: number; y: number; r: number }
@@ -2855,7 +2860,7 @@ export class World {
     return fillBot * hot * party * guard * (1 + UNLOCK_AID.dmg * this.aidSteps) * (1 + 0.1 * this.rank('stoke')) * (1 + MAXED_SPARK.dmg * this.maxedSparks) * (1 + 0.03 * (p.level - 1)) * this.loadout.dmgMult * vengeance * gritMult(this.grit) * kindled;
   }
   get volleyCooldown(): number {
-    return (0.9 / dpow(EMBER_SPARKS.quickHaste, this.rank('quickcast'))) / this.loadout.hasteMult / (1 + TREE.briskHaste * this.tree('brisk'));
+    return (0.9 / dpow(EMBER_SPARKS.quickHaste, this.rank('quickcast'))) / this.loadout.hasteMult / this.bellows / (1 + TREE.briskHaste * this.tree('brisk'));
   }
   get orbCount(): number {
     return 1 + this.rank('extraOrb');
@@ -2924,7 +2929,8 @@ export class World {
 
   /** A slot's text as this hero has it now: Sanctuary and Canopy say how long they really last (Haven, Anchored Dawn). */
   abilityText(slot: number): string {
-    const text = this.abilities[slot].text;
+    const own = this.abilities[slot].text, trick = this.player.trick;
+    const text = chestTrickOf(trick)?.slot === slot ? `${own} ${trickText(trick!, this.cls, this.player.alts)}` : own;
     return this.cls === 'lumen' && slot === 2 ? text.replace('for 6s', `for ${Math.round(this.sanctuarySeconds * 10) / 10}s`) : text;
   }
 
@@ -2932,6 +2938,8 @@ export class World {
   abilityCost(slot: number): number {
     // Batch L step L4: an amulet's cost buff on this slot (amuletBuff); rounded, so a 25 cost at 8% is 23.
     const a = this.loadout.amulet;
+    // Lent Heat (a chest trick): the next other skill is free.
+    if ((this.player.lentUntil ?? 0) > this.time && slot !== this.player.lentBy) return 0;
     const c = this.baseCost(slot);
     return a && a.kind === 'cost' && a.slot === slot ? Math.round(c * (1 - a.pct / 100)) : c;
   }
@@ -6550,7 +6558,8 @@ export class World {
       p.cds[0] = Math.max(0, p.cds[0] - 0.5 * dt);
     }
     // Hot Heels rank 2 (Blink) and Shadow Slip (Sidestep): a second charge refills on the cooldown.
-    if ((this.rank('blazingSpeed') >= 2 || this.rank('shadowSlip') > 0) && p.blinkCharges < 1) {
+    // Spare Taper (a chest trick) does the same for any class's E.
+    if ((this.rank('blazingSpeed') >= 2 || this.rank('shadowSlip') > 0 || p.trick === 'spareTaper:1') && p.blinkCharges < 1) {
       p.blinkChargeT -= dt;
       if (p.blinkChargeT <= 0) {
         p.blinkCharges = 1;
@@ -6561,7 +6570,10 @@ export class World {
     const slot = input.cast;
     if (slot === undefined || slot < 0 || slot >= this.abilities.length || !this.canCast(slot)) return;
     if (this.leads(this.acting)) this.leadAt = this.time;
-    p.heat -= this.abilityCost(slot);
+    const cost = this.abilityCost(slot);
+    p.heat -= cost;
+    if (p.lentUntil && slot !== p.lentBy && this.baseCost(slot) > 0) p.lentUntil = 0;
+    const spare = slot === 1 && p.cds[1] > 0;
     if (slot === 1 && p.cds[1] > 0 && !this.isAlt(1)) {
       // Spend the stored charge; the main cooldown keeps running.
       p.blinkCharges--;
@@ -6569,8 +6581,74 @@ export class World {
     } else p.cds[slot] = this.abilityCooldown(slot);
     if (!this.abilities[slot].offGcd) p.gcd = GCD;
     this.hitSrc = 2;
-    this.castSlot(input, slot);
+    const chest = chestTrickOf(p.trick);
+    if (chest?.slot === slot) {
+      const said = this.events.length, killed = this.kills;
+      this.castSlot(input, slot);
+      this.chestTrick(chest.kind, slot, said, this.kills - killed, spare);
+    } else this.castSlot(input, slot);
     this.hitSrc = 0;
+  }
+
+  /**
+   * Batch 20 step 2: a chest's trick (content/chesttricks.ts) on the skill just cast. It plays where the skill landed: its own
+   * 'ability' event since `said`, or the hero for a dash, a step or a coat. A press that hit nothing (no event) plays nothing.
+   */
+  private chestTrick(kind: ChestTrickKind, slot: number, said: number, kills: number, spare: boolean): void {
+    const p = this.player, K = CHEST_TRICK;
+    let at: { x: number; y: number } | undefined;
+    for (let i = said; i < this.events.length; i++) {
+      const ev = this.events[i];
+      if (ev.type === 'ability' && ev.slot === slot && ev.hero === this.acting) at = ev;
+    }
+    if (!at && !this.isAlt(slot) && (slot === 1 || (slot === 0 && (this.cls === 'duskblade' || this.cls === 'slagbinder')))) at = p;
+    if (!at) return;
+    const { x, y } = at;
+    const near = (r: number, f: (i: number) => void) => this.forEachNear(x, y, r + 40, (i) => {
+      const e = this.enemies[i];
+      if (e.alive && !e.def.stationary && dist2(x, y, e.x, e.y) <= sq(r + e.def.radius)) f(i);
+    });
+    let r = 60;
+    switch (kind) {
+      case 'indraught':
+        r = K.pullR;
+        near(r, (i) => {
+          const e = this.enemies[i];
+          if (e.def.rank !== 'normal' || e.named >= 0) return;
+          const d = dhypot(e.x - x, e.y - y) || 1, by = Math.min(K.pull, Math.max(0, d - e.def.radius - K.pullTo));
+          e.x -= ((e.x - x) / d) * by;
+          e.y -= ((e.y - y) / d) * by;
+          this.clampArena(e, e.def.radius);
+        });
+        break;
+      case 'kilnThump':
+        r = K.thumpR;
+        near(r, (i) => {
+          const e = this.enemies[i], small = e.def.rank === 'normal' && e.named < 0;
+          if (small || (e.def.rank !== 'boss' && !e.castId)) e.stunT = Math.max(e.stunT, small ? K.thump : K.thumpBig);
+        });
+        break;
+      case 'spiltCoals': r = K.coalsR; this.addZone(x, y, r, K.coalsDps * this.dmgMult, K.coalsTime); break;
+      case 'slipCoat': p.ward = Math.max(p.ward, p.maxHp * K.coat); break;
+      case 'wetClay': r = K.clayR; near(r, (i) => this.slow(i, K.clay, K.clayTime)); break;
+      case 'lentHeat': p.lentUntil = this.time + K.lentTime; p.lentBy = slot; break;
+      case 'quickDraught': for (let k = 0; k < 3; k++) if (k !== slot) p.cds[k] = Math.max(0, p.cds[k] - K.draught); break;
+      case 'fastBellows': p.bellowsUntil = this.time + K.bellowsTime; break;
+      case 'liveWick':
+        if (!kills) return;
+        p.cds[slot] *= K.wick;
+        break;
+      case 'spareTaper':
+        if (!spare) return;
+        break;
+    }
+    const mine = kind === 'slipCoat' || kind === 'lentHeat' || kind === 'quickDraught' || kind === 'fastBellows' || kind === 'liveWick';
+    this.trickShown(kind, mine ? p.x : x, mine ? p.y : y, p.facing, r);
+  }
+
+  /** Fast Bellows (a chest trick): how much faster the basic attack goes now. */
+  private get bellows(): number {
+    return (this.player.bellowsUntil ?? 0) > this.time ? 1 + CHEST_TRICK.bellows : 1;
   }
 
   /** Casts ability `slot` (its cost and cooldown already paid); hits that land now are pressed hits (ABILITY_IMPACT). */
@@ -6649,7 +6727,7 @@ export class World {
   }
 
   /** Batch 16 step 5zzzzz: tells the view and the sound that the acting hero's Fusion or skill trick just played (the 'trick' event). */
-  private trickShown(id: TalentId, x: number, y: number, angle: number, r: number, echo = false): void {
+  private trickShown(id: TalentId | ChestTrickKind, x: number, y: number, angle: number, r: number, echo = false): void {
     this.events.push({ type: 'trick', id, hero: this.acting, x, y, angle, r, ...(echo ? { echo: true } : {}) });
   }
 
@@ -7577,7 +7655,7 @@ export class World {
         }
       }
     }
-    p.volleyT += (this.gunner ? SLAG_KIT.cannonEvery : SLAG_KIT.lobEvery) / this.loadout.hasteMult / (1 + 0.1 * this.rank('fastLadle')) / (1 + TREE.reloadHaste * this.tree('reload'));
+    p.volleyT += (this.gunner ? SLAG_KIT.cannonEvery : SLAG_KIT.lobEvery) / this.loadout.hasteMult / this.bellows / (1 + 0.1 * this.rank('fastLadle')) / (1 + TREE.reloadHaste * this.tree('reload'));
     if (p.volleyT < 0) p.volleyT = 0;
     p.lobs = (p.lobs ?? 0) + 1;
     // PLANT: from here to the end of the step it is the basic attack (updateWeapons clears it).
@@ -7672,7 +7750,7 @@ export class World {
     if (crack) this.trickShown('crackLine', p.x, p.y, ang, L);
     this.addHeat(CHARGE.slag * c);
     // The next plain shot comes a full reload later (not after Hot Coat's free shot: the cannon keeps its rhythm).
-    if (reload) p.volleyT = Math.max(p.volleyT, SLAG_KIT.cannonEvery / this.loadout.hasteMult);
+    if (reload) p.volleyT = Math.max(p.volleyT, SLAG_KIT.cannonEvery / this.loadout.hasteMult / this.bellows);
     return true;
   }
 
@@ -7840,7 +7918,7 @@ export class World {
   }
 
   get moteCooldown(): number {
-    return (0.7 * dpow(0.88, this.rank('hastedHymn'))) / this.loadout.hasteMult / (1 + TREE.liltHaste * this.tree('lilt'));
+    return (0.7 * dpow(0.88, this.rank('hastedHymn'))) / this.loadout.hasteMult / this.bellows / (1 + TREE.liltHaste * this.tree('lilt'));
   }
   get burstRadius(): number {
     return (140 + 40 * this.rank('sunflare')) * (this.hasMythic('eclipseGlass') ? 1.1 : 1);
@@ -8081,7 +8159,7 @@ export class World {
   // ---------------------------------------------------------------- bulwark
 
   get sweepCooldown(): number {
-    return 0.8 / this.loadout.hasteMult / (1 + 0.08 * this.rank('broadShoulders'));
+    return 0.8 / this.loadout.hasteMult / this.bellows / (1 + 0.08 * this.rank('broadShoulders'));
   }
   get sweepReach(): number {
     return 95 + 15 * this.rank('wideSweep');
@@ -8422,7 +8500,7 @@ export class World {
 
   get swingCooldown(): number {
     const rhythm = this.rank('killingRhythm') > 0 ? 1 + CAPSTONES_2.rhythmStep * (this.player.rhythmN ?? 0) : 1;
-    return (0.6 * dpow(0.88, this.rank('quickBlades'))) / this.loadout.hasteMult / rhythm / (1 + 0.05 * this.rank('lightGrip')) / (1 + TREE.paceHaste * this.tree('pace')) / ((this.player.quickUntil ?? -1) > this.time ? 1 + ALT_KIT.quickenHaste : 1);
+    return (0.6 * dpow(0.88, this.rank('quickBlades'))) / this.loadout.hasteMult / this.bellows / rhythm / (1 + 0.05 * this.rank('lightGrip')) / (1 + TREE.paceHaste * this.tree('pace')) / ((this.player.quickUntil ?? -1) > this.time ? 1 + ALT_KIT.quickenHaste : 1);
   }
   /** Open Veins: the Duskblade's bleeds hit harder. */
   get bleedMult(): number {

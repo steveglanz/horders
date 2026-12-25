@@ -21,9 +21,11 @@ import type { World } from '../sim/world';
 import { asWorn } from '../sim/forge';
 import { cardDone, type FxId, type KeyCard, type KeyFxSteer } from '../sim/keyfx';
 import { TALENTS, type TalentId } from '../sim/content/emberwright';
-import { TRICKS } from '../sim/content/tricks';
+import { TRICKS, trickName, trickText, type TrickId } from '../sim/content/tricks';
+import { chestTrickOf } from '../sim/content/chesttricks';
+import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { KEYS } from '../sim/content/keys';
-import { ALL_DAMAGE, ALL_DAMAGE_TIP, addMoves, betterGear, copyWords, heroMaxLevel, rarityWords, rollWords, tradesFor, wearVerdict, wearWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { ALL_DAMAGE, ALL_DAMAGE_TIP, addMoves, altsOn, betterGear, copyWords, heroMaxLevel, rarityWords, rollWords, tradesFor, wearVerdict, wearWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { fxShort, ITEM_LINES, keyFxValue, RARITY, RING_FX, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
@@ -59,6 +61,7 @@ export const C = {
 
 /** Icons, one character a pixel (k = ink outline). Drawn by hand on their own grid, not stamped from a library. */
 export const ICONS: Record<string, string[]> = {
+  trick: ['.....kk.....', '....kYk.....', '....kyyk....', '...kyoyk....', '...kyook....', '....koyk....', '..kkkkkkkk..', '.kWwwwwwwwk.', '..kWwwwwwk..', '..kwbbbbwk..', '.kWwwwwwwwk.', '.kkkkkkkkkk.'],
   hourglass: ['kkkkkkkkkk', 'kWwwwwwwwk', '.kG....gk.', '.kGssssgk.', '..kGsssk..', '...kssk...', '...kGsk...', '..kG.s.k..', '.kG..ssgk.', '.kGsssssk.', 'kWwwwwwwwk', 'kkkkkkkkkk'],
   swords: ['kk........kk', 'kBk......kbk', '.kBk....kbk.', '..kBk..kbk..', '...kBkkbk...', '....kBbk....', '....kbBk....', '...kbkkBk...', '.gkkk..kkkg.', '..gk....kg..', '.kg......gk.', 'kk........kk'],
   flame: ['....k.....', '...kok....', '...kork...', '..korrk.k.', '..koyrkkok', '.koyyorkok', '.koyyyorrk', 'kroyyyyork', 'kroyyyyork', 'kroyYyyrk.', '.krooyork.', '..kkkkkk..'],
@@ -273,6 +276,8 @@ export interface ChestPick {
   line?: string;
   /** What it does for you: "Your ring goes up: iLvl 4 to 5", "Better than your worn helm: +9 health, +4.2% damage". */
   up?: string;
+  /** Batch 20 step 2: the skill trick this chest taught leads; its button puts it on (unless a better piece's does). */
+  trick?: TrickId;
   /** Batch 16 step 5zzzzl: the effects a won Key offers to work on. */
   steer?: KeyFxSteer;
   /** How many pieces the Wear button puts on (main.ts presses the end screen's own Equip upgrade button). */
@@ -488,6 +493,17 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
           : `A second copy: yours is now rank ${n.rank}`;
     return finish({ heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: pieceKey(slot, name), rarity: held?.rarity, line: ITEM_LINES[name], up, more: 0, copies: untold.filter((x) => x !== n).length, copy: true }, undefined, n);
   };
+  // Batch 20 step 2: a skill trick new to this hero is the biggest news a late chest holds, so it leads over any piece. A
+  // better piece keeps the button under it (finish): then the trick waits on the Hero tab, and the line says so.
+  if (rewards?.trick && hero) {
+    const cls = hero.cls ?? 'emberwright', alts = altsOn(cls, hero), slot = chestTrickOf(rewards.trick)!.slot;
+    const skill = (ALT_OPTIONS[cls].find((o) => o.slot === slot && alts.includes(o.id))?.def ?? CLASSES[cls].abilities[slot]).name;
+    const now = hero.tricks && hero.tricks.on !== rewards.trick ? `One trick at a time. Yours now: ${trickName(hero.tricks.on)}` : undefined;
+    return finish({
+      heading: 'SKILL TRICK', kind: `For ${skill}`, name: trickName(rewards.trick), icon: 'trick', rarity: 'legendary', trick: rewards.trick,
+      line: trickText(rewards.trick, cls, alts), up: ups.length ? 'Learned for good. Use it from the Hero tab' : now, more: 0, copies: untold.length,
+    });
+  }
   // Batch 19 step 6: the piece made as a real question leads over a worn piece that only went up by a level or so, which is
   // named under it. A rarity, a rank or a better roll on a worn piece is bigger news and still leads.
   const rival = rewards?.rival && !ups.length ? all.find((i) => i.id === rewards.rival && !isWorn(i)) : undefined;
@@ -542,6 +558,8 @@ export interface WinFlowInput {
   look?: ChestLook;
   /** Batch 16 step 5zzzzl: an effect's card was tapped (main.ts moves the won Key's step there and saves). */
   onSteer?: (id: FxId) => void;
+  /** Batch 20 step 2: the button under a new skill trick was tapped (main.ts puts it on and saves). */
+  onTrick?: (id: TrickId) => void;
   /** The chest burst open (main.ts plays the loot sounds the end screen's deal-in used to). */
   onOpen?: (p: ChestPick) => void;
 }
@@ -706,7 +724,7 @@ class WinFlow {
     this.cover(end);
     this.waysOn();
     // Put on from the full list meanwhile: nothing is left to wear.
-    if (!this.q('.wf-wear').hidden && !document.querySelector('#rewards .eqUp:not(:disabled)')) this.worn();
+    if (this.trickButton ? this.input?.hero?.tricks?.on === this.trickButton : !this.q('.wf-wear').hidden && !document.querySelector('#rewards .eqUp:not(:disabled)')) this.worn();
     this.openAt = performance.now() - this.tease - SETTLE_MS;
     this.root.hidden = false;
     this.fit();
@@ -782,7 +800,15 @@ class WinFlow {
     box.innerHTML = `<p id="wfSteer">${head}</p><div class="sr">${st.cards.map(card).join('')}</div>`;
   }
 
+  /** Whether the button under the piece puts the new trick on (a better piece's Wear button comes first). */
+  private get trickButton(): TrickId | undefined { return this.pick?.wear ? undefined : this.pick?.trick; }
+
   private wear(): void {
+    if (this.trickButton) {
+      this.input?.onTrick?.(this.trickButton);
+      this.worn();
+      return;
+    }
     const eq = document.querySelector<HTMLButtonElement>('#rewards .eqUp');
     eq?.click();
     this.worn();
@@ -791,7 +817,7 @@ class WinFlow {
   private worn(): void {
     const b = this.q<HTMLButtonElement>('.wf-wear');
     b.disabled = true;
-    b.textContent = 'Wearing it now';
+    b.textContent = this.trickButton ? 'You use it now' : 'Wearing it now';
   }
 
   /**
@@ -875,12 +901,13 @@ class WinFlow {
     this.q('.wf-also').textContent = p.also ?? '';
     const rest = moreLine(p);
     // A short phone drops the piece's flavour line to make room for these (winflow.css).
-    this.root.classList.toggle('full', !!(p.hp || p.also || p.steer || p.chestHeld || (rest && (p.wear || p.swapId))));
+    this.root.classList.toggle('full', !!(p.hp || p.also || p.steer || p.chestHeld || (rest && (p.wear || p.swapId || p.trick))));
     const wear = this.q<HTMLButtonElement>('.wf-wear');
-    wear.hidden = !p.wear && !p.swapId;
-    wear.classList.toggle('swap', !!p.swapId);
+    const trick = this.trickButton;
+    wear.hidden = !p.wear && !p.swapId && !trick;
+    wear.classList.toggle('swap', !!p.swapId || !!trick);
     wear.disabled = false;
-    wear.textContent = p.swapId ? 'Make the trade' : p.wear === 1 ? (p.wearSlot ? `Wear the ${SLOT_WORD[p.wearSlot]}` : 'Wear it') : p.wear === 2 ? 'Wear both' : `Wear all ${p.wear}`;
+    wear.textContent = trick ? 'Use this trick' : p.swapId ? 'Make the trade' : p.wear === 1 ? (p.wearSlot ? `Wear the ${SLOT_WORD[p.wearSlot]}` : 'Wear it') : p.wear === 2 ? 'Wear both' : `Wear all ${p.wear}`;
     // Several pieces: what they do together, as Equip best says it.
     if (p.wearDoes) wear.insertAdjacentHTML('beforeend', `<span class="does">${p.wearDoes}</span>`);
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.

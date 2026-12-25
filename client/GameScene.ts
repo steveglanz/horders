@@ -7232,6 +7232,17 @@ export class GameScene extends Phaser.Scene {
       case 'lampWalk': line(0xffe9a8, 0.4); this.ring(x2, y2, 105, 0xffe9a8, 0.45); break;
       case 'crackLine': line(0xe8d8c4, 0.5); break;
       case 'hotCoat': line(0xffb440, 0.4); this.ring(ev.x, ev.y, 66, 0xffb440, 0.35); break;
+      // Batch 20 step 2: a chest's tricks: a ring as wide as what they do.
+      case 'indraught': round(0xc2e2ec); break;
+      case 'kilnThump': round(0xe8c49a); break;
+      case 'spiltCoals': this.blast(ev.x, ev.y, ev.r); round(0xffa336); break;
+      case 'wetClay': round(0xc4a488); break;
+      case 'slipCoat': this.ring(ev.x, ev.y, 60, 0xf3e6d2, 0.4); break;
+      case 'lentHeat': this.ring(ev.x, ev.y, 60, 0xffe07a, 0.4); break;
+      case 'quickDraught': this.ring(ev.x, ev.y, 60, 0xaee6cc, 0.4); break;
+      case 'fastBellows': this.ring(ev.x, ev.y, 60, 0xffe6b8, 0.4); break;
+      case 'liveWick': this.ring(ev.x, ev.y, 60, 0xfff08a, 0.4); break;
+      case 'spareTaper': this.ring(ev.x, ev.y, 60, 0xdcd2ff, 0.4); break;
     }
   }
 

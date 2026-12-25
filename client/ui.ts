@@ -21,7 +21,7 @@ import { hideLossFlow, showEndCard, showLossFlow, type LossArt } from './lossflo
 import { deeperView, homeView, openingView, rushView } from './endcards';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
 import { BLUEPRINT_WORD, SAME_AGAIN, endNote, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
-import { trickText } from '../sim/content/tricks';
+import { trickName, trickText, type TrickId } from '../sim/content/tricks';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
 import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip, soakTip } from '../sim/content/chiptips';
 import { soakName } from '../sim/content/soaks';
@@ -278,9 +278,16 @@ export type BannerNext = { title: string; sub: string; next?: BannerNext } & Ban
 function steerNote(st: KeyFxSteer, on?: string): string {
   const c = steered(st);
   // Step 5zzzzzk: one trick is worn at a time, so a second one learned says the first is still on.
-  const swap = 'trick' in c && cardDone(c) && on && on !== c.id ? ` You still wear ${TALENTS[on as TalentId].name}: swap on the Hero tab.` : '';
+  const swap = 'trick' in c && cardDone(c) && on && on !== c.id ? ` You still wear ${trickName(on as TrickId)}: swap on the Hero tab.` : '';
   if ('trick' in c) return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${trickText(c.id)}${swap}`;
   return `<b>${steerLine(st)}</b> · ${cardDone(c) ? '' : 'Then: '}${keyFxLine(c).replace(/^[^:]*: /, '')}`;
+}
+
+/** Batch 20 step 2: the same screen's line on the trick a chest taught. */
+function trickNote(id: TrickId, hero: HeroProfile): string {
+  const cls = hero.cls ?? 'emberwright', on = hero.tricks?.on;
+  const now = on === id ? ' You use it now.' : on ? ` You still use ${trickName(on)}: swap on the Hero tab.` : '';
+  return `<b>New skill trick: ${trickName(id)}</b> · ${trickText(id, cls, altsOn(cls, hero))}${now}`;
 }
 
 function esc(s: string): string {
@@ -2745,6 +2752,7 @@ export class Hud {
       // Batch 9 fix 2b: past the caps a plain win pays toward the Forge; say what it paid.
       if (rewards.forgeEmbers) also.push(`<b>Toward the Forge: +${rewards.forgeEmbers} embers</b>`);
       bi.forge = rewards.forgeEmbers;
+      if (rewards.trick) notes.push(`<span class="trick-note">${trickNote(rewards.trick, hero)}</span>`);
       if (rewards.keyFrom !== undefined && rewards.keyTo !== undefined) {
         // Batch 16 step 5zzd: the Key the next delve here is played at (the floor can hold a lost Key up).
         const keyTo = rewards.keyNext ?? rewards.keyTo;
@@ -3046,6 +3054,12 @@ export class Hud {
     if (n) n.innerHTML = steerNote(st, on);
   }
   private steerWas = '';
+
+  /** Batch 20 step 2: the chest's new trick was put on from the chest: the end screen's line follows. */
+  trickOn(id: TrickId | undefined, hero: HeroProfile): void {
+    const n = document.querySelector('#end .trick-note');
+    if (n && id) n.innerHTML = trickNote(id, hero);
+  }
 
   /**
    * Top ten step 6, the Deeper Door (docs/design/top-ten.md idea 7): on a won run's end screen, with its loot in view,

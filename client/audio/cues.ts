@@ -5,6 +5,7 @@
  */
 import { ARENA, BRIM, YSMERETV2, CREEPING_RIME, IRONLOAD, isPunchR, KILN_TURN, LAYOUT, MILL, VARIETY, type SimEvent } from '../../sim/world';
 import { TALENTS, type ClassId, type TalentId } from '../../sim/content/emberwright';
+import type { ChestTrickKind } from '../../sim/content/chesttricks';
 import { ENEMIES, EnemyKind } from '../../sim/content/enemies';
 import type { SoundId } from './sounds';
 import type { Rarity } from '../../sim/content/items';
@@ -190,9 +191,12 @@ const ALT_ABILITY: Record<AltId, SoundId> = {
 };
 
 /** Each skill trick's own sound (batch 16 step 5zzzzz), by Fusion. */
-const TRICK_SOUND: Partial<Record<TalentId, SoundId>> = {
+const TRICK_SOUND: Partial<Record<TalentId | ChestTrickKind, SoundId>> = {
   brushFire: 'trickBrushFire', pokerStep: 'trickPokerStep', redSpill: 'trickRedSpill', shearSpin: 'trickShearSpin', rimRush: 'trickRimRush',
   spikeBloom: 'trickSpikeBloom', noonFlash: 'trickNoonFlash', lampWalk: 'trickLampWalk', crackLine: 'trickCrackLine', hotCoat: 'trickHotCoat',
+  // Batch 20 step 2: a chest's tricks borrow the nearest of these (or a cue of the same job).
+  indraught: 'trickLampWalk', kilnThump: 'trickRimRush', spiltCoals: 'trickBrushFire', slipCoat: 'ward', wetClay: 'trickRedSpill',
+  lentHeat: 'trickNoonFlash', quickDraught: 'trickPokerStep', fastBellows: 'trickShearSpin', liveWick: 'trickHotCoat', spareTaper: 'trickCrackLine',
 };
 
 const ABILITY: Record<ClassId, (SoundId | null)[]> = {

@@ -24,8 +24,8 @@ import { SEAL_NAME, SEAL_NO_STORE, SEAL_TIER, sealBrokenView, sealButtonFor, sea
 import { SEAL_WORDS } from './seal';
 import { DUNGEONS, DUNGEON_IDS, DungeonId, partyBlocker, partyLabel, worldBossLabel } from '../sim/content/dungeon';
 import { BOT_FILL, botFillBlocker, coopBotLine, fillClasses } from '../sim/content/botfill';
-import type { ClassId, TalentId } from '../sim/content/emberwright';
-import { TRICKS, trickMissing, trickText } from '../sim/content/tricks';
+import type { ClassId } from '../sim/content/emberwright';
+import { trickMissing, trickName, trickShort, trickText, type TrickId } from '../sim/content/tricks';
 import { DARE_TUNING, dareLootLine, daresFor, daresOpen } from '../sim/content/dares';
 import { OMENS, OMEN_FROM_TIER, OMEN_IDS, OMEN_TIERS, OMEN_TUNING, OmenId, bossOmenAt, keyOmenWords, omenMakeup, omensFor, tierOmenWords, weekOf } from '../sim/content/omens';
 import { TIER_RULES, tierRuleAt } from '../sim/content/tierrules';
@@ -174,6 +174,8 @@ const BOSS_RULE = `Every delve you finish strikes it with the damage you dealt, 
 
 /** Batch 16 step 5zzzzzo: how many spare pieces the phone Bags show before "Show N more" (every new one shows). Open to Steve's veto. */
 const BAG_ROWS = 5;
+/** Batch 20 step 2: skill tricks shown at once on the Hero tab; past this the ones not worn wait behind a tap. */
+const TRICKS_SHOWN = 4;
 
 /** A part of the phone Bags behind one line: its name, and what it holds. */
 const bagFold = (id: string, name: string, says: string, body: string): string =>
@@ -1066,10 +1068,15 @@ export class Hub {
         // Before its level a plain note, not a button: "Muster · Lv 8" on a disabled button read as a mystery label (Steve, 25 Nov).
         // Batch 16 step 5zzzzx: the skill tricks won Keys taught, once there is one; the pressed one is worn.
         const alts = altsOn(cls, h);
-        const tricks = h.tricks ? `<p class="altlock">Skill trick</p><div class="stance" role="group" aria-label="Skill trick">${h.tricks.known.map((id) => {
+        const trickBtn = (id: TrickId) => {
           const off = trickMissing(cls, id, alts), on = h.tricks!.on === id;
-          return `<button data-trick="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${TALENTS[id].name}: ${trickText(id)}">${TALENTS[id].name}<span class="trk">${off ? `Needs ${off}` : TRICKS[id]!.short}</span></button>`;
-        }).join('')}</div>` : '';
+          return `<button data-trick="${id}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${trickName(id)}: ${trickText(id, cls, alts)}">${trickName(id)}<span class="trk">${off ? `Needs ${off}` : trickShort(id, cls, alts)}</span></button>`;
+        };
+        // Batch 20 step 2: chests teach many, so past a handful only the worn one shows and the rest wait behind a tap, newest first.
+        const known = h.tricks?.known ?? [], fold = known.length > TRICKS_SHOWN;
+        const row = (ids: readonly TrickId[]) => `<div class="stance" role="group" aria-label="Skill trick">${ids.map(trickBtn).join('')}</div>`;
+        const tricks = !h.tricks ? '' : `<p class="altlock">Skill trick</p>${row(fold ? [h.tricks.on] : known)}`
+          + (fold ? `<details class="trickfold"><summary>Swap it: ${known.length - 1} more<i class="chev" aria-hidden="true"></i></summary>${row(known.filter((id) => id !== h.tricks!.on).reverse())}</details>` : '');
         const note = next ? `<p class="altlock" title="${next.def.name}: ${next.def.text}"><b>Level ${next.level}:</b> swap ${CLASSES[cls].abilities[next.slot].name} for ${next.def.name}</p>` : '';
         return rows + tricks + note;
       })();
@@ -1088,7 +1095,7 @@ export class Hub {
       }));
     $('classes').querySelectorAll<HTMLButtonElement>('[data-trick]').forEach((b) =>
       b.addEventListener('click', () => {
-        const id = b.dataset.trick as TalentId;
+        const id = b.dataset.trick as TrickId;
         if (!h.tricks) return;
         if (h.tricks.on === id) { toggleTip(b); return; }
         h.tricks.on = id;

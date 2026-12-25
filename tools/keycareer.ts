@@ -6,7 +6,8 @@
 //   CLS=lumen SEED=7 [HERO=<save.json>] [FROM=3.5] [TO=20] [GROW=foundry:1.3:2,...] npx vite-node tools/keycareer.ts
 // DROPS=1 (batch 19 step 6) also counts, over every delve from hour DFROM (10) on, how far each piece found sits below the
 // worn one and how many delves in a row gave nothing worth a look (loot-chase.md section 51 has the words).
-// WEAR=trade also puts on every trade the chest offers. SALVAGE=1 taps Salvage all after each delve. The last line counts the spares.
+// WEAR=trade also puts on every trade the chest offers; WEAR=trick (or trade,trick) every skill trick, as it is found (batch 20 step 2).
+// The effects line: won chests that taught a skill trick, or offered a trade with a Treasure not worn since the save. TRICKS=0 teaches none. SALVAGE=1 taps Salvage all after each delve. The last line counts the spares.
 // GROW tries KEYS.growBy rows for the class (place:health:damage). DUMP=<prefix> saves the hero at hours 8, 11, 14 and 17.
 import { readFileSync, writeFileSync } from 'fs';
 import { World, type WorldOptions } from '../sim/world';
@@ -18,6 +19,7 @@ import { botTree } from '../sim/content/trees';
 import { botFillBlocker, fillClasses, standInGear } from '../sim/content/botfill';
 import { heatForRun } from '../sim/content/heat';
 import { GROUP_HOARD, treasuresMissing } from '../sim/content/items';
+import { TRICK_FIND } from '../sim/rival';
 import { asWorn, canUpgrade, upgradeItem } from '../sim/forge';
 import type { ClassId } from '../sim/content/emberwright';
 
@@ -35,6 +37,10 @@ const rows: { hr: number; place: DungeonId; key: number; won: boolean; t: number
 /** DROPS: one row a delve. `gap`: worn iLvl less the piece's, each piece as found and as it would be worn (Forge levels carried). */
 interface Drops { mode: string; won: boolean; gap: number[]; as: number[]; kinds: string[]; up: number; big: boolean }
 const drops: Drops[] = [];
+/** One row a won chest: the trick it taught (`kind`: of a kind not met before), and whether it offered a trade, with a Treasure not worn since the save. */
+const chests: { trick?: string; kind: boolean; rival: boolean; fresh: boolean }[] = [];
+const kindsMet = new Set<string>(), metOn = new Set(equippedItems(h).flatMap((it) => it.treasure ?? []));
+if (env.TRICKS === '0') TRICK_FIND.on = false;
 const PLACES = [...SOLO_DUNGEON_IDS].reverse();
 const worn = () => { const w = equippedItems(h); return w.reduce((a, i) => a + i.ilvl, 0) / w.length; };
 
@@ -83,6 +89,11 @@ for (let i = 60; clock < end; i++) {
   const best0 = topKeyWon(h);
   const wornAt = new Map(gear.map((it) => [it.slot, it.ilvl]));
   const rw = applyRun(h, sd, s, w.eliteKilled, w.runDrops, w.runEquipped);
+  if (s.victory && clock >= Number(env.DFROM ?? 10) * 3600) {
+    const t = h.inventory.find((it) => it.id === rw.rival)?.treasure;
+    chests.push({ trick: rw.trick, kind: !!rw.trick && !kindsMet.has(rw.trick.split(':')[0]), rival: !!rw.rival, fresh: !!t && !metOn.has(t) });
+  }
+  if (rw.trick) kindsMet.add(rw.trick.split(':')[0]);
   if (env.DROPS && clock >= Number(env.DFROM ?? 10) * 3600) {
     // A copy went into the held Treasure (rw.treasures); every other piece is in the bags with the answer its row shows.
     const found = [...w.runDrops, ...(rw.chest?.items ?? rw.items)];
@@ -96,7 +107,9 @@ for (let i = 60; clock < end; i++) {
     });
   }
   // WEAR=trade: puts on the chest's trade as well (rw.rival); without it the hero wears only what takes nothing.
-  if (env.WEAR === 'trade' && rw.rival) equip(h, rw.rival);
+  if (rw.trick && h.tricks && env.WEAR?.includes('trick')) h.tricks.on = rw.trick;
+  if (env.WEAR?.includes('trade') && rw.rival) equip(h, rw.rival);
+  for (const it of equippedItems(h)) if (it.treasure) metOn.add(it.treasure);
   equipBest(h);
   if (env.SALVAGE) salvageAll(h);
   for (let g = 0; g < 30; g++) {
@@ -126,5 +139,7 @@ if (env.DROPS) {
     console.log(`  delves in a row without ${name}: longest ${Math.max(0, ...r)}, stretches of 3+ ${r.filter((n) => n >= 3).length}, of ${drops.length} delves ${drops.filter((x) => f(x)).length} gave it`);
   }
 }
+const nOf = (f: (c: (typeof chests)[number]) => boolean) => chests.filter(f).length;
+console.log(`  effects: of ${chests.length} won chests, ${nOf((c) => !!c.trick)} taught a skill trick (${nOf((c) => c.kind)} of a new kind), ${nOf((c) => c.rival)} offered a trade (${nOf((c) => c.fresh)} a Treasure not worn since the save); tricks known ${h.tricks?.known.length ?? 0}`);
 const spares = h.inventory.filter((it) => !Object.values(h.equipped).includes(it.id));
 console.log(`  bags: ${spares.length} spares, ${spares.filter((it) => it.treasure).length} of them Treasures`);
