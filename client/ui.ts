@@ -372,6 +372,10 @@ export class Hud {
   markTip?: (id: string) => void;
 
   constructor() {
+    // While the Spark cards are up, banners and toasts wait (index.html, runhand.css). A class, not body:has(#draft...):
+    // that made every change on the page a check of the whole page's styles (batch 19 step 1a, cold start).
+    const draft = $('draft');
+    new MutationObserver(() => document.body.classList.toggle('draft-up', !draft.hidden)).observe(draft, { attributes: true, attributeFilter: ['hidden'] });
     $('pauseBtn').addEventListener('click', () => this.handlers?.onPause());
     $('resumeBtn').addEventListener('click', () => this.handlers?.onPause());
     this.setupStick();

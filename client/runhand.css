@@ -21,7 +21,7 @@ body.text-large :is(#draft, #pause) { --z: 1.14px; }
 /* ======== The Spark cards: no box round them, three clay tablets over the dimmed fight. ======== */
 #draft.overlay { padding: 14px; background: rgba(14, 10, 12, 0.91); }
 /* A banner or a pop-up line still up would show through behind the title: the old box hid it. */
-body:has(#draft:not([hidden])) :is(#banner, #ipop) { visibility: hidden; }
+body.draft-up:not(#_) :is(#banner, #ipop) { visibility: hidden; }
 #draft .panel { width: min(100%, 780px); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 #draft .eyebrow { font: 400 calc(20 * var(--z))/1.05 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ash4); }
 #draft .eyebrow .eb-note { font: inherit; opacity: 1; color: var(--ash5); }

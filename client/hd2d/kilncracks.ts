@@ -37,7 +37,8 @@ const rng = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2
  */
 export function emberCrackCanvas(seed = 7): HTMLCanvasElement {
   const N = EMBER_CRACKS.texels, r = rng(seed);
-  const core = new Uint8Array(N * N), edge = new Uint8Array(N * N);
+  const core = new Uint8Array(N * N), edge = new Uint8Array(N * N), cores: number[] = [], edges: number[] = [];
+  const mark = (to: Uint8Array, list: number[], i: number) => { if (!to[i]) { to[i] = 1; list.push(i); } };
   const at = (x: number, y: number) => ((((y | 0) % N) + N) % N) * N + ((((x | 0) % N) + N) % N);
   /** One crack: a wandering walk that keeps its heading, thins as it goes, and now and then forks. */
   const walk = (x: number, y: number, a: number, len: number, w: number, depth: number) => {
@@ -46,9 +47,9 @@ export function emberCrackCanvas(seed = 7): HTMLCanvasElement {
       const t = s / len, wide = w * (1 - t * 0.5);
       // The core is 1-2 texels across (wide trunks near their start), with an edge texel on each side.
       const nx = -Math.sin(a), ny = Math.cos(a);
-      if (wide > 1.4) core[at(x + nx * 0.5, y + ny * 0.5)] = 1;
-      core[at(x, y)] = 1;
-      for (const k of wide > 1.4 ? [-1.5, 1.5] : [-1, 1]) edge[at(x + nx * k, y + ny * k)] = 1;
+      if (wide > 1.4) mark(core, cores, at(x + nx * 0.5, y + ny * 0.5));
+      mark(core, cores, at(x, y));
+      for (const k of wide > 1.4 ? [-1.5, 1.5] : [-1, 1]) mark(edge, edges, at(x + nx * k, y + ny * k));
       // Stone splits in near-straight runs with sharp jags; a pull back to its first heading stops it curling (the
       // first try wandered freely and read as lightning or a squiggle).
       a += (r() - 0.5) * 0.3 + (a0 - a) * 0.06; if (r() < 0.05) a += (r() < 0.5 ? -1 : 1) * 0.55; // a jag
@@ -64,25 +65,25 @@ export function emberCrackCanvas(seed = 7): HTMLCanvasElement {
   }
   const c = document.createElement('canvas'); c.width = c.height = N;
   const k = c.getContext('2d')!, img = k.createImageData(N, N), data = img.data;
-  // Batch 13 fix 1a (cold start when tapping at once): this ran a 5x5 look round every other texel and a new array a
-  // texel (~0.14 s of the go tap at 4x CPU). The halo's "a core texel within 2" is now one pass spreading each core
-  // texel 2 out (wrapping, as at()); same pixels.
-  const near5 = new Uint8Array(N * N);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    if (!core[y * N + x]) continue;
-    for (let dy = -2; dy <= 2; dy++) { const row = ((y + dy + N) % N) * N; for (let dx = -2; dx <= 2; dx++) near5[row + ((x + dx + N) % N)] = 1; }
-  }
-  for (let y = 0; y < N; y++) {
-    const up = ((y - 1 + N) % N) * N, dn = ((y + 1) % N) * N, row = y * N;
-    for (let x = 0; x < N; x++) {
-      const i = row + x, o = i * 4;
-      const isCore = core[i], isEdge = !isCore && edge[i];
-      // Halo: texels two out from a crack, every other one (a 2x2 checker), so the light seems to spill onto the stone.
-      const near = !isCore && !isEdge && ((x + y) & 1) === 0 && near5[i] === 1;
-      const lipNear = !isCore && !isEdge && (edge[row + ((x - 1 + N) % N)] || edge[row + ((x + 1) % N)] || edge[up + x] || edge[dn + x]);
-      data[o] = isCore ? 255 : isEdge ? 150 : 0; data[o + 1] = isCore || isEdge ? 255 : lipNear ? 110 : 0; data[o + 2] = near ? 255 : 0; data[o + 3] = 255;
+  // Cold start (batch 13 fix 1a, batch 19 step 1a): only the cracks and the texels beside them are painted, from lists; the
+  // other nine tenths of the tile are filled black at once. Same pixels as a look round every texel.
+  const px = new Uint32Array(data.buffer), free = (i: number) => !core[i] && !edge[i];
+  px.fill(0xff000000);
+  // Halo: texels two out from a crack, every other one (a 2x2 checker), so the light seems to spill onto the stone.
+  for (const i of cores) {
+    const x = i % N, y = (i - x) / N;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const X = (x + dx + N) % N, Y = (y + dy + N) % N, j = Y * N + X;
+      if (((X + Y) & 1) === 0 && free(j)) data[j * 4 + 2] = 255;
     }
   }
+  // The stone lip: the texels right beside an edge.
+  for (const i of edges) {
+    const x = i % N, y = (i - x) / N;
+    for (const j of [y * N + ((x + 1) % N), y * N + ((x - 1 + N) % N), ((y + 1) % N) * N + x, ((y - 1 + N) % N) * N + x]) if (free(j)) data[j * 4 + 1] = 110;
+  }
+  for (const i of edges) if (!core[i]) { data[i * 4] = 150; data[i * 4 + 1] = 255; }
+  for (const i of cores) data[i * 4] = data[i * 4 + 1] = 255;
   k.putImageData(img, 0, 0);
   return c;
 }

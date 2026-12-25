@@ -583,6 +583,7 @@ export class Hub {
   private renderTown(h: HeroProfile, n: { fresh: number; pts: number }): void {
     const hub = $('title').querySelector<HTMLElement>('.hub')!;
     hub.classList.add('townmode');
+    document.body.classList.add('town-hub');
     hub.classList.toggle('townwide', this.wide());
     $('townBack').hidden = this.tab === this.homeTab();
     $('townBack').lastElementChild!.textContent = this.wide() ? 'Back to delves' : 'Back to town';
@@ -836,6 +837,7 @@ export class Hub {
     const tabWord = $('tabbar').querySelector('[data-tab="bags"] span');
     if (tabWord) tabWord.textContent = home ? 'Forge' : 'Bags';
     hubEl.dataset.tab = this.tab;
+    document.body.classList.toggle('town-full', this.tab === 'town' || this.tab === 'delve');
     const pts = pointsAvailable(h);
     $('heroBadge').hidden = pts === 0;
     $('heroBadge').title = pts ? `${pts} talent ${pts === 1 ? 'point' : 'points'} to spend` : '';

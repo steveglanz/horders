@@ -28,6 +28,15 @@ const mkc = (w: number, h: number) => { const c = document.createElement('canvas
  */
 const KIT_AT = (() => { const t = new Int16Array(128).fill(-1); for (let i = 0; i < KIT_CH.length; i++) t[KIT_CH.charCodeAt(i)] = i; return t; })();
 
+/** A kit's palette as numbers, dimmed by k0: read once, not once a frame (cold start). */
+const PALETTES = new WeakMap<string[], Map<number, number[][]>>();
+function paletteOf(s: KitSet, k0: number): number[][] {
+  let by = PALETTES.get(s.pal); if (!by) PALETTES.set(s.pal, (by = new Map()));
+  let rgb = by.get(k0);
+  if (!rgb) by.set(k0, (rgb = s.pal.map((c) => [parseInt(c.slice(1, 3), 16) * k0, parseInt(c.slice(3, 5), 16) * k0, parseInt(c.slice(5, 7), 16) * k0])));
+  return rgb;
+}
+
 /**
  * One frame as the renderer's sprite record: colour canvas `m`, black glow mask `e` (kit art doesn't self-glow).
  * `m` is a CPU canvas (willReadFrequently), like art.ts's Pix: framefill.ts reads a set's standing frame back the first
@@ -35,7 +44,7 @@ const KIT_AT = (() => { const t = new Int16Array(128).fill(-1); for (let i = 0; 
  */
 function frameOf(s: KitSet, px: string, k0: number) {
   const m = mkc(s.w, s.h), e = mkc(s.w, s.h), k = m.getContext('2d', { willReadFrequently: true })!, d = k.createImageData(s.w, s.h), n = KIT_CH.length;
-  const rgb = s.pal.map((c) => [parseInt(c.slice(1, 3), 16) * k0, parseInt(c.slice(3, 5), 16) * k0, parseInt(c.slice(5, 7), 16) * k0]);
+  const rgb = paletteOf(s, k0);
   const at = (j: number) => KIT_AT[px.charCodeAt(j)];
   const data = d.data;
   let i = 0;

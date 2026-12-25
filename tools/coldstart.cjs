@@ -169,9 +169,11 @@ function splitTrace(evs, at) {
     }
   }
   const sub = { textures: 0, view3d: 0, game: 0, gc: 0 }; const byFn = new Map(), goFn = new Map(), incl = new Map();
-  // PHASE_JS=1 (or go): the go tap's build; title, taps or moving: that phase (see "phone part by phase").
+  // PHASE_JS=1 (or go): the go tap's build; title, taps or moving: that phase (see "phone part by phase"). wait: from the
+  // title's first frame to the first game frame, for comparing builds (whether the 3D warm-up lands before or after the go
+  // tap moves work between "taps" and "go" from run to run; this holds both).
   const PJ = process.env.PHASE_JS === '1' ? 'go' : process.env.PHASE_JS;
-  const win = { title: [0, at?.title], taps: [at?.title, at?.goTap], go: [at?.goTap, at?.loadDown], moving: [at?.shown, at?.play] }[PJ];
+  const win = { title: [0, at?.title], taps: [at?.title, at?.goTap], go: [at?.goTap, at?.loadDown], moving: [at?.shown, at?.play], wait: [at?.titleFrame ?? at?.title, at?.shown] }[PJ];
   const goWin = win && win[0] != null && win[1] != null ? [startTs + win[0] * 1000, startTs + win[1] * 1000] : null;
   let prev = null;
   for (const [id, t] of samples) {

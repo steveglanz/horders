@@ -56,16 +56,39 @@ const LEAF: Record<string, { ramp: string[]; plate?: boolean }> = {
 
 const rng = (seed: number) => { let s = seed; return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-/** Two canvases painted together: the colour, and what glows (white on black). */
+/** A colour ('#rrggbb') as one ImageData word (little-endian RGBA), kept once read. */
+const WORDS = new Map<string, number>();
+const word = (col: string): number => {
+  let w = WORDS.get(col);
+  if (w === undefined) { const v = parseInt(col.slice(1), 16); WORDS.set(col, (w = rgba(v >> 16, (v >> 8) & 255, v & 255, 255))); }
+  return w;
+};
+const rgba = (r: number, g: number, b: number, a: number): number => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+/**
+ * Two pictures painted together: the colour, and what glows (white on black). Each texel goes straight into a pixel
+ * buffer, and `colour` and `light` make the canvases (batch 19 step 1a, cold start: a fillRect a texel cost ~80 ms of the go tap).
+ */
 function painter(w: number, h: number) {
-  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-  const c = mk(), g = mk(), k = c.getContext('2d')!, e = g.getContext('2d')!;
-  e.fillStyle = '#000'; e.fillRect(0, 0, w, h);
-  const rect = (x: number, y: number, rw: number, rh: number, col: string) => { k.fillStyle = col; k.fillRect(x, y, rw, rh); };
+  const col = new Uint32Array(w * h), lit = new Uint32Array(w * h).fill(rgba(0, 0, 0, 255));
+  const fill = (to: Uint32Array, x: number, y: number, rw: number, rh: number, v: number) => {
+    const x0 = Math.max(0, x), x1 = Math.min(w, x + rw);
+    for (let j = Math.max(0, y); j < Math.min(h, y + rh); j++) for (let i = x0; i < x1; i++) to[j * w + i] = v;
+  };
+  const rect = (x: number, y: number, rw: number, rh: number, c: string) => fill(col, x, y, rw, rh, word(c));
   /** One texel at value `v` of a ramp, dithered between its two nearest steps. */
-  const step = (x: number, y: number, ramp: string[], v: number) => rect(x, y, 1, 1, ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v + BAYER[(y & 3) * 4 + (x & 3)])))]);
-  const glow = (x: number, y: number, rw: number, rh: number, a = 1) => { e.fillStyle = `rgb(${a * 255},${a * 255},${a * 255})`; e.fillRect(x, y, rw, rh); };
-  return { c, g, rect, step, glow };
+  const step = (x: number, y: number, ramp: string[], v: number) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return;
+    col[y * w + x] = word(ramp[Math.max(0, Math.min(ramp.length - 1, Math.floor(v + BAYER[(y & 3) * 4 + (x & 3)])))]);
+  };
+  const glow = (x: number, y: number, rw: number, rh: number, a = 1) => { const v = Math.round(a * 255); fill(lit, x, y, rw, rh, rgba(v, v, v, 255)); };
+  /** One texel in a colour that may be see-through (each part 0..255). */
+  const dot = (x: number, y: number, r: number, g: number, b: number, a: number) => { col[y * w + x] = rgba(r, g, b, a); };
+  const canvas = (px: Uint32Array) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(px.buffer as ArrayBuffer), w, h), 0, 0);
+    return c;
+  };
+  return { rect, step, glow, dot, colour: () => canvas(col), light: () => canvas(lit) };
 }
 type Paint = ReturnType<typeof painter>;
 
@@ -208,15 +231,14 @@ const BEYOND = { w: 64, wall: 80, spill: 48, back: 0.7, out: 1.0, h: 2.7 };
 function beyondCanvas(): HTMLCanvasElement {
   const { w, wall, spill } = BEYOND, P = painter(w, wall + spill), ramp = ['#a83e0a', '#c8500e', '#e87a24', '#ffb24a', '#ffd584', '#fff2c4'];
   for (let y = 0; y < wall; y++) for (let x = 0; x < w; x++) P.step(x, y, ramp, (y / (wall - 1)) * 5.4 - Math.abs(x - 31.5) * 0.02);
-  const k = P.c.getContext('2d')!, c = new THREE.Color();
+  const part = (v: number) => Math.round(v ** (1 / 2.2) * 255), lit = ramp.map((h) => { const c = new THREE.Color(h); return [part(c.r), part(c.g), part(c.b)] as const; });
   for (let y = 0; y < spill; y++) for (let x = 0; x < w; x++) {
     // Narrows a little and fades in steps.
     const f = y / spill, side = Math.max(0, Math.abs(x - 31.5) / 32 - (0.95 - f * 0.25)) * 5, v = Math.max(0, 1 - f - side) * 0.75;
-    c.set(ramp[Math.max(3, Math.min(5, Math.floor(v * 5 + BAYER[(y & 3) * 4 + (x & 3)])))]);
-    k.fillStyle = `rgba(${c.r ** (1 / 2.2) * 255},${c.g ** (1 / 2.2) * 255},${c.b ** (1 / 2.2) * 255},${Math.floor(v * 6 + BAYER[(y & 3) * 4 + (x & 3)]) / 6})`;
-    k.fillRect(x, wall + y, 1, 1);
+    const [r, g, b] = lit[Math.max(3, Math.min(5, Math.floor(v * 5 + BAYER[(y & 3) * 4 + (x & 3)])))];
+    P.dot(x, wall + y, r, g, b, Math.round((Math.floor(v * 6 + BAYER[(y & 3) * 4 + (x & 3)]) / 6) * 255));
   }
-  return P.c;
+  return P.colour();
 }
 /** The light's two faces: an upright one `back` behind the arch and one on the floor from there to `out` before it. */
 function beyondGeometry(dw: number): THREE.BufferGeometry {
@@ -244,7 +266,7 @@ export function buildBossDoor(o: { place: string; dw: number; walls: { wall: THR
     const mesh = new THREE.Mesh(g, masonry(map)); mesh.castShadow = !o.saver; mesh.receiveShadow = true; group.add(mesh);
   }
   const lw = Math.round(dw / TEXEL), lh = Math.round(LEAF_H / TEXEL), P = leafCanvas(o.place, lw, lh);
-  const leafMat = new THREE.MeshStandardMaterial({ map: nearestTex(P.c), roughness: 0.8, metalness: 0.05, emissive: o.bad, emissiveMap: nearestTex(P.g) });
+  const leafMat = new THREE.MeshStandardMaterial({ map: nearestTex(P.colour()), roughness: 0.8, metalness: 0.05, emissive: o.bad, emissiveMap: nearestTex(P.light()) });
   // Swung back, a leaf ends behind the light, where this high camera would see its top over the arch: drawn only to there.
   leafMat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vBack;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvBack = (mat3(modelMatrix) * position).z;');
@@ -300,6 +322,6 @@ export function gateParts(place: string, w: number, bad: THREE.Color): { geo: TH
     const disc = new THREE.CylinderGeometry(ld / 2, ld / 2, 0.06, 20).rotateX(f * (Math.PI / 2));
     parts.push(texels(disc, CW, CH, (p, nn) => (Math.abs(nn.z) > 0.5 ? [26 + (((f * p.x) / ld) + 0.5) * LOCK_D, 22 + (0.5 - p.y / ld) * LOCK_D] : [26.5, 22.5])).translate(0, ly, f * 0.13));
   }
-  const mat = new THREE.MeshStandardMaterial({ map: nearestTex(P.c), roughness: 0.6, metalness: 0.15, emissive: bad, emissiveMap: nearestTex(P.g), emissiveIntensity: 0 });
+  const mat = new THREE.MeshStandardMaterial({ map: nearestTex(P.colour()), roughness: 0.6, metalness: 0.15, emissive: bad, emissiveMap: nearestTex(P.light()), emissiveIntensity: 0 });
   return { geo: mergeGeometries(parts)!, mat };
 }
