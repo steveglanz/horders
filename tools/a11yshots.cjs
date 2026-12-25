@@ -14,6 +14,7 @@
 //   (VPS=320x568,390x844 HERO=emberwright/hero-t10 SEED=5 BOSSES=kilnMother,maelra,lensmother; SEAL=1 plays with ?seal=1
 //   and also checks the Court's First Seal's sheet)
 const { chromium } = require('playwright');
+const { shot } = require('./runlib.cjs');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
 const out = path.resolve(process.argv[2] || '/tmp/a11y3d');
@@ -94,12 +95,12 @@ async function run(browser, vw, vh) {
   // 1. Town, Settings, Bags.
   await page.evaluate(() => window.__ember.hub().go('town'));
   await page.waitForTimeout(500);
-  await page.screenshot({ path: `${out}/${tag}-town.png` });
+  await shot(page, { path: `${out}/${tag}-town.png` });
   let p = await textCheck(page, ['#title', '#tabbar']);
   ok(!p.length, `(${tag}) town text: ${p.length ? p.join('; ') : 'nothing cut, off screen or overlapping'}`);
   await page.evaluate(() => document.getElementById('setBtn').click());
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `${out}/${tag}-settings.png` });
+  await shot(page, { path: `${out}/${tag}-settings.png` });
   p = await textCheck(page, ['#settings']);
   ok(!p.length, `(${tag}) settings text: ${p.length ? p.join('; ') : 'nothing cut or off screen'}`);
   const rows = await page.evaluate(() => [...document.querySelectorAll('#hubOpts .opt-row > span')].map((e) => e.textContent));
@@ -110,14 +111,14 @@ async function run(browser, vw, vh) {
   if (process.env.SEAL === '1') {
     await page.evaluate(() => window.__ember.hub().openSeal());
     await page.waitForTimeout(400);
-    await page.screenshot({ path: `${out}/${tag}-seal.png` });
+    await shot(page, { path: `${out}/${tag}-seal.png` });
     p = await textCheck(page, ['#sheet']);
     ok(!p.length, `(${tag}) Seal sheet text: ${p.length ? p.join('; ') : 'nothing cut or off screen'}`);
     await page.evaluate(() => { document.getElementById('sheet').hidden = true; });
   }
   await page.evaluate(() => window.__ember.hub().go('bags'));
   await page.waitForTimeout(500);
-  await page.screenshot({ path: `${out}/${tag}-bags.png` });
+  await shot(page, { path: `${out}/${tag}-bags.png` });
   p = await textCheck(page, ['#bag']);
   ok(!p.length, `(${tag}) bags text: ${p.length ? p.join('; ') : 'nothing cut or off screen'}`);
   await page.evaluate(() => window.__ember.hub().go('town'));
@@ -164,7 +165,7 @@ async function run(browser, vw, vh) {
     for (const pal of ['standard', 'colorblind']) {
       await page.evaluate((pal) => document.querySelector(`#pauseOpts [data-v="${pal}"]`).click(), pal);
       await page.waitForTimeout(700);
-      await page.screenshot({ path: `${out}/${tag}-${boss}-cb-${pal}.png` });
+      await shot(page, { path: `${out}/${tag}-${boss}-cb-${pal}.png` });
     }
     p = await textCheck(page, ['#hud', '#actionbar'], HUD_BLOCKS);
     const line = await page.evaluate(() => [document.getElementById('tName').textContent, document.getElementById('tPhase').textContent, document.getElementById('tNext').hidden ? '' : document.getElementById('tNext').textContent].filter(Boolean).join(' | '));
@@ -211,7 +212,7 @@ async function run(browser, vw, vh) {
   const won = await page.waitForSelector('#end:not([hidden])', { timeout: 300000 }).then(() => true, () => false);
   if (ok(won, `(${tag}) the end screen shows`)) {
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: `${out}/${tag}-end.png` });
+    await shot(page, { path: `${out}/${tag}-end.png` });
     p = await textCheck(page, ['#end']);
     ok(!p.length, `(${tag}) end screen text: ${p.length ? p.join('; ') : 'nothing cut or off screen'}`);
   }

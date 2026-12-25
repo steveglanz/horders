@@ -7,7 +7,7 @@
 // (a hero with set pieces in the bag: that one, or any save with some). KINDS=a,b to pick.
 // The heat and bags words show in a hero's first five delves only (mystery.md), so the save's `runs` must be under 5.
 const { chromium } = require('playwright');
-const { runStarted } = require('./runlib.cjs');
+const { runStarted, shot: take } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const heroFile = process.argv[2]; const out = path.resolve(process.argv[3] || 'tools/shots');
 fs.mkdirSync(out, { recursive: true });
@@ -34,7 +34,7 @@ const NAMES = ['Hound', 'Hoarfrost Weaver', 'Sluice Crawler'];
     await page.waitForFunction(() => !!window.__ember?.hub());
     await page.waitForTimeout(700);
     const tag = `${viewport.width}x${viewport.height}-${kind}`;
-    const shot = (n = '') => page.screenshot({ path: path.join(out, `${tag}${n}.png`) });
+    const shot = (n = '') => take(page, { path: path.join(out, `${tag}${n}.png`) });
     const startRun = async () => {
       await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.tier = 1; h.render(); document.getElementById('startBtn').click(); });
       await runStarted(page);

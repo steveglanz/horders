@@ -14,6 +14,7 @@
 // and at the end Break the Seal breaks it: the button says so, tier 7 and the paid classes open, Settings says Broken.
 // Usage: npm run build && node tools/firstsealshots.cjs [outDir]   (HERO=emberwright/hero-t6 SEED=5 VPS=320x568,390x844 STORE=fake)
 const { chromium } = require('playwright');
+const { shot } = require('./runlib.cjs');
 const { execSync } = require('child_process');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
@@ -96,7 +97,7 @@ async function run(browser, vw, vh) {
     const at = await layer();
     if (at === 'gone') break;
     if (steps[steps.length - 1] !== at) steps.push(at);
-    if (at === 'more') { await page.screenshot({ path: `${out}/${tag}-0-chest.png` }); await page.locator('#winflow .wf-more').tap(); }
+    if (at === 'more') { await shot(page, { path: `${out}/${tag}-0-chest.png` }); await page.locator('#winflow .wf-more').tap(); }
     else if (at === 'chest') { const c = await page.locator('#winflow .wf-chest').boundingBox(); await page.touchscreen.tap(c.x + c.width / 2, c.y + c.height * 0.7); }
     else await page.touchscreen.tap(vw / 2, vh / 2);
     await page.waitForTimeout(1200);
@@ -104,7 +105,7 @@ async function run(browser, vw, vh) {
   ok(await layer() === 'gone' && steps.includes('more'), `(${tag}) Victory and the chest lead on to the end screen: ${steps.join(' > ')}`);
   // Fix 9b: the Deeper Door's card never shows a bare "Tier 7" beside the sealed line.
   const dd = await page.evaluate(() => { const d = document.getElementById('endDeeper'); return d && !d.hidden ? d.querySelector('.dd-top')?.textContent ?? '' : null; });
-  await page.screenshot({ path: `${out}/${tag}-1-end.png` });
+  await shot(page, { path: `${out}/${tag}-1-end.png` });
   if (dd === null) {
     // This boss-only run isn't on the map, so the door isn't offered: draw its card as main.ts would at the Seal.
     const drawn = await page.evaluate(() => {
@@ -112,7 +113,7 @@ async function run(browser, vw, vh) {
       s.hud.deeperCard({ deeperOpen: true, tier: w.tier }, { carriedEmbers: 18 }, !h.sealBroken && w.tier >= 6);
       const d = document.getElementById('endDeeper'); return d.querySelector('.dd-top')?.textContent ?? '';
     });
-    await page.screenshot({ path: `${out}/${tag}-1-end-deeper.png` });
+    await shot(page, { path: `${out}/${tag}-1-end-deeper.png` });
     ok(/One room past the Seal/.test(drawn) && !/Tier 7/.test(drawn), `(${tag}) Deeper Door card at the Seal (drawn): "${drawn}"`);
   } else ok(/One room past the Seal/.test(dd) && !/Tier 7/.test(dd), `(${tag}) Deeper Door at the Seal: "${dd}"`);
   // The Deeper Door's card may cover the end screen: leave it.
@@ -130,11 +131,11 @@ async function run(browser, vw, vh) {
   }, sel);
   ok(await page.evaluate(() => document.getElementById('end').classList.contains('more')), `(${tag}) the end screen opens at its full notes`);
   ok(await whole('#end [data-seal-end]'), `(${tag}) the full notes' Seal button is shown whole`);
-  await page.screenshot({ path: `${out}/${tag}-1a-end-notes.png` });
+  await shot(page, { path: `${out}/${tag}-1a-end-notes.png` });
   await page.locator('#endMore').tap();
   await page.waitForTimeout(300);
   ok(await page.locator('#winflow').isVisible(), `(${tag}) Show less goes back to the win screen`);
-  await page.screenshot({ path: `${out}/${tag}-1-end-short.png` });
+  await shot(page, { path: `${out}/${tag}-1-end-short.png` });
 
   // Fix 9a: the Seal line is a button to the sheet, over Wick, and the keeper's line says where the Seal hangs.
   await page.locator('#winflow .wf-more').tap();
@@ -144,12 +145,12 @@ async function run(browser, vw, vh) {
   await page.waitForTimeout(800);
   const fromEnd = await page.evaluate(() => ({ sheet: !document.getElementById('sheet').hidden, title: document.getElementById('sheetTitle').textContent, end: !document.getElementById('end').hidden }));
   ok(fromEnd.sheet && fromEnd.title === "The Court's First Seal" && !fromEnd.end, `(${tag}) the end line opens the Seal's sheet: ${JSON.stringify(fromEnd)}`);
-  await page.screenshot({ path: `${out}/${tag}-1b-end-to-sheet.png` });
+  await shot(page, { path: `${out}/${tag}-1b-end-to-sheet.png` });
   await page.locator('#sheetBody [data-seal-no]').tap();
   await page.waitForTimeout(300);
   await page.evaluate(() => window.__ember.hub().go('town'));
   await page.waitForTimeout(500);
-  await page.screenshot({ path: `${out}/${tag}-2-keeper.png` });
+  await shot(page, { path: `${out}/${tag}-2-keeper.png` });
   const say = await page.evaluate(() => document.getElementById('townSay').textContent);
   ok(/The Court sealed tier 7\. Its Seal hangs on the Delve tab\./.test(say), `(${tag}) keeper: "${say}"`);
 
@@ -158,7 +159,7 @@ async function run(browser, vw, vh) {
   await page.waitForTimeout(500);
   await page.evaluate(() => document.querySelector('.tierrow')?.scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}/${tag}-3-delve.png` });
+  await shot(page, { path: `${out}/${tag}-3-delve.png` });
   const d = await page.evaluate(() => ({
     tiers: [...document.querySelectorAll('.tierrow button')].map((b) => b.textContent),
     row: document.querySelector('.seal-row-btn')?.textContent ?? '',
@@ -171,16 +172,16 @@ async function run(browser, vw, vh) {
   ok(!d.key, `(${tag}) no Key chip`);
   await page.evaluate(() => document.querySelector('.seal-row-btn').scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}/${tag}-3b-delve-row.png` });
+  await shot(page, { path: `${out}/${tag}-3b-delve-row.png` });
 
   // The sheet, from the sealed tier.
   await page.evaluate(() => document.querySelector('.tierrow .sealed-tier').click());
   await page.waitForTimeout(400);
   ok(await vis(page, '#sheet'), `(${tag}) the sealed tier opens the sheet`);
-  await page.screenshot({ path: `${out}/${tag}-4-sheet.png` });
+  await shot(page, { path: `${out}/${tag}-4-sheet.png` });
   await page.evaluate(() => document.querySelector('#sheetBody .seal-buy').scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}/${tag}-4b-sheet-buttons.png` });
+  await shot(page, { path: `${out}/${tag}-4b-sheet-buttons.png` });
   const s = await page.evaluate(() => ({ title: document.getElementById('sheetTitle').textContent, buy: document.querySelector('#sheetBody .seal-buy').textContent, items: [...document.querySelectorAll('#sheetBody .seal-list li')].map((l) => l.textContent) }));
   ok(s.title === "The Court's First Seal" && s.items.length === 5, `(${tag}) sheet "${s.title}": ${s.items.join(' / ')}`);
   if (!FAKE) {
@@ -202,7 +203,7 @@ async function run(browser, vw, vh) {
   ok(near >= 0 && near < 24, `(${tag}) Restore's answer sits right under Break the Seal (${near} px)`);
   await page.evaluate(() => document.getElementById('sealMsg').scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}/${tag}-4c-sheet-restore.png` });
+  await shot(page, { path: `${out}/${tag}-4c-sheet-restore.png` });
   await page.locator('#sheetBody [data-seal-no]').tap();
   await page.waitForTimeout(300);
   ok(!(await vis(page, '#sheet')), `(${tag}) Not now closes the sheet`);
@@ -212,7 +213,7 @@ async function run(browser, vw, vh) {
   await page.waitForTimeout(500);
   await page.evaluate(() => document.getElementById('classes').scrollIntoView({ block: 'start' }));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}/${tag}-5-trade.png` });
+  await shot(page, { path: `${out}/${tag}-5-trade.png` });
   const t = await page.evaluate(() => ({
     shut: [...document.querySelectorAll('#classes [data-cls][data-sealed]')].map((b) => b.dataset.cls),
     line: document.querySelector('#classes .seal-line')?.textContent ?? '',
@@ -232,7 +233,7 @@ async function run(browser, vw, vh) {
   await page.waitForTimeout(400);
   await page.evaluate(() => document.getElementById('sealBox').scrollIntoView({ block: 'center' }));
   await page.waitForTimeout(200);
-  await page.screenshot({ path: `${out}/${tag}-6-settings.png` });
+  await shot(page, { path: `${out}/${tag}-6-settings.png` });
   const st = await page.evaluate(() => ({ shown: !document.getElementById('sealBox').hidden, text: document.getElementById('sealBoxBody').textContent }));
   ok(st.shown && /Sealed/.test(st.text) && /Restore purchases/.test(st.text) && /Offline/.test(st.text), `(${tag}) Settings: ${st.text.replace(/\s+/g, ' ').slice(0, 160)}`);
   if (FAKE) {
@@ -242,7 +243,7 @@ async function run(browser, vw, vh) {
     await page.evaluate(() => document.querySelector('#sheetBody .seal-buy').scrollIntoView({ block: 'center' }));
     await page.locator('#sheetBody .seal-buy').tap();
     await page.waitForTimeout(800);
-    await page.screenshot({ path: `${out}/${tag}-7-broken.png` });
+    await shot(page, { path: `${out}/${tag}-7-broken.png` });
     const b = await page.evaluate(() => ({ buy: document.querySelector('#sheetBody .seal-buy')?.textContent ?? '(sheet gone)', open: !document.getElementById('sheet').hidden, broken: !!window.__ember.hero().sealBroken, fin: window.__ember.fakeStore().s.finishes }));
     ok(b.broken && b.fin === 1, `(${tag}) bought: sealBroken ${b.broken}, acknowledged ${b.fin}`);
     ok(b.open && b.buy === 'The Seal is broken', `(${tag}) button after buying: "${b.buy}" (sheet open ${b.open})`);
@@ -255,7 +256,7 @@ async function run(browser, vw, vh) {
     await page.waitForTimeout(900);
     const top = await page.evaluate(() => { const h = document.querySelector('#sheetBody .seal-opened').getBoundingClientRect(); const p = document.querySelector('.sheet-panel').getBoundingClientRect(); return h.top >= p.top && h.bottom <= p.bottom && h.height > 0; });
     ok(top, `(${tag}) the "every door is open" head is in view after buying`);
-    await page.screenshot({ path: `${out}/${tag}-7b-broken-top.png` });
+    await shot(page, { path: `${out}/${tag}-7b-broken-top.png` });
     await page.evaluate(() => { document.getElementById('sheet').hidden = true; window.__ember.hub().go('delve'); });
     await page.waitForTimeout(500);
     const tiers = await page.evaluate(() => [...document.querySelectorAll('.tierrow button')].map((x) => x.textContent));

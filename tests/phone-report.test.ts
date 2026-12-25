@@ -43,3 +43,14 @@ test('coldstart gives its numbers when it passes', () => {
   r.coldstart = { log: "coldstart app: PHONE WAIT 3.7 s median of 3 (from the title's first frame)\n", code: '0' };
   expect(report(r)).toContain('PHONE WAIT 3.7 s');
 });
+
+test('coldstart against the old build is shown, and named when main is slower', () => {
+  const r = allPass();
+  const line = 'coldstart app: AGAINST OLD BUILD PHONE WAIT 3.94 s, old 3.92 s: +0.5% (medians of 9 loads each, limit +10.0%)';
+  r.coldstart = { log: `${line}\n`, code: '0' };
+  expect(report(r)).toContain('AGAINST OLD BUILD PHONE WAIT 3.94 s');
+  r.coldstart = { log: `FAIL ${line.replace('+0.5%', '+14.0%')}\n`, code: '1' };
+  const out = report(r);
+  expect(out).toContain('1 of');
+  expect(out).toContain('+14.0%');
+});

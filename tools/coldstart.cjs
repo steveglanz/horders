@@ -37,11 +37,20 @@
 // tap's build's top JS functions, self and inclusive.
 // Batch 19 step 8: NUMBER=1 prints the numbers with no gate beside them, for the nightly run (CI's machines vary too much
 // from night to night to hold a bar); a run that never reaches play still exits 1.
+// Batch 20 step 5: OLD=<dist folder> loads that older build too, in turns with dist (main, old, old, main, ...), and judges the
+// one against the other: PHONE WAIT over 10% (SLOWER, 1.1) above the old build's fails. One and the same game reads 2.9 to
+// 4.6 s by machine, so a bar in seconds says which machine it was; two builds on one machine, minutes apart, say what the
+// game costs. RUNS is then the loads of each build. A result over the bar plays the same number of rounds again and judges
+// all of them, so one slow minute on the machine is not a red night. The nightly's old build is c35590b (19 Dec 2026, the
+// last to pass 3.5 s): move the pin only for a slowdown accepted on purpose, and say so here. Design call: 3.5 s itself waits for a real phone.
 // Exit code 1 when the app way's median is over GATE_MS (default 10000) or a run never reaches play.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
-const dist = path.resolve('dist');
-if (!fs.existsSync(path.join(dist, 'index.html'))) { console.log('coldstart: no dist/index.html (run npm run build first)'); process.exit(1); }
+// The builds this run loads; `dist` is the one being served now.
+const BUILDS = [{ name: 'main', dir: path.resolve('dist') }];
+if (process.env.OLD) BUILDS.push({ name: 'old', dir: path.resolve(process.env.OLD) });
+for (const b of BUILDS) if (!fs.existsSync(path.join(b.dir, 'index.html'))) { console.log(`coldstart: no ${b.dir}/index.html (build it first)`); process.exit(1); }
+let dist = BUILDS[0].dir;
 const WAYS = (process.env.WAYS || 'app,web').split(',');
 const RUNS = Number(process.env.RUNS || 3);
 const GATE_MS = Number(process.env.GATE_MS || 10000);
@@ -52,6 +61,7 @@ const WEB_TARGET_MS = 15000;
 const TAP_MS = Number(process.env.TAP_MS || 0);
 const GFX = process.env.GFX || 'full';
 const NUMBER = process.env.NUMBER === '1';
+const SLOWER = Number(process.env.SLOWER || 1.1);
 const gzCache = new Map();
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.png': 'image/png', '.json': 'application/json' };
 let gzipOn = false;
@@ -248,14 +258,33 @@ function movingPerFrame(at, measuredMs) {
   return { frames: inPhase, per, downTick, movedTick: mv[1], ticks, need, phone: need * Math.max(1000 / 60, per), measured: measuredMs };
 }
 
+/** PHONE WAIT of one load, ms (from the title's first frame, no reading, last phase in frames), or null without a full trace. */
+const waitOf = (x) => (x.phone != null && x.movingPhone != null && x.titlePhone != null ? x.phone - 3 * TAP_MS - x.movingMeasured + x.movingPhone - x.titlePhone : null);
+/** Batch 20 step 5: main's median PHONE WAIT over the old build's. */
+function against(main, old) {
+  const a = main.map(waitOf).filter((x) => x != null), b = old.map(waitOf).filter((x) => x != null);
+  if (!a.length || !b.length) return { n: 0, ratio: NaN };
+  return { n: Math.min(a.length, b.length), main: med(a), old: med(b), ratio: med(a) / med(b) };
+}
+const pct = (ratio) => `${ratio >= 1 ? '+' : ''}${((ratio - 1) * 100).toFixed(1)}%`;
+
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const res = {};
   let failed = false;
   for (const way of WAYS) {
     res[way] = [];
+    const older = [];
     gzipOn = way === 'web';
-    for (let run = 1; run <= RUNS; run++) {
+    // Which build each load plays: main, old, old, main, ... so neither always goes first.
+    const turns = [];
+    const addRounds = () => { const from = turns.length / BUILDS.length; for (let i = from + 1; i <= from + RUNS; i++) for (const b of i % 2 ? BUILDS : [...BUILDS].reverse()) turns.push({ i, b }); };
+    addRounds();
+    for (let k = 0; k < turns.length; k++) {
+      const { i, b } = turns[k];
+      dist = b.dir;
+      const run = b.name === 'main' ? i : `${i} (${b.name})`;
+      const kept = b.name === 'main' ? res[way] : older;
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
       // Batch 19 step 1a: GFX (see the top).
       if (GFX !== 'auto') await ctx.addInitScript((graphics) => { if (!localStorage.getItem('horders.display.v1')) localStorage.setItem('horders.display.v1', JSON.stringify({ graphics })); }, GFX);
@@ -418,7 +447,7 @@ function movingPerFrame(at, measuredMs) {
       }).catch(() => ({}));
       if (!at.play) { failed = true; console.log(`${way} run ${run}: NEVER REACHED PLAY ${JSON.stringify(at)}`); await ctx.close(); continue; }
       if (split) { at.phone = split.phone; at.titlePhone = split.phaseMs.title; }
-      res[way].push(at);
+      kept.push(at);
       const c = topCosts(profile);
       if (process.env.PROFILE) fs.writeFileSync(`${process.env.PROFILE}-${way}-${run}.cpuprofile`, JSON.stringify(profile));
       console.log(`${way} run ${run}: title ${s(at.title)}, taps done ${s(at.go)}, first tick ${s(at.tick)}, hero moves ${s(at.play)}` +
@@ -437,6 +466,19 @@ function movingPerFrame(at, measuredMs) {
       console.log(`  main thread by script: ${c.scripts.join('; ')}`);
       console.log(`  main thread by function: ${c.fns.join('; ')}`);
       await ctx.close();
+      if (k === turns.length - 1 && BUILDS.length > 1 && turns.length === RUNS * BUILDS.length && against(res[way], older).ratio > SLOWER) {
+        console.log(`coldstart ${way}: over the old build's bar after ${RUNS} rounds, playing ${RUNS} more`);
+        addRounds();
+      }
+    }
+    if (BUILDS.length > 1) {
+      const a = against(res[way], older);
+      if (!a.n) { failed = true; console.log(`FAIL coldstart ${way}: no load to compare with the old build`); continue; }
+      const slow = a.ratio > SLOWER;
+      if (slow) failed = true;
+      console.log(`${slow ? 'FAIL ' : ''}coldstart ${way}: AGAINST OLD BUILD PHONE WAIT ${(a.main / 1000).toFixed(2)} s, old ${(a.old / 1000).toFixed(2)} s: ${pct(a.ratio)} (medians of ${a.n} loads each, limit ${pct(SLOWER)})`);
+      const ph = [med(res[way].map((x) => x.phone ?? 0)), med(older.map((x) => x.phone ?? 0))];
+      console.log(`coldstart ${way}: not judged: title to moving, no GPU waits ${(ph[0] / 1000).toFixed(2)} s, old ${(ph[1] / 1000).toFixed(2)} s: ${pct(ph[0] / ph[1])}`);
     }
   }
   for (const way of WAYS) {
@@ -456,7 +498,7 @@ function movingPerFrame(at, measuredMs) {
     if (pw.length) console.log(`coldstart ${way}: phone wait from navigation ${s(med(pw))} median of ${pw.length} (phone part minus ${s(read)} of reading, last phase per frame; the title's own load inside it)`);
     // Batch 13 step 1, design call: the wait gate counts from the title's first frame. The title has its own gate (the
     // whole title-to-play time above), so its load is not counted twice; a tap-through player is held to the same 3.5 s.
-    const pt = r.filter((x) => x.phone != null && x.movingPhone != null && x.titlePhone != null).map((x) => x.phone - read - x.movingMeasured + x.movingPhone - x.titlePhone);
+    const pt = r.map(waitOf).filter((x) => x != null);
     if (pt.length) console.log(`coldstart ${way}: PHONE WAIT ${s(med(pt))} median of ${pt.length} (from the title's first frame, ${s(med(r.filter((x) => x.titlePhone != null).map((x) => x.titlePhone)))} of title load left out; reading and last phase as above)${way === 'app' && !NUMBER ? `; wait gate ${s(PHONE_WAIT_GATE_MS)}: ${med(pt) <= PHONE_WAIT_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
   }
   await browser.close(); srv.close();

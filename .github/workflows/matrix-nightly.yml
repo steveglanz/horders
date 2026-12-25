@@ -43,6 +43,7 @@ jobs:
           - { place: flue, cls: emberwright }
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5 # takes seconds; one night it hung until the job ran out
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -64,6 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5 # takes seconds; one night it hung until the job ran out
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -99,6 +101,7 @@ jobs:
           if [ -z "$want" ] || [[ ",$want," == *",${{ matrix.place }},"* ]]; then echo "run=1" >> "$GITHUB_OUTPUT"; fi
       - if: steps.on.outputs.run == '1'
         uses: actions/checkout@v4
+        timeout-minutes: 5 # takes seconds; one night it hung until the job ran out
       - if: steps.on.outputs.run == '1'
         uses: actions/setup-node@v4
         with:
@@ -125,6 +128,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        timeout-minutes: 5 # takes seconds; one night it hung until the job ran out
       - uses: actions/setup-node@v4
         with:
           node-version: 22

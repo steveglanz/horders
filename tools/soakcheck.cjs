@@ -11,15 +11,22 @@
 //   - back in town after the delve: JS heap after a forced GC (CDP HeapProfiler.collectGarbage + Runtime.getHeapUsage),
 //     the DOM's nodes and event listeners (Memory.getDOMCounters), and the shared renderer's live geometries and textures
 //     (window.__ember.gpu()) once the run's view is gone: whatever a run leaves behind in the renderer.
-// It FAILS when anything grows delve over delve: the last delve's town heap, nodes and listeners more than 10% over
+// It FAILS when anything grows delve over delve: the last delve's town data, nodes and listeners more than 10% over
 // the town after the first round of places (delve 4: each place's art and foe sheets are made the first time it is
-// played, so delve 2's town hasn't seen Glarewell or Coldmarrow yet; the roadmap's "delve 2" assumed one place); and per place, the last visit's programs or median frame more than 10% over that
+// played, so delve 2's town hasn't seen Glarewell or Coldmarrow yet; the roadmap's "delve 2" assumed one place); the
+// whole heap more than 10% over delve 12's; and per place, the last visit's programs or median frame more than 10% over that
 // place's first visit from delve 2 on (frames: and over FRAME_SLACK_MS, 20: rAF lands on 60 Hz steps, so a median moves 16.7 ms at a time (83 -> 100 ms)).
 // Geometries and textures are judged in town, not at the window's end (batch 16 step 2): mid-run the count is whatever
 // has been drawn so far, so it moves with what is on screen (Kiln geo 46 -> 51 with 67 -> 74 draws, Foundry 41 -> 46,
 // Coldmarrow tex 58 -> 68 with 50 -> 58 draws, none left in town). In town it is what runs left behind: it must stay
 // within GPU_SLACK (2) of the town after the first round (programs stay judged per place: they are kept on purpose). The two leaks
 // this found (the Kiln's soot disc per room, a place's stone kit when the last room had no stones) held 1 more a visit.
+// Data and code (batch 20 step 5): the town heap went 30.7 -> 33.5 MB from delve 4 to 12 and then 0.6 MB in 16 delves. Heap
+// snapshots (delves 4, 8 and 12) say what it is: V8's compiled code for the game's own functions. The browser compiles
+// a function again, faster and larger, once it has run often enough, and keeps it. It fills once (there are only so many
+// functions) and nothing a delve makes is in it: objects, closures and arrays stay level. So a snapshot splits the heap
+// at delve 4, delve 12 (HEAP_FROM) and the end: the DATA (all that isn't compiled code) is judged from delve 4, where a
+// leak shows soonest, and the whole heap only from delve 12, once the compiler is done.
 // Also on any page error or console error.
 //
 //   npm run build && node tools/soakcheck.cjs            MINUTES=30 WARP=6 WINDOW_S=15 SEED=7 GRAPHICS=full OUT=dir
@@ -35,6 +42,8 @@ const WARP = Number(process.env.WARP || 6);
 const WINDOW_S = Number(process.env.WINDOW_S || 15);
 const SEED = Number(process.env.SEED || 7);
 const GROW = 1.1;
+/** The delve the whole heap is judged from (see the top: compiled code is still filling before it). */
+const HEAP_FROM = 12;
 const GPU_SLACK = Number(process.env.GPU_SLACK || 2);
 const FRAME_SLACK_MS = Number(process.env.FRAME_SLACK_MS || 20);
 /** Four places at tiers inside their bands, one hero that may enter them all (tools/heroes/matrix, as matrix.ts uses). */
@@ -96,6 +105,24 @@ async function fakeCloud(page) {
     const gpu = await page.evaluate(() => window.__ember.gpu?.() ?? null);
     return { heapMB: +(heap.usedSize / 1048576).toFixed(1), nodes: dom.nodes, listeners: dom.jsEventListeners, townGeo: gpu?.geometries ?? null, townTex: gpu?.textures ?? null };
   };
+  /** The page's own heap in MB, split by a heap snapshot into V8's compiled code and everything else (data). */
+  const heapSplit = async () => {
+    const parts = [];
+    const add = (e) => parts.push(e.chunk);
+    cdp.on('HeapProfiler.addHeapSnapshotChunk', add);
+    await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+    cdp.off('HeapProfiler.addHeapSnapshotChunk', add);
+    const { snapshot, nodes } = JSON.parse(parts.join(''));
+    const { node_fields: fields, node_types: types } = snapshot.meta;
+    const type = fields.indexOf('type'), size = fields.indexOf('self_size');
+    let code = 0, data = 0;
+    for (let k = 0; k < nodes.length; k += fields.length) {
+      const t = types[type][nodes[k + type]];
+      if (t === 'code') code += nodes[k + size];
+      else if (t !== 'native') data += nodes[k + size]; // native: the browser's own memory (canvases, styles), not in the heap
+    }
+    return { codeMB: +(code / 1048576).toFixed(2), dataMB: +(data / 1048576).toFixed(2) };
+  };
   const start = await town();
   console.log(`town before delve 1: heap ${start.heapMB} MB, ${start.nodes} nodes, ${start.listeners} listeners`);
 
@@ -139,6 +166,10 @@ async function fakeCloud(page) {
     await page.waitForTimeout(1500);
     const t = await town();
     game += time;
+    if (i === PLACES.length || i === HEAP_FROM || game >= MINUTES * 60) {
+      Object.assign(t, await heapSplit());
+      console.log(`heap after delve ${i}: data ${t.dataMB} MB, compiled code ${t.codeMB} MB`);
+    }
     const row = { i, place: p.place, tier: p.tier, won, gameS: Math.round(time), wallS: Math.round((Date.now() - tw) / 1000), frames: win.ds.length, medianMs: Math.round(median(win.ds)), ...(win.st || {}), ...t };
     rows.push(row);
     console.log(`delve ${i} ${p.place} t${p.tier}: ${won ? 'won' : 'NOT WON'} ${row.gameS} s game (${row.wallS} s wall), game total ${(game / 60).toFixed(1)} min | ` +
@@ -149,11 +180,15 @@ async function fakeCloud(page) {
   const d2 = rows[PLACES.length - 1], last = rows[rows.length - 1];
   if (!d2 || last === d2) fail(`fewer than ${PLACES.length + 1} delves played`);
   else {
-    for (const k of ['heapMB', 'nodes', 'listeners']) {
-      const ok = last[k] <= d2[k] * GROW;
-      console.log(`${k}: delve ${d2.i} ${d2[k]}, delve ${last.i} ${last[k]} (${((last[k] / d2[k] - 1) * 100).toFixed(1)}%) ${ok ? 'ok' : 'GROWS'}`);
-      if (!ok) fail(`${k} grew more than 10% after delve ${d2.i}: ${d2[k]} -> ${last[k]}`);
+    const full = rows[HEAP_FROM - 1];
+    if (!full || last === full) fail(`fewer than ${HEAP_FROM + 1} delves played: the whole heap is not judged`);
+    for (const [k, from] of [['dataMB', d2], ['heapMB', full], ['nodes', d2], ['listeners', d2]]) {
+      if (!from || last === from) continue;
+      const ok = last[k] <= from[k] * GROW;
+      console.log(`${k}: delve ${from.i} ${from[k]}, delve ${last.i} ${last[k]} (${((last[k] / from[k] - 1) * 100).toFixed(1)}%) ${ok ? 'ok' : 'GROWS'}`);
+      if (!ok) fail(`${k} grew more than 10% after delve ${from.i}: ${from[k]} -> ${last[k]}`);
     }
+    console.log(`compiled code (not judged, fills once): delve ${d2.i} ${d2.codeMB} MB${full ? `, delve ${full.i} ${full.codeMB}` : ''}, delve ${last.i} ${last.codeMB}`);
     if (last.townGeo === null) fail('window.__ember.gpu() gave nothing in town: an old build, or the 3D view never loaded');
     else for (const k of ['townGeo', 'townTex']) {
       const ok = last[k] <= Math.max(d2[k] * GROW, d2[k] + GPU_SLACK);
