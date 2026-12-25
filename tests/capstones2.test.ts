@@ -262,7 +262,7 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
     expect(blast('cinderBrute') / blast('ashling')).toBeCloseTo(CAPSTONES_2.warpathBig);
   });
 
-  it('Long Poker: a stab hits elites and bosses three times as hard as a normal foe', () => {
+  it('Long Poker: a stab hits elites and bosses five times as hard as a normal foe', () => {
     const { w, inner } = w2('emberwright');
     inner.talents.phoenixLance = 1;
     const p = w.player;
@@ -277,7 +277,7 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
       return 1e6 - e.hp;
     };
     expect(lost('boss') / lost('normal')).toBeCloseTo(LONG_POKER.big, 0);
-    expect(TALENTS.phoenixLance.tip).toContain('triple on elites and bosses');
+    expect(TALENTS.phoenixLance.tip).toContain('five times that on elites and bosses');
   });
 
   it('Noonfire: Sunmotes hit big foes 15% harder', () => {
