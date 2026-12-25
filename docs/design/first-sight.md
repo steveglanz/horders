@@ -1431,3 +1431,30 @@ With the tip shut, Named, Vengeful and Warded are still guesses: the row asks fo
 **Embers.** Quick Study said "Embers give 25% more experience". It also did nothing: it raised only run experience, which comes from pickups the Halls maps don't have. Bot runs in all five solo places collected none, with or without it. Now "Your hero gains 25% more experience", and it does, at the end of the delve (`applyRun`). A hero at the top level still gets nothing from it.
 
 **Left.** Testers could not say what a Spark or a Relic is from the jar's sign alone; a player has picked both by then. **Not checked:** a real phone, real people, how much faster heroes level with Quick Study.
+
+## Batch 19 step 7 (25 Dec 2026): did the foe tags fix the heap?
+**Yes.** Three fresh picture testers (played by Claude: a puzzle player, a 12-year-old, a role-playing gamer) match a bar to its foe 93% of the time, up from 77%.
+
+**How.** The same fights on 895f7ae (before) and 9e5e674 (#1726, after), which differ only in drawing: 3D, Emberwright, seed 1, the five solo places, rooms from the second on, 320 and 430. 21 moments, picked by one rule for both builds (four foes in the open part of the screen, 3 s apart). Foes carry letters and up to three bars, picked by chance, carry numbers. A tester saw each moment once, from one build, mixed, without being told there were two. Main's tag rule is the same as 9e5e674's, and its 320 rooms still read 0% touching.
+
+**Does the question tell the builds apart?** Yes, where "point at your hero" did not. Before any tester, a plain rule (the nearest body under the bar) scored 49 of 63 before and 39 of 47 after.
+
+| | Before | After |
+|---|---|---|
+| **Whose bar is this: right** | **72 of 93 (77%)** | **65 of 70 (93%)** |
+| "Can't tell" / wrong | 17 / 4 | 3 / 2 |
+| at 320 | 30 of 45 (67%) | 23 of 26 (88%) |
+| at 430 | 42 of 48 | 42 of 44 |
+| its foe stands clear | 57 of 63 | 56 of 56 |
+| its foe shares a spot with others (any of them counts) | 15 of 30 | 9 of 14 |
+| Ease, 1 to 5 | 2.0 | 3.1 |
+| What is this foe called: right / not shown / can't tell / wrong | 30 / 13 / 2 / 1 | 21 / 23 / 3 / 0 |
+| A hurt foe's health: right / not shown / can't tell | 8 / 0 / 7 | 7 / 6 / 2 |
+
+By moment, ease went up in 15, stayed in 4 and fell in 2. One of the three gave the new pictures a slightly lower ease (2.7 -> 2.4), with more right.
+
+**What it costs, seen.** Half the foes asked about show no name now, against 13 of 46 before: one name a kind, and a name goes first. No tester got a name wrong in the new pictures (one did in the old). Health is known about as often; what was "can't tell" is now mostly "not shown".
+
+**N2 passes**, a judgement: this was its one open major. **Left, minor:** foes on one spot, where bodies cover bodies and no tag can help; a bar without a name can seem to belong to the name beside it; the gold arrow over a fight.
+
+**Not checked:** real people, a real phone, moving pictures (a still gives time to look), bosses, parties, other classes, 2D. Small numbers: a few answers either way move a row. Pictures again: `ASK=3 DPR=2 PART=map DIST=<build> node tools/foetags.cjs <out>`; questions, answers and scoring: project files horders/design/batch19-step7/.

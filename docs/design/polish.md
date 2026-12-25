@@ -102,8 +102,8 @@ Scored a third time by batch 16 step 6 on 25 Dec 2026, on main 895f7ae (merged w
 | 3 Every place (x12) | P1-P8 | 7 | 1 | 0 |
 | 4 Every fight | F1-F7 | 7 | 0 | 0 |
 | 5 Steady to play | T1-T3 (T4 needs a real phone) | 1 | 2 | 1 (T4) |
-| 6 The panel | N1-N3 | 1 | 2 | 0 |
-| **All** | S1-N3 (33) | **23** | **9** | **1** |
+| 6 The panel (N2 re-scored by step 7) | N1-N3 | 2 | 1 | 0 |
+| **All** (23 and 9 at the scoring) | S1-N3 (33) | **24** | **8** | **1** |
 
 | # | Score | Evidence (25 Dec, main 895f7ae unless it says otherwise) | Batch 19 step |
 |---|---|---|---|
@@ -138,5 +138,5 @@ Scored a third time by batch 16 step 6 on 25 Dec 2026, on main 895f7ae (merged w
 | T3 | pass | `tools/lightcheck.cjs` ALL PASS | |
 | T4 | needs a real phone | Doesn't block the bar; stays on gates.md | |
 | N1 | **fail** | Panel 5zzzzzv, 25 Dec, main 94843c5: Fun 7.2, Clarity 6.0, Keep 6.8 (three personas, two testers each; the other five not run, because these must pass first). Clarity has read 6.0-6.7 over nine such panels while the faults named were fixed, so no further score panel is planned. Who judges Clarity from here is Steve's to say. Keep misses by the veteran alone: drops far below what they wear | 6 (Keep only) |
-| N2 | **fail** (re-check due) | No blocker, no crash. The pile of foes' names and bars, named by five of six testers, was fixed by #1726 (two tags touching 15 -> 0% of the time) after they played, and nobody has looked since | 7 |
+| N2 | **pass** (re-scored by batch 19 step 7, 25 Dec; was fail) | No blocker, no crash. The one open major, the pile of foes' names and bars named by five of six testers, was fixed by #1726 after they played. Re-checked with three picture testers on the same fights: whose bar is this, right 77% -> 93% (320: 67 -> 88%). Left, scored minor: foes standing on one spot, where 9 of 14 are right ([first-sight.md](first-sight.md) "Batch 19 step 7") | 7 (done) |
 | N3 | pass | Each fault in the 5zzzzzv SUMMARY is in step 4 or has a reason there | |
