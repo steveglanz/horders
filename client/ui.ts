@@ -16,7 +16,7 @@ import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classe
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
 import { keyPar } from '../sim/content/keys';
 import { pieceKey } from './weaponpix';
-import { chestPick, hideWinFlow, ICONS as PIECES, IPAL } from './winflow';
+import { brokeWords, chestPick, hideWinFlow, ICONS as PIECES, IPAL } from './winflow';
 import { hideLossFlow, showEndCard, showLossFlow, type LossArt } from './lossflow';
 import { deeperView, homeView, openingView, rushView } from './endcards';
 import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, STATS, TREASURES, TREASURE_MAX_RANK, amuletBuff, amuletLine } from '../sim/content/items';
@@ -2713,8 +2713,9 @@ export class Hud {
       bi.maxed = (rewards.treasures ?? []).filter((n) => n.embers !== undefined && !n.ilvl && !n.rarity && !n.roll).map((n) => ({ name: tName(n), embers: n.embers! }));
       // CP6 Treasures (treasures.md rule 3): one line per copy found; batch 10 fix 9e merges maxed copies of one Treasure.
       for (const l of treasureLines(rewards.treasures ?? [], hero)) (/embers instead\.$/.test(l) ? also : notes).push(`<b>${l}</b>`);
-      if (!rewards.items.length && !bp && !rewards.treasures?.length) notes.push('No loot this time');
-      bi.noLoot = !rewards.items.length && !bp && !rewards.treasures?.length;
+      if (!rewards.items.length && !bp && !rewards.treasures?.length && !rewards.broke) notes.push('No loot this time');
+      bi.noLoot = !rewards.items.length && !bp && !rewards.treasures?.length && !rewards.broke;
+      if (rewards.broke) also.push(`<b>${brokeWords(rewards.broke)}</b>`);
       if (rewards.bountyTime !== undefined) bi.quickTime = fmt(rewards.bountyTime);
       bi.cache = !!rewards.cacheOpened;
       // Batch 10 step 3: the win that reached the Court's First Seal (main.ts finishRun sets it once).

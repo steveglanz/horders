@@ -806,6 +806,8 @@ export interface Item {
    * rise itself stops at the old piece's level or the Forge cap). Missing means 0, as on every piece raised before L2.
    */
   forged?: number;
+  /** Batch 19 step 6: made by a chest to match a worn piece (sim/rival.ts): close to it in strength, it reads as a trade, not a poor one. */
+  rival?: true;
   /** Batch L step L3: a named ring effect (RING_FX), on every Epic-or-better ring that is not a Treasure. */
   ringFx?: RingFxId;
   /** Batch 16 step 5zzp: an effect a won Key put on this piece (sim/keyfx.ts); it moves with the slot. */

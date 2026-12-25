@@ -1568,3 +1568,44 @@ The 5zzzzzq panel: section 49's words were read right by everyone who met them, 
 **Not measured:** a person playing, Key wins at a fixed Key, parties.
 
 Checks: tests/best-never-costs-5zzzzzs.test.ts; `npx vite build && node tools/bestcosts5zzzzzs.cjs <out>` (Bags, four chests and the Hero tab on three phone sizes).
+
+## 51. Batch 19 step 6 (25 Dec 2026): drops for a hero who has it all
+
+Both veterans of the 5zzzzzv panel held Keep under 7 for one reason: "drops at iLvl 42, 46 and 46 against my 54s", "dead on arrival". Both asked for the same thing: fewer drops, each a real question against what they wear.
+
+**Measured first** (`DROPS=1 tools/keycareer.ts`: ten careers, five classes, two seeds, average bot, hours 10 to 20, 2,349 delves). A *real look* is a delve with a piece called better or a trade, a new Treasure, or a worn piece that gained a rarity, a roll or more than one item level.
+
+| Before | |
+|---|---|
+| Item level under the worn piece, median of each career | Key wins 19 to 22, plain wins 41 to 51 |
+| Loose pieces that were better or a trade | 54 of 4,410 |
+| Delves with a real look | 90 of 2,349 (4%) |
+| Longest run of delves without one | 26 to 118 a career |
+| Worn piece raised by its one sure level | nearly every Key win, never on a plain win |
+
+**Item level was not the cause.** Put on, a drop takes the slot's Forge levels and stands level with the worn piece (median gap as worn: 0). It loses on rarity, roll and a rank 3 effect. A plain Mythic rolled at the worn level is better or a trade less than once in a hundred in most slots, so lifting drops to the worn level alone changes a number and nothing else.
+
+**Built (design call, open to Steve's veto), past the caps only** (sim/rival.ts):
+
+1. **A won chest holds one piece made to match what you wear** (any chest but a Wooden one, so every own-Key win and about half the plain wins). It comes at the worn level, and it is better or a trade that gives at least 2% damage, 2% health, 2 points of move speed or another effect. A Treasure you hold but don't wear is raised to your level first; else it is a plain Mythic. Rings only from Gilded and Hoard chests. A lower picked Key has it as often as its sure piece.
+2. **It may sit up to 3% under the worn piece's score** and still read "A trade" (`RIVAL.near`). The first version asked for a higher score: a hero who took the trades soon wore the best rolls there are, and was back to a real look in 4% of delves.
+3. **What is weaker than your gear breaks down on the spot** for its usual embers, and the chest says so. Treasures are always kept.
+4. **The chest leads with the trade** when the only other news is a worn piece's one level, which is named under it. No button changes: a trade is still one plain tap, and Equip best never takes one.
+
+| Hours 10 to 20, seed 7, five classes | Before | After, trades left | After, every trade taken |
+|---|---|---|---|
+| Delves with a real look | 54 of 1,173 (5%) | 780 of 1,197 (65%) | 626 of 1,281 (49%) |
+| Longest run without one | 26 to 92 | 4 to 5 | 4 to 10 |
+| Key wins, hours 14 to 20 | 252 of 355 (71%) | 250 of 366 (68%) | 268 of 388 (69%) |
+| Top Key won | +56 to +68 | +47 to +78 | +54 to +83 |
+| Gear score at hour 20 | 89 to 102 | 88 to 107 | 95 to 113 |
+
+**The Slagbinder needed harder Key foes** (`KEYS.growBy`, their hits grow 1.3 times as fast in every place; also open to veto). Its trades are often 5 to 10% damage. Two seeds each, late Key wins: 90 of 121 (74%) before; with trades and no change 105 of 128 (82%); hits x1.15 99 of 125 (79%), and 90 of 131 (69%) taking none; **x1.3 83 of 132 (63%), and 80 of 132 (61%) taking none**. The table above is with x1.3.
+
+**The Lumen sits at the top.** With trades, two seeds: 127 of 162 (78%), against 123 of 165 (75%) before. Left alone, as section 48 left it at 77%: watch it in the next browser run. The other three classes with trades, one seed each: 66 to 72%.
+
+**Turned down:** lifting every drop to the worn level (see above); better drops without a price (gear would outgrow the Keys again, sections 16 to 20); a trade on every plain win (a plain win takes half a minute).
+
+**Not measured:** a person playing, fresh testers, parties at Keys, the browser's 20-hour run. `keycareer.ts` read about 5 points easier than that run in section 48. Pieces already in the Bags stay there, and so does a trade you turned down.
+
+Checks: tests/rival-19s6.test.ts; `npx vite build && node tools/rival19s6.cjs <out>` (the chest before and after on three phone sizes, about 20 s); `DROPS=1 WEAR=trade CLS=lumen SEED=7 HERO=<save> FROM=8 npx vite-node tools/keycareer.ts`. Logs: project files horders/design/batch19-step6/.

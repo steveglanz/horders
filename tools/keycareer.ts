@@ -4,18 +4,21 @@
 // worn, every ember into the Forge. Worlds are built with the options client/main.ts gives them. One line a run, then Key wins by
 // hour band and by place. Same average player as the 20-hour run; Boss Rush is only time on the clock.
 //   CLS=lumen SEED=7 [HERO=<save.json>] [FROM=3.5] [TO=20] [GROW=foundry:1.3:2,...] npx vite-node tools/keycareer.ts
+// DROPS=1 (batch 19 step 6) also counts, over every delve from hour DFROM (10) on, how far each piece found sits below the
+// worn one and how many delves in a row gave nothing worth a look (loot-chase.md section 51 has the words).
+// WEAR=trade also puts on every trade the chest offers.
 // GROW tries KEYS.growBy rows for the class (place:health:damage). DUMP=<prefix> saves the hero at hours 8, 11, 14 and 17.
 import { readFileSync, writeFileSync } from 'fs';
 import { World, type WorldOptions } from '../sim/world';
 import { botChoose, botInput, reactBot } from '../sim/bot';
-import { altsOn, applyRun, collectionOf, equipBest, equippedItems, firstClearHere, firstWinPlaces, gritFor, grownPlace, keyLevelOf, topKeyWon, toTreasures, type HeroProfile } from '../sim/hero';
+import { altsOn, applyRun, collectionOf, equip, equipBest, equippedItems, firstClearHere, firstWinPlaces, gritFor, grownPlace, keyLevelOf, topKeyWon, toTreasures, wearVerdict, type HeroProfile } from '../sim/hero';
 import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from '../sim/content/dungeon';
 import { KEYS, keyOmens, keyTier } from '../sim/content/keys';
 import { botTree } from '../sim/content/trees';
 import { botFillBlocker, fillClasses, standInGear } from '../sim/content/botfill';
 import { heatForRun } from '../sim/content/heat';
 import { GROUP_HOARD, treasuresMissing } from '../sim/content/items';
-import { canUpgrade, upgradeItem } from '../sim/forge';
+import { asWorn, canUpgrade, upgradeItem } from '../sim/forge';
 import type { ClassId } from '../sim/content/emberwright';
 
 const env = process.env;
@@ -29,6 +32,9 @@ const end = Number(env.TO ?? 20) * 3600;
 const groupLast: Partial<Record<DungeonId, number>> = {};
 const dumps = env.DUMP ? [8, 11, 14, 17] : [];
 const rows: { hr: number; place: DungeonId; key: number; won: boolean; t: number }[] = [];
+/** DROPS: one row a delve. `gap`: worn iLvl less the piece's, each piece as found and as it would be worn (Forge levels carried). */
+interface Drops { mode: string; won: boolean; gap: number[]; as: number[]; kinds: string[]; up: number; big: boolean }
+const drops: Drops[] = [];
 const PLACES = [...SOLO_DUNGEON_IDS].reverse();
 const worn = () => { const w = equippedItems(h); return w.reduce((a, i) => a + i.ilvl, 0) / w.length; };
 
@@ -75,7 +81,22 @@ for (let i = 60; clock < end; i++) {
   }
   const s = w.summary();
   const best0 = topKeyWon(h);
-  applyRun(h, sd, s, w.eliteKilled, w.runDrops, w.runEquipped);
+  const wornAt = new Map(gear.map((it) => [it.slot, it.ilvl]));
+  const rw = applyRun(h, sd, s, w.eliteKilled, w.runDrops, w.runEquipped);
+  if (env.DROPS && clock >= Number(env.DFROM ?? 10) * 3600) {
+    // A copy went into the held Treasure (rw.treasures); every other piece is in the bags with the answer its row shows.
+    const found = [...w.runDrops, ...(rw.chest?.items ?? rw.items)];
+    const loose = found.filter((it) => h.inventory.includes(it) && !Object.values(h.equipped).includes(it.id));
+    const ups = (rw.treasures ?? []).filter((n) => h.inventory.some((it) => it.treasure === n.treasure && h.equipped[it.slot] === it.id) && (n.ilvl || n.roll || n.rarity));
+    const kinds = loose.map((it) => (it.treasure && !(it.rank && it.rank > 1) ? 'new ' : '') + wearVerdict(h, it).kind);
+    drops.push({
+      mode: level ? 'key' : mode || 'plain', won: s.victory, kinds, up: Math.max(0, ...ups.map((n) => (n.ilvl ? n.ilvl[1] - n.ilvl[0] : 0))),
+      big: ups.some((n) => n.roll || n.rarity || (n.ilvl && n.ilvl[1] - n.ilvl[0] > 1)) || kinds.some((k) => /better|trade|new/.test(k)),
+      gap: found.map((it) => (wornAt.get(it.slot) ?? 0) - it.ilvl), as: loose.map((it) => (wornAt.get(it.slot) ?? 0) - asWorn(h, it).ilvl),
+    });
+  }
+  // WEAR=trade: puts on the chest's trade as well (rw.rival); without it the hero wears only what takes nothing.
+  if (env.WEAR === 'trade' && rw.rival) equip(h, rw.rival);
   equipBest(h);
   for (let g = 0; g < 30; g++) {
     const c = equippedItems(h).filter((it) => canUpgrade(h, it).ok).sort((a, b) => a.ilvl - b.ilvl)[0];
@@ -90,3 +111,17 @@ const pct = (r: typeof rows) => `${r.filter((x) => x.won).length}/${r.length}=${
 const inH = (a: number, b: number) => rows.filter((r) => r.hr >= a && r.hr < b);
 const late = inH(14, 99);
 console.log(`${cls} s${seed} h5-8 ${pct(inH(5, 8))} h8-11 ${pct(inH(8, 11))} h11-14 ${pct(inH(11, 14))} h14-20 ${pct(late)} | ${[...SOLO_DUNGEON_IDS].map((d) => `${d} ${pct(late.filter((r) => r.place === d))}`).join(' ')} | top won +${topKeyWon(h)} gear ${worn().toFixed(1)}`);
+if (env.DROPS) {
+  const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0;
+  const row = (name: string, d: Drops[]) => {
+    const n = (f: (x: Drops) => boolean) => `${d.filter(f).length}/${d.length}`;
+    const k = d.flatMap((x) => x.kinds), c = (re: RegExp) => k.filter((x) => re.test(x)).length;
+    console.log(`  ${name}: pieces ${d.flatMap((x) => x.gap).length}, iLvl under worn: median ${med(d.flatMap((x) => x.gap))}, as worn ${med(d.flatMap((x) => x.as))} | in the bags ${k.length}: better ${c(/better/)}, trade ${c(/trade/)}, same ${c(/same/)}, worse ${c(/worse/)}, new Treasure ${c(/new/)} | delves with a worn piece raised ${n((x) => x.up > 0)}, a real look ${n((x) => x.big)}`);
+  };
+  for (const m of ['key', 'plain', 'group']) row(m, drops.filter((x) => x.mode === m && x.won));
+  const runs = (f: (x: Drops) => boolean) => { const out: number[] = []; let n = 0; for (const x of drops) if (f(x)) { if (n) out.push(n); n = 0; } else n++; if (n) out.push(n); return out; };
+  for (const [name, f] of [['anything', (x: Drops) => x.big || x.up > 0], ['a real look', (x: Drops) => x.big]] as const) {
+    const r = runs(f);
+    console.log(`  delves in a row without ${name}: longest ${Math.max(0, ...r)}, stretches of 3+ ${r.filter((n) => n >= 3).length}, of ${drops.length} delves ${drops.filter((x) => f(x)).length} gave it`);
+  }
+}
