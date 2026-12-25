@@ -2866,7 +2866,7 @@ export class GameScene extends Phaser.Scene {
           break;
         case 'loot':
           if (ev.hero !== undefined && ev.hero !== w.acting) break;
-          this.hud.toast(ev.item, ev.equipped, ev.delta, ev.hpLoss);
+          this.hud.toast(ev.item, ev.equipped, ev.delta);
           break;
         case 'echo':
           // Phase 16 U1: the boss borrows another version's move. Name it, so a phone shows what's coming.

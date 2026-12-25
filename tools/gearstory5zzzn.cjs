@@ -7,6 +7,8 @@
 // "Also up" line, as the 5zzzzb veteran saw it.
 // With either, WEAR=1 adds a better helm to put on and FX=1 a Key's effect on the ring: the chest at its fullest
 // (with both, short phones leave the "Also up" line to More, as before).
+// Batch 16 step 5zzzzzg: PRICE=1 is a chest of its own: a better helm that costs health and damage leads, and a chest piece a foe
+// dropped that costs health waits under it. Both say the price before Wear it.
 // Usage: npx vite build && node tools/gearstory5zzzn.cjs <outDir> <hero.json>   (VPS=390x844,320x568,568x320; about 30 s)
 const { chromium } = require('playwright');
 const http = require('http');
@@ -21,6 +23,7 @@ const ROLL = !!process.env.ROLL || ALSO;
 // Batch 16 step 5zzzzj: COPY=1 raises the weapon's item level with a copy that lowers two stats (HP=1: and a chest piece put on
 // mid-run lowered max health, said under the ring by its own name).
 const COPY = !!process.env.COPY, HP = !!process.env.HP;
+const PRICE = !!process.env.PRICE;
 const WEAR = !!process.env.WEAR, FX = !!process.env.FX;
 let bad = 0;
 const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) bad++; };
@@ -61,7 +64,7 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
       return h.inventory.filter((i) => i.treasure && on.has(i.id)).map((i) => ({ name: i.name, rank: i.rank, text: text(i) }));
     }, JSON.parse(hero));
     if (tag === '390x844') for (const c of cards) console.log('  ', c.text);
-    const r = await page.evaluate(([h, only, also, wear, fx, copy, hp]) => {
+    const r = await page.evaluate(([h, only, also, wear, fx, copy, hp, price]) => {
       // Batch 16 step 5zzzzr: the longest line a roll can make: three stats up and two down (it always raises more than it lowers).
       const MOVES = [{ stat: 'swiftness', by: 12.5 }, { stat: 'vitality', by: 45 }, { stat: 'power', by: 7.8 }, { stat: 'haste', by: -10.3 }, { stat: 'reach', by: -48.9 }];
       const { showWinFlow } = window.__kit;
@@ -84,13 +87,22 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
         const helm = { id: 'new2', slot: 'head', rarity: 'epic', ilvl: 90, name: 'The Bargee\'s Hood', stats: [{ stat: 'vitality', value: 900 }, { stat: 'power', value: 400 }] };
         h.inventory.push(helm); rewards.items.push(helm); rewards.chest.items.push(helm);
       }
+      if (price) {
+        const piece = (id, slot, ilvl, name, stats) => ({ id, slot, rarity: 'legendary', ilvl, name, stats: Object.entries(stats).map(([stat, value]) => ({ stat, value })) });
+        const old = [piece('old1', 'head', 52, 'Old Hood', { vitality: 240, haste: 22 }), piece('old2', 'chest', 52, 'Old Coat', { vitality: 240 })];
+        const helm = piece('new5', 'head', 54, "The Bargee's Hood", { vitality: 100, haste: 2, swiftness: 60 });
+        const coat = piece('new6', 'chest', 54, 'Furnace-Kept Greatcoat', { vitality: 100, power: 120 });
+        h.inventory.push(...old, helm, coat);
+        for (const o of old) h.equipped[o.slot] = o.id;
+        rewards.items = [helm, coat]; rewards.chest.items = [helm]; rewards.treasures = [];
+      }
       if (fx) rewards.keySteer = { picked: 'secondFiring', cards: [{ slot: 'hands', id: 'secondFiring', rank: 1, had: 4, was: 0, now: 0 }, { slot: 'head', id: 'firstScore', rank: 2, had: 1, was: 1, now: 0.1 }] };
       w.ilvl += 1;
       document.getElementById('title').hidden = true;
       document.getElementById('end').hidden = false;
       showWinFlow({ world: { summary: () => ({ time: 133, kills: 88, damageDealt: 214000 }), dungeonDef: { boss: 'kilnMother' } }, rewards, hero: h, boss: null, heroArt: null, still: true });
       return also ? am.name : w.name;
-    }, [JSON.parse(hero), ROLL, ALSO, WEAR, FX, COPY, HP]);
+    }, [JSON.parse(hero), ROLL, ALSO, WEAR, FX, COPY, HP, PRICE]);
     await page.waitForTimeout(400);
     await page.mouse.click(W / 2, 20);
     await page.waitForTimeout(500);
@@ -104,10 +116,13 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
     });
     await page.screenshot({ path: `${out}/${tag}-chest.png` });
     console.log(tag, JSON.stringify(C));
-    if (ALSO) check(`${tag} the roll beside it names every loss`, C.name === r && /^Also up: your weapon, better roll \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)/.test(C.also) && (C.alsoSeen || (FX && H < 700) || (HP && large && (FX || WEAR))));
+    if (PRICE) {
+      check(`${tag} the better helm says its price`, /^Better than your worn helm: iLvl 52 to 54, but -140 health, -\d+\.\d% damage$/.test(C.up));
+      check(`${tag} so does the coat under it`, /^Better than yours: Furnace-Kept Greatcoat \(Legendary chest piece, but -140 health\)$/.test(C.also) && (C.alsoSeen || H < 700));
+    } else if (ALSO) check(`${tag} the roll beside it names every loss`, C.name === r && /^Also up: your weapon, better roll \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)/.test(C.also) && (C.alsoSeen || (FX && H < 700) || (HP && large && (FX || WEAR))));
     else check(`${tag} the weapon that went up leads`, C.name === r && (ROLL ? /^Better roll: \+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range$/ : COPY ? /^Your weapon goes up: iLvl \d+ to \d+ \(\+12\.5% move speed, \+45 health, \+7\.8% damage, -10\.3% attack speed, -48\.9% pickup range\)$/ : /^Your weapon goes up: iLvl \d+ to \d+$/).test(C.up));
     if (HP) check(`${tag} the fall in health names its piece first`, /^Bed Warmer, put on mid-run: max health \d+ to \d+$/.test(C.hp));
-    check(`${tag} the new ring is named`, /^Also in the chest: The Taster's Ring \(new Treasure\)/.test(C.more) || (FX && H < 700) || ((ROLL || COPY || HP) && (W > H || large || WEAR || (HP && (COPY || ALSO) && H < 700))));
+    if (!PRICE) check(`${tag} the new ring is named`, /^Also in the chest: The Taster's Ring \(new Treasure\)/.test(C.more) || (FX && H < 700) || ((ROLL || COPY || HP) && (W > H || large || WEAR || (HP && (COPY || ALSO) && H < 700))));
     check(`${tag} nothing cut or scrolled`, C.scroll <= 1 && !C.off.length);
     check(`${tag} page errors ${errs.join('; ')}`, !errs.length);
     await ctx.close();

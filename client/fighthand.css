@@ -109,7 +109,6 @@
 #hud .toast b { font-weight: 400; font-size: 13px; line-height: 1.05; text-shadow: none; }
 #hud .toast .sub { font-size: 12px; font-weight: 400; color: var(--ash4); }
 #hud .toast.up .sub { color: #8fe08a; }
-#hud .toast .cost { color: #ffb8a0; }
 
 /* ======== The route on a wide screen: words only. ======== */
 #hud #quests { text-shadow: var(--edge); }

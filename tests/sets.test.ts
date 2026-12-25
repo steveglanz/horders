@@ -315,7 +315,7 @@ describe('verb sets (R4)', () => {
   });
 
   it('a mid-run upgrade never takes off a piece of an active set bonus', () => {
-    const better = (slot: Item['slot'], set?: SetId): Item => ({ ...piece(slot, set), id: `up-${slot}-${set ?? 'none'}`, stats: [{ stat: 'power', value: 40 }] });
+    const better = (slot: Item['slot'], set?: SetId): Item => ({ ...piece(slot, set), id: `up-${slot}-${set ?? 'none'}`, stats: [{ stat: 'power', value: 40 }, { stat: 'vitality', value: 60 }] });
     const pick = (w: World, it: Item) => (w as unknown as { pickUp(i: Item): void }).pickUp(it);
     // 3 pieces worn: a stronger plain trinket goes to the bags, and the set stays whole.
     const w3 = world(gear('crawsplitter', 3));
