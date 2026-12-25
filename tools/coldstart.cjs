@@ -23,6 +23,9 @@
 // was: 8 s with 4.5 s of reading = 3.5 s of waiting (PHONE_WAIT_GATE_MS, default 3500), report only.
 // Batch 13 step 1, design call: PHONE WAIT counts from the title's first frame (the wake screen up on its title step),
 // not from navigation; the title's own load has the whole-time gate. "phone wait from navigation" still prints.
+// Batch 19 step 1a: Graphics is set to Full, which is where Auto starts. On Auto the game drops to Light after 7 s of slow
+// frames, and this software GPU spends ~5 s of waits on a phone's first 8 frames: whether the drop (new shaders, a new
+// canvas size) landed before the hero moved was chance, ~0.1 s of PHONE WAIT. GFX=auto measures with the drop.
 //   TRACE=<file> also writes each run's trace events (open in chrome://tracing or Perfetto).
 // Fix 3a: each run also prints how long the first two wake taps waited for their line (the page busy, e.g. with the 3D
 // warm-up), the warm-up's pieces, and how many WebGL programs were linked before and after the last tap (LINKBY: per
@@ -45,6 +48,7 @@ const PHONE_WAIT_GATE_MS = Number(process.env.PHONE_WAIT_GATE_MS || 3500);
 const WEB_TARGET_MS = 15000;
 // TAP_MS=1500: wait this long on each wake step before tapping (a player reading), instead of tapping at once.
 const TAP_MS = Number(process.env.TAP_MS || 0);
+const GFX = process.env.GFX || 'full';
 const gzCache = new Map();
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.png': 'image/png', '.json': 'application/json' };
 let gzipOn = false;
@@ -169,9 +173,11 @@ function splitTrace(evs, at) {
     }
   }
   const sub = { textures: 0, view3d: 0, game: 0, gc: 0 }; const byFn = new Map(), goFn = new Map(), incl = new Map();
-  // PHASE_JS=1 (or go): the go tap's build; title, taps or moving: that phase (see "phone part by phase").
+  // PHASE_JS=1 (or go): the go tap's build; title, taps or moving: that phase (see "phone part by phase"). wait: from the
+  // title's first frame to the first game frame, for comparing builds (whether the 3D warm-up lands before or after the go
+  // tap moves work between "taps" and "go" from run to run; this holds both).
   const PJ = process.env.PHASE_JS === '1' ? 'go' : process.env.PHASE_JS;
-  const win = { title: [0, at?.title], taps: [at?.title, at?.goTap], go: [at?.goTap, at?.loadDown], moving: [at?.shown, at?.play] }[PJ];
+  const win = { title: [0, at?.title], taps: [at?.title, at?.goTap], go: [at?.goTap, at?.loadDown], moving: [at?.shown, at?.play], wait: [at?.titleFrame ?? at?.title, at?.shown] }[PJ];
   const goWin = win && win[0] != null && win[1] != null ? [startTs + win[0] * 1000, startTs + win[1] * 1000] : null;
   let prev = null;
   for (const [id, t] of samples) {
@@ -248,6 +254,8 @@ function movingPerFrame(at, measuredMs) {
     gzipOn = way === 'web';
     for (let run = 1; run <= RUNS; run++) {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      // Batch 19 step 1a: GFX (see the top).
+      if (GFX !== 'auto') await ctx.addInitScript((graphics) => { if (!localStorage.getItem('horders.display.v1')) localStorage.setItem('horders.display.v1', JSON.stringify({ graphics })); }, GFX);
       // Fix 3a: counts the WebGL program links (each one a compile the page may wait on), with when they happened.
       await ctx.addInitScript((want) => {
         const links = window.__links = [];

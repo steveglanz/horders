@@ -230,7 +230,10 @@
   /* Batch 16 step 5m (small phone panel, 20 Dec, 320x568 with Large text: the Map button sat over the one relic chip,
      "Phoenix Feather", every room; fitBuffs folds only when there are two chips or more). While the Halls Map button is
      up, the chip row ends short of it (its 56 px and a gap), so a lone chip wraps inside the row instead of under it. */
-  body:has(#hallsMapBtn:not([hidden])) #fxRow { margin-right: calc(var(--mapw, 56px) + 6px); }
+  /* Cold start (batch 19 step 1a): a class the game sets (client/hallsview.ts), not body:has(#hallsMapBtn:not([hidden])). A
+     body:has() makes the browser check the whole page's styles again at every change anywhere on it, many times a HUD tick.
+     tests/body-has.test.ts keeps them out. ":not(#_)" only gives the rule the weight the button's id gave it. */
+  body.map-btn:not(#_) #fxRow { margin-right: calc(var(--mapw, 56px) + 6px); }
   /* Batch 16 step 5zzk (5zze veteran, 430: the one chip "Wanderer's Wake" ran under the Map button; fitBuffs folds only
      two or more): a chip never runs past the row, its words end in "..." (a tap still says the whole line). Clipped
      sideways only, so its taller tap target stays. */
@@ -239,8 +242,8 @@
      chip may take two lines, the Omen chip gives up its word if that is still too narrow, and a chip that can't show
      its words even then is left off until the Map button goes (ui.ts fitBuffs). No chip ends in "...". */
   /* Batch 17 step 11p: no "..." here, or ui.ts cutChips can't see that words are cut ("Wa... 55" beside six Omens). */
-  body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { white-space: normal; text-overflow: clip; }
-  @media (max-width: 359px) { body:has(#hallsMapBtn:not([hidden])) #buffs > .buff { padding-inline: 4px; } }
+  body.map-btn:not(#_) #buffs > .buff { white-space: normal; text-overflow: clip; }
+  @media (max-width: 359px) { body.map-btn:not(#_) #buffs > .buff { padding-inline: 4px; } }
   #fxRow.tight .omen-word { display: none; }
   #omenChips { display: flex; gap: 4px; flex: none; pointer-events: auto; }
   #omenChips[hidden] { display: none; }
@@ -359,7 +362,7 @@
   /* Batch 16 step 5zt: on phones a coach line in the bottom corner lifts the loot toasts just above it (client/coach.ts liftToasts). */
   body.coachLift #hud #toasts { bottom: var(--coachLift) !important; }
   /* Batch 16 step 5zzd (5zza panel, small phone: loot toasts showed through the Spark draft): they wait while it is up. */
-  body:has(#draft:not([hidden])) #toasts { visibility: hidden; }
+  body.draft-up:not(#_) #toasts { visibility: hidden; }
   .toast { background: rgba(12,7,6,0.85); border: 1px solid var(--rc); border-left: 4px solid var(--rc); border-radius: 8px; padding: 6px 10px; font-size: 13px; animation: toastIn 0.25s ease-out; }
   .toast b { color: var(--rc); }
   .toast .sub { font-size: 11px; color: var(--muted); }

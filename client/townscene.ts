@@ -86,6 +86,13 @@ const MARK = ['#fe0001', '#fe0002', '#fe0003', '#fe0004', '#fe0005'].map((h) => 
 const hash = (x: number, y: number): number => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const wave = (x: number): number => Math.sin(x) * 0.6 + Math.sin(x * 2.3 + 1.7) * 0.3 + Math.sin(x * 4.1 + 0.6) * 0.1;
 
+/** wave(v / d) for whole v, each worked out once: the ground asks for the same rows and columns ~50,000 times (cold start, batch 19 step 1a). */
+const waveOver = (d: number): ((v: number) => number) => {
+  const kept = new Map<number, number>();
+  return (v) => { let w = kept.get(v); if (w === undefined) kept.set(v, (w = wave(v / d))); return w; };
+};
+const rowWave = waveOver(9), colWave = waveOver(8), grassWave = waveOver(13);
+
 type Swap = Record<number, number>;
 interface Light { x: number; y: number; r: number; k: number }
 
@@ -183,8 +190,8 @@ function paintSky(e: Easel, st: TownState): void {
 function paved(x: number, y: number): number {
   const w = wave(Math.atan2(y - 158, x - 96) * 3) * 0.1;
   const round = 1 - (((x - 96) / 62) ** 2 + ((y - 152) / 38) ** 2) + w;
-  const road = (cx: number, half: number, y0: number, y1: number): number => (y < y0 || y > y1 ? -1 : (half - Math.abs(x - cx - wave(y / 9) * 1.6)) / 12);
-  const lane = (cy: number, half: number, x0: number, x1: number): number => (x < x0 || x > x1 ? -1 : (half - Math.abs(y - cy - wave(x / 8) * 1.6)) / 12);
+  const road = (cx: number, half: number, y0: number, y1: number): number => (y < y0 || y > y1 ? -1 : (half - Math.abs(x - cx - rowWave(y) * 1.6)) / 12);
+  const lane = (cy: number, half: number, x0: number, x1: number): number => (x < x0 || x > x1 ? -1 : (half - Math.abs(y - cy - colWave(x) * 1.6)) / 12);
   return Math.max(round, road(96, 11, 96, 130), road(97, 17, 180, 240), lane(134, 7, 0, 70), lane(134, 7, 120, 192), lane(193, 6, 20, 96));
 }
 function paintGround(e: Easel): void {
@@ -197,7 +204,7 @@ function paintGround(e: Easel): void {
     let c: number;
     if (p > 0.02) c = tone.get(slab.px[((y + 320) % 32) * 32 + ((x + 320) % 32)])!;
     else if (p > -0.045) c = hash(x, y) > 0.3 ? G.earth : G.earth2;
-    else c = wave(x / 17 + y / 29) + wave(y / 13) > 0.45 ? G.grass2 : G.grass;
+    else c = wave(x / 17 + y / 29) + grassWave(y) > 0.45 ? G.grass2 : G.grass;
     // A few stones are gone and the earth shows.
     if (p > 0.05 && p < 0.35 && hash((x + 3) >> 3, (y + (((x + 3) >> 3) % 2) * 3) >> 2) > 0.93) c = G.earth;
     e.set(x, y, c);

@@ -125,6 +125,7 @@ export class HallsView {
     this.mapBtn.addEventListener('pointerdown', toggle);
     this.mapBox.addEventListener('pointerdown', toggle);
     hud.append(this.mapBox, this.mapBtn);
+    this.showMapBtn(true);
     this.arrow = document.createElement('div');
     this.arrow.id = 'hallsArrow';
     this.arrow.hidden = true;
@@ -178,10 +179,17 @@ export class HallsView {
     document.body.classList.remove('hallsMapOpen');
     this.mapBox.remove();
     this.mapBtn.remove();
+    document.body.classList.remove('map-btn');
     this.arrow.remove();
     this.tag.remove();
     this.guardMark.remove();
     this.fadeEl.remove();
+  }
+
+  /** The Map button, and the body class that makes the chip row end short of it (index.html). */
+  private showMapBtn(on: boolean): void {
+    this.mapBtn.hidden = !on;
+    document.body.classList.toggle('map-btn', on);
   }
 
   private hideAll(): void {
@@ -189,7 +197,7 @@ export class HallsView {
     this.rings.clear();
     for (const s of this.sleepers) s.setVisible(false);
     this.mapBox.hidden = true;
-    this.mapBtn.hidden = true;
+    this.showMapBtn(false);
     document.body.classList.remove('hallsMapOpen');
     this.arrow.hidden = true;
     this.tag.hidden = true;
@@ -555,7 +563,7 @@ export class HallsView {
     if (fighting && this.open) { this.open = false; this.mapStamp = ''; }
     const show = !f.compact || this.open;
     this.mapBox.hidden = !show;
-    this.mapBtn.hidden = !f.compact || fighting;
+    this.showMapBtn(f.compact && !fighting);
     const label = this.open ? 'Close' : 'Map';
     if (this.mapBtn.textContent !== label) this.mapBtn.textContent = label;
     // Batch 16 step 5zd (small phone panel, 20 Dec, 320 px with Large text: "Combustion ready" ran under "Close", which

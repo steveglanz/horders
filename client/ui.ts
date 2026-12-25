@@ -372,6 +372,10 @@ export class Hud {
   markTip?: (id: string) => void;
 
   constructor() {
+    // While the Spark cards are up, banners and toasts wait (index.html, runhand.css). A class, not body:has(#draft...):
+    // that made every change on the page a check of the whole page's styles (batch 19 step 1a, cold start).
+    const draft = $('draft');
+    new MutationObserver(() => document.body.classList.toggle('draft-up', !draft.hidden)).observe(draft, { attributes: true, attributeFilter: ['hidden'] });
     $('pauseBtn').addEventListener('click', () => this.handlers?.onPause());
     $('resumeBtn').addEventListener('click', () => this.handlers?.onPause());
     this.setupStick();
@@ -1136,12 +1140,13 @@ export class Hud {
    * its words. The chips behind it wait, and the frame is drawn up to it, so a short call shows more of the fight, not less.
    */
   private sayHead(): void {
-    const box = $('target'), slot = this.headSlot();
+    const box = $('target'), b = $('banner'), d = $('ding');
+    const banner = b.classList.contains('show') && !b.classList.contains('hush') && b.classList.contains('head');
+    const ding = d.classList.contains('show') && d.classList.contains('head') && performance.now() - this.dingAt < DING_LIFE;
+    // Measuring the slot lays the page out there and then, so not on the many ticks when nothing speaks (batch 19 step 1a).
+    const slot = banner || ding || this.headOrder ? this.headSlot() : undefined;
     let down = 0, said = false;
     if (slot) {
-      const b = $('banner'), d = $('ding');
-      const banner = b.classList.contains('show') && !b.classList.contains('hush') && b.classList.contains('head');
-      const ding = d.classList.contains('show') && d.classList.contains('head') && performance.now() - this.dingAt < DING_LIFE;
       const el = banner ? b : ding ? d : undefined;
       said = !!el || this.headOrder;
       if (el === d) d.style.minHeight = `${slot.row}px`;
@@ -1150,7 +1155,7 @@ export class Hud {
     box.classList.toggle('said', said);
     // Step 5zzzzzk (small phone: a job's chip read through "Ember set"): a big word with no foe frame under it stands on the
     // chips just the same, so they wait for it too.
-    const bare = !slot && $('ding').classList.contains('head') && $('ding').classList.contains('show') && performance.now() - this.dingAt < DING_LIFE;
+    const bare = !slot && ding;
     $('fxRow').classList.toggle('wait', bare || (said && !this.headOrder));
     box.classList.toggle('order', this.headOrder);
     box.classList.toggle('slim', this.headOrder || down > 0 || (said && !$('tCast').hidden));
@@ -1701,6 +1706,8 @@ export class Hud {
       this.dingLog = [];
       return;
     }
+    // Nothing waits and nothing speaks (most ticks): don't measure the slot, it lays the page out (batch 19 step 1a).
+    if (!this.dingNext && !this.headBusy()) return;
     if (!this.headSlot(true)) { this.dingNext = undefined; return; }
     if (this.headBusy()) {
       if (now - this.dingAt < DING_READ && d.classList.contains('show') && $('banner').classList.contains('show')) this.dingNext ??= { text: d.textContent ?? '', until: now + DING_WAIT };

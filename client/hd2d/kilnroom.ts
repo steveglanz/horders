@@ -47,19 +47,14 @@ function noise(size: number, cell: number, seed: number): (x: number, y: number)
   const n = size / cell, r = rng(seed), g = Array.from({ length: n * n }, () => r() - 0.5);
   // Batch 13 fix 1a: wraps only off the grid (the go tap paints the floors; same values as the old double modulo).
   const at = (i: number, j: number) => g[(j >= 0 && j < n ? j : ((j % n) + n) % n) * n + (i >= 0 && i < n ? i : ((i % n) + n) % n)];
-  // ...and each whole texel's cell and smoothstep are worked out once per column and per row (painters ask texels up
-  // to two tiles out), by the same sums, so the same values.
-  const cap = size * 2, colT = new Float64Array(cap * 2).fill(NaN), rowT = new Float64Array(cap * 2).fill(NaN);
-  /** Texel v's cell and smoothstep in table t (cell at o, smoothstep at o + 1); returns o. */
-  const axis = (t: Float64Array, v: number) => {
-    const o = v * 2;
-    if (Number.isNaN(t[o])) { const f = v / cell, i = Math.floor(f), u = f - i; t[o] = i; t[o + 1] = u * u * (3 - 2 * u); }
-    return o;
-  };
+  // ...and each whole texel's cell, the next cell (both wrapped) and its smoothstep are worked out once (painters ask
+  // texels up to two tiles out; columns and rows share them, the lattice is square), by the same sums, so the same values.
+  const cap = size * 2, lo = new Int32Array(cap), hi = new Int32Array(cap), ease = new Float64Array(cap);
+  for (let v = 0; v < cap; v++) { const f = v / cell, i = Math.floor(f), u = f - i; lo[v] = i % n; hi[v] = (i + 1) % n; ease[v] = u * u * (3 - 2 * u); }
   return (x, y) => {
     if (Number.isInteger(x) && Number.isInteger(y) && x >= 0 && y >= 0 && x < cap && y < cap) {
-      const ox = axis(colT, x), oy = axis(rowT, y), i = colT[ox], su = colT[ox + 1], j = rowT[oy], sv = rowT[oy + 1];
-      return (at(i, j) * (1 - su) + at(i + 1, j) * su) * (1 - sv) + (at(i, j + 1) * (1 - su) + at(i + 1, j + 1) * su) * sv;
+      const i = lo[x], i1 = hi[x], su = ease[x], j = lo[y] * n, j1 = hi[y] * n, sv = ease[y];
+      return (g[j + i] * (1 - su) + g[j + i1] * su) * (1 - sv) + (g[j1 + i] * (1 - su) + g[j1 + i1] * su) * sv;
     }
     const fx = x / cell, fy = y / cell, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
     const su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
@@ -85,12 +80,15 @@ function stepOf(ramp: string[], color: string): number {
 /** A pixel buffer that only ever holds ramp colours. */
 function rampPainter(w: number, h: number, ramp: string[]) {
   const c = mk(w, h), k = c.getContext('2d')!, img = k.createImageData(w, h);
-  const rgb = ramp.map((s) => { const v = parseInt(s.slice(1), 16); return [v >> 16, (v >> 8) & 255, v & 255]; });
+  // Each ramp colour as one little-endian RGBA word, so a texel is one write.
+  const words = Uint32Array.from(ramp, (s) => { const v = parseInt(s.slice(1), 16); return (0xff000000 | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0; });
   const step = new Int8Array(w * h);
-  const set = (x: number, y: number, s: number) => { x = ((x % w) + w) % w; y = ((y % h) + h) % h; step[y * w + x] = Math.max(0, Math.min(ramp.length - 1, s)); };
-  const get = (x: number, y: number) => step[(((y % h) + h) % h) * w + (((x % w) + w) % w)];
-  // Batch 13 fix 1a: writes each texel straight in (was a new array a texel); same pixels.
-  const done = () => { const d = img.data; for (let i = 0, o = 0; i < w * h; i++, o += 4) { const p = rgb[step[i]]; d[o] = p[0]; d[o + 1] = p[1]; d[o + 2] = p[2]; d[o + 3] = 255; } k.putImageData(img, 0, 0); return c; };
+  // Wraps only what lies off the canvas (most texels don't: two double modulos a texel were a third of a floor's paint).
+  const at = (x: number, y: number) => (y >= 0 && y < h ? y : ((y % h) + h) % h) * w + (x >= 0 && x < w ? x : ((x % w) + w) % w);
+  const top = ramp.length - 1;
+  const set = (x: number, y: number, s: number) => { step[x >= 0 && y >= 0 && x < w && y < h ? y * w + x : at(x, y)] = s < 0 ? 0 : s > top ? top : s; };
+  const get = (x: number, y: number) => step[at(x, y)];
+  const done = () => { const d = new Uint32Array(img.data.buffer); for (let i = 0; i < d.length; i++) d[i] = words[step[i]]; k.putImageData(img, 0, 0); return c; };
   return { set, get, done };
 }
 /** Smooth value -> ramp step through the ordered dither. */
@@ -211,8 +209,9 @@ export function pixelBrickCanvas(color = '#b05a3c'): HTMLCanvasElement {
   return brickPattern([0.3, 0.5, 0.72, 0.92, 1.12, 1.3].map((k) => tone(color, k)), 5);
 }
 
-/** The Kiln's walls (PR4): fired brick in the clay ramp, every pixel a glaze-palette colour. */
-export function kilnBrickCanvas(): HTMLCanvasElement { return brickPattern(WORLD_RAMP.clay, 5); }
+/** The Kiln's walls (PR4): fired brick in the clay ramp, every pixel a glaze-palette colour. One canvas, painted once: don't draw on it. */
+export function kilnBrickCanvas(): HTMLCanvasElement { return (kilnBrick ??= brickPattern(WORLD_RAMP.clay, 5)); }
+let kilnBrick: HTMLCanvasElement | undefined;
 
 /**
  * Dressed stone blocks (`bw` x `bh` px, half-offset rows) in `steps` (dark to light), 64 px square, tiles: 1 px dark

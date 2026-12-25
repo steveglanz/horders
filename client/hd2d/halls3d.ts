@@ -151,9 +151,13 @@ export function clearance(m: HallsMap, corridor: number, p: WallPiece, S: number
   return best === Infinity ? Infinity : ((best - 12) * S) / 0.88;
 }
 
-/** The map from above, white with its floor (grown by `grow`, to the middle of the walls) in black; `w` x `d` world units round (cx, cy). */
-function floorCut(m: HallsMap, corridor: number, cx: number, cy: number, w: number, d: number, grow: number): THREE.CanvasTexture {
-  const N = 2048, c = document.createElement('canvas'), f = N / Math.max(w, d);
+/** One texel of floorCut in world units: under half of what the walls cover either side of the cut. */
+const CUT_TEXEL = 0.1;
+/** The map from above, white with its floor (grown by `grow`, to the middle of the walls) in black; `w` x `d` room units round (cx, cy), `S` world units each. */
+function floorCut(m: HallsMap, corridor: number, cx: number, cy: number, w: number, d: number, grow: number, S: number): THREE.CanvasTexture {
+  // The cut's edge lies under the middle of a wall (WALL_T across), so a texel of CUT_TEXEL is fine enough. Batch 19 step 1a
+  // (cold start): it was always 2048 long, and uploading that was ~65 ms of the Kiln's go tap at 4x CPU, now ~20.
+  const N = Math.min(2048, Math.ceil((Math.max(w, d) * S) / CUT_TEXEL)), c = document.createElement('canvas'), f = N / Math.max(w, d);
   c.width = Math.round(w * f); c.height = Math.round(d * f);
   const k = c.getContext('2d')!;
   k.fillStyle = '#fff'; k.fillRect(0, 0, c.width, c.height);
@@ -290,7 +294,7 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
   const gw = (x1 - x0) * S + 40, gd = (y1 - y0) * S + 40;
   // Step 5zzzzzk (veteran: "marks and fire drawn over the pit"): it lies just over the marks' own height, cut away where
   // there is floor (floorCut), so whatever is drawn on the floor ends at the wall. Same one draw.
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(gw, gd), new THREE.MeshStandardMaterial({ color: o.ground, roughness: 1, alphaMap: floorCut(m, o.corridor, ((x0 + x1) / 2), (y0 + y1) / 2, gw / S, gd / S, (WALL_T / 2) / S), alphaTest: 0.5 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(gw, gd), new THREE.MeshStandardMaterial({ color: o.ground, roughness: 1, alphaMap: floorCut(m, o.corridor, ((x0 + x1) / 2), (y0 + y1) / 2, gw / S, gd / S, (WALL_T / 2) / S, S), alphaTest: 0.5 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(((x0 + x1) / 2) * S, FLOOR + BEYOND, ((y0 + y1) / 2) * S); ground.receiveShadow = true; group.add(ground);
 
   // Walls: one instanced batch of bricks and one of caps per chunk.
@@ -305,7 +309,13 @@ export function buildHalls3d(m: HallsMap, o: { S: number; floor: number; tile: s
     (byChunk.get(ch) ?? byChunk.set(ch, []).get(ch)!).push({ p: w.p, room: w.room });
     chunkWall.set(ch, w.room >= 0 ? themes[w.room].wall : CORRIDOR_WALL);
   }
-  const heightOf = (p: WallPiece) => p.island ? HEARTH_H : Math.max(NEAR_H, Math.min(wallHeight(p.ny), clearance(m, o.corridor, p, S)));
+  // Asked up to four times a piece, and each asks the map's floor up to a hundred times, so each piece's height is kept.
+  const heights = new Map<WallPiece, number>();
+  const heightOf = (p: WallPiece) => {
+    let h = heights.get(p);
+    if (h === undefined) heights.set(p, (h = p.island ? HEARTH_H : Math.max(NEAR_H, Math.min(wallHeight(p.ny), clearance(m, o.corridor, p, S)))));
+    return h;
+  };
   // HD-2D step 5 (Kiln verticality): a room's tall far wall becomes a back ledge, a low wall with a stone walk on top and
   // the rest of the wall set back behind it, and one far piece per room is a stair up onto the walk. The walk lies
   // outside the floor (behind the wall line), so nothing in the fight stands on it or behind it, and the sim stays flat.

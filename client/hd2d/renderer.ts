@@ -108,6 +108,11 @@ const COLD_SHELF = { h: 0.65, r: 8.95, span: 1.5, stairAt: 0.42, stairW: 1.0, st
 const WRACK_QUAY = { h: 0.55, r: 8.95, span: 1.5, stairAt: 0.52, stairW: 1.0, stairFrom: 7.65, steps: 4 };
 type Terrace = typeof KILN_TERRACE;
 /**
+ * A copy of a geometry as plain triangles. three's own clone() first builds a whole default shape of the same class and
+ * throws it away (a 12 x 48 torus for each 4 x 8 chain link: ~50 ms of the go tap at 4x CPU, batch 19 step 1a).
+ */
+const plainCopy = (g: THREE.BufferGeometry): THREE.BufferGeometry => new THREE.BufferGeometry().copy(g);
+/**
  * Bakes static instanced batches (and loose geometries already in room space) into one plain mesh: every instance's
  * matrix is applied to a copy of its geometry and all of it is merged. One draw (plus one shadow pass) for what was a
  * draw per batch (plus a shadow pass each). The matrices, UVs and material stay the same, so it looks the same; only for
@@ -118,7 +123,7 @@ function bakeStatic(ims: THREE.InstancedMesh[], loose: THREE.BufferGeometry[], m
   const m4 = new THREE.Matrix4();
   for (const im of ims) {
     im.updateMatrix();
-    for (let k = 0; k < im.count; k++) { im.getMatrixAt(k, m4); parts.push(im.geometry.clone().applyMatrix4(m4.premultiply(im.matrix))); }
+    for (let k = 0; k < im.count; k++) { im.getMatrixAt(k, m4); parts.push(plainCopy(im.geometry).applyMatrix4(m4.premultiply(im.matrix))); }
   }
   const flat = parts.map((q) => q.index ? q.toNonIndexed() : q);
   const mesh = new THREE.Mesh(mergeGeometries(flat), mat);
@@ -1649,7 +1654,7 @@ function buildRoom(scene: THREE.Scene, saver: boolean, addLight: (c: string, i: 
         // The links and the hook merged into one mesh: a mesh per link was ~90 draw calls round the room, and 112-114
         // in all with the camera near the Pressworks' rim (25 Nov).
         const parts: THREE.BufferGeometry[] = [];
-        for (let j = 0; j < n; j++) parts.push(link.clone().rotateY(j % 2 ? Math.PI / 2 : 0).translate(0, -j * 0.15, 0));
+        for (let j = 0; j < n; j++) parts.push(plainCopy(link).rotateY(j % 2 ? Math.PI / 2 : 0).translate(0, -j * 0.15, 0));
         parts.push(new THREE.TorusGeometry(0.16, 0.04, 4, 10, Math.PI * 1.3).translate(0, -n * 0.15 - 0.12, 0));
         g.add(new THREE.Mesh(mergeGeometries(parts), iron));
         for (const q of parts) q.dispose();

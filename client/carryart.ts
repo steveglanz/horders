@@ -52,7 +52,10 @@ function paint(k: CanvasRenderingContext2D, f: number): void {
   }
   // One ink line round it all, so it reads on a fire-lit floor.
   const edge = c.map((q, i) => !q && [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => { const x = (i % W) + dx, y = Math.floor(i / W) + dy; return x >= 0 && x < W && y >= 0 && y < H && !!c[y * W + x]; }));
-  c.forEach((q, i) => { const col = edge[i] ? INK : q; if (col) { k.fillStyle = col; k.fillRect(i % W, Math.floor(i / W), 1, 1); } });
+  // Straight into the pixels (cold start, batch 19 step 1a).
+  const img = k.createImageData(W, H);
+  c.forEach((q, i) => { const col = edge[i] ? INK : q; if (col) { const v = parseInt(col.slice(1), 16); img.data.set([v >> 16, (v >> 8) & 255, v & 255, 255], i * 4); } });
+  k.putImageData(img, 0, 0);
 }
 
 /** The burning frames, one canvas each. */
