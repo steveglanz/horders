@@ -47,7 +47,7 @@ export interface Hd2dAdapter {
    * CP2 feel kit (client/feel.ts): enemy i's hit feel this frame, its push from the last hit (world units, drawn only)
    * and how white it flashes (0 to 1), or null when it has none.
    */
-  hitFx?(i: number): { x: number; y: number; flash: number } | null;
+  hitFx?(i: number): { x: number; y: number; flash: number; /** The part of `x` its feet follow: its step aside from your hero. */ aside?: number } | null;
   /**
    * Batch 9 step 7: the telegraph colours as CSS hex (client/settings.ts palette(): standard, or the colour-blind
    * Okabe-Ito set). The view repaints its telegraph art when they change.
@@ -81,6 +81,8 @@ export interface Hd2dView {
    * drawn. The overlay hangs that foe's health and cast bar here, right over the sprite (QA 23 Nov: they floated high).
    */
   foeHead?(i: number): { x: number; y: number } | null;
+  /** Half the widths, and half the heights, of your figure and foe slot i together as drawn last frame (floor units), or null when either wasn't: how far apart they must stand to clear each other (GameScene.standAside). */
+  foeBeside?(i: number): { rx: number; ry: number } | null;
   /**
    * Where the name over hero i goes on screen this frame (just over the figure's head; CSS px, as project), or null when
    * the hero was not drawn. The overlay prints allies' names here (batch 15 step 11).
@@ -94,7 +96,7 @@ export interface Hd2dView {
   /** How tall your own hero's figure shows on screen this frame, CSS px (the camera rule, client/camera.ts). */
   heroPx?(): number;
   /** The live three.js scene and camera (check tools only: tools/bossroomcheck.cjs casts rays at the scenery). */
-  inspect?(): { scene: unknown; camera: unknown; /** What stands over your figure this frame, in floor-plane units (tools/heroclear5zzzzzc.cjs). */ cover: unknown };
+  inspect?(): { scene: unknown; camera: unknown; /** What stands over your figure this frame, in floor-plane units (tools/heroclear5zzzzzc.cjs). */ cover: unknown; /** Your own sprite (tools/heroalone5zzzzzr.cjs). */ hero?: unknown };
   /** CP2 feel kit: a kill at world (x, y) breaks into n clay shards that fly out and stay on the floor (r: the foe's radius). */
   shatter?(x: number, y: number, n: number, r: number): void;
   /** Batch 16 step 5zzzzz: a skill trick's own look (smears.ts TRICK_LOOKS), from the sim's 'trick' event (world units). */

@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { KIT_NO_RIM } from './kit';
 import { ALT_MOVE, MOVE_OF, MOVE_S } from './moves';
-import { SEE_FRIENDS, SEE_FRIEND_LIFT, SEE_FRIEND_TALL, seeAt, seeThrough } from './seethrough';
+import { BACK_PARS, backOff, backUniforms, SEE_FRIENDS, SEE_FRIEND_LIFT, SEE_FRIEND_TALL, seeAt, seeThrough, stepsBack } from './seethrough';
 import { coverOf, HERO_EDGE, HeroEdge, type BodyBox } from '../heroedge';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { withEmberCracks } from './kilncracks';
@@ -2045,11 +2045,11 @@ export function mount(host: HTMLElement, A: Hd2dAdapter, opts: { fx: boolean; sa
   heroDiscs.visible = !kilnLook;
   const heroBlobs = heroFlat(circle.clone().rotateX(-Math.PI / 2), blobMat);
   // Your hero's danger ring (dangerAt): red, closing in on the green ring as a hit that will land on you nears. One mesh,
-  // drawn only while you are in harm's way. It draws over the heroes (no depth test): in a raid's crowd of four the
+  // drawn only while you are in harm's way. It draws over the other heroes (no depth test), under your own figure: in a raid's crowd of four the
   // allies stood on it and hid it.
   const dangerMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff3b3b').multiplyScalar(1.4), transparent: true, depthWrite: false, depthTest: false });
   const dangerRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 48).rotateX(-Math.PI / 2), dangerMat);
-  dangerRing.renderOrder = 9; dangerRing.frustumCulled = false; dangerRing.visible = false; scene.add(dangerRing);
+  dangerRing.renderOrder = 6.5; dangerRing.frustumCulled = false; dangerRing.visible = false; scene.add(dangerRing);
   // Your own mark (batch 6 step 4, 15 Dec 2026): in a party every hero stands on the same green ring, and on a 320-430 px
   // phone a kid could not tell which of four figures was theirs. Only your hero carries a green arrowhead bobbing over its
   // head (the ally signal's green, a shape nobody else has; dark edge so it holds on pale floors) and a double-width feet
@@ -2116,7 +2116,13 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     const mesh = new THREE.Mesh(heroGeo, mats.idle); mesh.castShadow = false;
     mesh.scale.set(grid.W * grid.px, grid.H * grid.px, 1); mesh.rotation.x = -SPRITE_TILT; scene.add(mesh);
     const h: HeroS = { cls, mesh, mats, frame: '', atkAt: -9, castAt: -9, move: '', moveAt: -9, moveDir: 0, lastVolley: 0, lastSwings: 0, lastCds: [], walked: 0, wx: NaN, wy: NaN, sweepDir: 1, grid, selfBob: !!set.walk5 };
-    if (i === 0) h.twin = new THREE.Object3D();
+    if (i === 0) {
+      h.twin = new THREE.Object3D();
+      // Your own figure is painted after the foes' red edges (they show through bodies, 6) and the red danger ring, so nothing
+      // lies on it (herospace.ts); only its own line, arrow and carried ember come later. One draw, as before.
+      mesh.renderOrder = 7;
+      for (const m of Object.values(mats)) { m.transparent = true; m.forceSinglePass = true; }
+    }
     heroes[i] = h; return h;
   };
   const dropHero = (h: HeroS) => { scene.remove(h.mesh); };
@@ -2180,6 +2186,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         m = new THREE.MeshStandardMaterial({ map: canvasTex(c, near), alphaTest: 0.45, roughness: 1, metalness: 0, side: THREE.DoubleSide, emissive: new THREE.Color(1, 1, 1), emissiveMap: canvasTex(c, near), emissiveIntensity: 0.22 });
         (m.map as THREE.Texture).userData = foeSize(key, c);
         if (fireOn) foeFire(m, c.width, c.height);
+        stepsBack(m);
       } else m = null;
       foeMats.set(id, m);
     }
@@ -2396,9 +2403,9 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
    * alpha edge, and darkens the ones just past those. (Every other foe is drawn in a batch, with instRimMat's red outline.)
    */
   const bossRimMat = () => new THREE.ShaderMaterial({
-    uniforms: { map: { value: null as THREE.Texture | null }, opacity: { value: BOSS_LINE_K }, tint: { value: BOSS_LINE }, texel: { value: new THREE.Vector2(1 / 32, 1 / 32) }, k: { value: new THREE.Vector2(1, 1) } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D map; uniform float opacity; uniform vec3 tint; uniform vec2 texel; uniform vec2 k; varying vec2 vUv;
+    uniforms: { map: { value: null as THREE.Texture | null }, opacity: { value: BOSS_LINE_K }, tint: { value: BOSS_LINE }, texel: { value: new THREE.Vector2(1 / 32, 1 / 32) }, k: { value: new THREE.Vector2(1, 1) }, ...backUniforms },
+    vertexShader: 'varying vec2 vUv; varying vec4 vBack; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vBack = gl_Position; }',
+    fragmentShader: `uniform sampler2D map; uniform float opacity; uniform vec3 tint; uniform vec2 texel; uniform vec2 k; varying vec2 vUv; varying vec4 vBack; ${BACK_PARS}
       float A(vec2 u) { if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return 0.0; return texture2D(map, u).a; }
       void main() {
         vec2 u = (vUv - vec2(0.5, 0.0)) * k + vec2(0.5, 0.0);
@@ -2411,6 +2418,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
           e = 0.85 * step(0.5, max(max(max(A(u + ex), A(u - ex)), max(A(u + ey), A(u - ey))), max(max(A(u + (ex + ey) * 0.75), A(u - (ex + ey) * 0.75)), max(A(u + (ex - ey) * 0.75), A(u - (ex - ey) * 0.75)))));
           col = vec3(0.05, 0.03, 0.03);
         }
+        e *= keepK(vBack);
         if (e * opacity < 0.01) discard;
         gl_FragColor = vec4(col, e * opacity);
       }`,
@@ -2536,7 +2544,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         #include <opaque_fragment>`);
     };
     m.customProgramCacheKey = () => (fireOn ? 'foeInstFire' : 'foeInst');
-    return m;
+    return stepsBack(m);
   };
   // Its shadow: the same frame cut-out; instances that cast none (plain trash in a party, vFx.z 0) drop out of the pass.
   const instDepthMat = () => {
@@ -2555,10 +2563,10 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
   // completely (23 Nov). Your hero's green one (heroRims) is the same with GOOD.
   /** `back`: a dark line just outside the coloured one, so it holds on pale floors too. */
   const instRimMat = (a: Atlas, tint = BAD, xray = true, back = false) => new THREE.ShaderMaterial({
-    uniforms: { map: { value: a.tex }, opacity: { value: 0.9 }, tint: { value: tint.clone() }, /** The line's colour: 0 dark ink, 1 `tint`. */ lit: { value: 1 }, /** How far across (frame uv from the middle) and up the line runs before it stops: past the frame unless set. */ reach: { value: 9 }, top: { value: 9 } },
-    vertexShader: `attribute vec4 iRect; attribute vec4 iK; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
-      void main() { vUv = uv; vRect = iRect; vK = iK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `uniform sampler2D map; uniform float opacity; uniform float reach; uniform float top; uniform vec3 tint; uniform float lit; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;
+    uniforms: { map: { value: a.tex }, opacity: { value: 0.9 }, tint: { value: tint.clone() }, /** The line's colour: 0 dark ink, 1 `tint`. */ lit: { value: 1 }, /** How far across (frame uv from the middle) and up the line runs before it stops: past the frame unless set. */ reach: { value: 9 }, top: { value: 9 }, ...(back ? {} : backUniforms) },
+    vertexShader: `attribute vec4 iRect; attribute vec4 iK; varying vec2 vUv; varying vec4 vRect; varying vec4 vK; varying vec4 vBack;
+      void main() { vUv = uv; vRect = iRect; vK = iK; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); vBack = gl_Position; }`,
+    fragmentShader: `uniform sampler2D map; uniform float opacity; uniform float reach; uniform float top; uniform vec3 tint; uniform float lit; varying vec2 vUv; varying vec4 vRect; varying vec4 vK;${back ? '' : ` varying vec4 vBack; ${BACK_PARS}`}
       float A(vec2 u) { if (u.x < 0.0 || u.x > 1.0 || u.y < 0.0 || u.y > 1.0) return 0.0; return texture2D(map, vRect.xy + u * vRect.zw).a; }
       void main() {
         vec2 u = (vUv - vec2(0.5, 0.0)) * vK.xy + vec2(0.5, 0.0);
@@ -2570,7 +2578,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
           vec2 ex = dx * 1.8, ey = dy * 1.8;
           float o = max(max(max(A(u + ex), A(u - ex)), max(A(u + ey), A(u - ey))), max(max(A(u + (ex + ey) * 0.75), A(u - (ex + ey) * 0.75)), max(A(u + (ex - ey) * 0.75), A(u - (ex - ey) * 0.75))));
           e = 0.7 * step(0.5, o) * (1.0 - smoothstep(reach, reach * 1.35, abs(u.x - 0.5))) * step(u.y, top); col = mix(vec3(0.006, 0.004, 0.004), vec3(0.07, 0.05, 0.04), lit);
-        }` : ''}
+        }` : 'e *= keepK(vBack);'}
         if (e * opacity < 0.01) discard;
         gl_FragColor = vec4(col, e * opacity);
       }`,
@@ -3842,7 +3850,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         coverNow.foes.push({ i, box: { x: fx, y: fz * tiltSin - (air + hop) * tiltCos - fh / 2, w: Math.abs(f.mesh.scale.x), h: fh }, flip: f.mesh.scale.x < 0, ...drawn });
       }
       // Her shadow stays on the floor under her and shrinks as she rises: the ground mark that says where she is.
-      addFeet(x, z, e.def.radius * S * 1.25 * rise * (1 - LEAP_ART.shadow * arc), e.def.radius * S * rise);
+      addFeet(x + (hfx?.aside ?? 0) * S, z, e.def.radius * S * 1.25 * rise * (1 - LEAP_ART.shadow * arc), e.def.radius * S * rise);
       if (e.kind === 'ashwall') {
         if (!f.shield) { f.shield = new THREE.Mesh(shieldGeo, shieldMat); f.shield.castShadow = !saver; scene.add(f.shield); }
         const r = e.def.radius * S, fx = Math.cos(e.aux), fz = Math.sin(e.aux);
@@ -3961,7 +3969,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
     }
     const edgeK = heroEdge.step(heroCover, dt);
     if (meBox) pushHeroRim(heroes[0]);
-    heroRims.count = nHeroRim; (heroRims.material as THREE.ShaderMaterial).uniforms.lit.value = edgeK;
+    heroRims.count = nHeroRim; backOff.value = edgeK; (heroRims.material as THREE.ShaderMaterial).uniforms.lit.value = edgeK;
     heroRims.instanceMatrix.needsUpdate = hrRect.needsUpdate = hrK.needsUpdate = true;
     foeBlobs.count = foeRings.count = feetN; foeBlobs.instanceMatrix.needsUpdate = foeRings.instanceMatrix.needsUpdate = true;
     for (let i = fi; i < foes.length; i++) { foes[i].mesh.visible = false; foes[i].rim.visible = false; if (foes[i].shield) foes[i].shield!.visible = false; if (foes[i].anchor) foes[i].anchor!.visible = false; if (foes[i].eye) { foes[i].eye!.g.visible = false; foes[i].eye!.beam.visible = false; } if (foes[i].horn) foes[i].horn!.g.visible = false; if (foes[i].conch) { foes[i].conch!.g.visible = false; foes[i].conch!.ripple.visible = false; } hideExtra(foes[i]); }
@@ -4479,6 +4487,10 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H };
     },
     heroPose(i) { return heroes[i]?.frame ?? ''; },
+    foeBeside(i) {
+      const me = coverNow.me, q = me && coverNow.foes.find((f) => f.i === i)?.box;
+      return q ? { rx: (me.w + q.w * HERO_EDGE.bodyW) / 2 / S, ry: (me.h + q.h * HERO_EDGE.bodyH) / 2 / tiltSin / S } : null;
+    },
     foeHead(i) {
       const f = foeHeads[i];
       if (!f || f.at !== frameNo || !W || !H) return null;
@@ -4490,7 +4502,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       return sfx.splice(0);
     },
     heroPx,
-    inspect: () => ({ scene, camera, cover: coverNow }),
+    inspect: () => ({ scene, camera, cover: coverNow, hero: heroes[0]?.mesh }),
     shatter,
     trick: (ev) => { if (ev.id in TRICK_LOOKS) smears.trick(ev.id as TrickKind, ev.x * S, ev.y * S, ev.angle, ev.r * S, ev.echo); },
     draws() {
