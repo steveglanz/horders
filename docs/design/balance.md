@@ -1220,3 +1220,41 @@ Haven is safer but still the least safe of the three; its losses are in rooms, m
 **Parties led by a Lumen** (Crucible t10, Strongroom t12, Smeltery t12, Flue t13, Hammerdeep t6, Pressworks t12, Ashvents t9, seeds 4101-4112): 83 -> 82 of 84 won, bosses 65-71 -> 63-75 s.
 
 **Gate.** Every place passes with one party row refreshed: the Crucible t15 Emberwright, 58 -> 75 s on the gate's six seeds. On seeds 5101-5118 it reads 81 s before and 82 after, 18 of 18 won both times.
+
+## The Emberwright's play-changers (25 Dec 2026)
+Batch 19 step 2e. A solo Emberwright's boss took 49-52 s with Conflagration, 56-62 with Ring of Ash and 78-80 with Long Poker (three sets of seeds on main 6de9e6a).
+
+**Now.**
+- *Conflagration*: the blast hits the orb's own target for 1.5 times the orb's damage (`conflagSelf`, was 2). The blast on foes beside it is unchanged.
+- *Long Poker*: a stab hits elites and bosses 5 times as hard as normal foes (`LONG_POKER.big`, was 3).
+- *Ring of Ash*: unchanged.
+
+**Solo, average player**, each play-changer forced, 13 cells (Kiln t2/5/9, Foundry t4/8, Glarewell t3/8/13, Coldmarrow t5/12, Wrackline t7/13/15), seeds 6501-6508. Boss is the geometric mean of the cells' medians:
+
+| | Conflagration | Ring of Ash | Long Poker | All |
+|---|---|---|---|---|
+| Boss before | 49 s | 56 s | 78 s | |
+| Boss after | 60 s | 58 s | 66 s | |
+| Won before | 95 of 104 | 97 | 97 | 289 of 312 |
+| Won after | 95 | 97 | 102 | 294 |
+
+The poker's last step (4 to 5) was chosen on these seeds, after 4 read 74 s; Conflagration's 1.5 was chosen on others. Conflagration at 1.3-1.4 ran 66-71 s but lost more bosses (87 of 104 won against 90 at 1.5 and 92 before, seeds 6101-6108). A single cell and play-changer is 8 runs, too few to read alone.
+
+**Four boss shares went up** (`SOLO_TIER_SHARE`, Emberwright), read with natural drafts. The table above has the first two but not the last two.
+
+| Cell | Share | Boss before the share -> with it | Seeds |
+|---|---|---|---|
+| Foundry t8 | 2.2 -> 2.4 | 57 -> 61 s | 24, then 48 |
+| Wrackline t13 | 1 -> 1.22 | 53 -> 67 s | 24, then 48 |
+| Foundry t4 | 1.35 -> 1.52 | 55 -> 65 s | 48, then 32 fresh |
+| Coldmarrow t5 | 1 -> 1.25 | 50 -> 74 s | 48, then 32 fresh |
+
+(The first two were read with the poker at 4.) Glarewell t8 stays at 2: 57 s on 48 seeds, all won, but a casual's fight there runs about 100 s, and 2.15 cost them 3 wins of 36. Neighbouring tiers on 24 seeds: 61-68 s, but Coldmarrow t6 57 and Glarewell t5 52; not changed, 24 seeds move a median by 10 s or more.
+
+**Casual player** on career saves, natural drafts, seeds 7001-7036, Kiln t4 and t7, Foundry t5, Glarewell t8, Coldmarrow t7: 137 -> 136 of 180 won, boss 66 s before and after. (None of these cells' shares changed.)
+
+**Delver's Keys**, `tools/keycareer.ts` seeds 7 and 8, Keys won in hours 14-20: 111 of 146 (76%) -> 94 of 134 (70%), inside 55-75%.
+
+**Parties led by an Emberwright** (Crucible t10, Strongroom t12, Smeltery t12, Flue t13, Hammerdeep t6, Pressworks t12, Ashvents t9, seeds 7101-7112): 77 -> 80 of 84 won, bosses 74-84 -> 73-81 s.
+
+**Gate.** Every place passes with one row refreshed: the Foundry t4 Emberwright, 52 -> 63 s, from under the 60 s floor to inside it.
