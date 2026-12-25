@@ -1609,3 +1609,45 @@ Both veterans of the 5zzzzzv panel held Keep under 7 for one reason: "drops at i
 **Not measured:** a person playing, fresh testers, parties at Keys, the browser's 20-hour run. `keycareer.ts` read about 5 points easier than that run in section 48. Pieces already in the Bags stay there, and so does a trade you turned down.
 
 Checks: tests/rival-19s6.test.ts; `npx vite build && node tools/rival19s6.cjs <out>` (the chest before and after on three phone sizes, about 20 s); `DROPS=1 WEAR=trade CLS=lumen SEED=7 HERO=<save> FROM=8 npx vite-node tools/keycareer.ts`. Logs: project files horders/design/batch19-step6/.
+
+## 52. Salvage all keeps the best, not every Epic (25 Dec 2026)
+
+Section 51 left this: old weak Epic and better pieces, and trades turned down, stay in the Bags for good, because Salvage all kept every Epic, Legendary and Mythic and every trade.
+
+**Measured** (the 15 saved heroes of section 48, five classes, three seeds; these bots never break a spare down):
+
+| Spares in the Bags | Hour 8 | Hour 17 |
+|---|---|---|
+| All | 161 to 233 | 491 to 693 |
+| Left after the old Salvage all | 89 to 105 in the five of seed 7 | 278 to 346 in the five of seed 7 |
+| Treasures among them (seed 7) | 12 to 13 | 20 to 22 |
+| **Left after the new one** | **26 to 34** | **40 to 50** |
+
+In the ten seed 7 saves, no plain spare was better than the worn piece or a trade for it: about two thirds were "Weaker" and a third "A poor trade". At hour 17 more than a fifth were Epic-or-better rings.
+
+**Built (design call, open to Steve's veto): Salvage all takes every plain spare but the ones a player could still want** (`salvageAllPlan`, `bestSpares`, sim/hero.ts). It never takes:
+
+1. what you wear, a Treasure, a set piece, a class weapon, a piece for an empty slot, or one that is stronger and takes nothing;
+2. in each slot, of the Epic-or-better and stronger spares: the strongest, and the one that adds the most health, damage and move speed over the worn piece (as worn, Forge levels carried);
+3. the best ring of each effect and the best amulet of each skill buff, unless the worn one does as much.
+
+So a trade turned down stays while it is the best of its kind, and goes once a better one is held. Nothing breaks by itself: it is still the same button, the list of what goes and one confirm. The confirm's three lines of rules are now one: "Keeps your Treasures and the best spares for each slot."
+
+**Embers.** The first tap pays a full bag at once: 9,100 to 12,500 at hour 17 against 1,300 to 1,900 before. Spent at the Forge that is about 1.5 to 2 more gear score than the old tap gave, once. After that it is a piece or so a delve.
+
+**Keys don't move.** `SALVAGE=1 WEAR=trade tools/keycareer.ts`, hours 14 to 20 from the hour-14 saves, seed 7, a tap after every delve:
+
+| | Late Key wins | Spares at hour 20 |
+|---|---|---|
+| No salvage | 273 of 369 (74%) | 404 to 559 |
+| The new Salvage all | 273 of 370 (74%) | 35 to 39 |
+
+By class the two are within 5 points. The Lumen won 89% and 84% here, above the 55-75% band with or without this: one seed, still the class to watch.
+
+**Turned down:** breaking old pieces without a tap (a player could lose one they wanted); a lock on each piece (one more button on every card); hiding weak pieces (the bag would still be full of them).
+
+**Left as it was:** Rare and lower spares go as they did, even when one adds the most of some number. A player who wants a second-best Epic for its look must leave Salvage all alone.
+
+**Not measured:** a person playing, fresh testers, a real phone.
+
+Checks: tests/salvage-all.test.ts; `npm run build && node tools/bagshand.cjs <out>`.

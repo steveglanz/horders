@@ -2366,7 +2366,7 @@ export class Hub {
       });
     } else {
       $('bagList').innerHTML = `<div class="sec-h"><span>Equipped</span><span class="gold" data-gs title="${FIRST_SIGHT.bags}">Gear score ${gearText(gearScore(h))}</span></div>`
-        + this.equipBestBtn(h) + this.equipLeftOut(h) + this.craftHtml(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} spare ${plan.items.length === 1 ? 'item is' : 'items are'} no better than what you wear</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
+        + this.equipBestBtn(h) + this.equipLeftOut(h) + this.craftHtml(h) + (plan.items.length ? `<div class="sa-bar"><span class="muted small">${plan.items.length} ${plan.items.length === 1 ? 'spare' : 'spares'} to break down</span>${this.salvageAllBtn(plan)}</div>` : '') + sorted.map((it) => {
         const isWorn = worn.has(it.id);
         return `<div class="item" data-it="${it.id}" style="--rc:${RARITY[it.rarity].color}">${piecePic(it)}${itemHtml(it, isWorn ? '<span class="tagE">Equipped</span>' : '', wornSets, asWorn(h, it).ilvl)}<div class="acts">${this.itemActs(it, isWorn)}</div></div>`;
       }).join('') || '<div class="muted">Your bags are empty. Loot drops during delves.</div>';
@@ -2501,7 +2501,7 @@ export class Hub {
     const items = [...plan.items].sort((a, b) => itemScore(b) - itemScore(a));
     const body = `<div class="sa-sum"><b>${n} ${n === 1 ? 'item' : 'items'}</b><span class="sa-pay">${townPix('flame')}+${plan.embers}</span></div>`
       + `<div class="igrid sa-grid">${items.map((it) => this.bagTile(it, false, false)).join('')}</div>`
-      + `<div class="hint">Only spares no better than what you wear in that slot${plan.kept ? `. Keeps ${plan.kept} other ${plan.kept === 1 ? 'spare' : 'spares'}` : ''}. Never breaks equipped gear, set pieces, Epic or Mythic items, class weapons, upgrades or gear for an empty slot.</div>`
+      + (plan.kept ? '<div class="hint">Keeps your Treasures and the best spares for each slot.</div>' : '')
       + `<div class="sheet-acts"><button class="sbtn" data-sa-no data-sfx="back">Cancel</button><button class="sbtn eq sa-go" data-sa-go data-sfx="salvageAll">Salvage ${n}<span class="cost">${townPix('flame', 1)}+${plan.embers}</span></button></div>`;
     openSheet('Salvage all', body, 'salvage');
     const wornSets = setsWorn(h);

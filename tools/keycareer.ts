@@ -6,12 +6,12 @@
 //   CLS=lumen SEED=7 [HERO=<save.json>] [FROM=3.5] [TO=20] [GROW=foundry:1.3:2,...] npx vite-node tools/keycareer.ts
 // DROPS=1 (batch 19 step 6) also counts, over every delve from hour DFROM (10) on, how far each piece found sits below the
 // worn one and how many delves in a row gave nothing worth a look (loot-chase.md section 51 has the words).
-// WEAR=trade also puts on every trade the chest offers.
+// WEAR=trade also puts on every trade the chest offers. SALVAGE=1 taps Salvage all after each delve. The last line counts the spares.
 // GROW tries KEYS.growBy rows for the class (place:health:damage). DUMP=<prefix> saves the hero at hours 8, 11, 14 and 17.
 import { readFileSync, writeFileSync } from 'fs';
 import { World, type WorldOptions } from '../sim/world';
 import { botChoose, botInput, reactBot } from '../sim/bot';
-import { altsOn, applyRun, collectionOf, equip, equipBest, equippedItems, firstClearHere, firstWinPlaces, gritFor, grownPlace, keyLevelOf, topKeyWon, toTreasures, wearVerdict, type HeroProfile } from '../sim/hero';
+import { altsOn, applyRun, collectionOf, equip, equipBest, equippedItems, firstClearHere, firstWinPlaces, gritFor, grownPlace, keyLevelOf, salvageAll, topKeyWon, toTreasures, wearVerdict, type HeroProfile } from '../sim/hero';
 import { DUNGEONS, SOLO_DUNGEON_IDS, type DungeonId } from '../sim/content/dungeon';
 import { KEYS, keyOmens, keyTier } from '../sim/content/keys';
 import { botTree } from '../sim/content/trees';
@@ -98,6 +98,7 @@ for (let i = 60; clock < end; i++) {
   // WEAR=trade: puts on the chest's trade as well (rw.rival); without it the hero wears only what takes nothing.
   if (env.WEAR === 'trade' && rw.rival) equip(h, rw.rival);
   equipBest(h);
+  if (env.SALVAGE) salvageAll(h);
   for (let g = 0; g < 30; g++) {
     const c = equippedItems(h).filter((it) => canUpgrade(h, it).ok).sort((a, b) => a.ilvl - b.ilvl)[0];
     if (!c || !upgradeItem(h, c.id)) break;
@@ -125,3 +126,5 @@ if (env.DROPS) {
     console.log(`  delves in a row without ${name}: longest ${Math.max(0, ...r)}, stretches of 3+ ${r.filter((n) => n >= 3).length}, of ${drops.length} delves ${drops.filter((x) => f(x)).length} gave it`);
   }
 }
+const spares = h.inventory.filter((it) => !Object.values(h.equipped).includes(it.id));
+console.log(`  bags: ${spares.length} spares, ${spares.filter((it) => it.treasure).length} of them Treasures`);
