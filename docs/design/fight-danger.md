@@ -1246,7 +1246,33 @@ its warnings, the other foes and Cousin Stamp are untouched.
 the Slagbinder and Lumen at t15 (11 to 8 of 12 each); on 24 more seeds the
 Slagbinder won 19 before and 21 after, Lumen 18 and 20.
 
-**Still true:** an under-levelled t12 party still drags in 28% of its rooms. The Hammerdeep t5 has the same shape (its named Anvil Guard,
-25% of rooms) and was not changed. The casual is a model: no person has played this.
+**Still true:** an under-levelled t12 party still drags in 28% of its rooms. The Hammerdeep's named Anvil Guard
+has the same shape (next section). The casual is a model: no person has played this.
 
 Checks: tests/place-kind-hp.test.ts. Data and scripts: project files horders/design/pressworks-rooms-25dec/.
+
+## The Hammerdeep's Anvil Guard (25 Dec 2026)
+
+Step 5zzzzzj left the Hammerdeep t5 at 25% of a casual's rooms with over 12 s on one lone foe. That figure did not hold: it was 60
+rooms on six seeds, with `hero-t4`, a hero who has not opened tier 5. On fresh seeds the same heroes read 9% (11 of 120), and
+heroes who have just opened tier 5 read 5%. The door (tier 4, no level) reads 6%. The drag is one step further up: 14% at
+tiers 6 and 9, and there the named Anvil Guard is alone over 12 s in 41% and 36% of the rooms it ends.
+
+**Design call (Steve may veto).** `PLACE_HP.hammerdeep.kinds.anvilGuard` 0.85: every Anvil Guard has 15% less health. Its blows, its
+warnings, the other foes and the Iron Uncle are untouched.
+
+| Casual, five classes, seeds 13-24, heroes who have just opened the tier | before | 0.85 | 0.75 |
+|---|---|---|---|
+| Rooms over 12 s on one lone foe, t4 + t5 + t6 + t9 | 46 of 476 (10%) | 21 of 478 (4%) | t6 only |
+| ... t4 / t5 / t6 / t9 | 6 / 5 / 14 / 14% | 2 / 1 / 5 / 10% | - / - / 3 / - |
+| Room length, median, t4 / t5 / t6 / t9 | 24 / 26 / 29 / 26 s | 23 / 24 / 26 / 26 s | - / - / 26 / - |
+| Wins, t4 / t5 / t6 / t9 (of 60 each) | 59 / 53 / 42 / 35 | 59 / 54 / 42 / 34 | - / - / 43 / - |
+| Iron Uncle, median, t4 / t5 / t6 / t9 | 65 / 71 / 83 / 101 s | 64 / 70 / 81 / 105 s | - / - / 78 / - |
+
+0.85 over 0.75: at t6, where the two were compared, it is enough, and it keeps more of the fight. The fight-budget gate passes (t4,
+24 seeds): wins 119 of 120 before and after.
+
+**Still true:** t9 is the least helped, 16 of 117 rooms to 12 of 118, which could be chance. Its Iron Uncle ran over the 90 s budget
+for this casual before the change too. The casual is a model: no person has played this.
+
+Checks: tests/place-kind-hp.test.ts. Data, scripts and the tier-5 heroes: project files horders/design/hammerdeep-rooms-25dec/.

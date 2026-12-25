@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { chestPick } from '../client/winflow';
 import { lootFoldLine, lootVerdict } from '../client/endbrief';
-import { equip, equipBest, gearPower, equippedItems, lootUpgrades, newHero, repairItemIds, wearMoves, wearWords, type HeroProfile, type RunRewards } from '../sim/hero';
+import { equip, equipBest, freeUpgrades, gearPower, equippedItems, newHero, repairItemIds, wearMoves, wearWords, type HeroProfile, type RunRewards } from '../sim/hero';
 import type { Item, Stat } from '../sim/content/items';
 
 // Batch 16 step 5zzzzzm (5zzzzzl panel: "Better than your worn ring: iLvl 5 to 9, but -17 health"): a piece says what it
@@ -25,14 +25,14 @@ describe('5zzzzzm one honest answer on a new piece', () => {
     expect(wearMoves(h, [on])).toEqual({ up: ['+20.0% damage'], down: ['-17 health'], trade: true });
     const p = chestPick(won([on]), h);
     expect(p.up).toBe('A trade for your worn ring: +20.0% damage, -17 health');
-    expect([p.trade, p.trades, p.wear]).toEqual([true, 1, 1]);
+    expect([p.trade, p.swapId, p.wear]).toEqual([true, 'new', undefined]);
   });
 
-  it('a piece that takes nothing is better, and says why; a point of health is said but is no trade', () => {
+  it('a piece that takes nothing is better, and says why; a point of health makes it a trade (step 5zzzzzs)', () => {
     const on = piece('new', 'ring', 9, { power: 20, vitality: 17 }), h = hero([piece('old', 'ring', 5, { vitality: 17 })], [on]);
-    expect(chestPick(won([on]), h)).toMatchObject({ up: 'Better than your worn ring: +20.0% damage', trade: undefined, trades: undefined });
+    expect(chestPick(won([on]), h)).toMatchObject({ up: 'Better than your worn ring: +20.0% damage', trade: undefined, wear: 1 });
     const near = piece('near', 'ring', 9, { power: 20, vitality: 16 }), h2 = hero([piece('old', 'ring', 5, { vitality: 17 })], [near]);
-    expect(chestPick(won([near]), h2).up).toBe('Better than your worn ring: +20.0% damage, -1 health');
+    expect(chestPick(won([near]), h2).up).toBe('A trade for your worn ring: +20.0% damage, -1 health');
   });
 
   it('move speed alone is named, and an effect when no number rises', () => {
@@ -52,7 +52,7 @@ describe('5zzzzzm one honest answer on a new piece', () => {
       repairItemIds(h);
       // Every other worn piece goes to the bag, so there is something to put on.
       for (const it of equippedItems(h).filter((_, k) => k % 2)) h.equipped[it.slot] = h.inventory.find((i) => i.slot === it.slot && i.id !== it.id)?.id;
-      const ups = lootUpgrades(h, h.inventory).map((u) => u.item);
+      const ups = freeUpgrades(h, h.inventory).map((u) => u.item);
       if (!ups.length) continue;
       sets++;
       for (const it of ups) expect(wearMoves(h, [it]).up.length).toBeGreaterThan(0);
@@ -60,7 +60,7 @@ describe('5zzzzzm one honest answer on a new piece', () => {
       equipBest(h);
       const hp = Math.round(gearPower(h, equippedItems(h)).hp - a.hp);
       if (hp) expect(said).toContain(`${hp > 0 ? '+' : '-'}${Math.abs(hp)} health`);
-      expect(lootUpgrades(h, h.inventory)).toEqual([]);
+      expect(freeUpgrades(h, h.inventory)).toEqual([]);
     }
     expect(sets).toBeGreaterThan(2);
   });

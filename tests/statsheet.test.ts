@@ -34,7 +34,7 @@ describe('stat sheet (batch 16 step 5h)', () => {
   it('a new hero reads the class base and no bonuses', () => {
     const h = newHero();
     const rows = heroSheet(h);
-    expect(rows.map((r) => r.name)).toEqual(['Health', 'Damage', 'Attack speed', 'Crit chance', 'Move speed', 'Pickup range']);
+    expect(rows.map((r) => r.name)).toEqual(['Health', 'Damage per hit', 'Attack speed', 'Crit chance', 'Move speed', 'Pickup range']);
     expect(get(h, 'health').total).toBe(String(CLASSES.emberwright.baseHp));
     expect(get(h, 'crit').total).toBe('5.0%');
     expect(get(h, 'damage').total).toBe('+0.0%');

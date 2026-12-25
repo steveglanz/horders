@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { equip, equipBest, gearScore, gearUpgrades, itemScore, lootUpgrades, makeItem, newHero } from '../sim/hero';
+import { betterGear, equip, equipBest, gearScore, gearUpgrades, itemScore, lootUpgrades, makeItem, newHero } from '../sim/hero';
 import { gearIfEquipped } from '../sim/progressline';
 import { Rng } from '../sim/rng';
 
@@ -139,7 +139,7 @@ describe("the end screen's Equip upgrade never lowers gear score (batch 14 fix 7
       }
       const loot = [0, 1, 2].map((k) => makeItem(rng, `l${n}-${k}`, slots[Math.floor(rng.next() * 6)], rar[Math.floor(rng.next() * 5)], 18 + Math.floor(rng.next() * 24)));
       h.inventory.push(...loot);
-      const ups = gearUpgrades(h, loot);
+      const ups = betterGear(h, loot);
       if (ups.length) expect(gearIfEquipped(h, loot)).toBeGreaterThan(gearScore(h));
       else expect(gearIfEquipped(h, loot)).toBe(gearScore(h));
     }

@@ -16294,6 +16294,8 @@ export const PLACE_HP: Partial<Record<DungeonId, { foes: number; boss: number; c
   // 25 Dec 2026 (fight-danger.md "The Pressworks' Hand Press"): five of its six named foes are the Hand Press, the heaviest
   // foe there, and the party leaves it at full health until the rest are dead. Its own share, as the Ashvents' Firebox.
   pressworks: { foes: 0.8, boss: 1, kinds: { handPress: 0.75 } },
+  // 25 Dec 2026 (fight-danger.md "The Hammerdeep's Anvil Guard"): the same shape, milder, from tier 6 up.
+  hammerdeep: { foes: 1, boss: 1, kinds: { anvilGuard: 0.85 } },
   // Batch 16 step 5j (docs/design/fight-danger.md "Step 5j"): one foe kind's own share (`kinds`, on top of `foes`). The
   // Ashvents' Firebox and Chimney Pot fight as the Cinder Brute and Ember Spitter with their stats (variety.test), so the
   // place takes the cut, not the foe list. With the panel's saves (casual-bulwark-l10, kid-ember-l9, Fill t9, seeds 1-10,

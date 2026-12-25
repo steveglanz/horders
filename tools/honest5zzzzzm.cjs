@@ -1,6 +1,6 @@
 // Batch 16 step 5zzzzzm: one honest answer on a new piece. The 5zzzzzl small phones' case (a ring and gloves that cost
 // health) on the built page: the chest, the item card and Equip best give the same numbers for the same piece, the gain
-// first, Equip best does what its button said, and nothing is cut.
+// first, Equip best stays away from both (step 5zzzzzs: they are trades), and nothing is cut.
 // Usage: npx vite build && node tools/honest5zzzzzm.cjs <outDir>   (about 20 s)
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -40,7 +40,7 @@ hero.equipped = { ...hero.equipped, ring: 'o1', hands: 'o2' };
     await page.waitForFunction(() => !!window.__ember?.hub(), null, { timeout: 20000 });
     await page.evaluate(kit + ';window.__kit = __kit;');
     // Bags first: the win screen is laid over the page after it.
-    const bag = await page.evaluate(() => { window.__ember.hub().openBag(); const e = document.querySelector('.ebest'); return { says: e.querySelector('.gain').textContent, fits: e.scrollWidth <= e.clientWidth + 1 }; });
+    const bag = await page.evaluate(() => { window.__ember.hub().openBag(); return { best: !!document.querySelector('.ebest') }; });
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${out}/${tag}-bags.png` });
     const card = {};
@@ -49,15 +49,7 @@ hero.equipped = { ...hero.equipped, ring: 'o1', hands: 'o2' };
       await page.waitForTimeout(250);
       if (it.id === 'n1') await page.screenshot({ path: `${out}/${tag}-card.png` });
     }
-    const wore = await page.evaluate(() => {
-      const hub = window.__ember.hub(), h = hub.hero(), of = () => Object.fromEntries(window.__kit.heroSheet(h).map((r) => [r.id, r.value]));
-      document.getElementById('sheet').hidden = true;
-      const was = { equipped: { ...h.equipped } }, a = of();
-      document.querySelector('.ebest').click();
-      const b = of(), left = !!document.querySelector('.ebest');
-      h.equipped = was.equipped;
-      return { hp: b.health - a.health, left };
-    });
+    await page.evaluate(() => { document.getElementById('sheet').hidden = true; });
     await page.evaluate(([h, items]) => {
       document.getElementById('bag').hidden = true; document.getElementById('title').hidden = true; document.getElementById('end').hidden = false;
       window.__kit.showWinFlow({ world: { summary: () => ({ time: 133, kills: 88, damageDealt: 21400 }), dungeonDef: { boss: 'kilnMother' } }, rewards: { heroXp: 120, levelsGained: 0, embersGained: 41, items, chest: { kind: 'wooden', items: [items[0]] }, treasures: [] }, hero: h, boss: null, heroArt: null, still: true });
@@ -74,11 +66,11 @@ hero.equipped = { ...hero.equipped, ring: 'o1', hands: 'o2' };
       return { up: t('.wf-up'), also: t('.wf-also'), wear: t('.wf-wear'), scroll: root.scrollHeight - root.clientHeight, off };
     });
     await page.screenshot({ path: `${out}/${tag}-chest.png` });
-    console.log(tag, JSON.stringify({ C, card, bag, wore }));
+    console.log(tag, JSON.stringify({ C, card, bag }));
     check(`${tag} the chest names the gain, then the cost`, /^A trade for your worn ring: \+\d+\.\d% damage, -17 health$/.test(C.up));
-    check(`${tag} the card says the chest's numbers`, C.up.endsWith(`: ${card.n1}`) && C.also.includes(`: ${card.n2})`));
-    check(`${tag} Equip best does what it said`, bag.says.includes(`${wore.hp} health`) && /^\+/.test(bag.says) && !wore.left);
-    check(`${tag} nothing cut`, C.scroll <= 1 && !C.off.length && bag.fits);
+    check(`${tag} the card says the chest's numbers`, C.up.endsWith(`: ${card.n1}`));
+    check(`${tag} no Equip best for two trades, and the chest offers its own by name`, !bag.best && C.wear === 'Make the trade');
+    check(`${tag} nothing cut`, C.scroll <= 1 && !C.off.length);
     check(`${tag} page errors ${errs.join('; ')}`, !errs.length);
     await ctx.close();
   };

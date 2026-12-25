@@ -59,7 +59,7 @@ export function keyButton(played: number, next: number, own?: number): string {
 
 /**
  * Batch 12 step 6: past the caps the end screen's loot folds to this one line, the rows a tap away. `better`: pieces
- * that beat what is worn (gearUpgrades: better by item score and gear score); `equipped`: pieces now worn (after the Equip upgrade button);
+ * that beat what is worn (betterGear: better by item score and gear score, and nothing taken); `equipped`: pieces now worn (after the Equip upgrade button);
  * `trades`: how many more would take health, damage or an effect for what they give (sim/hero.ts wearMoves), so are never called better;
  * `raised`: worn Treasures a copy raised (TreasureNote.ilvl, batch L step L7b); `stronger`: statUpgrades (batch 16 5zz).
  */
