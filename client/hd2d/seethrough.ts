@@ -10,6 +10,7 @@
  * Batch 18 row 10: and one over each of the friends nearest your hero (SEE_FRIENDS).
  */
 import * as THREE from 'three';
+import { HERO_SPACE } from '../herospace';
 
 export const SEE = {
   /** The window's half width and half height, in heights of your hero's figure. */
@@ -64,5 +65,31 @@ export function seeThrough<M extends THREE.Material>(mat: M): M {
         }`);
   };
   mat.customProgramCacheKey = () => key + '|see' + WINDOWS;
+  return mat;
+}
+
+/**
+ * Batch 16 step 5zzzzzr (herospace.ts): a foe's body and edge right behind your hero lose most of their light, so the figure
+ * parts from them. The same window as above (your hero's), soft at its rim. `backOff.value` (0..1) is how strongly: the view
+ * sets it from the bodies that crowd you, so a foe you merely walk past stays as it is.
+ */
+export const backOff = { value: 0 };
+/** For a shader of our own: uniforms, and the share of its light (or line) a pixel keeps, from its clip position. */
+export const backUniforms = { seeAt: at, backOff };
+export const BACK_PARS = `uniform vec4 seeAt[${WINDOWS}]; uniform float backOff;
+  float keepK(vec4 c) { return mix(1.0, ${HERO_SPACE.dim.toFixed(2)}, backOff * (1.0 - smoothstep(0.6, 1.05, length((c.xy / c.w - seeAt[0].xy) / seeAt[0].zw)))); }`;
+
+/** Gives a foe's sprite material the rule (after any onBeforeCompile of its own). */
+export function stepsBack<M extends THREE.Material>(mat: M): M {
+  const base = mat.onBeforeCompile, key = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (s, r) => {
+    base.call(mat, s, r);
+    Object.assign(s.uniforms, backUniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vBack;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvBack = gl_Position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vBack; ${BACK_PARS}`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb *= keepK(vBack);');
+  };
+  mat.customProgramCacheKey = () => key + '|back';
   return mat;
 }

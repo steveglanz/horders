@@ -1254,6 +1254,39 @@ The three group places and four raids, each as a party of four with bots, at 430
 
 **Left.** The picture slides about twice as fast as with no lean in boss fights at 430 (11 -> 17-22 px a second). Hammerdeep's narrow rooms at 430 are smaller than the picture. Grandmother Slag's middle is off the picture for much of a ranged hero's fight, with or without the lean: she stands over 340 away. Picture docs/art/fight-view/raids.jpg (Colossus with the lean, then with the fix; Grandmother Slag). A real phone and fresh testers are not checked.
 
+## Batch 16 step 5zzzzzr (25 Dec 2026): one thing at a time on the hero
+
+Checks: `npm run build && node tools/heroalone5zzzzzr.cjs <out>` (`PART=map,boss`, `SIZES=`, `PLACES=`, `CLS=`, `SEC=`, `DIST=`, `SNAP=`; 20 runs take 4-5 minutes, so slice it), `tests/herospace-5zzzzzr.test.ts`. Picture docs/art/hero-alone/before-after.jpg (top before, bottom after, the same moments). Calls open to Steve's veto.
+
+**The finding** (5zzzzzq): over eight panels, 19 of 48 testers lost most Clarity to things drawn over their hero.
+
+**Measured first.** The testers' own hands play each fight, stepped by hand, so both builds play the very same one. Your hero's space is the figure and a third of its height round it. Emberwright, seed 1, 30 s a run, five solo places:
+
+| | 320 rooms | 320 bosses | 430 rooms | 430 bosses |
+|---|---|---|---|---|
+| **Things in the space, on average** | **1.46 -> 0.47** | **1.10 -> 0.59** | **1.48 -> 0.47** | **1.07 -> 0.58** |
+| of them damage numbers | 0.50 -> 0.02 | 0.35 -> 0 | 0.51 -> 0.02 | 0.31 -> 0 |
+| of them foes' bodies | 0.82 -> 0.44 | 0.71 -> 0.58 | 0.81 -> 0.44 | 0.71 -> 0.58 |
+| Time with 3 or more | 21.4 -> 5.5% | 10.2 -> 1.8% | 20.9 -> 5.2% | 10.4 -> 1.6% |
+| Figure with a foe's body behind it | 13.3 -> 5.6% | 17.2 -> 13.7% | 13.3 -> 5.6% | 17.1 -> 13.8% |
+| Figure painted over in 3D | 2.3 -> 0.7% | 2.3 -> 0.7% | 2.5 -> 0.8% | 2.2 -> 0.8% |
+
+So words were hardly ever printed on the figure itself (0-0.2%): earlier fixes had moved each one just off it, and together they made a ring round it. What hid you were the numbers in that ring and the bodies behind you.
+
+**The rule (call)**, client/herospace.ts, 3D and 2D:
+1. **Your hero.** Nothing is painted on the figure: foes' red edges and the red ring now go under it (3D).
+2. **The danger**: marks on the floor and the red ring.
+3. **One word**: what hit you, over your head.
+4. **All else stays out.** A foe's name goes and its bar steps out. Of the damage numbers that would land there, the biggest is drawn, just outside; the rest are left off. Trash and elites on top of you are drawn beside you, by their 3D size (it was the 2D sheet's, a third of a hound's width), up to 48 units off, feet and all. What still stands behind you, a boss mostly, loses 60% of its light right round your figure while bodies crowd you (3D).
+
+**What it costs.** Fewer damage numbers: Cutwick at 320, Coldmarrow and Hammerdeep, numbers on screen 2.0 -> 0.8 in rooms, 1.0 -> 0.7 at bosses. A foe on top of you is drawn off its true spot; its red wedge is not.
+
+**Cutwick and a party of four** (320, Coldmarrow and Hammerdeep, 20 s): things 2.52 -> 0.80 in rooms, 1.20 -> 0.61 at bosses. The Coldmarrow room lasted only 5 s.
+
+**Six picture testers.** 11 crowded moments, each before and after; a tester saw each moment once, mixed. Right on their hero: 33 of 33 before, 33 of 33 after. Over the 90% bar, but the old game passes it too, so pointing does not show the change (a still picture gives time to look). "How quickly did you find it", 1 to 5: 2.8 -> 3.4; better in 8 moments, the same in 3, worse in none.
+
+**Left.** Bosses' bodies behind you are dimmed, not moved (Dowager 28% of the figure before and after, Kiln Mother 27 -> 25%). All six testers said a white glare washes the hero out in the Glarewell moments. A long hit name is most of a 320 px screen wide. **Not checked:** a real phone, fresh players, landscape, the other raids, the 2D view by eye.
+
 ## Batch 16 step 5zzzzzt (25 Dec 2026): every chip and icon answers a tap
 
 Both veterans in the 5zzzzzq panel asked for it. I tapped every chip, tag and icon in the fight, Bags and Hero tab on main (320 and 430 px), listed what answered, and filled the gaps. No new words stand on the screen.
