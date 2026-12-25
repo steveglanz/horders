@@ -16321,6 +16321,7 @@ export const TIER_BOSS_HIT = 0.9;
  * 25 Dec 2026: Kiln Cutwick t2 1.26 -> 0.9 (102 s for the average player on hero-t2) and t3 1.38 -> 1.3, Bulwark t3 2 -> 1.7. Table: docs/design/balance.md "Staying at the Kiln".
  * 25 Dec 2026 (batch 19 step 2a): 10 cells off 60-90 s on every set of seeds re-fitted, 8 of them up. The three old tier 15 shares stay on
  * Delver's Keys (KEYS.bossOwn), and FIRST_TOP keeps a first visit's boss as it was (Coldmarrow Bulwark: a little shorter). Table: docs/design/balance.md "Solo bosses off their length".
+ * 25 Dec 2026 (batch 19 step 2e): Emberwright, after her play-changers were evened: Foundry t4 1.35 -> 1.52, t8 2.2 -> 2.4, Coldmarrow t5 1.25, Wrackline t13 1.22. Table: docs/design/balance.md "The Emberwright's play-changers".
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
   kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 0.9, 3: 1.3, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 1.7, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 5: 0.81, 6: 0.78, 10: 0.93, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.4, 4: 0.9, 5: 0.85, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
