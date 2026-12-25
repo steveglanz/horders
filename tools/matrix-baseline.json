@@ -1,9 +1,9 @@
 {
  "seeds": "1-6",
  "made": {
-  "commit": "f156778 + uncommitted changes",
+  "commit": "8abb96f + uncommitted changes",
   "date": "2026-12-25",
-  "command": "UPDATE=1 PLACES=crucible,pressworks npx tsx tools/matrix.ts"
+  "command": "UPDATE=1 PLACES=crucible CLASSES=emberwright npx tsx tools/matrix.ts"
  },
  "cells": [
   {
@@ -589,16 +589,16 @@
    "seeds": 6,
    "wins": 6,
    "median": {
-    "trash": 8,
+    "trash": 7,
     "named": 23,
-    "boss": 58
+    "boss": 75
    },
    "n": {
     "trash": 3,
     "named": 9,
     "boss": 6
    },
-   "delve": 112
+   "delve": 122
   },
   {
    "place": "crucible",

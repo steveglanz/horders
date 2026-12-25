@@ -306,7 +306,22 @@ describe('capstone choices (C5, part 2: Bulwark and Lumen)', () => {
     expect(hp0 - w.player.hp).toBeCloseTo(50 * (1 - CAPSTONES_2.havenCut));
   });
 
-  it('Haven: 25% harder hits while standing in your own Sanctuary', () => {
+  it('Haven: Sanctuary lasts twice as long and costs less light than Radiant Burst, so it can always be raised', () => {
+    const { w, inner } = w2('lumen');
+    const cost0 = w.abilityCost(2);
+    inner.sanctuary();
+    const plain = w.player.sanctT;
+    inner.talents.haven = 1;
+    inner.sanctuary();
+    expect(w.player.sanctT).toBeCloseTo(plain * 2);
+    expect(w.abilityCost(2)).toBeCloseTo(cost0 / 3);
+    expect(w.abilityCost(2)).toBeLessThan(w.abilityCost(0));
+    expect(TALENTS.haven.tip).toContain(`${CAPSTONES_2.havenLast}s longer`);
+    expect(TALENTS.haven.tip).toContain(`${Math.round(CAPSTONES_2.havenDmg * 100)}% more damage`);
+    expect(TALENTS.noon.tip).toContain(`${LUMEN_CAPS.noonPer} per point`);
+  });
+
+  it('Haven: harder hits while standing in your own Sanctuary', () => {
     const mote = (inside: boolean) => {
       const { w, inner } = w2('lumen');
       inner.talents.haven = 1;

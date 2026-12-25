@@ -35,15 +35,15 @@ describe("Delver's Keys (P3)", () => {
     const by = KEYS.growBy.emberwright!.coldmarrow!;
     expect(keyScale(10, 'coldmarrow', 'emberwright').hp).toBeCloseTo(1 + 10 * KEYS.hpPerLevel * by.hp, 9);
     expect(keyScale(10, 'coldmarrow', 'emberwright').dmg).toBeCloseTo(1 + 10 * KEYS.dmgPerLevel * by.dmg, 9);
-    expect(keyScale(10, 'coldmarrow', 'lumen')).toEqual(keyScale(10));
+    expect(keyScale(10, 'coldmarrow', 'duskblade')).toEqual(keyScale(10));
     expect(keyScale(10, 'kiln', 'emberwright')).toEqual(keyScale(10));
     expect(keyScale(0, 'coldmarrow', 'emberwright')).toEqual({ hp: 1, dmg: 1 });
-    const run = (cls: 'emberwright' | 'lumen') => {
+    const run = (cls: 'emberwright' | 'duskblade') => {
       const at = (keyLevel?: number) => new World({ seed: 3, tier: 15, dungeon: 'coldmarrow', cls, omens: [], keyLevel }).tierDamage;
       return at(10) / at();
     };
     expect(run('emberwright')).toBeCloseTo(keyScale(10, 'coldmarrow', 'emberwright').dmg, 9);
-    expect(run('lumen')).toBeCloseTo(keyScale(10).dmg, 9);
+    expect(run('duskblade')).toBeCloseTo(keyScale(10).dmg, 9);
   });
 
   it('Key foes are softer and hit harder for a solo Bulwark, in every solo place', () => {
