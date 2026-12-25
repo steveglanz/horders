@@ -23,7 +23,9 @@
 // table of screen x button x what changed (tools/uxtaps.cjs says how a change is seen). A tap that changes nothing
 // fails. The buttons that leave the run (Quit run, Main menu, Delve again) are tapped last, from the loss screen and
 // a fresh run. With TAPS=1 one size takes ~10-15 minutes; name the sizes (p390 p320).
+// ONLYTAPS=end-win,seal-sheet taps those screens alone (every screen is still shot and checked).
 const { chromium } = require('playwright');
+const { pastWin } = require('./runlib.cjs');
 const http = require('http'); const fs = require('fs'); const path = require('path');
 
 const out = path.resolve(process.argv[2] || 'tools/shots/ux');
@@ -47,6 +49,7 @@ const HOMEFILE = process.env.HOMEHERO ?? '/mnt/project-files/horders/design/batc
 const HOMEHERO = HOMEFILE !== '0' && fs.existsSync(HOMEFILE) ? fs.readFileSync(HOMEFILE, 'utf8') : null;
 const RUN = process.env.RUN !== '0';
 const TAPS = process.env.TAPS === '1';
+const ONLYTAPS = process.env.ONLYTAPS ? process.env.ONLYTAPS.split(',') : null;
 const { HELPERS, RESET_HOOK, reloadWith, tapAll } = require('./uxtaps.cjs');
 
 const dist = path.resolve('dist');
@@ -175,7 +178,7 @@ async function run(browser, tag) {
   // TAPS=1: tap every button of the screen once. `back` brings the screen back after each tap; `reset` reloads the
   // page with the screen's save (for a tap that changed the save or started a run from the hub).
   const tapScreen = async (page, key, roots, back, o = {}) => {
-    if (!TAPS || !back) return;
+    if (!TAPS || !back || (ONLYTAPS && !ONLYTAPS.includes(key))) return;
     const t0 = Date.now();
     const rows = await tapAll(page, roots, back, { dialogs: page.__dialogs, ...o });
     report.screens[key] = { ...(report.screens[key] || {}), taps: rows };
@@ -371,8 +374,15 @@ async function run(browser, tag) {
     if (TAPS) await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; });
     // The win's end screen, as the game draws it (its arguments kept, so the tap pass can draw it again).
     await page.evaluate(() => { const s = window.__ember.scene(); const h = s.hud; const show = h.showEnd.bind(h); h.showEnd = (...a) => { window.__uxEnd = a; return show(...a); }; });
-    await page.evaluate(() => { const s = window.__ember.scene(); s.world.player.invulnerable = false; for (const e of s.world.enemies) if (e.alive && e.def.rank === 'boss') e.hp = 1; s.warp = 2; });
-    const won = await page.waitForSelector('#end:not([hidden])', { timeout: 300000 }).then(() => true, () => false);
+    // Felled outright: at 1 health she stops at each phase line and the fight goes on for minutes.
+    await page.evaluate(() => { const s = window.__ember.scene(), w = s.world; w.enemies.forEach((e, i) => { if (e.alive && e.def.rank === 'boss') w.killEnemy(i); }); s.warp = 2; });
+    // A win opens on Victory and its chest (client/winflow.ts) over the end screen: shot as they come, then tapped through.
+    let won = await page.waitForSelector('#winflow:not([hidden])', { timeout: 300000 }).then(() => true, () => false);
+    if (won) {
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: path.join(out, `${tag}-${String(++n).padStart(2, '0')}-victory.png`) });
+      won = await pastWin(page).then(() => true, () => false) && await page.evaluate(() => !document.getElementById('end').hidden);
+    }
     // The end screen's own buttons; Main menu, Delve again and Try tier 1 leave it and are tapped last.
     const LEAVE = new Set(['#menuBtn', '#againBtn', '#lowerBtn']);
     const endSkip = { skip: (b) => (LEAVE.has(b.name) ? 'leaves the end screen (tapped last, see "leave")' : '') };

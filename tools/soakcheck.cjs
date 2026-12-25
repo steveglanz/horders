@@ -26,6 +26,7 @@
 // About 25 minutes wall on 4 cores with software WebGL, so it is NOT in CI (CI's 4-minute budget): run it before each
 // store build (docs/store/README.md). OUT=dir writes soak.json with every row.
 const { chromium } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 
 const MINUTES = Number(process.env.MINUTES || 30);
@@ -103,7 +104,8 @@ async function fakeCloud(page) {
     const p = PLACES[(i - 1) % PLACES.length];
     const tw = Date.now();
     await page.evaluate(([place, tier]) => { const h = window.__ember.hub(); h.dungeon = place; h.tier = tier; h.render(); document.getElementById('startBtn').click(); }, [p.place, p.tier]);
-    await page.waitForFunction(() => window.__ember.scene()?.world?.state === 'running' && window.__ember.scene().world.tick > 0 && window.__ember.look3d(), null, { timeout: 240000 });
+    await runStarted(page, { ticks: 0, timeout: 240000 }); // takes the entrance's Spark pick
+    await page.waitForFunction(() => window.__ember.look3d(), null, { timeout: 240000 });
     // The real-speed window: rAF deltas after 3 settle frames, then the 3D view's numbers.
     const win = await page.evaluate((secs) => new Promise((done) => {
       const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.autoAverage = true; s.warp = 1;

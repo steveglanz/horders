@@ -5,7 +5,9 @@
 //   boss   the end screen's world boss card reads "You hit 4,000" in gold, not a red "−4,000"
 // Fails on a page error or a check below. Usage: npx vite build && node tools/wordshots.cjs <hero.json> <outDir>
 // (a hero with set pieces in the bag: the batch 15 panel's kid-ember-l9.json). KINDS=a,b to pick.
+// The heat and bags words show in a hero's first five delves only (mystery.md), so the save's `runs` must be under 5.
 const { chromium } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const heroFile = process.argv[2]; const out = path.resolve(process.argv[3] || 'tools/shots');
 fs.mkdirSync(out, { recursive: true });
@@ -35,7 +37,7 @@ const NAMES = ['Hound', 'Hoarfrost Weaver', 'Sluice Crawler'];
     const shot = (n = '') => page.screenshot({ path: path.join(out, `${tag}${n}.png`) });
     const startRun = async () => {
       await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'kiln'; h.tier = 1; h.render(); document.getElementById('startBtn').click(); });
-      await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 20, null, { timeout: 20000 });
+      await runStarted(page);
     };
 
     if (kind === 'frame') {

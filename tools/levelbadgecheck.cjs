@@ -5,6 +5,7 @@
 // second tap hides it, and the tip goes by itself. Prints ok/FAIL lines and exits 1 on any FAIL.
 //   npm run build && node tools/levelbadgecheck.cjs [outDir]   (shots of the HUD top and the open tip go to outDir)
 const { chromium } = require('playwright');
+const { runStarted } = require('./runlib.cjs');
 const http = require('http'), fs = require('fs'), path = require('path');
 const dist = path.resolve('dist');
 const OUT = process.argv[2] || '/tmp/levelbadge';
@@ -40,7 +41,8 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     await page.goto(base + '?seed=3');
     await page.waitForFunction(() => !!window.__ember, null, { timeout: 120000 });
     await page.evaluate(() => document.getElementById('startBtn').click());
-    await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0 && document.getElementById('hd2dLoad').hidden, null, { timeout: 180000 });
+    await page.waitForFunction(() => window.__ember.scene()?.world && document.getElementById('hd2dLoad').hidden, null, { timeout: 180000 });
+    await runStarted(page, { ticks: 1 }); // the entrance's Spark picks first
     await page.waitForTimeout(1200);
     // Hold the fight still so nothing else (a draft, a banner) moves the badge while it is checked.
     // The badge says "Run Lv" on a hero's first delves only (batch 18 step 5).
@@ -56,7 +58,7 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     });
     check(b.tag === 'BUTTON', `${W} badge is a button`);
     check(/^Run Lv \d+$/i.test(b.text), `${W} badge reads "${b.text}"`);
-    check(b.aria === 'Run level 1', `${W} aria "${b.aria}"`);
+    check(b.aria === `Run level ${b.text.match(/\d+/)?.[0]}`, `${W} aria "${b.aria}"`);
     check(b.smallL >= b.l + 2 && b.smallR <= b.r - 2, `${W} "Run Lv" fits inside the badge (${Math.round(b.smallW)} of ${Math.round(b.w)} px)`);
     check(/^\d+%$/.test(b.fill) && /linear-gradient/.test(b.bg), `${W} the badge fills with XP (--fill ${b.fill || 'unset'})`);
     check(b.tapW >= 44 && b.tapH >= 44, `${W} tap box ${Math.round(b.tapW)}x${Math.round(b.tapH)}`);

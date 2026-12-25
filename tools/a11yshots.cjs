@@ -47,6 +47,7 @@ const textCheck = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }
     if (!shown(root)) continue;
     for (const e of [root, ...root.querySelectorAll('*')]) {
       if (!shown(e)) continue;
+      if (!e.checkVisibility()) continue; // what a closed fold holds (Bags' Delver's Craft) still has a box, but isn't on the screen
       const own = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
       if (!own) continue;
       // Every ancestor up to the root must show this one too.
