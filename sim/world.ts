@@ -16174,8 +16174,10 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // EMBER_REACH (24 Dec 2026): with the Emberwright's orbs held to the screen, t4 1.72 -> 1.65 (a Duskblade's party ran 90 s).
   // Every tier checked the same day: t6 2 -> 1.85, t12 1.8 -> 1.55, t15 1.8 -> 1.6. Four leads, seeds 1-18: 91 / 97 / 90 s -> 82 / 82 / 80 s,
   // wins 62 / 61 / 64 -> 62 / 69 / 70 of 72.
+  // Batch 20 step 4 (25 Dec 2026): t7 1.98 -> 1.7. All four leads but the Slagbinder bring the same party, and it took 86-93 s
+  // for each of them. docs/design/balance.md "The last ten boss lengths".
   hammerdeep: { 4: { hp: 0.85, hit: 0.5, party: { emberwright: 1.65 } }, 5: { hp: 0.78, hit: 0.56, party: { emberwright: 1.8 } }, 6: { hp: 0.75, hit: 0.57, party: { emberwright: 1.85 } },
-    7: { hp: 0.88, hit: 0.48, party: { emberwright: 1.98 } }, 8: { hp: 0.88, hit: 0.48, party: { emberwright: 1.95 } }, 9: { hp: 0.86, hit: 0.48, party: { emberwright: 2 } },
+    7: { hp: 0.88, hit: 0.48, party: { emberwright: 1.7 } }, 8: { hp: 0.88, hit: 0.48, party: { emberwright: 1.95 } }, 9: { hp: 0.86, hit: 0.48, party: { emberwright: 2 } },
     10: { hp: 0.9, hit: 0.6, party: { emberwright: 1.7 } }, 11: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 12: { hp: 0.8, hit: 0.6, party: { emberwright: 1.55 } }, 13: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 14: { hp: 1, hit: 0.6, party: { emberwright: 1.6 } }, 15: { hp: 0.8, hit: 0.6, party: { emberwright: 1.6 } } },
   // Batch 5 step 1b (15 Dec 2026): the two group places at the tiers a level 9-18 hero plays them. Not entry tiers: the
   // bot party (average skill, gear for the tier) won Cousin Fork's Ashvents 8/8 at t10 and t13 and lost Cousin Stamp's
@@ -16197,10 +16199,12 @@ export const ENTRY_BOSS: Partial<Record<DungeonId, Record<number, { hp: number; 
   // parties with an Emberwright ran 80-99 s at t7-9 and t11, so their health there is about 8% less. With
   // turns alone a player who stood still won 7 of 8 at t9 (main 1), so one blow at a time hits harder at t7-11 and t13.
   // Table: docs/design/first-sight.md "Batch 16 step 5zzzq".
+  // Batch 20 step 4 (25 Dec 2026): t15 with a real Bulwark leading ran 96 s, the same party under the other leads 78-83 s, so he
+  // brings a `lead` share there.
   ashvents: {
     7: { hp: 0.85 * 2 / 1.56, hit: 1.1, party: { emberwright: 1.42 } }, 8: { hp: 0.85 * 1.75 / 1.5, hit: 1.1, party: { emberwright: 1.36 } }, 9: { hp: 0.85 * 1.55 / 1.46, hit: 1.1, party: { emberwright: 1.34 } },
     10: { hp: 1.1 * 0.85 * 1.2 / 1.4, hit: 1.04, party: { emberwright: 1.4 } }, 11: { hp: 0.85 * 1.25 / 1.39, hit: 1.05, party: { emberwright: 1.3 } }, 12: { hp: 0.85 * 1.3 / 1.35, hit: 0.92, party: { emberwright: 1.25 } },
-    13: { hp: 0.85 * 1.35 / 1.31, hit: 1.1, party: { emberwright: 1.31 } }, 14: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 16: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
+    13: { hp: 0.85 * 1.35 / 1.31, hit: 1.1, party: { emberwright: 1.31 } }, 14: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } }, 15: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 }, lead: { bulwark: 0.85 } }, 16: { hp: 0.85 * 1.35 / 1.31, hit: 0.92, party: { emberwright: 1.31 } },
   },
   // Batch 13 step 3: the Slagbinder's party ran 115-117 s at t10/t12 (seeds 1-3), now 78-81 s; parties with an Emberwright
   // unchanged (hp x party). t14-15 measured 66-67 s for both parties, no change.
@@ -16322,13 +16326,16 @@ export const TIER_BOSS_HIT = 0.9;
  * 25 Dec 2026 (batch 19 step 2a): 10 cells off 60-90 s on every set of seeds re-fitted, 8 of them up. The three old tier 15 shares stay on
  * Delver's Keys (KEYS.bossOwn), and FIRST_TOP keeps a first visit's boss as it was (Coldmarrow Bulwark: a little shorter). Table: docs/design/balance.md "Solo bosses off their length".
  * 25 Dec 2026 (batch 19 step 2e): Emberwright, after her play-changers were evened: Foundry t4 1.35 -> 1.52, t8 2.2 -> 2.4, Coldmarrow t5 1.25, Wrackline t13 1.22. Table: docs/design/balance.md "The Emberwright's play-changers".
+ * 25 Dec 2026 (batch 20 step 4): Foundry t10 Emberwright 0.86 -> 1.22, Glarewell t4 Lumen 1.16, Coldmarrow t4 Lumen 1.22 -> 1.38 and t14 Cutwick 0.83 -> 0.69,
+ * Wrackline t12 Lumen 1.13. And the Emberwright's cells that #1746 moved: Foundry t3, t5-7 and t9 up 14-20%, t12-14 up 11-26%, Wrackline t15 0.8 -> 0.92
+ * (KEYS.bossOwn and FIRST_TOP keep Keys and first visits as they were), Kiln t10 0.96 -> 0.7. Table: docs/design/balance.md "The last ten boss lengths".
  */
 export const SOLO_TIER_SHARE: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
-  kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.96, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 0.9, 3: 1.3, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 1.7, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 5: 0.81, 6: 0.78, 10: 0.93, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.4, 4: 0.9, 5: 0.85, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
-  foundry: { emberwright: { 2: 1.3, 3: 1.27, 4: 1.52, 5: 1.25, 6: 0.95, 7: 1.67, 8: 2.4, 9: 2.2, 10: 0.86, 11: 0.77, 12: 0.72, 13: 0.76, 14: 0.76, 15: 1 }, duskblade: { 2: 0.89, 3: 1.07, 8: 1.19, 9: 1.19, 10: 1.17, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 1.11, 4: 0.88, 7: 1.24, 8: 1.47, 9: 1.3, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
-  glarewell: { emberwright: { 3: 0.8, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2, 9: 2.15, 10: 1.26, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 8: 1.25, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 7: 1.12, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 5: 0.84, 7: 1.06, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.69 } },
-  coldmarrow: { emberwright: { 4: 1.45, 5: 1.25, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.99, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.83 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.07 }, lumen: { 4: 1.22, 5: 1.36, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.94, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
-  wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.93, 13: 1.22, 14: 0.5, 15: 0.8 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.68 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 14: 0.8 }, slagbinder: { 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
+  kiln: { emberwright: { 2: 1.25, 3: 1.32, 4: 0.65, 5: 0.57, 6: 0.52, 7: 0.72, 10: 0.7, 11: 0.52, 12: 0.5, 13: 0.5, 14: 0.5, 15: 0.6 }, duskblade: { 2: 0.9, 3: 1.3, 10: 1.47, 13: 0.74 }, bulwark: { 2: 1.21, 3: 1.7, 10: 1.51, 11: 0.79, 12: 0.65, 13: 0.5, 14: 0.51 }, lumen: { 2: 1.4, 3: 1.19, 5: 0.81, 6: 0.78, 10: 0.93, 11: 0.9, 12: 0.62, 13: 0.66, 14: 0.65 }, slagbinder: { 2: 1.18, 3: 1.4, 4: 0.9, 5: 0.85, 11: 0.66, 12: 0.6, 13: 0.5, 14: 0.5, 15: 0.72 } },
+  foundry: { emberwright: { 2: 1.3, 3: 1.45, 4: 1.52, 5: 1.5, 6: 1.08, 7: 1.95, 8: 2.4, 9: 2.55, 10: 1.22, 11: 0.77, 12: 0.8, 13: 0.86, 14: 0.96, 15: 1 }, duskblade: { 2: 0.89, 3: 1.07, 8: 1.19, 9: 1.19, 10: 1.17, 12: 0.96, 14: 0.92, 15: 1.2 }, bulwark: { 2: 0.68, 6: 0.74, 7: 0.75, 8: 0.86, 9: 0.73, 11: 0.85, 12: 0.84, 13: 0.58, 14: 0.63, 15: 0.73 }, lumen: { 2: 0.73, 3: 1.11, 4: 0.88, 7: 1.24, 8: 1.47, 9: 1.3, 10: 1.15, 12: 1.11, 14: 0.9, 15: 0.83 }, slagbinder: { 2: 0.76, 3: 0.64, 10: 0.97, 11: 0.85, 12: 0.72, 13: 0.7, 14: 0.79, 15: 0.84 } },
+  glarewell: { emberwright: { 3: 0.8, 4: 1.18, 5: 1.1, 7: 1.35, 8: 2, 9: 2.15, 10: 1.26, 11: 0.9, 12: 0.84, 13: 0.66, 14: 0.63, 15: 1.01 }, duskblade: { 3: 0.96, 7: 1.21, 8: 1.25, 9: 1.17, 10: 1.17, 14: 0.93, 15: 1.24 }, bulwark: { 3: 0.69, 4: 0.86, 5: 0.82, 7: 1.12, 8: 1.41, 9: 1.29, 10: 1.36, 12: 0.9, 13: 0.82, 14: 0.82 }, lumen: { 3: 1.01, 4: 1.16, 7: 1.28, 8: 1.4, 9: 1.59, 10: 1.23, 11: 1.12, 12: 1.13, 13: 0.99 }, slagbinder: { 3: 0.75, 5: 0.84, 7: 1.06, 8: 1.15, 11: 0.77, 12: 0.72, 13: 0.73, 14: 0.69 } },
+  coldmarrow: { emberwright: { 4: 1.45, 5: 1.25, 6: 0.94, 7: 1.72, 8: 2.2, 9: 2.5, 10: 0.78, 11: 0.99, 12: 0.85, 13: 0.67, 14: 0.72 }, duskblade: { 8: 1.23, 9: 1.4, 13: 0.82, 14: 0.69 }, bulwark: { 8: 1.09, 11: 0.88, 12: 0.85, 13: 0.96, 15: 1.07 }, lumen: { 4: 1.38, 5: 1.36, 7: 1.02, 8: 1.22, 9: 1.17, 10: 0.94, 11: 1.12, 12: 0.92, 13: 0.97, 14: 0.92 }, slagbinder: { 7: 1.21, 8: 1.34, 9: 1.28, 12: 0.94, 13: 0.8, 14: 0.76, 15: 0.93 } },
+  wrackline: { emberwright: { 7: 1.48, 8: 2.2, 9: 2.26, 10: 1.19, 11: 0.75, 12: 0.93, 13: 1.22, 14: 0.5, 15: 0.92 }, duskblade: { 8: 1.36, 9: 1.38, 11: 0.92, 14: 0.95, 15: 1.29 }, bulwark: { 6: 0.82, 8: 0.93, 9: 0.89, 10: 0.85, 11: 0.62, 12: 0.63, 14: 0.52, 15: 0.68 }, lumen: { 6: 0.92, 7: 1.19, 8: 1.65, 9: 1.53, 12: 1.13, 14: 0.8 }, slagbinder: { 7: 1.18, 8: 1.24, 11: 0.85, 14: 0.8, 15: 1.21 } },
 };
 /**
  * Batch 17 step 12f (23 Dec 2026): a first visit to tier 15. SOLO_TIER_SHARE's tier 15 is sized for the hero who plays it for
@@ -16344,7 +16351,7 @@ export const FIRST_TOP: { level: number; boss: Partial<Record<DungeonId, Partial
     foundry: { emberwright: 0.74, duskblade: 0.69 },
     glarewell: { emberwright: 0.78, duskblade: 0.7, bulwark: 0.87, slagbinder: 0.81 },
     coldmarrow: { emberwright: 0.82, duskblade: 0.69, slagbinder: 0.95 },
-    wrackline: { emberwright: 0.6, duskblade: 0.71, bulwark: 0.88, slagbinder: 0.95 },
+    wrackline: { emberwright: 0.52, duskblade: 0.71, bulwark: 0.88, slagbinder: 0.95 },
   },
 };
 /**
@@ -16354,6 +16361,8 @@ export const FIRST_TOP: { level: number; boss: Partial<Record<DungeonId, Partial
  * one loss at the boss. Table: docs/design/balance.md "The Glarewell for casual players".
  */
 export const SOLO_TIER_HIT: Partial<Record<DungeonId, Partial<Record<ClassId, Record<number, number>>>>> = {
+  // Batch 20 step 4 (25 Dec 2026): her Foundry fights got longer at t6-9 (SOLO_TIER_SHARE); without this a casual lost more of them.
+  foundry: { emberwright: { 6: 0.8, 7: 0.8, 8: 0.8, 9: 0.8 } },
   glarewell: { emberwright: { 8: 0.5, 9: 0.5 } },
 };
 /** A longer solo fight's hits (share over 1) soften by the square root; a shorter one keeps its hits. */

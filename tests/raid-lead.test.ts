@@ -52,4 +52,14 @@ describe('batch 17 step 11m: a raid boss lasts for the hero a player brings (ENT
       new World({ seed: 1, dungeon: 'pressworks', tier, cls, omens: [], party: fillClasses([{ cls }]).map((c) => ({ cls: c })), partySize: 4, fillBots: 3 }).entryBoss!.hp;
     for (let t = 10; t <= 15; t++) expect(at('slagbinder', t), `t${t}`).toBeCloseTo(at('lumen', t), 6);
   });
+
+  it('batch 20 step 4: a real Bulwark leading the Ashvents at t15 meets less health; bots, other leads and real parties do not', () => {
+    const r15 = ENTRY_BOSS.ashvents![15], full = r15.hp * r15.party!.emberwright!;
+    const at = (cls: ClassId, fillBots: number): number =>
+      new World({ seed: 1, dungeon: 'ashvents', tier: 15, cls, omens: [], party: fillClasses([{ cls }]).map((c) => ({ cls: c })), partySize: 4, fillBots }).entryBoss!.hp;
+    expect(at('bulwark', 3)).toBeCloseTo(full * r15.lead!.bulwark!, 6);
+    expect(r15.lead!.bulwark!).toBeLessThan(1);
+    for (const c of ['lumen', 'duskblade', 'emberwright'] as ClassId[]) expect(at(c, 3), c).toBeCloseTo(full, 6);
+    expect(at('bulwark', 0)).toBeCloseTo(full, 6);
+  });
 });

@@ -1258,3 +1258,37 @@ The poker's last step (4 to 5) was chosen on these seeds, after 4 read 74 s; Con
 **Parties led by an Emberwright** (Crucible t10, Strongroom t12, Smeltery t12, Flue t13, Hammerdeep t6, Pressworks t12, Ashvents t9, seeds 7101-7112): 77 -> 80 of 84 won, bosses 74-84 -> 73-81 s.
 
 **Gate.** Every place passes with one row refreshed: the Foundry t4 Emberwright, 52 -> 63 s, from under the 60 s floor to inside it.
+
+## The last ten boss lengths (25 Dec 2026)
+Batch 20 step 4. The fourth polish scoring left ten boss cells outside 60-90 s. Replayed on main with #1746 (the Emberwright's play-changers) and #1751 (Key bosses) in, `tools/matrix.ts` playRun, average player. A cell counts as off when 48 unused seeds say so. Design call, open to Steve's veto.
+
+**Two of the ten needed nothing or shared a cause.** Glarewell t5 Emberwright reads 65 s since #1746. The Hammerdeep's three t7 cells are one: every lead but the Slagbinder brings the same party (Bulwark, Lumen, Cutwick, Emberwright), and it took 86-93 s whoever led.
+
+**The Emberwright's other solo tiers** were played too (12 seeds a tier, then 48 on the fifteen that looked near or past an edge), because #1746 moved her. Nine more were short and one, Kiln t10, long; nearly all are in the Foundry.
+
+| Cell | Knob | Before | After | Won before -> after |
+|---|---|---|---|---|
+| Hammerdeep t7, party with an Emberwright | share 1.98 -> 1.7 | 96 / 86 / 86 / 87 s | 76 / 75 / 71 / 73 s (Bulwark / Lumen / Cutwick / Emberwright leads) | 191 -> 192 of 192 |
+| Ashvents t15 Bulwark lead | new `lead` 0.85 | 96 s | 79 s | 47 -> 48 of 48 |
+| Coldmarrow t14 Cutwick | 0.83 -> 0.69 | 94 s | 74 s | 48 -> 48 |
+| Coldmarrow t4 Lumen | 1.22 -> 1.38 | 57 s | 64 s | 48 -> 48 |
+| Glarewell t4 Lumen | 1 -> 1.16 | 52 s | 67 s | 48 -> 48 |
+| Wrackline t12 Lumen | 1 -> 1.13 | 59 s | 63 s | 41 -> 41 |
+| Kiln t10 Emberwright | 0.96 -> 0.7 | 79 s (100 on the seeds it was fitted on) | 64 s | 43 -> 47 |
+| Wrackline t15 Emberwright | 0.8 -> 0.92 | 61 s (56 on the fitting seeds) | 75 s | 41 -> 41 |
+| Foundry t3 Emberwright | 1.27 -> 1.45 | 53 s | 65 s | 42 -> 42 |
+| Foundry t5 Emberwright | 1.25 -> 1.5 | 50 s | 66 s | 44 -> 43 |
+| Foundry t12, t13 Emberwright | 0.72 -> 0.8, 0.76 -> 0.86 | 54, 53 s | 63, 63 s | 88 -> 87 of 96 |
+| Foundry t6 Emberwright | 0.95 -> 1.08, hits x0.8 | 57 s | 72 s | 41 -> 42 |
+| Foundry t7 Emberwright | 1.67 -> 1.95, hits x0.8 | 52 s | 69 s | 48 -> 48 |
+| Foundry t8 Emberwright | health stays 2.4, hits x0.8 | 69 s | 69 s | 46 -> 46 |
+| Foundry t9 Emberwright | 2.2 -> 2.55, hits x0.8 | 59 s | 73 s | 47 -> 47 |
+| Foundry t10, t14 Emberwright | 0.86 -> 1.22, 0.76 -> 0.96 | 46, 57 s | 75, 80 s | 85 -> 84 of 96 |
+
+Fitted on seeds 3001-3048; before and after on seeds 8001-8048, which no fit used. The last five rows are on 9001-9048: they were changed again after 8001-8048 (t10 and t14 read 59 and 57 s there; t6-9 for the casual player below).
+
+**Casual player** on career saves. With only more health a casual Emberwright won 134 of 192 at Foundry t6-9 (143 before, seeds 8001-8048), the losses at the boss. So her boss hits 20% softer there (`SOLO_TIER_HIT`): seeds 9001-9048, 136 -> 153 of 192 won (t6 42 -> 42, t7 33 -> 41, t8 25 -> 31, t9 36 -> 39 of 48). Foundry t3 and t5, Glarewell t4 and Coldmarrow t4 Lumen: 177 -> 175 of 192. A casual's fights at Foundry t8-9 are long, 97 and 104 s (87 and 93 before).
+
+**Unchanged.** Delver's Key bosses: health and hits identical for every class and solo place at Keys 1, 10, 20 and 40 (`KEYS.bossOwn` keeps the Wrackline Emberwright's 0.8). First visits to Wrackline t15: `FIRST_TOP` 0.6 -> 0.52 keeps her at 64 s (65), 20 of 24 won before and after. No gate cell is among them.
+
+**Left alone, with the reason.** Glarewell t8 Emberwright, 53 s: all 48 won, but a casual's fight there runs about 100 s and more health cost them wins ("The Emberwright's play-changers"). Coldmarrow t13 Emberwright: 60 s, on the floor. Foundry t8 Emberwright's health: 56, 62 and 69 s on three sets of 48 seeds, 63 s together; more of it (x1.06-1.16) cost a casual time and won nothing.

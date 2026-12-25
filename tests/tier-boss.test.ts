@@ -89,7 +89,7 @@ describe('Key bosses past the tier cap', () => {
   });
 });
 
-// Batch 19 step 2a: three tier-15 class shares were re-fitted for plain delves; a Key boss keeps the old ones (KEYS.bossOwn).
+// Batch 19 step 2a: three tier-15 class shares (a fourth in batch 20 step 4) were re-fitted for plain delves; a Key boss keeps the old ones (KEYS.bossOwn).
 describe('KEYS.bossOwn: a Key boss keeps the share it was fitted with', () => {
   it('sizes a full Key boss by bossOwn, not by the plain tier-15 share', () => {
     for (const [cls, byPlace] of Object.entries(KEYS.bossOwn)) for (const [d, own] of Object.entries(byPlace!)) {
