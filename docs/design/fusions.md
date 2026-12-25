@@ -5,6 +5,7 @@ Roadmap "The top ten", step 2; why and how they compare with BALL x PIT, Vampire
 ## The rule
 - A Fusion is a card with two parts: one plain Spark and one play-changing Spark of the same class, in the same branch.
 - Once you hold both parts (any rank), the next draft shows the Fusion as its **first card**. Every Fusion has a play-changer as a part, so its card only appears after the delve's play-changer is caught, when that card's slot is free.
+- Since 25 Dec 2026 it doesn't wait for the next draft when the cards on screen have a pick left: the Spark that completes a Fusion turns into the Fusion card in the same place (see "On the spot" below).
 - Taking it keeps both parts working and adds the Fusion's own effect, which always changes a **pressed** ability (pillar 1: no new auto-fire).
 - Each part's draft card says **"Fuses with X"** (gold line), so no wiki is needed. The Fusion card says "Fusion: A + B" and wears the play-changer frame with a "Fusion" tag; it plays the capstone sting.
 - Bots take a Fusion when it is shown, and take a card that completes one (its other part held) before other plain cards, as a player reading the card would.
@@ -58,3 +59,25 @@ All five classes now have two Fusions (10 in all), so top ten step 3 is done.
 
 ## Skill tricks (24 Dec 2026)
 Won Delver's Keys teach a Fusion's own effect for good, without its parts (loot-chase.md section 45). A new Fusion also needs a row in `TRICKS` (sim/content/tricks.ts); a test fails without it.
+
+## On the spot (25 Dec 2026)
+**Why.** The 24 Dec Key check logged the first Fusion at 54 and 210 minutes (target 45). Two causes:
+- **Too few deals.** Since the two-fight maps and shared deals (a deal gives up to three Sparks), a delve has about 2.2 Spark deals. The first gives the play-changer and never its other half (one card a branch), the second gives the half, and a third seldom comes. So "With your X: brings a stronger card" was a promise most delves broke.
+- **The script missed some.** tools/firsthour.cjs doesn't hear a Boss Rush's cards, and all three runs had taken a Fusion in their first Rush, at 21-24 minutes. It now counts a Fusion held at the end as offered.
+
+**Built (design call, open to Steve's veto).** World.leftOfDeal: when the Spark just taken completes a Fusion and the deal has a pick left, the Fusion takes that card's place, instead of the card's next rank. The opening and its rematch keep the old rule (their fights are tuned on it).
+
+**Measured** (fresh sim careers, 24 seeds a class, average bot, solo delves only, no Boss Rush):
+
+| | Before | After |
+|---|---|---|
+| Careers offered a Fusion by 45 min | 83 of 120 | 120 of 120 |
+| Emberwright / Cutwick / Bulwark / Lumen / Slagbinder, of 24 | 16 / 14 / 17 / 17 / 19 | 24 each |
+| Delves that offer one | 195 of 2,602 (7%, first 75 min) | 439 of 1,629 (27%, first 45 min) |
+| Own Keys won, three hour-14 Emberwright saves, 10 seeds a place | 120 of 150 | 116 of 150 |
+
+**Fill bots keep the old rule.** With it, the Lumen's Smeltery party won 73 of 144 (88 before); with only the real hero getting it, 95. A raid is tuned on the ranks the bots take instead.
+
+**The gate plays 24 seeds, not 6, in Hammerdeep, Glarewell and Wrackline now**, with their baselines rewritten to match (Coldmarrow and Smeltery already did). A new card reshuffles a six-seed cell: the same change read bosses at 50-59 s and 91-96 s there. On 40 seeds a class in the five solo places every boss median stayed 63-82 s and no class's wins moved by more than 4 of 40. Checked again with the cracking last foe (batch 16 step 5zzzzzj) in, before and after: Glarewell Emberwright 67 then 61 s, Wrackline Cutwick 76 then 77, Wrackline Emberwright 66 then 64, Hammerdeep Bulwark 80 then 82, Hammerdeep Lumen 72 then 78.
+
+Not measured: Key wins of the other four classes. Still true: a Spark that completes a Fusion with a delve's very last pick brings nothing. Checks: tests/fusions.test.ts, tools/fusionshots.cjs.

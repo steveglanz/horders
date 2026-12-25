@@ -65,11 +65,12 @@ export const CLASSES: ClassId[] = ['emberwright', 'duskblade', 'bulwark', 'lumen
 export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: ClassId; /** Plays seeds 1 to this in the per-PR gate, where 6 say little (batch 16 step 5zzzzq). */ gateSeeds?: number }[] = [
   { place: 'kiln', tier: 1 },
   { place: 'foundry', tier: 4, hero: 'hero-t4' },
-  { place: 'hammerdeep', tier: 4, hero: 'hero-t4' },
-  { place: 'glarewell', tier: 7, hero: 'hero-t7' },
+  // 24 seeds since the Fusion on the spot (25 Dec 2026), as Coldmarrow: on 6, bosses here swung 11-20 s while 24-40 seeds moved 1-6 s.
+  { place: 'hammerdeep', tier: 4, hero: 'hero-t4', gateSeeds: 24 },
+  { place: 'glarewell', tier: 7, hero: 'hero-t7', gateSeeds: 24 },
   // 24 seeds since batch 16 step 5zzzzzj: the Emberwright's boss swung 60 -> 37 s on 6 and 72 -> 77 s on 24 fresh ones.
   { place: 'coldmarrow', tier: 10, hero: 'hero-t10', gateSeeds: 24 },
-  { place: 'wrackline', tier: 13, hero: 'climb-t13' },
+  { place: 'wrackline', tier: 13, hero: 'climb-t13', gateSeeds: 24 },
   { place: 'ashvents', tier: 9, hero: 'hero-t10', lead: 'lumen', gateSeeds: 24 },
   { place: 'pressworks', tier: 10, hero: 'hero-t10', lead: 'lumen' },
   { place: 'crucible', tier: 12, hero: 'hero-t13', lead: 'lumen' },

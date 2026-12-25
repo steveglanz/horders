@@ -1747,11 +1747,17 @@ export class Hud {
     // Batch 16 step 5zzzk: the second Spark of a deal comes from the cards on screen, so they all keep their places. The one
     // taken says so; with a rank left it can be taken again.
     const took = w.player.dealTook;
-    const same = !!took && w.choices.length > 0 && this.dealt.some((d) => d.id === took) && w.choices.every((c) => this.dealt.some((d) => d.id === c.id));
+    // A Spark that completed a Fusion became it on the spot (World.leftOfDeal): the Fusion stands in that card's place.
+    const made = took ? w.choices.find((c) => !c.relic && TALENTS[c.id].fusion?.includes(took)) : undefined;
+    const same = !!took && w.choices.length > 0 && this.dealt.some((d) => d.id === took) && w.choices.every((c) => c === made || this.dealt.some((d) => d.id === c.id));
     const shownAt = performance.now();
     const spent = same ? this.dealt : [];
     // Step 5zzzr: a deal can give three, so every card taken from it so far says so, not only the last one.
-    if (same) this.dealt.find((d) => d.id === took)!.taken = true;
+    if (same) {
+      const d = this.dealt.find((x) => x.id === took)!;
+      if (made) d.id = made.id;
+      else d.taken = true;
+    }
     const had = (id: string) => same && !!this.dealt.find((d) => d.id === id)?.taken;
     if (!same) this.dealt = [];
     cards.innerHTML = '';
@@ -1819,6 +1825,7 @@ export class Hud {
       const why = change ? 'Changes how you play. You catch one of these per delve: taking it closes the other two.' : fused ? 'A Fusion: you hold both its Sparks, and they keep working.' : fuseLine || fuseTip;
       const found = mark ? 'Unlocked by a Blueprint you found.' : '';
       if (!same) this.dealt.push({ id: c.id, card: btn });
+      else if (c === made) { this.dealt.find((d) => d.id === c.id)!.card = btn; btn.classList.add('made'); }
       setTip(btn, () => `<b>${def.name}</b>${rank ? ` · ${rank}` : ''}<br>${tip}${why ? `<br><span class="tip-m">${why}</span>` : ''}${found ? `<br><span class="tip-m">${found}</span>` : ''}<br><span class="tip-m">${HELP.bothKinds}</span>`);
       cards.appendChild(btn);
     });

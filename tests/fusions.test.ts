@@ -77,6 +77,43 @@ describe('Fusions (top ten step 2)', () => {
     }
   });
 
+  it('a Spark that completes a Fusion becomes it in the same deal, except in the opening', () => {
+    for (const cls of ALL) for (const f of FUSIONS[cls]) for (const opening of [false, true]) {
+      const [a, b] = TALENTS[f].fusion!;
+      const { w, inner } = world(cls);
+      (w as { firstDelve: boolean }).firstDelve = opening;
+      const other = SPARKS[cls].plain.filter((id) => id !== a).slice(0, 2);
+      inner.talents = { [b]: 1 };
+      w.player.pendingLevels = 3;
+      w.player.dealTakes = 3;
+      w.choices = [other[0], a, other[1]].map((id) => ({ id, nextRank: 1 }));
+      w.state = 'draft';
+      w.choose(1);
+      expect(w.choices.map((c) => c.id)).toEqual([other[0], opening ? a : f, other[1]]);
+      if (opening) continue;
+      w.choose(1);
+      expect(w.talents[f]).toBe(1);
+      expect(w.choices.map((c) => c.id)).toEqual(other);
+    }
+  });
+
+  it('on the spot is for real heroes: a Fill bot ranks its Spark up and waits for the next deal', () => {
+    const w = new World({ seed: 5, cls: 'lumen', tier: 4, omens: [], party: [{ cls: 'emberwright', name: 'a' }, { cls: 'emberwright', name: 'b' }], partySize: 3, fillBots: 1 } as never);
+    for (const h of [1, 2]) {
+      w.use(h);
+      (w as unknown as Inner).talents = { phoenixLance: 1 };
+      w.player.pendingLevels = 2;
+      w.player.dealTakes = 2;
+      w.choices = [{ id: 'quickcast', nextRank: 1 }, { id: 'mend', nextRank: 1 }];
+    }
+    w.use(0);
+    w.state = 'draft';
+    w.choose(0, 1);
+    w.choose(0, 2);
+    expect(w.choicesOf(1)[0]).toEqual({ id: 'pokerStep', nextRank: 1 });
+    expect(w.choicesOf(2)[0]).toEqual({ id: 'quickcast', nextRank: 2 });
+  });
+
   it('Brush Fire: Flame Wave sets a foe burning, and a foe already burning bursts onto its neighbour', () => {
     const { w, inner } = world('emberwright');
     inner.talents = { searingBurn: 1, conflagration: 1, brushFire: 1 };

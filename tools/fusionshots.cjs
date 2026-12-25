@@ -42,6 +42,26 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
     const want = ['Joins Searing Burn + Conflagration', 'With your Long Poker: brings a stronger card', ''];
     if (JSON.stringify(lines) !== JSON.stringify(want)) errs.push(`fuse lines ${JSON.stringify(lines)}`);
     await page.screenshot({ path: path.join(out, `${tag}-draft-fusion.png`) });
+    // 25 Dec 2026: a Spark that completes a Fusion becomes it on the spot (World.leftOfDeal), in the same place on screen.
+    const cardsOf = () => page.evaluate(() => [...document.querySelectorAll('#cards .card')].map((c) => `${c.querySelector('.name').textContent}${c.classList.contains('gone') ? ' (gone)' : ''}`));
+    await page.evaluate(() => {
+      const s = window.__ember.scene(); const w = s.world;
+      w.talents = { phoenixLance: 1 };
+      w.player.pendingLevels = 3; w.player.dealTakes = 3; w.player.dealTook = undefined;
+      w.choices = ['kindledGround', 'quickcast', 'mend'].map((id) => ({ id, nextRank: 1 }));
+      s.hud.draftShownFor = -1;
+      s.hud.showDraft(w);
+    });
+    const steps = [];
+    for (const n of [1, 1]) {
+      await page.waitForTimeout(500);
+      await page.locator('#cards .card').nth(n)[opt.hasTouch ? 'tap' : 'click']();
+      await page.waitForTimeout(700);
+      steps.push([...(await cardsOf()), await page.evaluate(() => document.querySelector('#draftTitle').textContent)].join(' / '));
+      await page.screenshot({ path: path.join(out, `${tag}-draft-made-${steps.length}.png`) });
+    }
+    const wantSteps = ['Kindled Ground / Poker Step / Mend in Embers / Now two more', 'Kindled Ground / Poker Step (gone) / Mend in Embers / Now one more'];
+    if (JSON.stringify(steps) !== JSON.stringify(wantSteps)) errs.push(`made on the spot ${JSON.stringify(steps)}`);
     console.log(tag, errs.length ? errs.join('\n') : 'no errors');
     bad += errs.length;
     await ctx.close();

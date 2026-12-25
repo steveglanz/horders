@@ -447,7 +447,9 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     if (lastMode === 'bounty') mark('first Quick Delve played');
     // Two losses in a row on the top tier: the loss screen's "Try tier N", once.
     if (!lastMode) lossStreak = run.victory ? 0 : lossStreak + 1;
-    if (run.fusionOffered) mark('first Fusion offered');
+    // The entrance's and Boss Rush's cards are picked before arm() listens, so a Fusion held at the end counts as offered
+    // too (24 Dec: three runs took one in the first Boss Rush, at 21-24 min, and were logged as offered at 39-210).
+    if (run.fusionOffered || run.fusionTaken) mark('first Fusion offered');
     if (run.fusionTaken) mark('first Fusion taken');
     if (after.treasures.length) mark('first Treasure');
     if (after.blueprints) mark('first Blueprint');
@@ -455,7 +457,7 @@ const firstTime = (key) => (seen.has(key) ? false : (seen.add(key), true));
     // Batch 4 fix step 6c: each older place's own first win (its sure first-clear item) is a first, once per place.
     if (run.victory && firstWinRun && run.dungeon === firstWinRun && (!lastMode || lastMode.startsWith('dare:'))) mark(`older place first win: ${firstWinRun}`);
     const row = { i, place: run.dungeon, tier: run.tier, won: run.victory, opening: run.first, fight: run.time, drafts: run.drafts, minutes: Math.round(clock / 6) / 10,
-      earned, ups, endTitle: e.title, best: e.best, brief: e.brief, newEnd: eNew, mode: lastMode, key: keyMove, fusion: run.fusionOffered ? `${run.fusionOffered}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
+      earned, ups, endTitle: e.title, best: e.best, brief: e.brief, newEnd: eNew, mode: lastMode, key: keyMove, fusion: run.fusionOffered || run.fusionTaken ? `${run.fusionOffered || run.fusionTaken}${run.fusionTaken ? ' (taken)' : ''}` : '', banners: run.banners.length };
     console.log(`delve ${i}${run.first ? ' (opening)' : ''}${lastMode ? ` [${lastMode}${keyMove ? ` ${keyMove}` : ''}]` : ''}: ${run.dungeon} t${run.tier} ${run.victory ? 'WIN ' : 'LOSS'} ${run.time}s, clock ${row.minutes} min, earned [${earned.join(', ')}]`);
     console.log(`  end screen new (${eNew.length}): ${eNew.join('; ') || '-'}`);
     await screen('end', eNew, i);

@@ -15,7 +15,7 @@ import { fillLootShare } from './content/botfill';
 import { NAMED, NAMED_TITLES, AFFIXES, Affix, BROOD_KIND, C2_AFFIXES } from './content/named';
 import { keyBoss, keyIlvl, keyScale } from './content/keys';
 import { ENEMIES, EnemyDef, EnemyKind, SPILLS, like } from './content/enemies';
-import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
+import { ABILITIES, AbilityDef, Branch, canMax, CRIT_ONLY, FUSION, FUSIONS, fusesWith, GCD, MAX_HEAT, MAXED_SPARK, TALENTS, sparkPool, TalentDef, TalentId, ClassId, Situation } from './content/emberwright';
 import { trickFor } from './content/tricks';
 import { ALT_BY_ID, ALT_OPTIONS, AltId, AltOption, CLASSES, ClassDef, MAX_UNLOCK, SLAG_GUNNER, cleanAlts, slotOpen } from './content/classes';
 import { Loadout, PointId, heroScore, loadoutFrom, rollDrop, swapCost } from './hero';
@@ -3141,13 +3141,18 @@ export class World {
    * two Sparks waiting come from one deal. The cards stay up for the second, in place of a fresh three; the one taken
    * stays too while it has a rank left, now offering that rank (without it a hero could no longer stack a Spark, and the
    * Emberwright won 65 of 92 Kiln runs, not 72; with it 72).
+   * A Spark that completes a Fusion becomes that Fusion on the spot (25 Dec 2026). A delve is two deals, so waiting for
+   * the next deal showed one in 5-8% of delves while 25-34% ended holding both parts. Not in the opening, tuned without it,
+   * nor for Fill bots: a raid is tuned on the ranks they take instead (Smeltery Lumen party 73 of 144 won with it, 95 without, 88 before).
    */
   private leftOfDeal(took: DraftOption): DraftOption[] {
     const p = this.player;
     if (took.relic || !p.dealTakes || --p.dealTakes < 1) return [];
     p.dealTook = took.id;
+    const made = this.firstDelve || this.rematch || (this.fillBots > 0 && this.acting >= this.heroes.length - this.fillBots) || !fusesWith(took.id).length ? undefined : this.readyFusion();
     return this.choices.flatMap((o) => {
       if (o !== took) return [o];
+      if (made) return [{ id: made, nextRank: 1 }];
       const d = TALENTS[o.id];
       const more = this.rank(o.id) < d.maxRank && !this.deadCrit(o.id);
       return more ? [{ ...o, nextRank: this.rank(o.id) + 1 }] : [];
@@ -15111,6 +15116,11 @@ export class World {
     return CRIT_ONLY.includes(id) && this.critChance >= 1 - 1e-9 && this.rank(id) + 1 < TALENTS[id].maxRank;
   }
 
+  /** The Fusion whose two parts the acting hero holds and that it hasn't taken, if any. */
+  private readyFusion(): TalentId | undefined {
+    return FUSIONS[this.cls].find((f) => this.rank(f) === 0 && this.canDraft(f) && TALENTS[f].fusion!.every((id) => this.rank(id) > 0));
+  }
+
   rollDraft(): DraftOption[] {
     const out: DraftOption[] = [];
     const sp = sparkPool(this.cls, this.player.blueprints);
@@ -15120,7 +15130,7 @@ export class World {
     const change = changed ? [] : sp.change.filter(ok);
     // Top ten step 2 (FUSIONS): with both parts held, a Fusion takes the first card. Every Fusion has a play-changer as
     // a part, so this only happens once that card's slot is free.
-    const fusion = changed ? FUSIONS[this.cls].find((f) => this.rank(f) === 0 && ok(f) && TALENTS[f].fusion!.every((id) => this.rank(id) > 0)) : undefined;
+    const fusion = changed ? this.readyFusion() : undefined;
     const open = sp.plain.filter((id) => ok(id) && this.rank(id) < TALENTS[id].maxRank && !this.deadCrit(id));
     // Every class has one branch with a single plain Spark, so the one-card-per-branch rule showed it in nearly every
     // draft. A plain card passed on last draft rests for this one; rested cards only fill places nothing else can.
