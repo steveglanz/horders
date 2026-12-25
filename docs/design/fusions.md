@@ -58,7 +58,7 @@ Probe as above with `CLS=bulwark,lumen,slagbinder`; wins and average delve secon
 All five classes now have two Fusions (10 in all), so top ten step 3 is done.
 
 ## Skill tricks (24 Dec 2026)
-Won Delver's Keys teach a Fusion's own effect for good, without its parts (loot-chase.md section 45). A new Fusion also needs a row in `TRICKS` (sim/content/tricks.ts); a test fails without it.
+Won Delver's Keys teach a Fusion's own effect for good, without its parts (loot-chase.md section 45). A new Fusion also needs a row in `TRICKS` (sim/content/tricks.ts); a test fails without it. Past the caps, chests teach more tricks that belong to one skill (sim/content/chesttricks.ts, loot-chase.md section 54).
 
 ## On the spot (25 Dec 2026)
 **Why.** The 24 Dec Key check logged the first Fusion at 54 and 210 minutes (target 45). Two causes:

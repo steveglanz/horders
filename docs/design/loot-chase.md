@@ -1690,3 +1690,55 @@ She takes more than a full bar from the Cutwick, Lumen and Slagbinder because th
 **Not measured:** a person playing, the browser's 20-hour run, Keys below tier 15 (their bosses don't use these shares; their circles are capped now).
 
 Files: project files horders/classes/key-boss-20-1/.
+
+## 54. A late chest teaches a skill trick (batch 20 step 2, 25 Dec 2026)
+
+Three of three veterans turned down every matched trade of section 51 and asked for an effect that changes how a button plays.
+
+**Measured first**, on the hour 8, 11, 14 and 17 saves of all five classes. By hour 8 every hero knows both of its class's skill tricks and holds 17 or 18 Treasures (25 to 27 by hour 17). What is left to find is nearly all group-place Treasures, whose rules do nothing in a solo Key. So after about hour 8 no chest held anything new that changes a button.
+
+**Built (names, numbers and words are design calls, open to Steve's veto), past the caps only:**
+
+1. **Ten new skill tricks, each on one of the class's four skills** (sim/content/chesttricks.ts), 31 to 34 a class. Like every trick it is learned for good and one is worn at a time, so a find never costs a worn piece.
+
+| Trick | What the skill also does |
+|---|---|
+| Indraught | pulls small foes in to where it lands |
+| Kiln Thump | stuns the foes around it (0.8 s; big foes 0.3 s, never a boss) |
+| Spilt Coals | leaves burning ground, 4 s |
+| Slip Coat | shields you for 8% of your health |
+| Wet Clay | slows the foes around it, 3 s |
+| Lent Heat | your next other skill within 4 s costs nothing |
+| Quick Draught | your other skills come back 1.5 s sooner |
+| Fast Bellows | you attack 30% faster for 3 s |
+| Live Wick | if it kills, it comes back in half the time |
+| Spare Taper | the class's E holds a second charge |
+
+2. **When** (`TRICK_FIND`, sim/rival.ts): once both class tricks are known, 15% of the chests that would hold a matched piece, and always the fifth without one. The first ten are ten different tricks. That chest holds no trade.
+3. **The chest leads with it.** Its button is "Use this trick, in place of Brush Fire". When a better piece also waits, the button is the piece's and the trick waits on the Hero tab, where more than four tricks fold behind one tap.
+4. **The matched piece brings an effect first**, a trade of numbers alone last. It is never the slot and Treasure the last chest offered, and never a group place's Treasure.
+5. **A trade says what its new effect does** ("+45% damage to elites and bosses."), not "a new effect". A matched piece that is simply stronger has a button now; it had none.
+6. **Key foes' hits grow faster for three classes** (`KEYS.growBy`, a multiplier on the growth per level): Emberwright 1.2 (was 1) and 2.8 at the Coldmarrow (was 2), Bulwark 1.8 (was 1.5), Lumen 1.6 at the Coldmarrow (was 1.1).
+
+**Done-when 1, one chest in four in hours 10 to 20: NOT MET.** Ten bot careers from hour 8: 234 of 2,067 won chests (11%) taught a trick. It is about one in five until hour 14, then they run out: every trick is known by hour 17. One in four to hour 20 needs about 60 a class, so about 30 more (nine or ten more kinds). Trades hardly help: for a hero who takes every one, 0 to 2 chests a career offered a Treasure not worn since hour 8.
+
+**Done-when 2, late Key wins 55 to 75%: met for all classes together, two class figures sit 1 and 2 points over.** Hours 14 to 20, `tools/keycareer.ts`, average bot, from hour-8 saves, seeds 7 and 1007 together:
+
+| Class | Without the new tricks | Tricks worn as found, no trades | Tricks and every trade, first numbers | Tricks and every trade, shipped |
+|---|---|---|---|---|
+| Bulwark | 108 of 146, 74% | **109 of 154, 71%** | 126 of 156, 81% | **122 of 159, 77%** |
+| Cutwick | 106 of 152, 70% | **113 of 158, 72%** | 110 of 163, 67% | same numbers |
+| Lumen | 116 of 165, 70% | **122 of 173, 71%** | 139 of 167, 83% | **124 of 176, 70%** |
+| Slagbinder | 82 of 129, 64% | **81 of 122, 66%** | 89 of 126, 71% | same numbers |
+| Emberwright | 107 of 134, 80% | **100 of 132, 76%** | 122 of 153, 80% | **100 of 150, 67%** |
+| Together | 519 of 726, 71% | **525 of 739, 71%** | 586 of 765, 77% | **545 of 774, 70%** |
+
+Read it with care. The shipped numbers were chosen looking at both seeds' first runs and tried on seed 7 first. Seed 1007 alone gives those three classes 358 of 474, 76%. One figure can be 7 points off by chance. The Cutwick's and Slagbinder's no-trade runs are from before section 54's points 4 and 5 and #1752.
+
+Each trick on its own (hour-14 heroes, Wrackline, own Key, 8 seeds): by kind 53 to 70% won against 62% with none. Cells this small can't rank them; they only show none is far out. A casual Emberwright at about 0.6 of her own Key went from 91 to 89 of 100 with hits at 1.2; casuals were not run again on the last Bulwark, Lumen and Coldmarrow numbers.
+
+**Done-when 3, three fresh veterans, as it is: Keep 5, 6, 6** (5, 6, 5 before; Fun 7, 7, 7; Clarity 7, 7, 7). Read it as no change. Their saves were set one chest short of a sure trick. Two were offered one (Wet Clay, Lent Heat) and both kept what they wore; the third won only below its own Key and saw none. One called Wet Clay "a real choice"; one didn't know what "free" meant. Both offered a trade were stopped by "a new effect" (one was a group ring that did nothing for it). Points 4 (group Treasures), 5 and the words "costs no Heat" were built after their session, so **no tester has seen them**.
+
+**Not measured:** a person playing, parties in Keys, the browser's 20-hour run, the ten looks and sounds with testers (the sounds are the older tricks').
+
+Checks: tests/chest-tricks-20s2.test.ts, `tools/chesttricks20s2.cjs` (chest and Hero tab, four phone sizes), `tools/rival19s6.cjs`, `tools/tricklook5zzzzz.cjs`. Files: project files horders/design/batch20-step2/, testers playtesters/reports/2026-12-25-batch20-2/.
