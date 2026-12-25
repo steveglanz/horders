@@ -44,7 +44,8 @@ const srv = http.createServer((q, r) => {
     if (party) Object.assign(o, { party: [{ cls: 'bulwark' }, { cls: 'lumen' }, { cls: 'duskblade' }], partySize: 4, fillBots: 3 });
     s.scene.restart({ opts: o, hud: s.hud, onEnd: () => {} }); }, [party, onMap, process.env.CLS || 'slagbinder', process.env.DUNGEON || 'foundry', +(process.env.TIER || 5), process.env.BOSS || 'maelra']);
   await page.waitForTimeout(1500);
-  await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 2 && window.__ember.scene().hd2d, null, { timeout: 300000 });
+  // Map runs open on a card pick, which holds the clock: take the first card.
+  await page.waitForFunction(() => { const s = window.__ember.scene(), w = s?.world; if (w?.state === 'draft' && w.choicesOf(0).length) w.choose(0); return w?.tick > 2 && s.hd2d; }, null, { timeout: 90000, polling: 100 });
   await page.evaluate(() => { const s = window.__ember.scene(); s.warp = 0; s.autopilot = false; });
   await page.evaluate(([mapRoom, spot, dy, foes]) => { const w = window.__ember.scene().world;
     let x = 0, y = -(w.arenaR - 120);
