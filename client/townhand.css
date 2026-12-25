@@ -222,9 +222,12 @@ body.text-large #title .hub .prep-chip { font-size: 22px; }
   #title .hub-top .snd-cell { gap: 2px; }
   #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { padding: 0 5px; gap: 5px; }
 }
+/* At 390 the full name had no pixel to spare: some machines drew "Emberwrig..." (Phone checks nightly, 25 Dec 2026). */
+@media (max-width: 399px) {
+  #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { padding: 0 4px; gap: 3px; }
+}
 /* "Emberwright" shrinks first, then loses its end to five figures of embers; Settings never leaves the screen. */
 @media (max-width: 379px) {
-  #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { padding: 0 4px; gap: 3px; }
   #title .hub-top #heroChip:not([hidden]) { font-size: 18px; }
   #title .hub-top #heroChip .lv { padding: 1px 3px; font-size: 16px; }
 }
