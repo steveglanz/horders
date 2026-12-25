@@ -313,6 +313,13 @@ export interface ChestPick {
    * copies (other than the one shown) that went into a Treasure you hold, so they are not pieces in the Bags.
    */
   copies?: number;
+  /** Batch 19 step 6: past the caps, finds weaker than what you wear, broken down on the spot ("2 weaker pieces broke down for 40 embers"). */
+  broke?: string;
+}
+
+/** Batch 19 step 6: the words for finds that broke down (RunRewards.broke). */
+export function brokeWords(b: { pieces: number; embers: number }): string {
+  return `${b.pieces} weaker ${b.pieces === 1 ? 'piece' : 'pieces'} broke down for ${b.embers} ${b.embers === 1 ? 'ember' : 'embers'}`;
 }
 
 /**
@@ -320,6 +327,10 @@ export interface ChestPick {
  * piece the chest's own is named first: "From the chest: Coat. From foes: 6 more".
  */
 export function moreLine(p: ChestPick): string {
+  return [heldLine(p), p.broke].filter(Boolean).join('. ');
+}
+
+function heldLine(p: ChestPick): string {
   const foes = p.foes ?? 0;
   const fromChest = p.more - foes;
   const copies = p.copies ?? 0;
@@ -425,6 +436,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
       chestHeld: held?.name, longRoll: longRoll || (!!other && !isWorn(other)) || undefined,
       wear: ups.length || undefined, wearDoes: hero && ups.length > 1 ? wearWords(hero, ups.map((u) => u.item)) : undefined, wearSlot: up && up.id !== shown ? up.slot : undefined,
       also: [alsoUp.length ? `Also up: ${alsoUp.join('; ')}` : '', otherLine].filter(Boolean).join('. ') || undefined,
+      broke: rewards?.broke ? brokeWords(rewards.broke) : undefined,
       newTreasure: besides?.name, metBefore: (!!besides?.treasure && !!rewards?.foundBefore?.includes(besides.treasure)) || undefined,
       // Batch 16 step 5zzzzj: the piece comes first. "Max health 259 to 240: Bed Warmer" read as the ring shown above it.
       hp: h && !withOther ? (by ? `${by}, put on mid-run: m${lost}` : `M${lost}`) : undefined,
@@ -476,6 +488,10 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
           : `A second copy: yours is now rank ${n.rank}`;
     return finish({ heading: 'TREASURE', kind: `Treasure ${SLOT_WORD[slot]}`, name, icon: pieceKey(slot, name), rarity: held?.rarity, line: ITEM_LINES[name], up, more: 0, copies: untold.filter((x) => x !== n).length, copy: true }, undefined, n);
   };
+  // Batch 19 step 6: the piece made as a real question leads over a worn piece that only went up by a level or so, which is
+  // named under it. A rarity, a rank or a better roll on a worn piece is bigger news and still leads.
+  const rival = rewards?.rival && !ups.length ? all.find((i) => i.id === rewards.rival && !isWorn(i)) : undefined;
+  if (rival && wornUp.every((n) => n.ilvl && !n.rarity && !n.roll && n.embers !== undefined)) return fromItem(rival);
   const forMe = (it: Item) => forYou.some((i) => i.id === it.id);
   const newTreasure = items.find((i) => i.treasure && forMe(i)) ?? items.find((i) => i.treasure);
   // Batch 16 step 5zzzzzs (a control tester: the chest named one helm, "The helm you wear is better", and its button wore
@@ -502,6 +518,7 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
   // is the headline only when the chest holds nothing else.
   if (notes[0]) return fromNote(notes[0]);
   const n = rewards?.embersGained ?? 0;
+  if (rewards?.broke) return { heading: 'EMBERS', kind: 'Nothing here beat what you wear', name: `${n} ${n === 1 ? 'ember' : 'embers'}`, icon: 'flame', up: 'Embers buy upgrades at the Forge in town', more: 0, broke: brokeWords(rewards.broke), ...(rewards.keySteer ? { steer: rewards.keySteer } : {}) };
   return { heading: 'EMBERS', kind: 'No gear this time', name: `${n} ${n === 1 ? 'ember' : 'embers'}`, icon: 'flame', up: 'Embers buy upgrades at the Forge in town', more: 0 };
 }
 

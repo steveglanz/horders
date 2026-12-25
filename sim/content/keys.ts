@@ -12,6 +12,8 @@ import type { ClassId } from './emberwright';
 
 /** The Bulwark's share of Key foes' growth, the same in every place (KEYS.growBy). */
 const BULWARK_KEYS = { hp: 0.6, dmg: 1.5 };
+/** The Slagbinder's, since chests past the caps offer trades (batch 19 step 6). */
+const SLAG_KEYS = { hp: 1, dmg: 1.3 };
 
 export const KEYS = {
   /** Keys open once the hero has unlocked this tier (two Omens by then). */
@@ -58,10 +60,13 @@ export const KEYS = {
    * 25 Dec 2026: the Bulwark in every place (BULWARK_KEYS). It won 91% of its Keys in hours 14-20 (the other four classes
    * 66-77%) and lost almost no health to a boss, but the fights ran 4-7 minutes, so par held its Keys back instead of
    * danger. Softer foes that hit harder: 68%, over par 3 wins of 165 (was 50 of 144). tools/keycareer.ts, section 48.
+   * 25 Dec 2026, batch 19 step 6: the Slagbinder in every place (SLAG_KEYS). The chest's trades suit it most: taking every
+   * one it won 82% of its late Keys. Hits x1.15 79%, x1.3 63% (61% taking none). Section 51.
    */
   growBy: {
     emberwright: { coldmarrow: { hp: 1.3, dmg: 2 } },
     bulwark: { kiln: BULWARK_KEYS, foundry: BULWARK_KEYS, glarewell: BULWARK_KEYS, coldmarrow: BULWARK_KEYS, wrackline: BULWARK_KEYS },
+    slagbinder: { kiln: SLAG_KEYS, foundry: SLAG_KEYS, glarewell: SLAG_KEYS, coldmarrow: SLAG_KEYS, wrackline: SLAG_KEYS },
   } as Partial<Record<ClassId, Partial<Record<DungeonId, { hp: number; dmg: number }>>>>,
   /**
    * Par time for the whole delve, in seconds, for a place with no row in `parBy`. Inside `fast` × par the key goes up
