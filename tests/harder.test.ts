@@ -33,9 +33,11 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
     for (const cls of ['emberwright', 'duskblade', 'bulwark', 'lumen', 'slagbinder'] as ClassId[]) {
       const r = loss({ seed: 3, dungeon: 'kiln', tier: 1, cls, runsDone: 5, unlockLevel: 9 });
       const base = loss({ seed: 3, dungeon: 'kiln', tier: 1, cls, runsDone: 5, unlockLevel: 9, firstDelve: true });
-      expect(r.w.harderHit).toBe(HARDER.hit[cls]);
+      // The Cutwick has its own share at Kiln tier 1 (HARDER.early, 25 Dec 2026).
+      const want = HARDER.hit[cls] * (HARDER.early.kiln![1].cls?.[cls] ?? 1);
+      expect(r.w.harderHit).toBe(want);
       expect(r.tick).toBeCloseTo(base.tick);
-      expect(r.hit / base.hit).toBeCloseTo(HARDER.hit[cls] / base.w.harderHit, 1);
+      expect(r.hit / base.hit).toBeCloseTo(want / base.w.harderHit, 1);
     }
   });
 
@@ -138,5 +140,17 @@ describe('HARDER (Steve\'s playtest, 12 Dec 2026)', () => {
       expect(hit(d, t, 'bulwark')).toBe(HARDER.hit.bulwark);
     }
     expect(hit('kiln', 10, 'duskblade')).toBe(HARDER.hit.duskblade);
+  });
+  it('a casual who stays at the Kiln: softer hits at tiers 1-3 past the ease-in for the three classes that fell there (25 Dec 2026)', () => {
+    const hit = (tier: number, cls: 'duskblade' | 'bulwark' | 'slagbinder' | 'lumen' | 'emberwright', runsDone = 5) => inFight({ seed: 1, dungeon: 'kiln', tier, cls, runsDone }).w.harderHit;
+    for (const t of [1, 2, 3]) {
+      expect(hit(t, 'duskblade')).toBeCloseTo(HARDER.hit.duskblade * 0.6);
+      expect(hit(t, 'emberwright')).toBe(HARDER.hit.emberwright);
+      expect(hit(t, 'lumen')).toBe(HARDER.hit.lumen);
+    }
+    expect(hit(1, 'bulwark')).toBe(HARDER.hit.bulwark);
+    for (const t of [2, 3]) for (const c of ['bulwark', 'slagbinder'] as const) expect(hit(t, c)).toBeLessThan(HARDER.hit[c]);
+    // The ease-in keeps its own share.
+    expect(hit(1, 'duskblade', 1)).toBeCloseTo(1 + (HARDER.hit.duskblade - 1) * HARDER.easeIn);
   });
 });
