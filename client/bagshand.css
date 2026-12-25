@@ -269,6 +269,8 @@ body #bag .bag-foot .primary { min-height: 50px; font: 400 calc(28 * var(--z))/1
   body #sheet[data-hand="journal"] .jr-tabs { gap: 3px; padding: 0; }
   body #sheet[data-hand="journal"] .jr-tabs button { font-size: calc(17 * var(--z)); }
   body #bag .rack .itile { min-height: 40px; }
+  /* Batch 19 step 3 (polish.md S2): 40 px wide at 320, so each peg's tap area takes 2 px of the gap on either side. */
+  body #bag .rack .itile::before { content: ''; position: absolute; inset: 0 -2px; }
   body #sheet[data-hand="item"] .it-pic { width: 44px; height: 44px; }
   body #sheet[data-hand="item"] .it-pic svg { width: 32px; height: 32px; }
 }

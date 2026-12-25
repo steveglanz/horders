@@ -23,6 +23,11 @@
 }
 #title .hub-top :is(.round, .snd-toggle) { width: 40px; height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 #title .hub-top .snd-toggle.off { opacity: 1; }
+/* Batch 19 step 3 (polish.md S2): a finger gets 44 px; the drawn plates keep their size. */
+#title .hub-top :is(.round, .snd-toggle) { position: relative; }
+#title .hub-top :is(.round, .snd-toggle)::before { content: ''; position: absolute; inset: -2px; }
+#title .hub-top #heroChip { position: relative; }
+#title .hub-top #heroChip::before, body #title .hub #townBack:not([hidden])::before { content: ''; position: absolute; inset: -3px 0; }
 #title .hub-top :is(.pill.ember, #heroChip:not([hidden])) { min-height: 38px; padding: 0 10px 0 7px; gap: 7px; font-size: 21px; line-height: 1; }
 #title .hub-top .pill.ember { color: var(--emb4); }
 #title .hub-top .coin { width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; }

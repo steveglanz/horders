@@ -470,7 +470,7 @@ body.tabs .hub.townmode[data-tab="delve"] :is(#heroStrip, #keeperLine) { display
 
 /* Hero (the Trade Hall) and Group (the Long Hall) open full screen with a back arrow to the town. */
 body.tabs .hub.townmode #townBack:not([hidden]) {
-  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; margin: 8px 0 0; padding: 0 12px;
+  position: relative; display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; margin: 8px 0 0; padding: 0 12px;
   color: var(--ash5); font: 700 14px var(--sans); border: 2px solid var(--ink0); border-radius: 3px; background: var(--ash0); box-shadow: var(--bevel), var(--drop);
 }
 body.tabs .hub.townmode[data-tab="delve"] #townBack:not([hidden]) { position: fixed; z-index: 22; top: max(10px, env(safe-area-inset-top)); left: 14px; margin: 0; }
@@ -525,7 +525,7 @@ body.tabs .hub.townmode[data-tab="delve"] :is(.pill.ember, #heroChip) { visibili
 .hub.townwide .hub-left { display: flex; align-items: center; gap: 8px; justify-self: start; grid-column: 1; }
 .hub.townwide #town { grid-area: town; display: flex; min-height: 0; align-items: flex-end; justify-content: center; position: relative; margin-top: 14px; }
 .hub.townwide #townBack:not([hidden]) {
-  grid-area: back; display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 44px; margin: 14px 0 0; padding: 0 12px;
+  position: relative; grid-area: back; display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 44px; margin: 14px 0 0; padding: 0 12px;
   color: var(--ash5); font: 700 14px var(--sans); border: 2px solid var(--ink0); border-radius: 3px; background: var(--ash0); box-shadow: var(--bevel), var(--drop);
 }
 .hub.townwide .hub-grid { grid-area: grid; display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 14px; padding-right: 6px; }

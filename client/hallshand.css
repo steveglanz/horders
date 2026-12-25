@@ -130,6 +130,9 @@ body #settings .opts { gap: 0; margin: 0; }
 body #settings .opt-row { gap: 4px 10px; min-height: 54px; padding: 4px 0 6px; font-size: calc(20 * var(--z)); color: var(--ash5); background: linear-gradient(var(--ash0), var(--ash0)) 0 100% / 100% 2px no-repeat; }
 body #settings .seg { margin: 3px 3px 3px auto; padding: 0; border: 0; border-radius: 0; background: #120e10; box-shadow: var(--pixel), inset 0 3px 0 var(--k0); }
 body #settings .seg button { min-height: 40px; min-width: 44px; padding: 0 10px 2px; font: 400 calc(20 * var(--z))/1 var(--sans); color: var(--ash4); border-radius: 0; }
+/* Batch 19 step 3 (polish.md S2): 44 px for a finger; the drawn rail stays 40. */
+body #settings .seg button { position: relative; }
+body #settings .seg button::before { content: ''; position: absolute; inset: -2px 0; }
 body #settings .seg button.on { color: var(--ink1); text-shadow: 0 2px 0 var(--gold4); background: var(--gold3); box-shadow: var(--gild); }
 body #settings .seg button:disabled { opacity: 1; color: var(--ash3); }
 body #settings :is(p, .small, .muted, .hint, .how) { font-size: calc(18 * var(--z)); line-height: 1.05; color: var(--ash4); }
