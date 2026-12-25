@@ -1253,3 +1253,19 @@ The three group places and four raids, each as a party of four with bots, at 430
 - Solo places, seeds 1-2, #1713 against the fix: bosses 27.2 -> 23.5% dark at 430 and 20.9 -> 17.5% at 320; rooms the same (three more seeds in three places at 320: 28.3 and 28.4%).
 
 **Left.** The picture slides about twice as fast as with no lean in boss fights at 430 (11 -> 17-22 px a second). Hammerdeep's narrow rooms at 430 are smaller than the picture. Grandmother Slag's middle is off the picture for much of a ranged hero's fight, with or without the lean: she stands over 340 away. Picture docs/art/fight-view/raids.jpg (Colossus with the lean, then with the fix; Grandmother Slag). A real phone and fresh testers are not checked.
+
+## Batch 16 step 5zzzzzu (25 Dec 2026): the slips from 5zzzzzq
+
+Words and looks are design calls open to Steve's veto. No fight number changed. Check: `tools/slips5zzzzzu.cjs` (main fails fire, marks at both sizes and class at 320; its Delve button never named a Key). Picture docs/art/slips-5zzzzzu/before-after.jpg.
+
+| What testers met | Now |
+|---|---|
+| Turning Fire fills the screen with pink stripes, safe floor hard to find (veteran) | One cone picture was stretched to any reach, so on her 900-long cones the hatch's stripes were wider than a hero and the bare brick between them read as gaps. A 3D cone 500 long or more is one even tint with a fine hatch and a thin edge (`paintWideCone`, client/hd2d/renderer.ts), so bare floor is safe floor. The cone that lands next is the strongest. Floor in the cones that looks bare: 53-58% -> 22-25% (what is left is eggs, bodies and firelight). The same goes for every other cone that long. 2D never had the stripes |
+| The next-step mark is drawn through the boss's name when the bar folds (veteran control) | While the name stands on the bar, the marks are 5 px ticks at its lower edge |
+| "Cleared! +75 health" under the Sealed Jar's banner at 320 (small phone) | Not an overlap: the picture shows the word fading out under the banner, and at 320 Large the two keep 15 px or more over the word's whole life, whichever comes first. At 430 its opening swell touched the banner's box by 2-3 px; the swell is gone while a banner is up |
+| After a won Key the big DELVE button starts a plain delve (veteran control) | Back from a Key, the button and the place line name the Key it starts ("Kiln Depths Key +11"), won or lost, as "Key again" on the end screen does. Picking a place, a tier, a Dare or a class puts the plain delve back, as does playing one. It is forgotten when the page reloads |
+| Class names on the Hero tab in two letterings at 320 (small phone control) | Where "Emberwright" doesn't fit in the sign hand, all five take the reading hand. It was so at the normal size too |
+| The Taster's Ring says one lost effect where two may go (veteran) | Checked: both would go, and both were on the line, but the second was given by the worn ring's own name ("The Dowager's Shawl"). It now has its power's name, as the worn piece's card has it: "You lose Hot Rim: Your crits hit 25% harder and Wanderer's Wake" |
+| A hero under the boss bar in the Ashvents arena (casual, 430) | Gone since #1715, no change here: at the far wall your hero's head stands 51 px or more under the bar at 430. At 320 up to 13 px of it can go behind the bar, the room the camera gives up on purpose for the boss (`WATCH.give`) |
+
+**Left.** At 320 in a party, your hero at the far wall can stand behind the party's health rows. **Not checked:** a real phone, fresh testers.

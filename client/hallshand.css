@@ -160,9 +160,11 @@ body #sheet[data-hand="reset"] .sheet-acts .rs-go { flex-grow: 1.6; }
   #title #classes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   #title #classes > .cls:nth-child(n) { grid-column: auto; }
 }
-/* ---- A cloth too narrow for "Emberwright" in the sign hand takes the reading hand, at the normal size only. ---- */
-#title #classes .cls { container-type: inline-size; }
-@container (max-width: 106px) { #title #classes .cls b { font: 400 18px/1 var(--sans); } }
+/* ---- Where a cloth is too narrow for "Emberwright" in the sign hand, all five take the reading hand, at the normal size
+   only: one row in two hands looked like a mistake (batch 16 step 5zzzzzu). Measured on the row: three cloths side by side
+   (a third of it less 13 px) or, from 561 px of screen, five. ---- */
+#title #classes { container: cloths / inline-size; }
+@container cloths (max-width: 355px) { #title #classes .cls b { font: 400 18px/1 var(--sans); } }
 
 /* ---- Small phones. ---- */
 @media (max-width: 374px) {

@@ -571,6 +571,7 @@ function startRun(bounty = false, key = false): void {
   }
   lastBounty = bounty;
   lastKey = key;
+  if (!bounty) hub.keyNext = key ? hub.dungeon : null;
   if (!bounty) { lastPlace = hub.dungeon; lastDelveTier = hub.tier; hub.played(hub.dungeon); }
   const hosting = coop?.role === 'host' && coop.roster.length > 1 && !stress;
   // ?botparty=bulwark,lumen,duskblade: bot allies in a local party, for performance checks (tools/partyperf.cjs).
@@ -825,6 +826,7 @@ function resumeDelve(r: SavedRun): void {
     runApplied = false;
     lastBounty = r.bounty;
     lastKey = r.key;
+    if (r.key) hub.dungeon = hub.keyNext = r.opts.dungeon ?? hub.dungeon;
     runLog = new RunLog();
     runLog.ops = r.ops;
     runInfo = { build: r.build, opts: r.opts, runSeed: r.runSeed, bounty: r.bounty, key: r.key, hero: r.hero };
@@ -911,7 +913,7 @@ function delve(): void {
   if (hd2dWanted() && !hd2dMounted()) { void loadHd2d(DUNGEONS[hub.dungeon]?.name).then(() => startRun()); return; }
   startRun();
 }
-el('startBtn').addEventListener('click', delve);
+el('startBtn').addEventListener('click', () => (hub.keyOffered() ? hub.onKey() : delve()));
 
 // CP3 opening, PR 1 (docs/design/opening.md): a save that has never delved opens on the title ("Tap to wake."),
 // then two Hearthkeeper lines, then straight into the Kiln. No hub on the way in. ?stress runs skip it.
