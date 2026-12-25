@@ -38,4 +38,18 @@ describe('batch 17 step 11m: a raid boss lasts for the hero a player brings (ENT
     expect(raid('emberwright', 3, 12).entryBoss!.hp).toBeCloseTo(t12.hp * t12.lead!.emberwright!, 6);
     expect(raid('emberwright', 0, 12).entryBoss).toMatchObject({ hp: t12.hp, hit: t12.hit });
   });
+
+  it('batch 19 step 2b: a real Lumen brings a share in every raid, at every tier its door offers', () => {
+    for (const place of ['crucible', 'hoard', 'smeltery', 'flue'] as const) for (const [t, r] of Object.entries(ENTRY_BOSS[place]!)) {
+      if (Number(t) > 15) continue;
+      expect(r.lead?.lumen, `${place} t${t}`).toBeGreaterThan(1);
+      expect(r.leadHit?.lumen, `${place} t${t}`).toBeLessThan(1);
+    }
+  });
+
+  it('batch 19 step 2b: Cousin Stamp is one size for every party, with or without an Emberwright', () => {
+    const at = (cls: ClassId, tier: number): number =>
+      new World({ seed: 1, dungeon: 'pressworks', tier, cls, omens: [], party: fillClasses([{ cls }]).map((c) => ({ cls: c })), partySize: 4, fillBots: 3 }).entryBoss!.hp;
+    for (let t = 10; t <= 15; t++) expect(at('slagbinder', t), `t${t}`).toBeCloseTo(at('lumen', t), 6);
+  });
 });

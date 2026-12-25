@@ -1102,3 +1102,47 @@ The Glarewell's Emberwright (t3, 5, 7, 8, 13, 14), Cutwick (t11) and Slagbinder 
 **Tier 15 elsewhere.** Delver's Key bosses read the tier 15 share, so the three old values stay for Keys (`KEYS.bossOwn`): health and hits are the same as before for every class and place at Keys 1, 10, 20 and 40. A first visit (`FIRST_TOP`, climb-t15, seeds 501-524) stays 67 s for the Foundry's Emberwright and 64 -> 66 s for the Wrackline's Bulwark, wins equal; the Coldmarrow's Bulwark goes 77 -> 66 s, 24 -> 23 of 24.
 
 **Found, not changed: the Bulwark's boss time is mostly his play-changer.** Boss medians pooled over 18 cells (Kiln t2-3, Glarewell t3-15, Coldmarrow t12 and t15, Wrackline t15), all on the health before this change: Shield Wake 46 s, Warpath 88 s, Thornwall 98 s, nearly all won. A health share moves all three together, so his cells swing with the draw (the middle half of the Glarewell t3 fights ran 45 to 93 s). Bringing Shield Wake (`CAPSTONES_2.wakeBig` 3) and the other two together would settle them, but it moves every Bulwark cell, Key and party. The Emberwright's gap is smaller: Conflagration 47 s, Ring of Ash 54 s, Long Poker 76 s.
+
+## Party bosses, by leader (25 Dec 2026)
+Batch 19 step 2b. The third polish scoring listed 33 party cells outside 60-90 s and one under the 60% floor. Replayed on fresh seeds 301-324 (`tools/matrix.ts` playRun, average player and bots, damage counted per hero), then sorted by who leads.
+
+**The Lumen had no share in a raid.** `RAID_LEAD` gave one to the Emberwright, Bulwark and Cutwick only. A real Lumen deals about 1,100 damage a second there, twice the Bulwark or Cutwick bot beside her, so her bosses fell in 50-60 s in every raid at every tier. She now has health shares of 1.15-1.35 with softer hits, tier 15 included.
+
+**The Slagbinder's Pressworks party was sized for a weaker one.** It is the one party with no Emberwright, and the rows gave it 1/1.3 of the health (fitted 18 Dec). It now kills Cousin Stamp in 47-56 s, so the split is gone: every party meets the same health. The others keep theirs at t10-13. At t14 all parties ran short (53 s) under hits of 0.92, a spike between t13's 0.7 and t15's 0.8: more health there, and hits 0.6 at both t14 and t15.
+
+**Smaller ones.** Flue Slagbinder t11-14 (56 s at t12-13) gets a share of 1.2. At tier 15 the Bulwark's Strongroom and Flue and the Cutwick's Strongroom (51-55 s) get more. Ashvents t12 `party.emberwright` 1.35 -> 1.25.
+
+**Shield Wake is not the cause in parties.** The Bulwark deals 13-17% of the boss's health when he leads and 11-20% as a bot, whichever play-changer he has. With a Shield Wake bot the fight is 3% shorter; alone it is 46 s against 88-98 s. His two short cells at tier 15 come from the Emberwright bot, who does over a third of the damage. In a Fill party every hero's play-changer goes by the same seed, so these runs can't fully separate one from another.
+
+**The Long Poker's rise (#1720) is a small part at most.** With `LONG_POKER.big` back at 1, the Lumen's Flue t12 reads 53 s (50) and her Crucible t11 56 s (55) on 12 seeds.
+
+Average player, boss median s and wins. Tier 15, Pressworks and Ashvents: both columns on seeds 501-524, which no fit used. Other raid tiers: before on 301-324, after on 501-512, so only the lengths compare.
+
+| Cell | Before | After |
+|---|---|---|
+| Crucible Lumen t10 / 11 / 14 | 57 / 54 / 57 | 64 / 61 / 64 |
+| Strongroom Lumen t9 / 10 / 12 / 13 | 55 / 55 / 55 / 51 | 71 / 68 / 74 / 63 |
+| Smeltery Lumen t12 / 13 | 59 / 60 | 68 / 60 |
+| Flue Lumen t11 / 12 / 13 / 14 | 53 / 50 / 51 / 53 | 68 / 62 / 68 / 71 |
+| Flue Slagbinder t12 / 13 | 56 / 56 | 66 / 66 |
+| Crucible Lumen t15 | 59 (20/24) | 69 (23/24) |
+| Smeltery Lumen t15 | 63 (17/24) | 66 (19/24) |
+| Flue Lumen t15 | 61 (22/24) | 68 (24/24) |
+| Strongroom Bulwark t15 | 58 (24/24) | 69 (24/24) |
+| Strongroom Cutwick t15 | 59 (24/24) | 72 (24/24) |
+| Flue Bulwark t15 | 61 (22/24) | 71 (24/24) |
+| Pressworks Slagbinder t10 | 60 (24/24) | 83 (23/24) |
+| Pressworks Slagbinder t11 (301-324, 325-336) | 52 (24/24) | 72 (12/12) |
+| Pressworks Slagbinder t12 | 50 (24/24) | 70 (24/24) |
+| Pressworks Slagbinder t13 | 51 (24/24) | 65 (22/24) |
+| Pressworks Slagbinder t14 (301-324, 373-396) | 55 (19/24) | 69 (22/24) |
+| Pressworks Lumen t14 (301-324, 373-396) | 53 (22/24) | 67 (24/24) |
+| Pressworks Slagbinder t15 | 63 (19/24) | 74 (22/24) |
+| Pressworks Lumen t15 | 68 (15/24) | 80 (21/24) |
+| Ashvents Cutwick t12 | 95 (21/24) | 91 (22/24) |
+
+**No change, on 24 fresh seeds.** Hammerdeep t6 Emberwright 71 s, t15 Emberwright 82, t10 Bulwark 75, t10 and t14 Lumen 83, t6 Slagbinder 63; Ashvents t7 Slagbinder 64; Smeltery t10 Emberwright 76. The sweep's 91-110 s were its few seeds. The Ashvents t12 Cutwick stays 1 s over: the Bulwark's party there reads 61 s with the same number. It won 37 of 48 before the change (16 and 21 of 24), so the floor miss was mostly luck.
+
+**Casual player** (`tools/roomfeel.ts`, full-skill bots, client Omens, 16 seeds, before -> after): Crucible Lumen t15 16 -> 16 won, 59 -> 68 s; Strongroom Bulwark t15 16 -> 16, 62 -> 76; Flue Bulwark t15 14 -> 15, 62 -> 68; Flue Lumen t12 16 -> 16, 52 -> 70, and t15 28 -> 30 of 32, 61 -> 68; Smeltery Lumen t15 15 -> 14, 62 -> 69; Pressworks t14 Slagbinder 13 -> 12, Lumen 12 -> 16; t15 Slagbinder 11 -> 15, Lumen 13 -> 14; t10 Slagbinder 15 -> 16, 62 -> 86 s.
+
+Not measured: parties of two or more real heroes. In raids they keep the row; in the Pressworks they meet the new health. At Smeltery t10 the average Emberwright wins only 13 of 24 here, with average-skill bots; not looked into.
