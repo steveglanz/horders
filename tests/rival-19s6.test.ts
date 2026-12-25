@@ -100,7 +100,7 @@ describe('a chest past the caps holds a real question (batch 19 step 6)', () => 
       trades++;
       expect(p.swapId).toBe(it.id);
       expect(p.name).toBe(it.name);
-      expect(p.up).toMatch(/^A trade for /);
+      expect(p.up).toMatch(/(^|\n)A trade for /);
     }
     expect(trades).toBeGreaterThan(10);
   });

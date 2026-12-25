@@ -55,6 +55,8 @@ body.wf-on #game { filter: blur(3px) saturate(0.7); }
 #winflow .wf-kind { font: 400 15px 'Wick Body', monospace; color: var(--rc, #ddb255); }
 #winflow .wf-name { font: 400 clamp(30px, 9vw, 40px)/1 'Wick Text', monospace; color: #f6e19a; text-shadow: 0 3px 0 #4f2417; max-width: 100%; overflow-wrap: anywhere; }
 #winflow .wf-name::after { content: ''; display: block; height: 3px; margin: 4px auto 0; width: 60%; background: var(--rc, #ddb255); clip-path: polygon(0 0, 100% 0, 96% 100%, 3% 100%); opacity: 0.85; }
+/* Batch 20 step 2: a trade's new effect stands on a line of its own, over what it takes and gives. */
+#winflow .wf-up { white-space: pre-line; }
 #winflow .wf-line { font-size: 15px; color: #c9bcb2; font-style: normal; max-width: 34ch; text-wrap: balance; }
 #winflow .wf-up { font: 400 22px/1.1 'Wick Text', monospace; color: #84c2a0; }
 /* Batch 16 step 5zzn: the other best find by name, in the green of good news, and health lost in the in-run line's colour. */

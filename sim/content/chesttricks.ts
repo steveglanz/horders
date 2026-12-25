@@ -35,7 +35,7 @@ export const CHEST_TRICK = {
 };
 
 /**
- * `slots`: the skill slots it can sit on, by class (none named: every slot). `text`: what it does; {s} is the skill's name.
+ * `slots`: the skill slots it can sit on, by class (none named: every slot). `text`: what it does; {s} is the skill's name, {r} what the class's skills cost.
  * Left out: a pull that would drag the pack onto a ranged hero, coals where Blink burns already, a stun on the Bulwark's two that stun already, and a kill bonus on a skill that hits nothing
  * or that a kill already brings back.
  */
@@ -45,7 +45,7 @@ export const CHEST_TRICKS: Record<ChestTrickKind, { name: string; text: string; 
   spiltCoals: { name: 'Spilt Coals', text: '{s} leaves burning ground where it lands.', slots: { emberwright: [0, 2, 3] } },
   slipCoat: { name: 'Slip Coat', text: '{s} also shields you for 8% of your health.' },
   wetClay: { name: 'Wet Clay', text: '{s} slows the foes around where it lands for 3s.' },
-  lentHeat: { name: 'Lent Heat', text: 'For 4s after {s}, your next other skill is free.' },
+  lentHeat: { name: 'Lent Heat', text: 'For 4s after {s}, your next other skill costs no {r}.' },
   quickDraught: { name: 'Quick Draught', text: '{s} brings your other skills back 1.5s sooner.' },
   fastBellows: { name: 'Fast Bellows', text: 'For 3s after {s}, you attack 30% faster.' },
   liveWick: { name: 'Live Wick', text: 'If {s} kills, it comes back in half the time.', slots: { emberwright: [0, 2], duskblade: [2], bulwark: [0], lumen: [0], slagbinder: [] } },
@@ -70,5 +70,5 @@ export function chestTrickText(cls: ClassId, id: ChestTrickId, alts: readonly Al
   const { kind, slot } = chestTrickOf(id)!;
   // Spare Taper is for the class's own skill: an ability option has no second charge (trickMissing says so).
   const alt = kind === 'spareTaper' ? undefined : ALT_OPTIONS[cls].find((o) => o.slot === slot && alts.includes(o.id));
-  return CHEST_TRICKS[kind].text.replace('{s}', alt?.def.name ?? CLASSES[cls].abilities[slot].name);
+  return CHEST_TRICKS[kind].text.replace('{s}', alt?.def.name ?? CLASSES[cls].abilities[slot].name).replace('{r}', CLASSES[cls].resource);
 }

@@ -22,6 +22,7 @@ import { asWorn } from '../sim/forge';
 import { cardDone, type FxId, type KeyCard, type KeyFxSteer } from '../sim/keyfx';
 import { TALENTS, type TalentId } from '../sim/content/emberwright';
 import { TRICKS, trickName, trickText, type TrickId } from '../sim/content/tricks';
+import { newEffectLine } from '../sim/content/words5n';
 import { chestTrickOf } from '../sim/content/chesttricks';
 import { ALT_OPTIONS, CLASSES } from '../sim/content/classes';
 import { KEYS } from '../sim/content/keys';
@@ -288,7 +289,7 @@ export interface ChestPick {
   wearDoes?: string;
   /** Batch 16 step 5zzzzzm: the shown piece is a trade (it takes health, damage or an effect for what it gives). */
   trade?: boolean;
-  /** Batch 16 step 5zzzzzs: that trade's id when nothing better waits: a plain button, never a green one, offers it. */
+  /** Batch 16 step 5zzzzzs: that trade's id when nothing better waits: a plain button, never a green one, offers it. Batch 20 step 2: or a made piece that is stronger at the same item level, which had no button. */
   swapId?: string;
   /** Batch 16 step 5zzn: the best other find, by name: "Also on you: The Sweep's Ring (Epic ring)". */
   also?: string;
@@ -466,10 +467,13 @@ export function chestPick(rewards: RunRewards | undefined, hero: HeroProfile | u
           : verdict === 'better' || verdict === 'trade' ? `${verdict === 'trade' ? 'A trade for' : 'Stronger than'} your ${SLOT_WORD[it.slot]}, ${lower > 0 ? `${lower} iLvl lower` : 'same iLvl'}: ${moves(it)}`
             : w ? `The ${SLOT_WORD[it.slot]} you wear ${be(it.slot)} better` : `iLvl ${it.ilvl}`;
     const found = !!rewards?.chest && !inChest.has(it.id);
+    // Batch 20 step 2 (all of its veterans who were offered a trade: "a new effect" hid the one thing that decides it): the
+    // effect in its own words, first. The piece's flavour line gives way.
+    const gives = verdict === 'trade' && w && up.includes('a new effect') ? newEffectLine(it, w) : '';
     return finish({
       heading: t ? 'TREASURE' : rare.toUpperCase(),
       kind: `${kindOf(it)}${found ? ', found on a foe' : ''}`,
-      name: it.name, icon: pieceKey(it.slot, it.name), rarity: it.rarity, line: ITEM_LINES[it.name], up, trade: verdict === 'trade' || undefined, swapId: verdict === 'trade' && !ups.length ? it.id : undefined,
+      name: it.name, icon: pieceKey(it.slot, it.name), rarity: it.rarity, line: gives ? undefined : ITEM_LINES[it.name], up: gives ? `${gives}\n${up.replace(/a new effect, |, a new effect/, '')}` : up, trade: verdict === 'trade' || undefined, swapId: (verdict === 'trade' || (verdict === 'better' && it.rival)) && !ups.length ? it.id : undefined,
       found: found || undefined, more: 0, copies: untold.length,
     }, it.id);
   };
@@ -831,9 +835,9 @@ class WinFlow {
   private fit(): void {
     this.root.classList.remove('tight', 'tighter');
     this.size(1);
-    // Batch 16 step 5zzzzl: a won Key's cards can fill a small phone: then small lines go, and the art shrinks further.
+    // Batch 16 step 5zzzzl: a won Key's cards can fill a small phone (and, batch 20 step 2, a trade's effect with Large text): then small lines go, and the art shrinks further.
     const over = () => this.root.scrollHeight > this.root.clientHeight + 1;
-    if (!this.pick?.steer || !over()) return;
+    if (!over()) return;
     this.root.classList.add('tight');
     this.size(1);
     if (!over()) return;
@@ -909,7 +913,7 @@ class WinFlow {
     wear.hidden = !p.wear && !p.swapId && !trick;
     wear.classList.toggle('swap', !!p.swapId || !!trick);
     wear.disabled = false;
-    wear.textContent = trick ? 'Use this trick' : p.swapId ? 'Make the trade' : p.wear === 1 ? (p.wearSlot ? `Wear the ${SLOT_WORD[p.wearSlot]}` : 'Wear it') : p.wear === 2 ? 'Wear both' : `Wear all ${p.wear}`;
+    wear.textContent = trick ? 'Use this trick' : p.swapId ? (p.trade ? 'Make the trade' : 'Wear it') : p.wear === 1 ? (p.wearSlot ? `Wear the ${SLOT_WORD[p.wearSlot]}` : 'Wear it') : p.wear === 2 ? 'Wear both' : `Wear all ${p.wear}`;
     // Several pieces: what they do together, as Equip best says it.
     if (p.wearDoes) wear.insertAdjacentHTML('beforeend', `<span class="does">${p.wearDoes}</span>`);
     // With a Wear button as well, a landscape phone (and a short one with Large text) leaves the run's numbers to More.

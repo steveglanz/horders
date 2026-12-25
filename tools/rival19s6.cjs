@@ -59,7 +59,7 @@ const check = (what, ok) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) 
       await page.screenshot({ path: `${out}/${tag}-${name}.png` });
       console.log(tag, name, JSON.stringify(C));
       check(`${tag} ${name}: nothing cut`, C.scroll <= 1 && !C.off.length);
-      if (on && r.rival) check(`${tag} ${name}: the trade leads and has its button`, C.name === r.rival && /trade|Better/.test(C.up) && !!C.wear);
+      if (on && r.rival) check(`${tag} ${name}: the trade leads and has its button`, C.name === r.rival && /trade|Better|Stronger/.test(C.up) && !!C.wear);
       if (on && r.broke) check(`${tag} ${name}: what broke down is said`, /broke down for \d+ ember/.test(C.more));
     }
     check(`${tag} page errors ${errs.join('; ')}`, !errs.length);

@@ -2554,7 +2554,7 @@ export class Hud {
   private upgradeButton(rewards: RunRewards, hero: HeroProfile): void {
     // Batch 16 step 5zzzzzs: with nothing better, the trade the chest shows gets the button instead, plain and named one.
     const better = betterGear(hero, rewards.items).map((u) => u.item);
-    const swapId = better.length ? undefined : chestPick(rewards, hero).swapId;
+    const led = better.length ? undefined : chestPick(rewards, hero), swapId = led?.swapId;
     const pieces = swapId ? rewards.items.filter((i) => i.id === swapId) : better;
     if (!pieces.length) return;
     // Batch 14 fix 5d: the button counts in gear score, the same number as the end line "Equip: gear A to B" above
@@ -2563,13 +2563,13 @@ export class Hud {
     const delta = gearDelta(before, after);
     // Batch 16 step 5zzzzzm: the button says what it does to you, as the chest does; only pieces that take nothing are upgrades.
     const does = wearWords(hero, pieces);
-    const what = swapId ? 'the trade' : pieces.length === 1 ? 'upgrade' : `${pieces.length} upgrades`;
+    const what = swapId && led?.trade ? 'the trade' : pieces.length === 1 ? 'upgrade' : `${pieces.length} upgrades`;
     const b = document.createElement('button');
     b.className = swapId ? 'eqUp swap' : 'eqUp';
     b.type = 'button';
     // The same sound as equipping from Bags (client/audio/ui.ts).
     b.dataset.sfx = 'equip';
-    b.textContent = `${swapId ? 'Make' : 'Equip'} ${what}: ${does}`;
+    b.textContent = `${swapId && led?.trade ? 'Make' : 'Equip'} ${what}: ${does}`;
     b.setAttribute('aria-label', `Equip ${pieces.map((i) => i.name).join(' and ')}, ${does}${delta ? `: gear score ${gearText(before)} to ${gearText(after)}` : ''}`);
     b.addEventListener('click', () => {
       for (const i of pieces) equip(hero, i.id);

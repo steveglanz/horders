@@ -7,6 +7,7 @@ import { cueFor } from '../client/audio/cues';
 import { chestPick } from '../client/winflow';
 import { CHEST_TRICK, CHEST_TRICK_KINDS, chestTrickOf, chestTricksOf, type ChestTrickId } from '../sim/content/chesttricks';
 import { ALT_OPTIONS, CLASS_IDS, CLASSES, type AltId } from '../sim/content/classes';
+import { GROUP_HOARD, TREASURES } from '../sim/content/items';
 import { FUSIONS, type ClassId } from '../sim/content/emberwright';
 import { trickFor, trickName, trickShort, trickText } from '../sim/content/tricks';
 import { CHARACTER_KEYS, applyRun, toTreasures, type HeroProfile } from '../sim/hero';
@@ -130,6 +131,19 @@ describe('a won chest past the caps teaches them (batch 20 step 2)', () => {
       last = key; seen++;
     }
     expect(seen).toBeGreaterThan(20);
+  });
+
+  it('a trade says what its new effect does, and never offers a group place\'s Treasure', () => {
+    let said = 0;
+    const h = hero(); h.tricks!.known.push(...chestTricksOf('emberwright'));
+    for (let k = 0; k < 60; k++) {
+      const r = applyRun(h, k * 7919 + 5, won(), false), it = h.inventory.find((i) => i.id === r.rival);
+      if (!it) continue;
+      if (it.treasure) expect(GROUP_HOARD).not.toContain(TREASURES[it.treasure].place);
+      const p = chestPick(r, h);
+      if (p.swapId && it.ringFx) { expect(p.up).not.toMatch(/a new effect/); said++; }
+    }
+    expect(said).toBeGreaterThan(0);
   });
 
   it('belongs to the class that learned it', () => { for (const k of ['tricks', 'trickDry', 'rivalWas']) expect(CHARACTER_KEYS).toContain(k); });

@@ -12,7 +12,7 @@ import { classHp } from './statsheet';
 import { altsOn, equippedItems, gearPower, heroScore, keyLevelOf, loadoutFrom, makeItem, statsAt, wearVerdict, equipPreview, type HeroProfile, type RunChest } from './hero';
 import { pastCaps } from './forge';
 import { keyPieceShare } from './content/keys';
-import { RARITY, SLOTS, TREASURES, TREASURE_MAX_RANK, type Item, type Slot } from './content/items';
+import { GROUP_HOARD, RARITY, SLOTS, TREASURES, TREASURE_MAX_RANK, type Item, type Slot } from './content/items';
 import { chestTrickOf, chestTricksOf, type ChestTrickId } from './content/chesttricks';
 import { trickMissing } from './content/tricks';
 import { tricksOpen } from './keyfx';
@@ -86,7 +86,7 @@ function realQuestion(hero: HeroProfile, it: Item, effect: boolean): boolean {
  * Makes the rival and puts it in the bags: a Treasure the hero holds but doesn't wear, raised to the level worn in its slot
  * (with a fresh roll when its own is no match), or a plain Mythic. Slots are tried in random order:
  * first for a better piece or another effect, then for a trade of numbers alone (batch 20 step 2). Never the one the last
- * chest offered. A new piece takes the
+ * chest offered, nor a group place's Treasure, whose rule does nothing in a solo Key. A new piece takes the
  * id `i${hero.nextItemId}`. Undefined when nothing found is a real question.
  */
 export function addRival(hero: HeroProfile, seed: number, s: RunSummary, chest: RunChest): Item | undefined {
@@ -108,7 +108,7 @@ export function addRival(hero: HeroProfile, seed: number, s: RunSummary, chest: 
     const best = (tries: Item[]): Item | undefined => tries.map((it) => ({ it, score: heroScore(hero, it) })).filter((x) => x.score >= floor).sort((a, b) => b.score - a.score)
       .find(({ it }) => realQuestion({ ...hero, inventory: [...worn, it] }, it, effect))?.it;
     const roll = (spare?: Item) => makeItem(rng, id, slot, 'mythic', cur.ilvl, cls, s.dungeon, spare ? { ...TREASURES[spare.treasure!], slot } : undefined, !spare);
-    for (const spare of mix(hero.inventory.filter((i) => i.treasure && i.slot === slot && i.id !== cur.id && i.ilvl < cur.ilvl && rivalKey(i) !== was))) {
+    for (const spare of mix(hero.inventory.filter((i) => i.treasure && i.slot === slot && i.id !== cur.id && i.ilvl < cur.ilvl && rivalKey(i) !== was && !GROUP_HOARD.includes(TREASURES[i.treasure].place)))) {
       const base: Item = { ...spare, ...forged, rival: true, rank: Math.min(TREASURE_MAX_RANK, (spare.rank ?? 1) + 1), ilvl: cur.ilvl };
       const tries = [{ ...base, stats: statsAt(spare, cur.ilvl) }];
       for (let k = 0; k < RIVAL.rolls; k++) {
