@@ -15,6 +15,25 @@ The rendered sizes are in `icons/` (1024, 512, 192, 180, 48 and 32 px).
 The site favicon (inlined in `client/index.html`, because the build is a single file) and the
 iOS Home Screen icon (`client/public/apple-touch-icon.png`) come from the same script.
 
+## Before each publish: Safari's engine, and a save from the live site
+
+Batch 20 step 8 (25 Dec 2026). Chromium misses Safari-only slips, so run these in WebKit, two at a time (about 2 to 4 minutes each):
+
+```
+export PLAYWRIGHT_BROWSERS_PATH=/tmp/pwb; npx playwright install --with-deps webkit; npm run build
+W="node -r ./tools/webkit.cjs"
+WARP=1 $W tools/openingcheck.cjs /tmp/wk/opening
+LOOK=3d END=0 $W tools/resumecheck.cjs /tmp/wk/resume
+LARGE=0 REDUCED=0 VPS=393x659 $W tools/winflowcheck.cjs /tmp/wk/win
+JOBS=1 VPS=393x659,390x844 $W tools/bagshand.cjs /tmp/wk/bags
+$W tools/keypickcheck.cjs /tmp/wk/key
+$W tools/chestwords20s3.cjs /tmp/wk/chest
+$W tools/livesave.cjs /tmp/wk/save /mnt/project-files/horders/engineering/batch20-step8/live-1704435-*.json
+```
+
+The two storage files were played on main 1704435, the live site of 20 Dec. After a publish, play new ones on that commit's
+build with `live-player.cjs` from the same folder. This is WebKit on Linux: sound, the Safari toolbar and speed still need a real iPhone.
+
 ## Before each store build: the 30-minute check
 
 `npm run build && OUT=<dir> node tools/soakcheck.cjs` plays the 3D build at 390x844 in one page for 30 game-minutes

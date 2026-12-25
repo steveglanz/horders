@@ -16,6 +16,8 @@ const SOURCES = [
   ['playtesters/reports/2026-12-13-full-build/heroes', 'panel13'],
   ['playtesters/reports/2026-12-15-batch5/heroes', 'panel15'],
   ['playtesters/reports/2026-12-16-batch7', 'panel16'],
+  // Played on the live site's own build of 20 Dec 2026 (main 1704435), batch 20 step 8.
+  ['engineering/batch20-step8/heroes', 'live1704435'],
 ];
 /** Keys that name a person or link a device to an account; dropped wherever they appear. */
 const PERSONAL = new Set(['name', 'heroName', 'playerName', 'displayName', 'link', 'linkCode', 'code', 'account', 'accountId', 'userId', 'user', 'email', 'device', 'deviceId']);

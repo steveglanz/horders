@@ -1303,10 +1303,14 @@ export class Hub {
     info.innerHTML = now;
     use();
     const pick = () => { pickKey(h, this.dungeon, Number(slider.value)); hideTip(); info.innerHTML = this.keyInfo(); use(); show(); };
-    const keep = () => { this.save(); this.render(); };
+    let kept = slider.value;
+    const keep = () => { if (slider.value === kept) return; kept = slider.value; this.save(); this.render(); };
     show();
     slider.addEventListener('input', pick);
     slider.addEventListener('change', keep);
+    // Batch 20 step 8: Safari's engine sends no 'change' after a touch on a slider, so the pick wasn't saved and the chip
+    // behind the sheet kept the old Key. The finger lifting keeps it too.
+    slider.addEventListener('touchend', keep);
     steps.forEach((b) => b.addEventListener('click', () => {
       slider.value = String(Number(slider.value) + Number(b.dataset.keyStep));
       pick();
