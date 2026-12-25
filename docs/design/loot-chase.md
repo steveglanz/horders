@@ -1677,6 +1677,8 @@ Three of three veterans said a boss at their own Key was hardly a danger (polish
 | Slagbinder | 90 of 143, 62% → 84 of 145, 57% | 7 of 53 → 26 of 61 | 78 → 76 s | 39 → 112% |
 | Emberwright (only the cap) | 95 of 131, 72% → 109 of 141, 77% | 21 of 36 → 23 of 32 | 85 → 78 s | 54 → 52% |
 
+**The Emberwright reads 77%, a little over the 55-75% band.** The old game on the same two seeds: 106 of 147, 72%, 19 of 41 lost Keys to the boss. Five points is inside what a seed moves; look again at the next 20-hour check.
+
 She takes more than a full bar from the Cutwick, Lumen and Slagbinder because they heal as they fight. The two seeds of a class differ by up to 24 points of wins (Bulwark 56 and 80%), as before.
 
 **A casual player** (`WHO=casual`, hour 11, 14 and 17 heroes, five places, Keys at 0.6 of their own; wins of 60, before → after): Bulwark 15 → 35, Cutwick 6 → 15, Lumen 17 → 35, Slagbinder 11 → 20. At 0.35 of their own the four together win 92 → 107 of 120. The Emberwright: 28 → 28 of 30 at 0.6.
