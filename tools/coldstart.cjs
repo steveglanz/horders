@@ -35,6 +35,8 @@
 // when the wake and loading screens changed. LINKS=1 lists each program linked after the go tap (canvas, time, three.js
 // #defines); CAST=<dir> saves the screen's frames after the go tap (what the player sees); PHASE_JS=1 prints the go
 // tap's build's top JS functions, self and inclusive.
+// Batch 19 step 8: NUMBER=1 prints the numbers with no gate beside them, for the nightly run (CI's machines vary too much
+// from night to night to hold a bar); a run that never reaches play still exits 1.
 // Exit code 1 when the app way's median is over GATE_MS (default 10000) or a run never reaches play.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -49,6 +51,7 @@ const WEB_TARGET_MS = 15000;
 // TAP_MS=1500: wait this long on each wake step before tapping (a player reading), instead of tapping at once.
 const TAP_MS = Number(process.env.TAP_MS || 0);
 const GFX = process.env.GFX || 'full';
+const NUMBER = process.env.NUMBER === '1';
 const gzCache = new Map();
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mp3': 'audio/mpeg', '.png': 'image/png', '.json': 'application/json' };
 let gzipOn = false;
@@ -441,10 +444,10 @@ function movingPerFrame(at, measuredMs) {
     const m = (k) => med(r.map((x) => x[k]));
     const play = m('play');
     const verdict = way === 'app' ? (play <= GATE_MS ? 'PASS' : 'FAIL') : (play <= WEB_TARGET_MS ? 'under target' : 'over target');
-    if (way === 'app' && play > GATE_MS) failed = true;
-    console.log(`coldstart ${way}: TITLE TO PLAY ${s(play)} median of ${r.length} (title ${s(m('title'))}, first tick ${s(m('tick'))}); ${way === 'app' ? `gate ${s(GATE_MS)}` : `target ${s(WEB_TARGET_MS)}, not a gate`}: ${verdict}`);
+    if (way === 'app' && play > GATE_MS && !NUMBER) failed = true;
+    console.log(`coldstart ${way}: TITLE TO PLAY ${s(play)} median of ${r.length} (title ${s(m('title'))}, first tick ${s(m('tick'))}); ${NUMBER ? 'number only' : `${way === 'app' ? `gate ${s(GATE_MS)}` : `target ${s(WEB_TARGET_MS)}, not a gate`}: ${verdict}`}`);
     const ph = r.filter((x) => x.phone != null).map((x) => x.phone);
-    if (ph.length) console.log(`coldstart ${way}: PHONE PART ${s(med(ph))} median of ${ph.length} (title to play minus GPU waits)${way === 'app' ? `; phone gate ${s(PHONE_GATE_MS)}: ${med(ph) <= PHONE_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
+    if (ph.length) console.log(`coldstart ${way}: PHONE PART ${s(med(ph))} median of ${ph.length} (title to play minus GPU waits)${way === 'app' && !NUMBER ? `; phone gate ${s(PHONE_GATE_MS)}: ${med(ph) <= PHONE_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
     // The reading the tool did on the wake screen (title, two Hearthkeeper lines), not the game's time.
     const read = 3 * TAP_MS;
     if (ph.length) console.log(`coldstart ${way}: phone wait as measured ${s(med(ph) - read)} median of ${ph.length} (phone part minus ${s(read)} of reading; its last phase scales with the software GPU's frames)`);
@@ -454,7 +457,7 @@ function movingPerFrame(at, measuredMs) {
     // Batch 13 step 1, design call: the wait gate counts from the title's first frame. The title has its own gate (the
     // whole title-to-play time above), so its load is not counted twice; a tap-through player is held to the same 3.5 s.
     const pt = r.filter((x) => x.phone != null && x.movingPhone != null && x.titlePhone != null).map((x) => x.phone - read - x.movingMeasured + x.movingPhone - x.titlePhone);
-    if (pt.length) console.log(`coldstart ${way}: PHONE WAIT ${s(med(pt))} median of ${pt.length} (from the title's first frame, ${s(med(r.filter((x) => x.titlePhone != null).map((x) => x.titlePhone)))} of title load left out; reading and last phase as above)${way === 'app' ? `; wait gate ${s(PHONE_WAIT_GATE_MS)}: ${med(pt) <= PHONE_WAIT_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
+    if (pt.length) console.log(`coldstart ${way}: PHONE WAIT ${s(med(pt))} median of ${pt.length} (from the title's first frame, ${s(med(r.filter((x) => x.titlePhone != null).map((x) => x.titlePhone)))} of title load left out; reading and last phase as above)${way === 'app' && !NUMBER ? `; wait gate ${s(PHONE_WAIT_GATE_MS)}: ${med(pt) <= PHONE_WAIT_GATE_MS ? 'PASS' : 'FAIL'}` : ''}`);
   }
   await browser.close(); srv.close();
   process.exitCode = failed ? 1 : 0;

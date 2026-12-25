@@ -20,15 +20,27 @@ iOS Home Screen icon (`client/public/apple-touch-icon.png`) come from the same s
 `npm run build && OUT=<dir> node tools/soakcheck.cjs` plays the 3D build at 390x844 in one page for 30 game-minutes
 (15 delves over the Kiln, Foundry, Glarewell and Coldmarrow, average bot, seed 7) and fails if the JS heap, DOM nodes,
 listeners, the renderer's GPU geometries, textures or shader programs, or the median frame grow delve over delve
-(more than 10%). About 11 minutes wall on 4 cores, too long for CI, so run it before every store build and keep the log
+(more than 10%). About 17 minutes wall on 4 cores (25 Dec), too long for CI: it runs nightly, and before every store build; keep the log
 with the build. First run 16 Dec 2026 (roadmap batch 8 step 3): GPU textures grew about 70 a delve (360 -> 920), fixed in
 client/hd2d/renderer.ts destroy(); logs in project files horders/engineering/soak-30min/. 25 Dec 2026 (batch 19 step 1b): one
 floor cut-out a delve was left, fixed there too (2 textures in town after all 28 delves); logs in horders/engineering/batch19-step1b/.
 
 Also before each store build: the latest **Phone checks nightly** run (`.github/workflows/phone-checks-nightly.yml`,
 every night at 04:41 UTC on main, or run it by hand) is green. It builds dist/ once and runs the phone screen checks
-side by side: `kidwordsshots` (plain and `SEAL=1`), `a11yshots` (+ `tools/cbsim.py`), `firstsealshots` (`SEAL=1`) and
-`keeperfit`; each job's shots and log are the `phone-<check>` artifact, and any FAIL turns the run red.
+side by side: `kidwordsshots` (plain and `SEAL=1`), `a11yshots` (+ `tools/cbsim.py`), `firstsealshots` (`SEAL=1`),
+`keeperfit`, and since batch 19 step 8 `uxaudit` (320, 390 and landscape; a tap area under 44 px fails), `bannerline`,
+`levelbadgecheck`, `wordshots`, `endbriefshots`, `soakcheck` and `coldstart` (a number, no gate). Each job's shots and log
+are the `phone-<check>` artifact, and any FAIL turns the run red. The last job, `report`, prints one table of them all.
+
+**Read last night's table** (any thread, one minute; nothing is posted, so nobody hears of a slip unless this is read):
+
+```
+RUN=$(gh api 'repos/steveglanz/horders/actions/workflows/phone-checks-nightly.yml/runs?branch=main&status=completed&per_page=1' --jq '.workflow_runs[0].id')
+JOB=$(gh api "repos/steveglanz/horders/actions/runs/$RUN/jobs" --jq '.jobs[]|select(.name=="report").id')
+gh api "repos/steveglanz/horders/actions/jobs/$JOB/logs" | sed 's/^[^ ]* //' | grep -E '^(## Phone|\| )'
+```
+
+The saves these checks play are in tools/heroes/phone/.
 
 ## Art checks: where each runs
 

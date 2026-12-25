@@ -38,7 +38,7 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     await ctx.addInitScript((h) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('horders.hero.v1', h); sessionStorage.setItem('seeded', '1'); } }, hero);
     const page = await ctx.newPage();
     await fake(page);
-    await page.goto(base + '?seed=3');
+    await page.goto(base + '?seed=3&hd2d=0'); // the badge is page, not scene: in 3D a CI runner's software GPU stalls for seconds at a time
     await page.waitForFunction(() => !!window.__ember, null, { timeout: 120000 });
     await page.evaluate(() => document.getElementById('startBtn').click());
     await page.waitForFunction(() => window.__ember.scene()?.world && document.getElementById('hd2dLoad').hidden, null, { timeout: 180000 });
@@ -47,7 +47,8 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     // Hold the fight still so nothing else (a draft, a banner) moves the badge while it is checked.
     // The badge says "Run Lv" on a hero's first delves only (batch 18 step 5).
     await page.evaluate(() => { const s = window.__ember.scene(); s.warp = 0; s.hud.heroRuns = () => 2; });
-    await page.waitForTimeout(300);
+    // Drawn on the HUD's next tick.
+    await page.waitForFunction(() => document.querySelector('#level small')?.getClientRects().length > 0, null, { timeout: 10000, polling: 50 }).catch(() => {});
     const b = await page.evaluate(() => {
       const el = document.getElementById('level'), r = el.getBoundingClientRect();
       const be = getComputedStyle(el, '::before'), ins = parseFloat(be.top) || 0;
@@ -65,16 +66,21 @@ const check = (good, line) => { if (!good) fails++; console.log(`${good ? 'ok  '
     await page.screenshot({ path: `${OUT}/hud-top-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: 90 } });
     const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('#level') ? 'level' : document.elementFromPoint(x, y)?.id, [b.cx, b.cy]);
     check(hit === 'level', `${W} the badge's middle hits the badge (${hit})`);
+    // A tap is handled a frame or two later, and a slow machine's frames are long.
+    // Well under the 6 s after which the tip goes by itself, so a hidden tip is the tap's doing.
+    const tipIs = (up) => page.waitForFunction((up) => { const t = document.getElementById('tip'); return (!!t && !t.hidden) === up; }, up, { timeout: 2500, polling: 50 }).catch(() => {});
     const tip = () => page.evaluate(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.textContent : ''; });
     await page.touchscreen.tap(b.cx, b.cy);
-    await page.waitForTimeout(250);
+    await tipIs(true);
     const t1 = await tip();
     check(/^Run level: your level for this run only/.test(t1), `${W} tap shows the tip: "${t1.slice(0, 60)}..."`);
-    await page.screenshot({ path: `${OUT}/tip-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: Math.min(H, 220) } });
     await page.touchscreen.tap(b.cx, b.cy);
-    await page.waitForTimeout(250);
+    await tipIs(false);
     check((await tip()) === '', `${W} a second tap hides it`);
     await page.touchscreen.tap(b.cx, b.cy);
+    await tipIs(true);
+    // Shot here, not before the second tap: a shot slower than the tip's own 6 s made that tap open it again (CI, 25 Dec).
+    await page.screenshot({ path: `${OUT}/tip-${W}x${H}.png`, clip: { x: 0, y: 0, width: W, height: Math.min(H, 220) } });
     await page.waitForTimeout(6500);
     check((await tip()) === '', `${W} the tip goes by itself after 6 s`);
     const still = await page.evaluate(() => { const sc = window.__ember.scene(); return !!sc && !sc.paused && !!sc.world && !sc.world.over; });

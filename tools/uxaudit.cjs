@@ -16,7 +16,9 @@
 //   covered a visible button whose middle is under another element (a tap there hits something else);
 //   overlap two HUD blocks on top of each other (run screens);
 //   error   a page error.
-// It also lists, without failing, buttons under 44 px (Apple's minimum tap size). Writes <tag>-report.json and
+//   small   a button whose tap area is under 44 px either way (Apple's minimum; batch 19 step 8, roadmap: it only listed
+//           them before, and they slipped unseen). The fight's effect chips (#buffs) are listed, not failed.
+// Runs every night at p320, p390 and l568 (.github/workflows/phone-checks-nightly.yml). Writes <tag>-report.json and
 // results.txt; prints ALL PASS or the count of fails.
 //
 // TAPS=1 (batch 15 step 4, polish.md S3) also taps every button of every screen once and writes <tag>-taps.md, a
@@ -40,12 +42,11 @@ const VIEWS = {
   l568: { width: 568, height: 320 },
   l932: { width: 932, height: 430 }, // the Pro Max on its side
 };
-const PF = '/mnt/project-files/horders/playtesters/reports/2026-12-17-batch10';
-const HERO = fs.readFileSync(process.env.HERO || `${PF}/h10-broken.json`, 'utf8');
-const SEALHERO = fs.readFileSync(process.env.SEALHERO || `${PF}/seal-t6.json`, 'utf8');
+const HERO = fs.readFileSync(process.env.HERO || 'tools/heroes/phone/hour10.json', 'utf8');
+const SEALHERO = fs.readFileSync(process.env.SEALHERO || 'tools/heroes/phone/seal-t6.json', 'utf8');
 // The home hub just after the first win (batch 15 step 13d): HOMEHERO=<save.json>, made by
 // `SAVE_OUT=<file> node tools/openingcheck.cjs`; HOMEHERO=0 skips it.
-const HOMEFILE = process.env.HOMEHERO ?? '/mnt/project-files/horders/design/batch15-step13d/home-save.json';
+const HOMEFILE = process.env.HOMEHERO ?? 'tools/heroes/phone/first-win.json';
 const HOMEHERO = HOMEFILE !== '0' && fs.existsSync(HOMEFILE) ? fs.readFileSync(HOMEFILE, 'utf8') : null;
 const RUN = process.env.RUN !== '0';
 const TAPS = process.env.TAPS === '1';
@@ -121,7 +122,7 @@ const check = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }) =>
         // Batch 14 fix 5c: a ::before/::after laid over a positioned button widens its tap area (town plates, Omen
         // chips), so the tap size counts that box too.
         const t = tapBox(e, r);
-        if (t.w < 44 || t.h < 44) small.push(`${name(e)} "${label(e)}" ${Math.round(t.w)}x${Math.round(t.h)}`);
+        if (t.w < 44 || t.h < 44) small.push({ text: `${name(e)} "${label(e)}" ${+t.w.toFixed(1)}x${+t.h.toFixed(1)}`, chip: !!e.closest('#buffs') });
         // Its middle, if on screen (and inside its scroll box's view), must hit it or its own children. A button
         // wholly behind something (no corner shows either: another pane over it) is out of sight, not a trap; a
         // row scrolled under a sheet's pinned header is the player's scroll. A wrapped link counts its first line.
@@ -148,7 +149,7 @@ const check = (page, roots, blocks = []) => page.evaluate(({ roots, blocks }) =>
     const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
     if (w > 2 && h > 2 && sa !== sb) probs.push(`overlap ${sa} and ${sb} (${Math.round(w)}x${Math.round(h)} px)`);
   }
-  return { probs: [...new Set(probs)], small: [...new Set(small)] };
+  return { probs: [...new Set(probs)], small: [...new Map(small.map((x) => [x.text, x])).values()] };
 }, { roots, blocks });
 
 const HUD_ROOTS = ['#hud', '#actionbar'];
@@ -199,6 +200,8 @@ async function run(browser, tag) {
     const r = await check(page, roots, blocks);
     report.screens[key] = { file, ...r };
     log(!r.probs.length, `(${tag}) ${key}: ${r.probs.length ? r.probs.join('; ') : 'clean'}${r.small.length ? ` [small taps ${r.small.length}]` : ''}`);
+    const under = r.small.filter((x) => !x.chip);
+    if (under.length) log(false, `(${tag}) ${key}: under 44 px: ${under.map((x) => x.text).join('; ')}`);
     await tapScreen(page, key, roots, back, o);
     return r;
   };

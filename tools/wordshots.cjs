@@ -3,8 +3,8 @@
 //   heat   the resource bar: "skills spend it" fits, and "fire hits ×2!" in Overheat
 //   bags   the first Bags open shows the lit Gear score / set line; it is gone once the Bags close and open again
 //   boss   the end screen's world boss card reads "You hit 4,000" in gold, not a red "−4,000"
-// Fails on a page error or a check below. Usage: npx vite build && node tools/wordshots.cjs <hero.json> <outDir>
-// (a hero with set pieces in the bag: the batch 15 panel's kid-ember-l9.json). KINDS=a,b to pick.
+// Fails on a page error or a check below. Usage: npx vite build && node tools/wordshots.cjs tools/heroes/phone/kid-l9.json <outDir>
+// (a hero with set pieces in the bag: that one, or any save with some). KINDS=a,b to pick.
 // The heat and bags words show in a hero's first five delves only (mystery.md), so the save's `runs` must be under 5.
 const { chromium } = require('playwright');
 const { runStarted } = require('./runlib.cjs');
