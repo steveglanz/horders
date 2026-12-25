@@ -170,11 +170,11 @@ describe('5zzzo a better roll is better for its hero', () => {
     h.inventory.push(old(), drop);
     h.equipped = { chest: 'old' };
     const ask = () => chestPick({ items: [drop], embersGained: 0, heroXp: 0, levelsGained: 0 } as unknown as RunRewards, h).up;
-    expect(ask()).toBe('A trade for your worn chest piece: +52.4% damage, -21 health');
+    expect(ask()).toBe('A trade for your worn chest piece: +52.4% firepower, -21 health');
     drop.stats = [{ stat: 'vitality', value: 90 }];
-    expect(ask()).toMatch(/^A trade for your worn chest piece: \+69 health, -4\.8% damage$/);
+    expect(ask()).toMatch(/^A trade for your worn chest piece: \+69 health, -4\.8% firepower$/);
     drop.stats = [{ stat: 'power', value: 60 }, { stat: 'vitality', value: 30 }];
-    expect(ask()).toBe('Better than your worn chest piece: +9 health, +52.4% damage');
+    expect(ask()).toBe('Better than your worn chest piece: +9 health, +52.4% firepower');
   });
 
   it('the chest names the piece before the health it cost', () => {

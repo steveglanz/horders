@@ -67,7 +67,7 @@ hero.equipped = { ...hero.equipped, ring: 'o1', hands: 'o2' };
     });
     await page.screenshot({ path: `${out}/${tag}-chest.png` });
     console.log(tag, JSON.stringify({ C, card, bag }));
-    check(`${tag} the chest names the gain, then the cost`, /^A trade for your worn ring: \+\d+\.\d% damage, -17 health$/.test(C.up));
+    check(`${tag} the chest names the gain, then the cost`, /^A trade for your worn ring: \+\d+\.\d% firepower, -17 health$/.test(C.up));
     check(`${tag} the card says the chest's numbers`, C.up.endsWith(`: ${card.n1}`));
     check(`${tag} no Equip best for two trades, and the chest offers its own by name`, !bag.best && C.wear === 'Make the trade');
     check(`${tag} nothing cut`, C.scroll <= 1 && !C.off.length);

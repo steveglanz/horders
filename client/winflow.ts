@@ -23,7 +23,7 @@ import { cardDone, type FxId, type KeyCard, type KeyFxSteer } from '../sim/keyfx
 import { TALENTS, type TalentId } from '../sim/content/emberwright';
 import { TRICKS } from '../sim/content/tricks';
 import { KEYS } from '../sim/content/keys';
-import { addMoves, betterGear, copyWords, rarityWords, rollWords, tradesFor, wearVerdict, wearWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
+import { ALL_DAMAGE, ALL_DAMAGE_TIP, addMoves, betterGear, copyWords, heroMaxLevel, rarityWords, rollWords, tradesFor, wearVerdict, wearWords, type HeroProfile, type RunRewards, type TreasureNote } from '../sim/hero';
 import { fxShort, ITEM_LINES, keyFxValue, RARITY, RING_FX, TREASURES, type Item, type Rarity, type Slot } from '../sim/content/items';
 import { ENCOUNTERS } from '../sim/content/dungeon';
 import { classHp } from '../sim/statsheet';
@@ -866,6 +866,8 @@ class WinFlow {
     this.q('.wf-line').textContent = p.line ?? '';
     this.q('.wf-line').hidden = !p.line;
     this.q('.wf-up').textContent = p.up ?? '';
+    this.q('.wf-up').toggleAttribute('data-tip', !!p.up?.includes(ALL_DAMAGE));
+    if (p.up?.includes(ALL_DAMAGE)) this.q('.wf-up').setAttribute('data-tip', ALL_DAMAGE_TIP);
     this.q('.wf-up').classList.toggle('trade', !!p.trade);
     this.steerTapped = false;
     this.steerCards();
@@ -899,7 +901,8 @@ class WinFlow {
     this.q('.wf-damage b').textContent = dmg;
     const bits: string[] = [];
     if (r?.embersGained) bits.push(`+${r.embersGained} embers`);
-    if (r?.heroXp) bits.push(`+${r.heroXp.toLocaleString()} XP`);
+    // Batch 20 step 3 (three veterans): "+437 XP" means nothing at the top level, unless this run reached it.
+    if (r?.heroXp && (r.levelsGained || (this.input.hero?.level ?? 1) < heroMaxLevel())) bits.push(`+${r.heroXp.toLocaleString()} XP`);
     if (r?.levelsGained && this.input.hero) bits.push(`Hero level ${this.input.hero.level}!`);
     this.q('.wf-embers').textContent = bits.join('   ');
     this.waysOn();

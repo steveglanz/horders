@@ -574,7 +574,7 @@ async function server() {
       await freeze(!live);
       const r = await page.evaluate(() => {
         const s = window.__ember.scene(), f = s.__fight, w = f.w, d = f.st.did; delete s.readInput;
-        const lost = Object.entries(d?.lost ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${Math.round(v)}`);
+        const lost = Object.entries(d?.lost ?? {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k === 'Kindled Dead' ? 'Fire Circle' : k} ${Math.round(v)}`); // the Omen's hit, by the name the screen gives it
         return { seconds: +(w.time - f.t0).toFixed(1), health: `${Math.round(f.hp0)} -> ${Math.round(w.player.hp)} of ${Math.round(w.player.maxHp)}`, lostTo: lost, kills: w.kills - f.k0, presses: d?.skills ?? {}, castsStopped: d?.kicks ?? 0, dodges: d?.dodges ?? 0, rolls: d?.rolls ?? 0, did: f.st.log };
       });
       const { react, miss, stepErr, ...given } = o;
