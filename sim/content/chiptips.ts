@@ -25,11 +25,18 @@ export const CHIP_TIPS = {
   pressed: 'Pressed: you took the last Downstroke.',
   /** A soak circle (Kiln Brand, vents, Tithe, a TOGETHER ring): hurts when it lands without enough heroes inside. */
   soak: 'Gold circles hit hard when they land without enough heroes inside.',
-  /** The Hoard's Craw. */
+  // Batch 16 step 5zzzzzt: three gold circles that do something else said the line above.
+  /** The Banked Queen's Snuffed Out ring (World.queenRing). */
+  relight: 'Snuffed Out: this gold ring lights your coal again if you stand in it as it lands.',
+  /** Old Vorhulm's Banked Coals (World.feedVorhulm). */
+  bankedCoal: 'Banked Coal: he eats it if nobody stands on it as it lands.',
+  /** Oskel's plate, for a hero who isn't Pressed. */
+  downstroke: 'Downstroke: the plate hits everyone if it lands with nobody under it. Whoever takes one is Pressed, and can\'t take the next.',
   /** Carry the ember (World.weaponsTick, moveSpeed): what holding one costs, and what still works. */
   ember: 'Set every ember in the gold ring. In a fight, stand on one for a second to take it. Holding one you walk slower, with no basic attack; skills and Roll still work.',
   /** Hold the hearth (HEARTH_JOB): what the clock counts, and what stops it. */
   hearth: 'The room clears when the count ends. It runs by itself while the hearth burns. Foes that reach the fire put it out; stand by it to light it again.',
+  /** The Hoard's Craw. */
   swallowed: 'A swallowed hero can\'t act until they are freed.',
   /** The Flue's Decree. */
   decree: 'A Decree burns you and anyone near you until its count ends.',
@@ -49,6 +56,26 @@ export const CHIP_TIPS = {
   mirrored: 'Mirror Ward: part of every hit you land on it comes back and hurts you.',
   /** Dowager Bellows' stacks (World.temper, FOUNDRY.temperCut): "Armor ×3" on her frame. */
   armor: 'Her armor: each stack makes your hits 15% weaker.',
+  // Batch 16 step 5zzzzzt: the rest of the foe frame. What a thing is, never its answer (docs/design/mystery.md).
+  named: 'Named: a tougher foe with a trait of its own.',
+  trait: (affix: string, does: string) => `Named: a tougher foe with a trait of its own. ${affix}: ${does[0].toLowerCase()}${does.slice(1)}`,
+  version: (name: string) => `${name}: this boss comes in a few versions, and each fights a little differently. This is the one you met.`,
+  objective: 'Objective: a thing to break, not a foe that chases you.',
+  stunned: 'Stunned: it can\'t act for a moment.',
+  boil: 'A boss left standing too long hits harder, and harder again the longer it stands.',
+  flames: 'Two flames share one health bar: a hit on either counts.',
+  phase: 'The fight\'s stages. The boss brings new moves in each.',
+  /** The boss bar's notches (furyPlan) and the "Next at 80%" line. */
+  notches: 'Each mark on the bar is a turn in the fight: the boss cracks there, then starts something new.',
+  /** The Key's level beside the clock. */
+  key: (level: number, par: string) => `Key +${level}, and the delve's clock. Par here is ${par}.`,
+  /** A party row: who it is. */
+  friend: (name: string, cls: string, role: 'tank' | 'healer' | 'dps', bot: boolean) =>
+    `${name}: ${cls}, ${role === 'tank' ? 'the tank' : role === 'healer' ? 'the healer' : 'here for damage'}.${bot ? ' A bot plays this hero.' : ''}`,
+  /** ...and what the row's tag or dimmed picture means. */
+  friendLow: 'Low on health.',
+  friendPressed: 'Pressed: they took the last Downstroke.',
+  friendSpent: 'They just passed a Decree, so they can\'t take another for a few seconds.',
   /** A draft card's "New" mark (a Blueprint before the word is taught, hero.blueprintMark); "Blueprint" uses BLUEPRINT_WORD. */
   newCard: 'New: a card you found in a delve. It can come up in every delve now.',
   /** The Halls goal line (guardLine). */
@@ -57,6 +84,11 @@ export const CHIP_TIPS = {
   findGuard: 'This room holds the door guard: win its fight and the boss door opens.',
   bossDoor: 'The door guard is beaten: walk to the boss door and through it to the boss.',
 };
+
+/** A gold circle's tap line, by its telegraph's owner (sim/content/soaks.ts names them). */
+export function soakTip(owner: number): string {
+  return owner === -6 ? CHIP_TIPS.relight : owner === -4 ? CHIP_TIPS.bankedCoal : owner === -3 ? CHIP_TIPS.downstroke : CHIP_TIPS.soak;
+}
 
 /** `rank`: the worn set Treasure's. A verb set's live chip ("Kilnstopper +10%", "Planted"): the set's name and the bonus that chip shows (`both`: the
  *  2-piece line that says what the state is, then the 3-piece line it adds, as Planted with 3 pieces). */

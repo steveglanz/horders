@@ -1286,3 +1286,49 @@ So words were hardly ever printed on the figure itself (0-0.2%): earlier fixes h
 **Six picture testers.** 11 crowded moments, each before and after; a tester saw each moment once, mixed. Right on their hero: 33 of 33 before, 33 of 33 after. Over the 90% bar, but the old game passes it too, so pointing does not show the change (a still picture gives time to look). "How quickly did you find it", 1 to 5: 2.8 -> 3.4; better in 8 moments, the same in 3, worse in none.
 
 **Left.** Bosses' bodies behind you are dimmed, not moved (Dowager 28% of the figure before and after, Kiln Mother 27 -> 25%). All six testers said a white glare washes the hero out in the Glarewell moments. A long hit name is most of a 320 px screen wide. **Not checked:** a real phone, fresh players, landscape, the other raids, the 2D view by eye.
+
+## Batch 16 step 5zzzzzt (25 Dec 2026): every chip and icon answers a tap
+
+Both veterans in the 5zzzzzq panel asked for it. I tapped every chip, tag and icon in the fight, Bags and Hero tab on main (320 and 430 px), listed what answered, and filled the gaps. No new words stand on the screen.
+
+**The rule now (`client/tips.ts`).** Anything with a tip that isn't a button opens it on a tap; a second tap closes it. Before, each box needed its own listener, so a new chip was silent on a phone until someone remembered. A tap still works if the chip is redrawn under your finger. The foe frame's tips open under it, so they don't cover your health.
+
+### The list: the fight
+
+| On screen | A tap on main | A tap now |
+|---|---|---|
+| Effects on you: Shielded, Hot Heels, Ward, Stored dmg, "ready", Pressed, Swallowed, Decree, Spent, spread marks, Summons, Island sinks, ember and hearth jobs, Mythic and Treasure powers, set chips ("Planted"), "+N" | Its line | The same |
+| "Kiln Brand 4s", "Vents", "Tithe", TOGETHER rings | "Gold circles hit hard..." | The same |
+| "Snuffed Out", "Banked Coal", "Downstroke" chips | The same gold-circle line, which was wrong for these | What that circle does |
+| Omens, goal line, run level | Its line | The same |
+| "Felled by an empty gold circle" | Nothing said what it was | "Felled by Kiln Brand (gold circle)" (or Vents, Downstroke); a tap says what gold circles do. Same on the loss screen |
+| Foe frame: Warded, Mirror Ward, Armor | Its line | The same |
+| Foe frame: Named and its trait, boss version, Objective, Stunned, boil-over, two flames, phase | Nothing | What it is, never how to beat it (mystery.md) |
+| Marks on the boss's bar, "Next at 80%" | Nothing | The boss changes there |
+| Clock with a Key | Nothing | Key level and par time |
+| Resource bar | Nothing | What Heat, Resolve and the rest are for |
+| Party rows: picture, name, bot mark, tags | Nothing | Name, class, role, bot or not, and what the tag means |
+| Boss revives chip | Had a line, but taps passed through it | Its line |
+
+### The list: Bags and Hero tab
+
+| On screen | A tap on main | A tap now |
+|---|---|---|
+| Gear tiles, "Best in slot", verdicts | The piece's card | The same |
+| Fork, spool and other set marks on a tile | The card, which never said what the mark was | The card's set name wears the same mark |
+| Gear score | Nothing | What it is |
+| Embers | Nothing | What they are for |
+| Stats | Its line | The same |
+| The class, skill, stance or trick already picked | Nothing | Its line |
+
+**Left out on purpose.** Skill buttons and Roll act the moment you press; Pause explains them. As the Lumen a tap on a party row aims your heal. Plain clocks (no Key), health numbers and section headings say what they are.
+
+**For the next chip.** Use `tipAttr` or `tipWord` with a line in `sim/content/chiptips.ts`, and give the word `pointer-events: auto`, because the HUD lets taps through to the thumb stick. A new gold circle gets its name in `sim/content/soaks.ts`; the chip, the blow and the loss screen all read it there.
+
+**Check:** `npm run build && node tools/chipaudit5zzzzzt.cjs <out>` taps the ones that were silent, at both sizes, in about a minute. `tests/chip-taps-5zzzzzt.test.ts` holds the lines.
+
+**Also.** A tester's `tap` in `tools/playdriver.cjs` now reports the tip it opened. Tips close after 6 s of real time, even while the tester's game stands still, which may be why testers said the level badge "does nothing". Not proved.
+
+**Design calls, open to Steve's veto.** All the new lines, "(gold circle)" after the name, and the mark by the set name in the gear card.
+
+**Not checked.** A real phone, the 3D look, fresh testers. The lines for boss versions, two flames, phases and boil-over were not tapped in a live fight. Picture: docs/art/chip-taps/taps-320.jpg.

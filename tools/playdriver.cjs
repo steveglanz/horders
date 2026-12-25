@@ -471,7 +471,10 @@ async function server() {
       const r = await resolveTap(target);
       const inRun = await page.evaluate(() => { const s = window.__ember?.scene(); return !!(s?.sys?.isActive() && s.world?.state === 'running'); }).catch(() => false);
       if (inRun) await runPress(250); else { await page.waitForTimeout(250); await freeze(!live); }
-      await log(r); return { ok: r };
+      // Batch 16 step 5zzzzzt: a run HUD tip closes after 6 s of real time while the game stands frozen, so a tester's next
+      // look came too late and three of six reported that the level badge "does nothing". The tap says what it opened.
+      const tip = await page.evaluate(() => { const t = document.getElementById('tip'); return t && !t.hidden ? t.innerText.trim() : ''; }).catch(() => '');
+      await log(tip ? `${r}; a tip opened: "${tip.slice(0, 160)}"` : r); return tip ? { ok: r, tip } : { ok: r };
     },
     move: async ([dir, ms]) => {
       const ks = DIRS[dir]; if (!ks) return { error: `dir must be one of ${Object.keys(DIRS).join(', ')}` };

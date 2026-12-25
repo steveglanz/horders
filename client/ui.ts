@@ -7,10 +7,10 @@ import { HEAT_FLOOR_NOTE } from './heatlook';
 import { noRescueWhy, rescuerOf } from '../sim/bot';
 import { downstrokeLine, downTitle, heroDown, lossFight, lossTitle, NO_RESCUE, phaseTitle } from './downline';
 import { newcomer, teaching } from './mystery';
-import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, TOGETHER, PLANT, OVERHEAT, EMBER_JOB } from '../sim/world';
+import { World, BOSS_PHASES, DEEPER, BRIM, ROLL, ROLL_SLOT, SUMMONS, PLANT, OVERHEAT, EMBER_JOB } from '../sim/world';
 import { runShape, type ShapeKind } from '../sim/runshape';
 import { HEATS, type HeatId } from '../sim/content/heat';
-import { AFFIXES } from '../sim/content/named';
+import { AFFIX_TIP, AFFIXES } from '../sim/content/named';
 import { BRANCH_DOES, Branch, ClassId, MAX_HEAT, TALENTS, TalentId, isChangeSpark, fusesWith } from '../sim/content/emberwright';
 import { ALT_BY_ID, CLASSES, SLOT_UNLOCK, slotOpen } from '../sim/content/classes';
 import { ENCOUNTERS, bossVersion, worldBossLabel } from '../sim/content/dungeon';
@@ -23,7 +23,8 @@ import { ITEM_LINES, Item, MYTHICS, WEAPON_FX, RARITY, ringFxLine, keyFxLine, ST
 import { BLUEPRINT_WORD, SAME_AGAIN, endNote, KILN_LOCK_LINE, treasureRankHow } from '../sim/content/words5e';
 import { trickText } from '../sim/content/tricks';
 import { RUN_LEVEL_RESET } from '../sim/content/words5n';
-import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip } from '../sim/content/chiptips';
+import { CHIP_TIPS, REVIVE_TIP, goalTip, setChipTip, soakTip } from '../sim/content/chiptips';
+import { soakName } from '../sim/content/soaks';
 import { SETS, SET_TUNING } from '../sim/content/sets';
 import { castJob, castLine, quenchReady } from './abnote';
 import { JAR_BANNER } from '../sim/content/sealedjar';
@@ -48,7 +49,7 @@ import { FIRST_SIGHT, HELP, jobLine, quenchTag } from '../sim/content/help';
 import { DeeperResult, HeroProfile, RunRewards, altsOn, bestKey, deeperStake, blueprintLine, blueprintShort, copyWords, equip, equipPreview, equippedItems, gearDelta, gearScore, gearText, betterGear, higherButWeaker, statUpgrades, tradesFor, wearVerdict, wearWords, heroMaxLevel, heroXpToNext, setPieces, treasureLines, gritFor, rarityWords, rollWords } from '../sim/hero';
 import { GRIT } from '../sim/content/scaling';
 import { hurtRecap } from '../sim/hurtrecap';
-import { clock, mastery } from '../sim/mastery';
+import { clock, felledWhat, mastery } from '../sim/mastery';
 import { END_BRIEF_LINES, END_BRIEF_TALL, SEAL_END_LINE, endBrief, fightSoon, fightWord, homeSkills, newSkillLine, sealEndButton, shareLine, shareSentence, keyParLine, lootFoldLine, lootVerdict, type EndBriefInput } from './endbrief';
 import { gearIfEquipped, keyChase, keyChaseLine, steerLine, pastCapsLine } from '../sim/progressline';
 import { cardDone, steered, type KeyFxSteer } from '../sim/keyfx';
@@ -171,8 +172,9 @@ export function itemHtml(it: Item, extra = '', worn?: Partial<Record<string, num
   // Batch 16 step 5zzzzzf (5zzzzze panel, all six: the gear card and the end details are "a wall of lines"): the card is its
   // name, level, numbers and effect. What a Treasure or a set is waits behind the line that names it; a tip, which can't
   // be tapped, shows that line alone.
-  const kind = [t ? `Treasure, rank ${rank} of ${TREASURE_MAX_RANK}` : '', set ? `${set.name} set${worn && !it.treasure ? `, ${have} of 3 worn` : ''}` : ''].filter(Boolean).join(' · ');
-  const more = kind ? `<details class="it-more"><summary>${kind}<i class="chev" aria-hidden="true"></i></summary>${flavour}${tre}${setHtml}</details>` : flavour;
+  // Batch 16 step 5zzzzzt (veteran: "the fork and spool icons"): the set's name wears the mark its tile carries.
+  const kind = [t ? `Treasure, rank ${rank} of ${TREASURE_MAX_RANK}` : '', set ? `<span class="kset"><span class="kmark" style="color:${SET_COLOR}" aria-hidden="true">${pix(SET_ICON[set.id], 16)}</span>${set.name} set</span>${worn && !it.treasure ? `, ${have} of 3 worn` : ''}` : ''].filter(Boolean).join(' · ');
+  const more = kind ? `<details class="it-more"><summary><span>${kind}</span><i class="chev" aria-hidden="true"></i></summary>${flavour}${tre}${setHtml}</details>` : flavour;
   return `<div class="info" style="--rc:${c}"><span class="nm">${it.name}</span>${extra}<div class="st">${slot} · <span class="il">iLvl ${it.ilvl}${up ? ` (${onYou} on you)` : ''}</span> · <span class="rn">${RARITY[it.rarity].name}</span></div><div class="st stats">${stats}</div>${fx}${ringFx}${keyFx}${amulet}${myth}${more}</div>`;
 }
 
@@ -300,6 +302,13 @@ function emberChip(e: EmberState, how: boolean): string {
 /** Carry the ember as the HUD tells it: embers still out, whether you hold one or stand on one to take it, and the room's foes standing. */
 interface EmberState { left: number; holding: boolean; up: number; taking: boolean }
 
+/** Gives a HUD word its tap line, or takes it away ('') and closes it if it was up. */
+function tipWord(el: HTMLElement, tip: string): void {
+  if ((el.getAttribute('data-tip') ?? '') === tip) return;
+  if (tip) el.setAttribute('data-tip', tip);
+  else { el.removeAttribute('data-tip'); hideTipFor(el); }
+}
+
 /** The first sentence of a banner line ("Vents flare in turn. The rings..." -> "Vents flare in turn."). */
 function firstSentence(s: string): string {
   const m = /^.*?[.!?](?=\s|$)/.exec(s.trim());
@@ -371,17 +380,8 @@ export class Hud {
     // Batch 15 step 13b: a tap shows what the badge is (two panel testers tapped it and nothing happened); 6 s, like an Omen chip.
     // Batch 16 step 5zt: the 6 s is tips.ts's own (HUD_TIP_MS), so a long press that opened it closes too.
     $('level').addEventListener('click', () => toggleTip($('level')));
-    // Batch 16 step 5l (20 Dec panel, 5 testers tapped chips and nothing happened): every HUD chip with a line answers a
-    // tap the same way: the buff chips (and "+N"), the goal line ("Door guard: 2 rooms on") and the foe frame's state
-    // word ("Warded"). The chips are rebuilt as they change, so one listener on each box.
-    const tapTip = (box: HTMLElement, pick: (t: Element) => Element | null) => box.addEventListener('click', (e) => {
-      const el = pick(e.target as Element);
-      if (!el || !el.hasAttribute('data-tip')) return;
-      toggleTip(el); // closes after 6 s (tips.ts HUD_TIP_MS)
-    });
-    tapTip($('buffs'), (t) => t.closest('.buff'));
-    tapTip($('next'), (t) => t.closest('#next'));
-    tapTip($('tPhase'), (t) => t.closest('#tPhase'));
+    // Every other HUD chip and word with a tip answers a tap by tips.ts's own rule (batch 16 step 5zzzzzt; 5l had a listener
+    // on three of the boxes). What each says: sim/content/chiptips.ts; index.html lets the touch through to each.
     // The BLUEPRINT (or New) tag on a draft card says what it is on a hold (tips.ts, like the card itself) or a mouse
     // hover. Batch 16 step 5zk (veteran, 5zf panel: 4 of 4 taps on the Blueprint card "Cinder Skin" did nothing): since
     // 5l a tap on the tag only toggled its tip, and on a phone the tag sits mid-card, where a thumb lands. A tap on the
@@ -841,6 +841,7 @@ export class Hud {
     // Halls (keep it simple, Steve 25 Nov): a delve counts fights, not kills. Batch 18 step 5 ("keep the ui tight"): the
     // boss arena drops "· N slain" too; only the stress test counts.
     $('killsBit').hidden = !w.stress;
+    tipWord($('timer'), w.keyLevel > 0 && !w.stress ? CHIP_TIPS.key(w.keyLevel, clock(keyPar(w.dungeonId))) : '');
     // Past a hero's first delves the level and the Omens chip show without their word (a tap still says it).
     $('hud').classList.toggle('past', !this.fresh);
     $('killsLabel').textContent = w.stress ? 'kills' : 'slain';
@@ -863,10 +864,7 @@ export class Hud {
     setText($('next'), next);
     // Batch 16 step 5l (5 testers did not know "Door guard"): the goal line answers a tap with what it means.
     const goal = w.hallsOn && w.phase !== 'fight' && !w.stress && !w.rush ? goalTip(next) : '';
-    if (($('next').getAttribute('data-tip') ?? '') !== goal) {
-      if (goal) $('next').setAttribute('data-tip', goal);
-      else { $('next').removeAttribute('data-tip'); hideTipFor($('next')); }
-    }
+    tipWord($('next'), goal);
 
     // Heat and action bar. A slot that opens mid-run (the opening's Combustion at half her health, FIRST_DELVE.midFire)
     // rebuilds the bar; buildBar does nothing while the class, options and open slots are unchanged.
@@ -1306,11 +1304,16 @@ export class Hud {
     // Join with a dot ("Stunned · Break its shield", "Phase 2 of 3 · Armor ×3").
     $('tPhase').textContent = healed ? healed : state && extra ? `${state} · ${extra}` : state + extra;
     // Batch 16 step 5l: the frame's live state word answers a tap (Break its shield, Returns your hits, Armor).
-    const stateTip = extra === wardWord ? CHIP_TIPS.warded : extra === MIRROR_WORD ? CHIP_TIPS.mirrored : e.kind === 'maelra' && w.temper > 0 ? CHIP_TIPS.armor : '';
-    if (($('tPhase').getAttribute('data-tip') ?? '') !== stateTip) {
-      if (stateTip) $('tPhase').setAttribute('data-tip', stateTip);
-      else { $('tPhase').removeAttribute('data-tip'); hideTipFor($('tPhase')); }
-    }
+    // Batch 16 step 5zzzzzt: so does every other word on the frame, and the notches on a boss's bar.
+    const extraTip = !extra ? '' : extra === wardWord ? CHIP_TIPS.warded : extra === MIRROR_WORD ? CHIP_TIPS.mirrored : CHIP_TIPS.armor;
+    const stateTip = !state ? '' : e.kind === 'ysmeret' && w.ysStage === 2 && !w.boilSteps ? CHIP_TIPS.flames
+      : e.def.rank !== 'boss' ? CHIP_TIPS.stunned : clock ? CHIP_TIPS.boil : CHIP_TIPS.phase;
+    tipWord($('tPhase'), healed ? `Omen: ${OMENS.sharedPain.name}. ${OMENS.sharedPain.text}` : [stateTip, extraTip].filter(Boolean).join(' '));
+    const title = $('tTitle').textContent, affix = AFFIXES[e.affix];
+    tipWord($('tTitle'), !title ? '' : title === 'Named' ? CHIP_TIPS.named : e.named >= 0 ? CHIP_TIPS.trait(affix, AFFIX_TIP[affix])
+      : kmVer && title === kmVer.name ? CHIP_TIPS.version(title) : title === 'Objective' ? CHIP_TIPS.objective : '');
+    tipWord($('tNext'), showNext ? CHIP_TIPS.notches : '');
+    tipWord($('tBar'), plan?.notches.length ? CHIP_TIPS.notches : '');
     if (shadow) {
       // The shadow can't die: its bar is the clock, and the number is damage dealt.
       $('tFill').style.width = `${(100 * w.shadowLeft) / 60}%`;
@@ -1417,8 +1420,7 @@ export class Hud {
     // Steve, 23 Dec: the chip names the thing and counts it down; what to do about it is yours to find.
     if (soak) {
       const left = Math.max(0, Math.ceil(soak.dur - soak.t));
-      const name = soak.owner === -2 ? 'Vents' : soak.owner === -5 ? 'Tithe' : soak.owner === TOGETHER.ringOwner ? soak.cause : 'Kiln Brand';
-      order(5, `<span class="buff debuff"${tipAttr(press ? CHIP_TIPS.pressed : CHIP_TIPS.soak)}>${press || `${name} ${left}s`}</span>`);
+      order(5, `<span class="buff debuff"${tipAttr(press && (p.pressedT ?? 0) > 0 ? CHIP_TIPS.pressed : soakTip(soak.owner))}>${press || `${soakName(soak.owner, soak.cause)} ${left}s`}</span>`);
     }
     // TOGETHER spread: every hero carries a mark that bursts on whoever is near (and feeds the boss's adds).
     if (w.tgMarkT > 0) order(4, `<span class="buff debuff"${tipAttr(CHIP_TIPS.spread)}>${w.tgName} ${Math.ceil(w.tgMarkT)}s</span>`);
@@ -1490,7 +1492,7 @@ export class Hud {
     // nothing they say matters while you are down.
     const ban = $('banner').classList;
     const said = ban.contains('show') && !ban.contains('hush') && this.bannerCur?.title === downTitle(p);
-    this.chipsHtml = p.hp > 0 || w.heroes.length < 2 ? out.join('') : !said && p.lastHurtBy ? `<span class="buff felled">${esc(downTitle(p))}</span>` : '';
+    this.chipsHtml = p.hp > 0 || w.heroes.length < 2 ? out.join('') : !said && p.lastHurtBy ? `<span class="buff felled"${tipAttr(felledWhat(p.lastHurtBy))}>${esc(downTitle(p))}</span>` : '';
   }
 
   private drawBuffs(html: string): void {
@@ -2346,6 +2348,15 @@ export class Hud {
           e.stopPropagation();
           this.handlers?.onAim?.(hero);
         });
+      } else {
+        // Batch 16 step 5zzzzzt: the row's class picture, bot mark and tags say who this is and what the tag means. Only they
+        // take the touch (index.html), so a thumb on the rest of the row still steers.
+        const cls = CLASSES[w.heroes[hero].cls], name = el.querySelector('b')!.textContent!;
+        setTip(el, () => {
+          const r = this.partyRows.find((x) => x.hero === hero), q = w.heroData(hero).player;
+          const tag = r?.el.classList.contains('decree') ? CHIP_TIPS.decree : (q.spentT ?? 0) > 0 ? CHIP_TIPS.friendSpent : (q.pressedT ?? 0) > 0 ? CHIP_TIPS.friendPressed : r?.low ? CHIP_TIPS.friendLow : '';
+          return `${esc(CHIP_TIPS.friend(name, cls.name, roleOf(cls.role, q.stance), isBotAlly(w, hero)))}${tag ? `<br>${tag}` : ''}`;
+        });
       }
       this.partyRows.push({ hero, el, fill: el.querySelector('.pfbar div') as HTMLElement, tag: el.querySelector('.pfn i') as HTMLElement, mark: el.querySelector('.pfd') as HTMLElement, markText: '', down: false, reviving: false, hp: q.hp, heal: el.querySelector('.pfh') as HTMLElement });
     });
@@ -2931,6 +2942,7 @@ export class Hud {
       const n = rewards.items.length;
       showLossFlow({
         title: $('endTitle').textContent ?? '', sub: $('endSub').textContent ?? '', blow: bi.blow, lines, 
+        blowTip: bi.blow ? felledWhat(w.player.lastHurtBy) : '',
         embers: rewards.carriedEmbers ?? 0, better: better.length,
         pieces: n ? lootFoldLine(n, better.length, worn, raised, statUpgrades(hero, rewards.items).length, better.length ? 0 : trades.length) + does : '',
         xp: hero.level >= heroMaxLevel() || !rewards.heroXp ? undefined : { level: hero.level, gained: rewards.heroXp, share: hero.xp / heroXpToNext(hero.level) },

@@ -40,6 +40,8 @@ export interface LossFlowInput extends LossArt {
   sub: string;
   /** "Felled by Ground Pound (Morrowfang)", when the headline doesn't already name the foe. */
   blow?: string;
+  /** What a tap on that line says the thing was (sim/mastery.ts felledWhat), or ''. */
+  blowTip?: string;
   /** endbrief.ts's lines, the blow among them, most important first. */
   lines: string[];
   embers: number;
@@ -322,6 +324,9 @@ class LossFlow {
     this.root.style.setProperty('--rc', input.prize?.color ?? '');
     this.q('.lf-head').textContent = v.head;
     this.q('.lf-lead').textContent = v.lead;
+    const what = (input as Partial<LossFlowInput>).blowTip;
+    if (what) this.q('.lf-lead').setAttribute('data-tip', what);
+    else this.q('.lf-lead').removeAttribute('data-tip');
     this.q('.lf-tip').hidden = !input.tip;
     this.q('.lf-tip b').textContent = input.tipHead ?? '';
     this.q('.lf-tip span').textContent = input.tip ?? '';
