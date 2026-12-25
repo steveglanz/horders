@@ -1132,3 +1132,27 @@ At 320x568 in 3D the space over the head is 46-63% fire with an ember in hand, a
 Counting 2 or more foes further out (520, or the whole room) hardly moved the accidents. An ember taken with one foe left is cheap once you can see that you hold it.
 
 **Not checked.** A real phone, fresh testers, and a party: solo rooms are the only ones with this job today. Ask the next panel (5zzzzzl): when your attack stopped, did you know why?
+
+## Batch 16 step 5zzzzzk (25 Dec 2026): the slips from 5zzzzze
+
+Checks: `npm run build && node tools/slips5zzzzzk.cjs <out>` (`KINDS=pit,edge,cones,chip,list`, `SIZES=`, `DIST=`; about a minute), `node tools/keyfxcheck.cjs <out>` for the chest card, `tests/kerb-5zzzzzk.test.ts`. Pictures docs/art/room-edges/. Words and drawing only: no fight number changed. Words and looks are design calls, open to Steve's veto.
+
+| Finding | Cause | Change |
+|---|---|---|
+| The chest card still says "Would be learned" under its tick | It never read the tap | After a tap the card says what is so: "Learned", "Rank 2", "3 of 5" |
+| A second trick learned isn't worn, and nothing says so | One is worn at a time; the first stays on | The card: "Learned. Wear it on the Hero tab". The end screen: "You still wear Brush Fire: swap on the Hero tab." It is not put on for you |
+| "Spouts behind the Urn (easy door)" | The fight's name carried which door it was | The name alone. The doors' own signs still say easy and hard; "(door guard)" stays |
+| "Ember set" prints over another line | The job's chip stood under it: chips only waited when a foe's frame was up | They wait for any big word that stands on them |
+| "Hurt most by Kiln Heat" when a room foe took more | Yes, it counts one fight: the count starts over with each | A win says "In the last fight, hurt most by ..." |
+| Heroes look stood on the wall at a room's near edge | The near wall and its cap hid the floor up to 47 units behind it, 35 past where feet can stand | The near wall is a kerb: 15 units, 3 past the feet |
+| Marks lie over the pit | The dark past the walls lay under the marks | It lies just over them, cut out where there is floor, so a mark ends at the wall (7-10% of a mark at the edge was past it, now under 0.2%). Same one draw |
+| Heroes stand inside the Ashvents' mounds | The cones stood on open floor | They stand at the far wall, as in the boss room. On a Ring room's island they stay |
+
+Beside these, 3D draws rooms 9 units behind you, not 7: on a tall phone a corridor stopped short at the foot of the screen. Rooms and corridors of all 12 places: 41 to 69 draws (bar 96).
+
+**Left, on purpose.**
+- *"Best for you: The Ice-Saw Mitts" beside "You wear your best in slot"*: #1702 already shows one or the other. A Treasure of the same level, rarity and rank from another place still counts as best: the named one is where to look, not a better piece.
+- *One mid-run piece blamed for several pieces' health*: since #1701 a run never puts on a piece that costs health, so a new run has nothing to blame. The line stays for safety.
+- *The Crucible's pot, the Smeltery's legs and the Flue's chimney* also stand on open floor. No tester named them, and place naming leans on them.
+
+**Not checked.** A real phone, fresh testers, and place naming in the Ashvents' rooms now that the cones stand at the wall.

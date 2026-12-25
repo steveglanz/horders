@@ -244,8 +244,9 @@ export function mastery(m: MasteryInput): Mastery {
   let lesson = '';
   const clean = tiles.length > 0 && tiles.every((t) => t.clean);
   const felled = !m.victory && p.lastHurtBy ? FELLED_LESSON[p.lastHurtBy] ?? omenLesson(p.lastHurtBy) ?? (p.lastTankHit && p.lastBlow ? tankHitLesson(p.lastBlow, m.guard, m.healer) : undefined) ?? (p.lastSwing ? swingLesson(p.lastHurtBy) : undefined) : undefined;
+  // (hurtBy starts over with each fight, so a win's line is about its last one, the boss, and says so: step 5zzzzzk.)
   // Past the first few delves: what happened, never what to do. A loss says who hurt most above the card (#endCause).
-  if (m.past) lesson = !m.victory ? '' : clean ? 'Clean run.' : hurtRecap(p).replace(/ Last blow: .*$/, '');
+  if (m.past) lesson = !m.victory ? '' : clean ? 'Clean run.' : hurtRecap(p).replace(/ Last blow: .*$/, '').replace(/^H/, 'In the last fight, h');
   else if (felled) lesson = felled;
   else if (missedSoaks > 0) lesson = 'Stand in gold circles before they land. An empty one hurts.';
   else if (missedDodges >= LESSON_MIN && dodges / tells < LESSON_SHARE) lesson = 'Red ground lands where it shows. Walk out, or roll through it.';

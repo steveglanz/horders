@@ -736,7 +736,9 @@ class WinFlow {
       const does = fx ? `${fx.what}: <span class="sn">${fx.num}</span>` : TRICKS[c.id as TalentId]!.short;
       const pips = Array.from({ length: KEYS.fxWins }, (_, k) => `<i class="${k < c.had ? 'in' : k > c.had ? '' : sure ? 'now' : 'next'}"></i>`).join('');
       const gain = cardDone(c) ? (trick ? 'learned' : `rank ${c.rank}`) : `${c.had + 1} of ${KEYS.fxWins}`;
-      const goal = lone ? gain.replace(/^./, (ch) => ch.toUpperCase()) : `Would be ${gain}`;
+      // Step 5zzzzzk: once you have tapped it, it is; and a trick learned beside a worn one says it isn't worn yet.
+      const spare = trick && sure && cardDone(c) && this.input?.hero?.tricks?.on !== c.id;
+      const goal = sure ? `${gain.replace(/^./, (ch) => ch.toUpperCase())}${spare ? '. Wear it on the Hero tab' : ''}` : `Would be ${gain}`;
       return `<button type="button" data-fx="${c.id}" data-sfx="select" aria-pressed="${on}"><b>${sure ? '<span aria-hidden="true">✓ </span>' : ''}${name}</b>`
         + `<span class="sw">${does}</span><span class="sp" role="img" aria-label="${goal}">${pips}</span>`
         + `<span class="sg" aria-hidden="true">${goal}</span></button>`;
