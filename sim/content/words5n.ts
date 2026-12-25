@@ -41,7 +41,7 @@ function effectsOf(it: Item): Map<string, string> {
   const out = new Map<string, string>();
   if (it.ringFx) out.set(it.ringFx, RING_FX[it.ringFx].name);
   if (it.weaponFx) out.set(it.weaponFx, WEAPON_FX[it.weaponFx].name);
-  if (it.mythic) out.set(it.mythic, it.treasure ? TREASURES[it.treasure].name : MYTHICS[it.mythic].name);
+  if (it.mythic) out.set(it.mythic, MYTHICS[it.mythic].name);
   else if (it.treasure && !it.weaponFx && !it.set) out.set(it.treasure, TREASURES[it.treasure].name);
   return out;
 }

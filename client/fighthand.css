@@ -56,6 +56,8 @@
 /* Something speaks over the name: it stands on the bar meanwhile (ui.ts sayHead). */
 #hud #target.said .tname { visibility: hidden; }
 #hud #target.said #tPct::before { color: #fffbea; }
+/* The name is on the bar now, so the marks for her next steps draw in to its lower edge, clear of the letters (batch 16 step 5zzzzzu). */
+#hud #target.said #tNotches i { top: auto; bottom: -2px; height: 5px; }
 #hud :is(#tTitle, #tPhase) { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--gold4); text-shadow: var(--edge); }
 #hud #target .bar { height: 14px; margin-top: 4px; border-radius: 0; background: #2b0d18; box-shadow: var(--px); }
 #hud #tFill { background: linear-gradient(color-mix(in srgb, var(--danger) 55%, #fff) 0 2px, var(--danger) 2px calc(100% - 4px), #8e1838 calc(100% - 4px)); }

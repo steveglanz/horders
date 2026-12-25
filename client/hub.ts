@@ -212,6 +212,14 @@ export class Hub {
   onResetAll: () => void = () => {};
   /** Set by main: starts a Delver's Key run in the picked dungeon. */
   onKey: () => void = () => {};
+  /**
+   * Batch 16 step 5zzzzzu (veteran, 5zzzzzq panel: back from a won Key, the big button started a plain tier 15): the place of
+   * the Key just played. While it is the picked place the Delve button starts its next Key, as "Key again" on the end screen
+   * does; picking a place, a tier, a Dare or another class, or playing a plain delve, puts the plain delve back.
+   */
+  keyNext: DungeonId | null = null;
+  /** The Delve button starts a Key now. */
+  keyOffered(): boolean { return this.keyNext === this.dungeon && this.keyOpen(); }
   /** Set by main: the classes in your party (empty when you play alone). */
   partyClasses: string[] = [];
   /** The online party's Slagbinder stances, in partyClasses order (undefined for other classes). */
@@ -608,15 +616,15 @@ export class Hub {
     // The place pill: where and how hard, and the Omens the delve carries. The home hub names the Kiln, nothing to pick.
     const omens = this.carriedOmens(omensFor(this.tier, weekOf(Date.now()))).length;
     const d = DUNGEONS[home ? 'kiln' : this.dungeon];
-    const freshPlace = !home && this.newPick === this.dungeon;
+    const freshPlace = !home && this.newPick === this.dungeon, keyed = !home && this.keyOffered();
     // Lines that explain the town itself go after a hero's first few delves (client/mystery.ts).
     const fresh = newcomer(h.runs ?? 0);
-    $('placePill').innerHTML = `${freshPlace ? '<b class="tp-new">New</b>' : ''}<b class="tp-name">${d.name}</b><span class="tp-tier">· Tier ${home ? 1 : this.tier}</span>`
-      + (omens && !home ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : `<i class="tp-arrow" aria-hidden="true">${townPix('down')}</i>`)
+    $('placePill').innerHTML = `${freshPlace ? '<b class="tp-new">New</b>' : ''}<b class="tp-name">${d.name}</b><span class="tp-tier">· ${keyed ? `Key +${keyPlayed(h, this.dungeon)}` : `Tier ${home ? 1 : this.tier}`}</span>`
+      + (omens && !home && !keyed ? `<span class="tp-omens">${omens} ${omens === 1 ? 'Omen' : 'Omens'}</span>` : '') + (home ? '' : `<i class="tp-arrow" aria-hidden="true">${townPix('down')}</i>`)
       // Clear-phones pass 2 (12 Dec, Steve's son's playtest): what a tier and an Omen are, on the pill, without a tap.
       + (home || !fresh ? '' : `<small class="tp-does"><span>Higher tier: tougher foes, more loot</span>${omens ? ' <span>· Omens: foe tricks</span>' : ''}</small>`);
     $('placePill').classList.toggle('still', home);
-    $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1. More places open after your next delve` : `${freshPlace ? 'New: ' : ''}${d.name}, tier ${this.tier}. Choose a delve`);
+    $('placePill').setAttribute('aria-label', home ? `${d.name}, tier 1. More places open after your next delve` : `${freshPlace ? 'New: ' : ''}${d.name}, ${keyed ? `Key +${keyPlayed(h, this.dungeon)}` : `tier ${this.tier}`}. Choose a delve`);
     // Badges: the old tab bar's and chips' rules, on the plates.
     const badge: Partial<Record<Building, string>> = {};
     // Batch 4 step 6a (hours 1-5 run, 15 Dec: embers piled up 740 -> 2848 because only the home hub pointed at the Forge):
@@ -1096,6 +1104,7 @@ export class Hub {
         if (sealed(h, { cls: b.dataset.cls as typeof cls })) return;
         if (b.dataset.cls === cls) { toggleTip(b); return; }
         switchClass(h, b.dataset.cls as typeof cls);
+        this.keyNext = null;
         this.tier = startTier(h);
         this.save();
         this.render();
@@ -1177,7 +1186,7 @@ export class Hub {
         this.lockTap = null;
         this.dungeon = id;
         // The player's own pick: the once-only new place no longer steers the Delve button.
-        this.newPick = this.ownPick = null;
+        this.newPick = this.ownPick = this.keyNext = null;
         this.render();
       }));
     $('tiers').querySelector<HTMLButtonElement>('[data-group]')?.addEventListener('click', () => this.go('group'));
@@ -1192,6 +1201,7 @@ export class Hub {
     $('tiers').querySelectorAll<HTMLButtonElement>('[data-t]').forEach((b) =>
       b.addEventListener('click', () => {
         this.tier = Number(b.dataset.t);
+        this.keyNext = null;
         this.render();
       }));
     // A long tier row scrolls: keep the picked tier on screen. Playtest 11 Dec: after Quit run (and Main menu) the hub
@@ -1213,7 +1223,7 @@ export class Hub {
     const wait = blocked && this.canFill() ? 'Needs a party or bots' : blocked;
     // Batch 17 step 6: the action big, where it goes beside it. The dot is for screen readers and tools; the look drops it.
     if (wait) start.textContent = wait;
-    else start.innerHTML = `<span class="go-do">Delve</span><span class="go-dot"> · </span><span class="go-at">${fresh}${DUNGEONS[this.dungeon].name.replace(/^The /, '')} ${this.tier}</span>`;
+    else start.innerHTML = `<span class="go-do">Delve</span><span class="go-dot"> · </span><span class="go-at">${fresh}${DUNGEONS[this.dungeon].name.replace(/^The /, '')} ${this.keyOffered() ? `Key +${keyPlayed(h, this.dungeon)}` : this.tier}</span>`;
     this.renderBoss();
     this.renderTabs();
   }
@@ -1236,6 +1246,7 @@ export class Hub {
         const now = h.dares ?? [];
         h.dares = now.includes(id) ? now.filter((x) => x !== id) : daresFor([...now, id]);
         if (!h.dares.length) delete h.dares;
+        this.keyNext = null;
         this.save();
         this.render();
         if (!$('sheet').hidden && $('sheet').dataset.prep === 'dares') this.openPrep('dares', omensFor(this.tier, weekOf(Date.now())));
@@ -2089,7 +2100,7 @@ export class Hub {
   private swapStats(it: Item, cur: Item | undefined): string {
     const gone = cur ? effectsLost(it, cur) : [];
     return `<div class="hint swap-stats">${this.verdictHtml(it)}</div>`
-      + (gone.length ? `<div class="hint swap-stats swap-lost">You lose <b class="down">${gone.join(' · ')}</b></div>` : '');
+      + (gone.length ? `<div class="hint swap-stats swap-lost">You lose ${gone.map((g) => `<b class="down">${g}</b>`).join(' and ')}</div>` : '');
   }
 
   /** A spare piece's verdict, its first word in the verdict's colour. */

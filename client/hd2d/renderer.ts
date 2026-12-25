@@ -486,6 +486,29 @@ function paintConeTel(c: HTMLCanvasElement, kind: TelKind, half: number) {
   return c;
 }
 function coneTel(kind: TelKind, half: number) { return paintConeTel(mk(512, 512), kind, half); }
+/**
+ * Batch 16 step 5zzzzzu (veteran, 5zzzzzq panel: "Turning Fire paints most of the screen in pink stripes", the bare brick
+ * between them read as gaps to stand in): one cone canvas is stretched to any reach, so on a cone longer than the screen the
+ * hatch's stripes came out wider than a hero. A cone from WIDE_CONE up is one even tint with a fine hatch in it and a thin
+ * edge, so the only bare floor is the floor that is safe.
+ */
+const WIDE_CONE = 500;
+function paintWideCone(c: HTMLCanvasElement, kind: TelKind, half: number) {
+  const T = TEL[kind], k = c.getContext('2d')!;
+  k.clearRect(0, 0, 1024, 1024);
+  const wedge = () => { k.beginPath(); k.moveTo(512, 512); k.arc(512, 512, 496, -half, half); k.closePath(); };
+  k.save(); wedge(); k.clip();
+  k.fillStyle = T.disc; k.fillRect(0, 0, 1024, 1024);
+  for (const a of kind === 'bloom' ? [1, -1] : kind === 'hit' ? [1] : []) {
+    k.save(); k.rotate((a * Math.PI) / 4); k.fillStyle = T.fill;
+    for (let x = -2048; x < 2048; x += 12) k.fillRect(x, -2048, 4, 4096);
+    k.restore();
+  }
+  k.restore();
+  k.strokeStyle = T.line; k.lineWidth = 6; k.lineJoin = 'round'; wedge(); k.stroke();
+  if (kind === 'soak') soakArrows(k, 512, 512, 472, Math.max(2, Math.round(half * 4)), 80, -half, half);
+  return c;
+}
 /** A foe's swing (FOE_SWING): a small wedge with a thick bright edge, so it reads at trash size (the telegraph cone's thin edge vanished there). */
 function paintSwingCone(c: HTMLCanvasElement, half: number) {
   const k = c.getContext('2d')!, line = TEL.hit.line;
@@ -2921,9 +2944,14 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
   /* telegraphs */
   const telTex = { hit: canvasTex(circleTel('hit')), soak: canvasTex(circleTel('soak')), bloom: canvasTex(circleTel('bloom')) };
   const fillTex = { hit: canvasTex(fillDisc('hit')), soak: canvasTex(fillDisc('soak')), bloom: canvasTex(fillDisc('bloom')) };
-  const coneTex = new Map<string, { t: THREE.CanvasTexture; kind: TelKind; half: number }>();
+  const coneTex = new Map<string, { t: THREE.CanvasTexture; kind: TelKind; half: number; wide: boolean }>();
   let swingTex: THREE.CanvasTexture | undefined;
-  const coneOf = (kind: TelKind, half: number) => { const id = `${kind}${half.toFixed(2)}`; let c = coneTex.get(id); if (!c) { c = { t: canvasTex(coneTel(kind, half)), kind, half }; coneTex.set(id, c); } return c.t; };
+  const coneOf = (kind: TelKind, half: number, wide: boolean) => {
+    const id = `${kind}${half.toFixed(2)}${wide ? 'w' : ''}`;
+    let c = coneTex.get(id);
+    if (!c) { c = { t: canvasTex(wide ? paintWideCone(mk(1024, 1024), kind, half) : coneTel(kind, half)), kind, half, wide }; coneTex.set(id, c); }
+    return c.t;
+  };
   const telMat = (map: THREE.Texture) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: new THREE.Color(1.25, 1.25, 1.25), polygonOffset: true, polygonOffsetFactor: -2 });
   const plane = new THREE.PlaneGeometry(1, 1);
   type TelS = { m: THREE.Mesh; fill: THREE.Mesh };
@@ -2967,7 +2995,7 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       paintCircleTel(telTex[kind].image as HTMLCanvasElement, kind); telTex[kind].needsUpdate = true;
       paintFillDisc(fillTex[kind].image as HTMLCanvasElement, kind); fillTex[kind].needsUpdate = true;
     }
-    for (const c of coneTex.values()) { paintConeTel(c.t.image as HTMLCanvasElement, c.kind, c.half); c.t.needsUpdate = true; }
+    for (const c of coneTex.values()) { (c.wide ? paintWideCone : paintConeTel)(c.t.image as HTMLCanvasElement, c.kind, c.half); c.t.needsUpdate = true; }
     if (swingTex) { paintSwingCone(swingTex.image as HTMLCanvasElement, SIM.swingArc / 2); swingTex.needsUpdate = true; }
     dangerMat.color.set(p.hit).multiplyScalar(1.4);
     // Batch 16 step 5zzzzzh: the hurting marks with a look of their own (the Kiln Mother's hot quarters and rings, Ondrel's
@@ -4093,10 +4121,10 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
       const kind: TelKind = g.kind;
       const prog = Math.min(1, Math.max(0, g.t / Math.max(0.01, g.dur)));
       const mat = s.m.material as THREE.MeshBasicMaterial;
-      const r = g.r * S;
+      const r = g.r * S, wide = g.shape === 'cone' && g.r >= WIDE_CONE;
       s.m.visible = true; s.m.position.set(g.x * S, FLOOR + 0.02 + ti * 0.0004, g.y * S);
       if (g.shape === 'cone') {
-        const map = coneOf(kind, g.arc / 2);
+        const map = coneOf(kind, g.arc / 2, wide);
         if (mat.map !== map) { mat.map = map; mat.needsUpdate = true; }
         s.m.scale.set(r * 2 * (256 / 248), r * 2 * (256 / 248), 1);
         s.m.rotation.z = -g.angle;
@@ -4110,7 +4138,8 @@ g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.42, 'rgba(255,255,255
         if (fm.map !== fillTex[kind]) { fm.map = fillTex[kind]; fm.needsUpdate = true; }
         s.fill.visible = true; s.fill.position.set(g.x * S, FLOOR + 0.024 + ti * 0.0004, g.y * S); s.fill.scale.setScalar(Math.max(0.001, r * prog));
       }
-      mat.opacity = 0.82 + 0.18 * Math.sin(t * 6 + ti);
+      // Wide cones that land one after another (Turning Fire): the next to land is the strongest, the later ones wait paler.
+      mat.opacity = wide ? Math.max(0.75, 1 - 0.2 * Math.max(0, g.dur - g.t)) : 0.82 + 0.18 * Math.sin(t * 6 + ti);
     }
     // Foe swings (FOE_SWING): a small red arc in front of a foe winding up, brightening until it lands.
     let swings = 0;

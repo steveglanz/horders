@@ -62,6 +62,6 @@ describe('batch 16 step 5zzy', () => {
     const worn = ring(h, 'i1431'), other = ring(h, 'i1516');
     expect(effectsLost(other, worn)).toEqual(['Hot Rim: Your crits hit 25% harder']);
     expect(effectsLost({ ...other, ringFx: 'hotRim' }, worn)).toEqual([]);
-    expect(effectsLost(worn, { ...worn, ringFx: undefined, mythic: 'phoenixFeather', treasure: 'corkRing' })).toEqual(['The Cork Ring']);
+    expect(effectsLost(worn, { ...worn, ringFx: undefined, mythic: 'phoenixFeather', treasure: 'corkRing' })).toEqual(['Phoenix Feather']);
   });
 });
