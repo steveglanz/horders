@@ -971,3 +971,39 @@ Asked: why the Cutwick loses rooms at Glarewell t8 (all 6 losses in 72 runs) whi
 **Casual player** (light and the Cutwick's share; `tools/roomfeel.ts` PLAYER=casual, client Omens and Heat, week 2972, seeds 1-16, five classes), wins before -> after: t3 63 -> 61, t4 62 -> 59, t8 35 -> 32 of 80. The Lensbearer's Glare now lands in ring rooms, as it always did in the others. Most seen on the Lumen at t3: 43 -> 37 of 48 (seeds 1-48).
 
 Left alone: the bot's `nearestShade` measures from the map's middle, not the room's, so on a Halls map it often finds no shade. Corrected, it made no clear difference (289 of 300 average and about the same casual wins), so it stays out of this change. Delver's Keys at Glarewell were not measured.
+
+## The Glarewell for casual players (25 Dec 2026)
+Asked: why a casual wins so little at Glarewell t8, whether the Lumen at t3 needs help, and why the Cutwick loses at the boss at t5. Casual = `tools/roomfeel.ts` PLAYER=casual, client Omens and Heat.
+
+**Does a casual get to t8 in that gear?** Yes. 40 careers from a new hero (casual, weeks 2972 and 2973, the newest open place, the Forge between delves) all reached t8 after 7 to 17 delves, about 20 to 40 minutes, at level 5-6 and gear 10-13.5. The matrix's hero-t8 files are level 6-7, gear 10.8-12.2. At t5 the matrix plays hero-t4 (gear 4.7), but a Cutwick there has 7.5-9. "Career saves" below are the heroes from those careers.
+
+**Cause 1, most of t8: the Kindled Dead Omen, in every place.** Its Fire Circle does 35, set in November. HARDER (12 Dec) then made every hit up to 2.2 times as hard, so at t6-10 one circle took 27-46% of max health from every class but the Emberwright (12-19%). Two or three tough foes die in a room. Week 2972, the week the low numbers were measured in, has it. Casual wins of 80, five classes, matrix heroes, no Omen / Kindled Dead alone:
+
+| Place | No Omen | Kindled Dead | With the cap |
+|---|---|---|---|
+| Coldmarrow t7 | 78 | 22 | 59 |
+| Glarewell t8 | 55 | 34 | 50 |
+| Wrackline t7 | 57 | 33 | not run |
+| Foundry t7 | 50 | 35 | not run |
+| Kiln t7 | 40 | 26 | not run |
+
+Fix: `OMEN_TUNING.kindledShare` 0.15. Alone, a circle costs at most 15% of max health (the door guard's Lob is 14%). 0.1 and 0.2 gave 65 and 49 at Coldmarrow, 55 and 50 at the Glarewell. Parties and Keys are unchanged.
+
+**Cause 2: the Emberwright's boss from t8.** Her t7 row halves the Glass Heir's hits on her (clsHit 0.45); the t8+ curve had no such share, so hits rose about 2.5 times in one tier. It did not show on hero-t8, whose damage is 2.90 against 2.1-2.5 on career saves. Fix: `SOLO_TIER_HIT` 0.5 at t8 and t9, and her t8 health share 2.3 -> 2.
+
+**Cause 3: the Cutwick between t4 and t8.** Her eased hits stopped at t4. Fix: clsHit 0.6 at t5 (0.75 won 40 of 64, 0.6 won 55, main 35), and her t3 share of all hits (0.6) at t6-8 (0.8, 0.7, 0.6 won 68, 71, 83 of 128; without 46).
+
+**Before -> after**, casual, career saves, seeds from 2001:
+
+| Cell | Before | After |
+|---|---|---|
+| t8, five classes, weeks 2972 and 2973 (causes 1 and 2) | 118/240 | 180/240 |
+| Cutwick t8, weeks rotating (all three) | 13/32 | 26/32 |
+| Cutwick t5 | 20/32 | 27/32 |
+| Emberwright t9 | 9/32 | 25/32 |
+
+**Average player**, `tools/matrix.ts` playRun, seeds 2401-2424: Cutwick t5 79 s, t6 75 s, t8 76 s, t9 69 s (95 of 96 won); Emberwright t8 62 s, t9 76 s (47 of 48).
+
+**The Lumen at t3: no change.** 77 of 96 on fresh seeds (weeks 2972, 2973 and rotating). The 37 of 48 was no worse than that, and in line with the other classes there (51 of 64).
+
+Left alone: the average player's Emberwright boss at t8 runs 97 s on career saves (108 before); on hero-t8 it is 62 s. The Bulwark on hero-t8 still loses to Quick Sweep (4 of 16 with Kindled Dead), but on career saves it won 40 of 48. Other places at t7 for a casual with no Omen: Kiln Cutwick 1 and Bulwark 4 of 16, Foundry 4 and 4 (matrix heroes). Average player at t8 with Kindled Dead: 76 -> 80 of 80 (matrix heroes, seeds 2501-2516).
