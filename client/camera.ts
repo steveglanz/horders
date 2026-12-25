@@ -24,3 +24,36 @@ export function zoomCap(heroPxAtOne: number): number {
 export function roomZoom(roomR: number, view: number, cap: number): number {
   return Math.max(1, Math.min(2, cap, (2 * (roomR + 40)) / view));
 }
+
+/**
+ * Batch 16 step 5zzzzzn (5zzzzzl panel, 25 Dec 2026: "half the screen is black" when you fight at a room's edge): in a
+ * fight the camera leans toward the room. `gain` is how much of the way it goes to the middle of the floor in view
+ * (1 = that middle sits mid-screen); your hero never comes nearer to a side than `side` of the picture's width; `ease` is
+ * how fast it follows (1/s), slower than bossInView, so stepping along a wall doesn't swing the picture; `keep` is the room (world units) a foe or mark near you keeps from the edge.
+ */
+export const LEAN = { gain: 1.4, side: 0.2, ease: 2.2, keep: 45, cols: 13, rows: 21 };
+
+/** What the camera sees round your hero, in world units: to either side, up and down. */
+export interface LeanView { side: number; up: number; down: number }
+
+/** Where the camera leans (world units) for a hero at (px, py): toward the middle of the floor in view. 0, 0 in mid-room. */
+export function roomLean(onFloor: (x: number, y: number) => boolean, px: number, py: number, v: LeanView): { x: number; y: number } {
+  let n = 0, sx = 0, sy = 0;
+  for (let j = 0; j < LEAN.rows; j++) for (let i = 0; i < LEAN.cols; i++) {
+    const dx = ((i + 0.5) / LEAN.cols * 2 - 1) * v.side, dy = -v.up + ((j + 0.5) / LEAN.rows) * (v.up + v.down);
+    if (onFloor(px + dx, py + dy)) { n++; sx += dx; sy += dy; }
+  }
+  if (!n) return { x: 0, y: 0 };
+  const most = v.side * (1 - 2 * LEAN.side), mid = (v.down - v.up) / 2;
+  return { x: Math.max(-most, Math.min(most, (sx / n) * LEAN.gain)), y: (sy / n - mid) * LEAN.gain };
+}
+
+/** The lean `to`, held back so that no spot of `near` (world units from your hero) that shows without it leaves the picture, LEAN.keep to spare. */
+export function leanKeeping(near: { x: number; y: number }[], to: { x: number; y: number }, v: LeanView): { x: number; y: number } {
+  let { x, y } = to;
+  for (const q of near) {
+    if (x > 0) x = Math.min(x, Math.max(0, q.x + v.side - LEAN.keep)); else x = Math.max(x, Math.min(0, q.x - v.side + LEAN.keep));
+    if (y > 0) y = Math.min(y, Math.max(0, q.y + v.up - LEAN.keep)); else y = Math.max(y, Math.min(0, q.y - v.down + LEAN.keep));
+  }
+  return { x, y };
+}

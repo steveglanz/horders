@@ -37,4 +37,18 @@ describe('BOSS_ROOM: a solo boss stops at arm\'s length (batch 16 step 5zzzzzc)'
     for (let k = 0; k < 60; k++) w.step(w.heroes.map(() => ({ x: 0, y: 0 })));
     expect(asked).toBe(0);
   });
+
+  it('the Banked Queen\'s Snuffers step off your spot and stand at your sides (step 5zzzzzn)', () => {
+    const { w, run } = fight('coldmarrow', 'nhevra', -Math.PI / 2, 300);
+    const spawn = (w as unknown as { spawn: (k: string, x: number, y: number) => number }).spawn.bind(w);
+    const mine = [[0, 0], [2, 30], [-3, -30], [1, 8]].map(([x, y]) => { const e = w.enemies[spawn('snuffer', x, y)]; e.lungeT = 99; e.hp = e.maxHp = 1e9; return e; });
+    run(4, () => {});
+    for (const e of mine) {
+      const d = Math.hypot(e.x, e.y);
+      expect(d).toBeGreaterThan(e.def.radius + PLAYER_RADIUS + 2);
+      expect(d).toBeLessThan(e.def.radius + PLAYER_RADIUS + 20);
+    }
+    // At most one is still pushed into your column by the others.
+    expect(mine.filter((e) => Math.abs(e.y) / Math.hypot(e.x, e.y) > 0.6).length).toBeLessThanOrEqual(1);
+  });
 });

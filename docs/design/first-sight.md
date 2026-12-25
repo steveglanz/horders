@@ -1170,3 +1170,39 @@ Beside these, 3D draws rooms 9 units behind you, not 7: on a tall phone a corrid
 - *The Crucible's pot, the Smeltery's legs and the Flue's chimney* also stand on open floor. No tester named them, and place naming leans on them.
 
 **Not checked.** A real phone, fresh testers, and place naming in the Ashvents' rooms now that the cones stand at the wall.
+
+## Batch 16 step 5zzzzzn (25 Dec 2026): keep the fight in view
+
+Checks: `npm run build && node tools/fightview5zzzzzn.cjs <out>` (`PART=map,boss`, `SIZES=`, `PLACES=`, `SEEDS=`, `CLS=`, `SEC=`, `DIST=`; about a minute a run, four at once), `tests/camera.test.ts`, `tests/boss-room.test.ts`. Picture docs/art/fight-view/before-after.jpg. Calls open to Steve's veto.
+
+**The finding** (5zzzzzl, both veterans; in four of six testers' pictures): fight at a room's edge and up to half the screen is black, because the camera held the hero mid-screen even with nothing past the wall.
+
+**Measured first.** The testers' own hands fight in the real 3D build, and about every half second a grid of points over the picture is cast into the room. A point that meets no floor and no far wall is past the walls. Share of fight time with over 40% of the picture past them (Emberwright, seed 1, 18-60 s a run):
+
+| | Rooms, before | Rooms, after | Boss, before | Boss, after |
+|---|---|---|---|---|
+| **430x932, all five** | **27.6%** | **8.3%** | **31.7%** | **17.6%** |
+| Kiln | 62.2 | 39.6 | 62.3 | 49.6 |
+| Foundry | 0 | 0 | 34.9 | 34.7 |
+| Glarewell | 44.2 | 5.9 | 39.6 | 3.4 |
+| Coldmarrow | 0 | 0 | 13.0 | 0 |
+| Wrackline | 35.9 | 0 | 14.3 | 4.9 |
+| **320x568, all five** | **27.2%** | **5.8%** | **38.1%** | **10.6%** |
+| Kiln | 41.7 | 23.7 | 61.5 | 7.2 |
+| Foundry | 4.2 | 0 | 60.7 | 27.5 |
+| Glarewell | 45.9 | 5.4 | 40.9 | 11.6 |
+| Coldmarrow | 0 | 0 | 18.7 | 0 |
+| Wrackline | 45.2 | 0 | 8.4 | 6.7 |
+
+One run a cell, and two runs of a fight play out differently: read the two "all five" lines, not one cell. The bar (halved) is met for all fights together at both sizes. Not halved: the Kiln's rooms, the Kiln Mother and the Dowager at 430. On a tall phone those rooms are smaller than the picture, so some dark is left wherever the camera stands.
+
+**The change (call).** `LEAN`, `roomLean` and `leanKeeping` in client/camera.ts, used by GameScene.leanIn, 3D and 2D:
+- In a fight the camera moves toward the middle of the floor in view. In mid-room that is no move at all; at a wall your hero stands up to 20% of the width from that side.
+- A foe or mark within 340 that would show without the lean holds it back. Off the picture, before and after: foes in reach 0.5-0.9% and 0.1-0.9%, marks you stand by 0-0.2% and 0-0.1%. Your hero never left the clear band after (0.4% before at 320).
+- Between fights the camera follows you as before, so the way on is not pushed out of view. The zoom and your hero's size are unchanged.
+
+**The hero under the Snuffers.** Their leap ends on your spot, and #1696's rule told a foe that near to stand still. Now the Banked Queen's Snuffers keep 11 off (their swing reaches 14), step back when they land on you, and stand at your sides (`BOSS_ROOM.snuffGap`, World.snufferRoom). At 320x568, seeds 1-3, share of the fight with more than half of you covered: by foes other than the Queen 31.2 -> 4.4%, by anything 43.8 -> 29.1%. What is left is mostly the Queen herself. No other foe moves differently.
+
+Balance, Coldmarrow t10, average bot, fresh seeds 101-148, five classes: wins 225 -> 229 of 240, boss medians 72-84 s -> 70-82 s.
+
+**Not checked.** A real phone, fresh testers, group places and raids (they get the lean too, unmeasured). Landscape and desktop were only looked at in one or two rooms: your hero and foes stay in view, but the room is narrower than the picture there, so the dark at its sides stays. Ask the next panel (5zzzzzq): did the camera ever move in a way you did not want?
