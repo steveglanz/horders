@@ -70,7 +70,8 @@ function raid(dungeon: WorldOptions['dungeon'], tier: number, seed: number) {
 
 describe('TOGETHER: together-or-apart boss moves', () => {
   // The fights run while the file is collected (as the Fury tests do), so a slow CI runner can't time an it() out.
-  const bellows = fight('foundry', 4, 'emberwright', 'hero-t4');
+  // Seed 4: since LAST_FOE (5zzzzzj) reshuffled the rolls, seed 3's fight ends without a ring (1 of 16 seeds; the rest have 2-8).
+  const bellows = fight('foundry', 4, 'emberwright', 'hero-t4', 4);
   const kiln = fight('kiln', 2, 'lumen');
   it('every launch place boss has one, and no share of it can pass the 40% cap', () => {
     for (const id of ['kiln', 'foundry', 'glarewell', 'coldmarrow', 'wrackline', 'hammerdeep'] as const) {

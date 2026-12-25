@@ -645,6 +645,8 @@ export function cueFor(ev: SimEvent, c: CueContext): Cue | null {
     case 'cannon': return { id: 'cannonShot', jitter: 0.05, vol: 0.8 };
     case 'plate': return { id: 'slagPlate', vol: mine(ev.hero) ? 1 : 0.8 };
     case 'brittle': return { id: 'brittle', jitter: 0.1 };
+    // LAST_FOE: the room's last big foe cracks, a heavier Brittle.
+    case 'lastCrack': return { id: 'brittle', vol: 1.2 };
     // Hessa's Outsurge keeps the Ebb's cast id, so its own wind-up keys on World.outsurge.
     case 'castStart':
       // Ysmeret's Wandering Vents reuse the twinVents cast; only its name says the circles will move.

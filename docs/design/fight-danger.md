@@ -1176,3 +1176,46 @@ An Emberwright still pays only 17% at Glarewell t5. No person or panel has playe
 
 Checks: tests/guard-lob-5zzzzw.test.ts, tools/guardlob5zzzzw.cjs (pictures, 3D). roomfeel takes GUARD='{"quiet":3}' to try numbers.
 Data: project files horders/design/batch16-step5zzzzw/.
+
+## Step 5zzzzzj built (batch 16, 24 Dec 2026): a room's last big foe cracks
+
+Panel 5zzzzze: both casuals called the lone Firebox at the end of the Ashvents t9 last room a chew (rooms of 39 and 44 s), the
+veteran a named Crock at Key +19 (54 s). Measured first: `tools/roomfeel.ts LONE=1` times how long a room's last foe stands
+alone. Casual, client Omens and Heat, week 2972, matrix heroes, five classes, ten place and tier pairs.
+
+**What it found.** 5u was right that room medians are inside budget; the chew sits at the end of them. People and bots clear the small
+foes first, so the delve's named foe (twice the health) is left alone with **all** its health: a median 28 s, over 12 s in 83% of its
+rooms (seeds 7-12). Other rooms: 15%, mostly the Kiln's Crock and Taster and the Pressworks' Hand Press. Solo places past the
+Kiln hardly have it. A lone Hound or Rimehound also stands over 10 s at times; it is small and not changed here.
+
+**Design call (Steve may veto).** `LAST_FOE` (sim/world.ts): a room's last big foe, alone for 2 s with at least a quarter of its
+health, cracks. It takes twice the damage (the named foe three times), and its swings and moves come round 1.5 times as fast,
+with the same warnings. It shows as Brittle's cracks, glowing, with clay flying off; no words. Not bosses (they have their own
+Crack), not small foes (under 300 health in ENEMIES), not a new hero's first delve. Elites may take up to about a minute (Steve):
+this keeps their opening fight whole and cuts only the end nobody else is in.
+
+| Casual, seeds 7-12 (seeds 1-6 picked the first numbers; the named foe's x3 was picked on 7-12) | before | after |
+|---|---|---|
+| Rooms with over 12 s on one lone foe, all ten pairs | 176 of 549 (32%) | 75 of 552 (14%) |
+| ... named foe left last | 116 of 140 (83%) | 53 of 139 (38%) |
+| ... Ashvents t9 / Crucible t12 / Hammerdeep t5 / Pressworks t12 | 34 / 52 / 58 / 72% | 9 / 12 / 25 / 38% |
+| ... Kiln t3 / Kiln t15 | 39 / 32% | 9 / 21% |
+| Named foe alone, median | 28 s | 11 s |
+| Wins | 174 of 300 | 181 of 300 |
+| The testers' own save, Ashvents t9, seeds 13-32 (not used to pick) | 8 of 40 rooms, longest room 41 s | 0 of 40, longest 29 s |
+
+**Key +19** (the veteran's save, Kiln, Coldmarrow, Foundry, Glarewell, seeds 1-16, casual and average player): 10 of 226 rooms over
+12 s, all in the Kiln, to 0 of 230. Wins 51 -> 55 of 64 (average), 14 -> 18 of 64 (casual): within chance, but read it at the next
+20-hour Key check. The veteran's 54 s room was backing away at low health; no seed here ran that long.
+
+**Gate.** Four Emberwright boss medians moved on the gate's 6 seeds (Kiln t1 64 -> 77 s, Coldmarrow t10 60 -> 37, Strongroom t15 69 -> 86,
+Smeltery t15 66 -> 85). The change does not touch bosses; shorter rooms reshuffle the later rolls. On fresh seeds none moved
+clearly: Coldmarrow 77 and 67 -> 83 and 70 s, Strongroom 73 and 75 -> 76 and 75, Smeltery 62 and 70 -> 64 and 79, Kiln 84, 73, 76
+and 72 -> 72, 72, 81 and 76 (seeds 31-162). Kiln t1 wins 117 -> 110 of 156 on seeds 7-162: inside chance. So those cells
+are refreshed, and the Coldmarrow plays 24 seeds in the gate, where its Emberwright reads 73 s before and 76 after.
+
+**Still true:** the Pressworks t12 named Hand Press is still alone over 12 s in most of its rooms (a median 17 s, was 46). The
+casual is a model: no person has played this.
+
+Checks: tests/last-foe-5zzzzzj.test.ts, tools/lastfoe5zzzzzj.cjs (picture, 3D). roomfeel takes LASTFOE='{"taken":1,"named":1,"pace":1}'
+to turn it off. Data: project files horders/design/batch16-step5zzzzzj/.

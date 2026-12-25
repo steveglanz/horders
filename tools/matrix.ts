@@ -34,7 +34,7 @@
  *   4. a boss fight inside its budget may not get more than 20% (and 5 s) slower than the baseline, so a slower boss
  *      fails even while it stays under 90 s (batch 4 step 1: most bosses at these tiers run 15-60 s).
  *   5. a bot-party cell (one `lead` per place and tier, batch 7 step 4; the raids also at tier 15, RAID_TOP) has no floor; its wins may not fall by more than WORSE_WINS
- *      (worseWins on the two rows that play `gateSeeds`, 24 seeds, not 6).
+ *      (worseWins on the rows that play `gateSeeds`, 24 seeds, not 6).
  *   6. the boss budget's floor (batch 12 step 2): a boss cell at or over 60 s may not go under it, and one already under
  *      (the baseline says so) may not get more than 10% shorter. A boss is a fight, not a speed bump; trash and named
  *      keep their ceilings only.
@@ -67,7 +67,8 @@ export const PLACES: { place: DungeonId; tier: number; hero?: string; lead?: Cla
   { place: 'foundry', tier: 4, hero: 'hero-t4' },
   { place: 'hammerdeep', tier: 4, hero: 'hero-t4' },
   { place: 'glarewell', tier: 7, hero: 'hero-t7' },
-  { place: 'coldmarrow', tier: 10, hero: 'hero-t10' },
+  // 24 seeds since batch 16 step 5zzzzzj: the Emberwright's boss swung 60 -> 37 s on 6 and 72 -> 77 s on 24 fresh ones.
+  { place: 'coldmarrow', tier: 10, hero: 'hero-t10', gateSeeds: 24 },
   { place: 'wrackline', tier: 13, hero: 'climb-t13' },
   { place: 'ashvents', tier: 9, hero: 'hero-t10', lead: 'lumen', gateSeeds: 24 },
   { place: 'pressworks', tier: 10, hero: 'hero-t10', lead: 'lumen' },
