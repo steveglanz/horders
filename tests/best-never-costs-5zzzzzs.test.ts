@@ -69,7 +69,7 @@ describe('5zzzzzs best never costs', () => {
   it('two better pieces say what they do together; a lone trade is offered by itself', () => {
     const a = piece('a', 'ring', 9, { power: 20, vitality: 17 }), b = piece('b', 'head', 9, { vitality: 30 });
     const h = hero([piece('r', 'ring', 5, { vitality: 17 }), piece('h', 'head', 5, { vitality: 20 })], [a, b]);
-    expect(chestPick(won([a, b]), h)).toMatchObject({ wear: 2, wearDoes: '+10 health, +20.0% damage' });
+    expect(chestPick(won([a, b]), h)).toMatchObject({ wear: 2, wearDoes: '+10 health, +20.0% firepower' });
     const t = piece('t', 'ring', 9, { power: 20 }), h2 = hero([piece('r', 'ring', 5, { vitality: 17 })], [t]);
     expect(chestPick(won([t]), h2)).toMatchObject({ trade: true, swapId: 't', wear: undefined });
   });

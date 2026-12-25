@@ -28,7 +28,7 @@ describe('one gear verdict (5zz part 2)', () => {
     expect(gearUpgrades(h, [drop])).toEqual([]);
     expect(statUpgrades(h, [drop]).map((u) => u.item.id)).toEqual(['n']);
     const p = chestPick(rewards([drop]), h);
-    expect(p.up).toBe('Stronger than your ring, 2 iLvl lower: +6.2% damage');
+    expect(p.up).toBe('Stronger than your ring, 2 iLvl lower: +6.2% firepower');
     expect(p.up).not.toMatch(/you wear is better/);
     expect(p.wear).toBeUndefined();
     expect(lootFoldLine(3, 0, 0, 0, 1)).toBe('3 pieces, 1 stronger stats, lower iLvl');
@@ -40,7 +40,7 @@ describe('one gear verdict (5zz part 2)', () => {
     h.inventory.push(drop);
     expect(gearUpgrades(h, [drop]).length).toBe(1);
     expect(statUpgrades(h, [drop])).toEqual([]);
-    expect(chestPick(rewards([drop]), h).up).toBe('Better than your worn ring: +3.6% damage');
+    expect(chestPick(rewards([drop]), h).up).toBe('Better than your worn ring: +3.6% firepower');
   });
 
   it('a weaker piece still says the worn one is better', () => {
