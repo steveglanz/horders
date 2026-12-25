@@ -31,10 +31,11 @@ const SIZES = {
   desktop: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
 };
 
-// The fights, in the order a store page shows them.
+// The fights, in the order a store page shows them. `gap` = the boss at least that far from the hero, so she doesn't cover
+// them; `soon` = the World clock set to 1 s once she has been in a while, for a move that otherwise comes late in the fight.
 const SCENES = [
-  { name: '1b-kilnmother', opts: { cls: 'emberwright', dungeon: 'kiln', route: ['kilnMother'], tier: 3 }, boss: 'kilnMother', cast: 'any', at: 0.5 },
-  { name: '2-nhevra', opts: { cls: 'bulwark', dungeon: 'coldmarrow', route: ['nhevra'], tier: 10 }, boss: 'nhevra', cast: 'longNight', at: 0.55 },
+  { name: '1b-kilnmother', opts: { cls: 'emberwright', dungeon: 'kiln', route: ['kilnMother'], tier: 3 }, boss: 'kilnMother', cast: 'any', at: 0.5, gap: 110 },
+  { name: '2-nhevra', opts: { cls: 'bulwark', dungeon: 'coldmarrow', route: ['nhevra'], tier: 10 }, boss: 'nhevra', cast: 'longNight', at: 0.55, soon: 'nightT' },
   { name: '3-ondrel-party', opts: { cls: 'bulwark', dungeon: 'hammerdeep', route: ['ondrel'], tier: 4, heroName: 'Bulwark 4', party: [{ cls: 'lumen', name: 'Lumen 4' }, { cls: 'emberwright', name: 'Emberwright 4' }, { cls: 'duskblade', name: 'Cutwick 4' }] }, boss: 'ondrel', cast: 'anvilfall', at: 0.6 },
   { name: '4-lensmother', opts: { cls: 'duskblade', dungeon: 'glarewell', route: ['lensmother'], tier: 7 }, boss: 'lensmother', cast: 'lensSweep', at: 0.45 },
   // Batch 7 step 8 (store shots v6): Dowager Bellows mid-taunt, frozen while her line is in the banner (`say` = the name on it).
@@ -81,13 +82,38 @@ async function icons(browser) {
   console.log('icons done');
 }
 
+const HERO = fs.readFileSync(path.resolve(__dirname, '../tests/fixtures/real-saves/panel16-hero-h10-emberwright.json'), 'utf8');
+
+// The reward (batch 18 step 8's screen): a real delve from the town to a win, foes cut to 1 health so it ends fast, then the
+// chest opened. The piece is what the game dropped.
+async function chest(page, tag, errs) {
+  await page.evaluate(() => { const h = window.__ember.hub(); h.dungeon = 'foundry'; h.tier = 15; h.render(); document.getElementById('startBtn').click(); });
+  await page.waitForFunction(() => {
+    const s = window.__ember.scene(); const w = s?.world; if (!w) return false;
+    s.autopilot = true; s.autoPick = true; s.warp = 12;
+    for (const e of w.enemies) if (e.alive && e.hp > 1) e.hp = 1;
+    if (w.state === 'draft') { if (w.choicesOf(0).length) w.choose(0); return false; }
+    return !document.querySelector('#end').hidden;
+  }, null, { timeout: 200000, polling: 100 }).catch(() => errs.push('timeout 12-chest'));
+  await page.waitForFunction(() => document.querySelector('#winflow .wf-chest')?.checkVisibility(), null, { timeout: 20000 }).catch(() => errs.push('no chest'));
+  await page.evaluate(() => document.querySelector('#winflow .wf-chest').click());
+  await page.waitForFunction(() => document.querySelector('#winflow .wf-go')?.checkVisibility({ opacityProperty: true, visibilityProperty: true }), null, { timeout: 20000 }).catch(() => errs.push('chest not opened'));
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(out, `${tag}-12-chest.png`) });
+}
+
 async function fight(page, sc, tag, errs) {
   await page.evaluate((o) => {
     const s = window.__ember.scene();
     s.scene.restart({ opts: { seed: 7, invulnerable: true, ...o }, hud: s.hud, onEnd: () => {} });
   }, sc.opts);
   await page.waitForTimeout(800);
-  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 3; });
+  // Fast until the boss is in, then slower, so the wind-up to freeze on isn't stepped over.
+  await page.evaluate(() => { const s = window.__ember.scene(); s.autopilot = true; s.autoPick = true; s.warp = 12; });
+  if (sc.boss) await page.waitForFunction((k) => window.__ember.scene().world.enemies.some((e) => e.alive && e.kind === k), sc.boss, { timeout: 90000, polling: 50 }).catch(() => errs.push('no boss ' + sc.name));
+  // The opening seconds of a boss fight go by fast too, unless the shot wants her first words.
+  if (sc.boss && !sc.say) await page.waitForFunction((k) => { const w = window.__ember.scene().world; return w.enemies.some((e) => e.alive && e.kind === k && w.time - e.spawnedAt > 5); }, sc.boss, { timeout: 90000, polling: 50 }).catch(() => {});
+  await page.evaluate((soon) => { const s = window.__ember.scene(); if (soon) s.world[soon] = 1; s.warp = 3; }, sc.soon);
   if (sc.until === 'busy') {
     // A few seconds in, with the pack still up around the hero.
     await page.waitForFunction(() => { const w = window.__ember.scene().world; const up = w.enemies.filter((e) => e.alive); const p = w.player; const near = up.filter((e) => Math.hypot(e.x - p.x, e.y - p.y) < 260); const ok = w.phase === 'fight' && w.time > 8 && near.length >= 2; if (ok) window.__ember.scene().warp = 0; return ok; }, null, { timeout: 90000, polling: 50 }).catch(() => errs.push('timeout ' + sc.name));
@@ -117,14 +143,15 @@ async function fight(page, sc, tag, errs) {
       const b = document.getElementById('banner');
       // Only with her near the hero, so she is in the frame while she talks.
       const ok = w.enemies.some((e) => e.alive && e.kind === sc.boss && Math.hypot(e.x - w.player.x, e.y - w.player.y) < 190) && b.classList.contains('show') && document.getElementById('bannerTitle').textContent === sc.say;
-      if (ok) window.__ember.scene().warp = 0;
+      // The banner's own clock runs on while the picture is taken (seconds, on software GL): hold her line up.
+      if (ok) { window.__ember.scene().warp = 0; b.classList.remove = (...c) => DOMTokenList.prototype.remove.apply(b.classList, c.filter((k) => k !== 'show')); }
       return ok;
     }, sc, { timeout: 150000, polling: 30 }).catch(() => errs.push('timeout ' + sc.name));
   } else {
     await page.waitForFunction((sc) => {
       const w = window.__ember.scene().world;
       // Freeze in the same frame the condition holds, so the wind-up can't finish first.
-      const ok = w.enemies.some((e) => e.alive && e.kind === sc.boss && w.time - e.spawnedAt > 7 && (sc.cast === null ? w.time - e.spawnedAt > 14 && (!sc.tele || w.telegraphs.some((t) => t.alive && t.kind === sc.tele && t.t / t.dur > 0.5)) : e.castId && (sc.cast === 'any' || e.castId === sc.cast) && e.castT / e.castDur > sc.at));
+      const ok = w.enemies.some((e) => e.alive && e.kind === sc.boss && Math.hypot(e.x - w.player.x, e.y - w.player.y) >= (sc.gap ?? 0) && w.time - e.spawnedAt > 7 && (sc.cast === null ? w.time - e.spawnedAt > 14 && (!sc.tele || w.telegraphs.some((t) => t.alive && t.kind === sc.tele && t.t / t.dur > 0.5)) : e.castId && (sc.cast === 'any' || e.castId === sc.cast) && e.castT / e.castDur > sc.at));
       if (ok) window.__ember.scene().warp = 0;
       return ok;
     }, sc, { timeout: 150000, polling: 30 }).catch(() => errs.push('timeout ' + sc.name));
@@ -132,6 +159,7 @@ async function fight(page, sc, tag, errs) {
   await page.evaluate(() => { window.__ember.scene().warp = 0; });
   await page.waitForTimeout(250);
   await page.screenshot({ path: path.join(out, `${tag}-${sc.name}.png`) });
+  if (sc.say) await page.evaluate(() => { delete document.getElementById('banner').classList.remove; });
 }
 
 async function shots(browser, tag) {
@@ -144,50 +172,25 @@ async function shots(browser, tag) {
   const url = `http://127.0.0.1:${srv.address().port}/?seed=7&god=1&hires=1`;
   await page.goto(url);
   await page.waitForFunction(() => !!window.__ember, null, { timeout: 60000 });
-  // A save that has delved, so the game opens on the town, not the first-time "Tap to wake" title (as tools/jobplacesshots.cjs).
-  await page.evaluate(() => {
-    const h = window.__ember.hero();
-    h.runs = Math.max(h.runs, 5); h.wins = Math.max(h.wins ?? 0, 3);
-    localStorage.setItem('horders.hero.v1', JSON.stringify(h));
-  });
-  await page.goto(url);
-  await page.waitForFunction(() => !!window.__ember && !document.getElementById('startBtn').disabled, null, { timeout: 60000 });
+  // A real save (tests/fixtures/real-saves, played by a tester to level 20), so the town is fully open and nothing on it is made up.
+  await page.evaluate((hero) => { localStorage.setItem('horders.hero.v1', hero); for (const k of ['board', 'journal']) localStorage.setItem('horders.ui.' + k, '1'); }, HERO);
+  // Twice: the first visit lights each building up with a "New" sign and the Hearthkeeper's welcome, once per browser (the Notice Board's and the Journal's until opened).
+  for (let i = 0; i < 2; i++) {
+    await page.goto(url);
+    await page.waitForFunction(() => !!window.__ember && !document.getElementById('startBtn').disabled, null, { timeout: 60000 });
+  }
   await page.waitForTimeout(900);
-  // A hero with some history, so the hub isn't a fresh level-1 card: tier 7, level 14, and a
-  // full set of gear (two Kilnstopper pieces and an Epic weapon). Items are plain records in
-  // the save's own shape; switching class away and back re-renders the hub with them.
-  await page.evaluate(() => {
-    const h = window.__ember.hero();
-    h.maxTier = Math.max(h.maxTier, 7); h.level = Math.max(h.level, 14);
-    const gear = [
-      { slot: 'weapon', rarity: 'epic', name: 'Searing Emberbrand', stats: [['power', 15.6], ['crit', 4.8], ['haste', 6.1], ['vitality', 34]] },
-      { slot: 'head', rarity: 'rare', name: 'Kilnstopper Helm', set: 'kilnbreaker', stats: [['vitality', 61], ['power', 9.2], ['reach', 13]] },
-      { slot: 'chest', rarity: 'rare', name: 'Ashen Hauberk', stats: [['vitality', 61], ['haste', 5.4], ['swiftness', 3.9]] },
-      { slot: 'hands', rarity: 'rare', name: 'Kilnstopper Grips', set: 'kilnbreaker', stats: [['haste', 10.7], ['power', 8.8], ['crit', 4.1]] },
-      { slot: 'ring', rarity: 'uncommon', name: 'Cinder Band', stats: [['crit', 9.2], ['vitality', 30]] },
-      { slot: 'trinket', rarity: 'epic', name: 'Banked Coal', stats: [['power', 18.3], ['haste', 6.6], ['crit', 4.4], ['vitality', 41]] },
-    ];
-    for (const g of gear) {
-      const id = 'store' + g.slot;
-      h.inventory = h.inventory.filter((i) => i.id !== id);
-      h.inventory.push({ id, slot: g.slot, rarity: g.rarity, ilvl: 14, name: g.name, stats: g.stats.map(([stat, value]) => ({ stat, value })), ...(g.set ? { set: g.set } : {}) });
-      h.equipped[g.slot] = id;
-    }
-    h.passives = { might: 6, fortitude: 4, insight: 2 };
-    h.embers = Math.max(h.embers, 340);
-  });
-  // Phones keep the class buttons on another hub tab, so click them from the page.
-  await page.evaluate(() => { document.querySelector('[data-cls="bulwark"]').click(); document.querySelector('[data-cls="emberwright"]').click(); });
   // Scroll the hub so the delve cards lead (a new hero's gear card is empty).
   await page.evaluate(() => { const h = document.querySelector('.hub-delve'); if (h && innerWidth < 900) h.scrollIntoView({ block: 'start' }); });
   await page.waitForTimeout(200);
-  if (tag !== 'feature') await page.screenshot({ path: path.join(out, `${tag}-1-hub.png`) });
-  await page.evaluate(() => document.getElementById('startBtn').click());
+  // ONLY=1-hub,2-nhevra remakes just those pictures.
+  const only = tag === 'feature' ? ['1b-kilnmother'] : process.env.ONLY ? process.env.ONLY.split(',') : null;
+  if (!only || only.includes('1-hub')) await page.screenshot({ path: path.join(out, `${tag}-1-hub.png`) });
+  if (!only || only.includes('12-chest')) { await chest(page, tag, errs); await page.evaluate(() => document.querySelector('#winflow .wf-go').click()); }
+  else await page.evaluate(() => document.getElementById('startBtn').click());
   await page.waitForFunction(() => window.__ember.scene()?.world?.tick > 0, null, { timeout: 20000 });
   // The feature graphic is the Kiln Mother fight with every panel hidden: only the game's canvases show.
   if (tag === 'feature') await page.addStyleTag({ content: 'body *:not(canvas) { visibility: hidden !important; } canvas { visibility: visible !important; }' });
-  // ONLY=2-nhevra,6-raid remakes just those fights.
-  const only = tag === 'feature' ? ['1b-kilnmother'] : process.env.ONLY ? process.env.ONLY.split(',') : null;
   for (const sc of SCENES) if (!only || only.includes(sc.name)) await fight(page, sc, tag, errs);
   console.log(tag, errs.length ? errs.join('\n') : 'no errors');
   await ctx.close(); srv.close();

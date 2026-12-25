@@ -1,6 +1,6 @@
 # Horders store listing draft (1.0, M9)
 
-Draft only, written 27 Nov 2026, refreshed 15 Dec 2026 (roadmap batch 4 step 7: the store kit) and re-read against the game on 16 Dec 2026 (batch 7 step 8: what changed and why is in section 7). The kit
+Draft only, written 27 Nov 2026, refreshed 15 Dec 2026 (roadmap batch 4 step 7: the store kit) and re-read against the game on 16 Dec 2026 (batch 7 step 8: what changed and why is in section 7). Last re-read 25 Dec 2026 (section 9). The kit
 is this file (name, text, AI disclosure), [privacy-answers.md](privacy-answers.md) (Apple App Privacy,
 Google Data safety, the iOS privacy manifest), [age-rating.md](age-rating.md) and
 [screenshots.md](screenshots.md). Nothing has been uploaded or entered anywhere. No store account exists yet (M10, Steve). Everything here is
@@ -67,7 +67,7 @@ order-entry app with nothing to tell them apart.
 > Five solo dungeons, three group dungeons and four raids. Play with friends in co-op, or fill an empty seat with a bot that plays its role. Tanks hold, healers heal, everyone else stays out of the fire.
 >
 > LOOT AND PROGRESS
-> Gear drops from Common to Mythic, and the rare ones really are rare. Every place hides its own named Treasures, 43 in all, each one bending a rule of a fight, and your Journal keeps the ones you've found. Climb fifteen difficulty tiers, then push the Delver's Keys as far as you can. From tier 3, every tier adds a rule and Omens twist the fight, a daily Quick Delve on the Notice Board races the clock, a Weekly Cache fills with your wins, and the whole player base fights a shared world boss.
+> Gear drops from Common to Mythic, and the rare ones really are rare. Every place hides its own named Treasures, 43 in all, each one bending a rule of a fight, and your Journal keeps the ones you've found. Climb fifteen difficulty tiers, then push the Delver's Keys as far as you can. From tier 3, every tier adds a rule and Omens twist the fight, a daily Quick Delve on the Notice Board races the clock, a Weekly Cache fills with your wins, and every delve you finish strikes the world boss, with an Epic for those who hurt it enough.
 >
 > MADE FOR PHONES
 > Drag anywhere to move and tap Roll to dodge. Your hero attacks on their own, and you choose when to use your abilities. The screen stays clear, a run fits in a short break, and solo runs play offline.
@@ -154,3 +154,23 @@ Every claim in section 7's table re-checked against main e426a6c (after batch 9'
 | Music credit | `MUSIC_CREDIT` in `client/settings.ts`, word for word | Holds |
 
 No new lines were written, so nothing new waits on Steve's veto.
+
+## 9. Re-read against the game, 25 Dec 2026 (batch 20 step 6)
+
+Every claim in sections 2 to 4 checked against main 29de64b. Nothing was uploaded.
+
+| Claim | Checked in (25 Dec) | Result |
+| --- | --- | --- |
+| "the whole player base fights a shared world boss" | The town's card shows no shared health or hero count since #1652; its rule (`BOSS_RULE`, `client/hub.ts`) is "Every delve you finish strikes it ... Deal 250,000 for an Epic reward". And until migration 0020 is applied the live boss is too big to fall | **Reworded**: "every delve you finish strikes the world boss, with an Epic for those who hurt it enough" |
+| Five classes; five solo dungeons, three group, four raids; 43 Treasures; Common to Mythic; fifteen tiers | Counted by running `CLASSES`, `DUNGEONS`, `TREASURES`, `RARITIES`, `MAX_TIER` | Holds |
+| "Pick a hero, go down" | The first delve is always the Emberwright; the pick comes right after its win (`client/classpick.ts`), from the classes the Seal leaves open | Holds, for every delve after the first |
+| New abilities as you level, a talent tree each | Ability options from level 8 (`sim/content/classes.ts`), Talents on the hero page | Holds |
+| Glare and pillar, coal bright for the Long Night, a mending cast to interrupt | `lampeye` and `nhevra` tips in `sim/content/dungeon.ts`; `gorge` in `sim/world.ts` | Holds |
+| Bosses have something to say about you | `sim/content/court.ts`; store shot `5-maelra` | Holds |
+| A rule or Omen on every tier from 3, Quick Delve, Weekly Cache, Boss Rush | `sim/content/tierrules.ts`, `sim/noticeboard.ts`, `client/hub.ts` | Holds in the game. Quick Delve's times need the live server on the same build (closed-test.md F6) |
+| "Drag anywhere to move" | `client/coach.ts` | Holds |
+| Solo runs play offline | `tools/offlinecheck.cjs` run on this build, requests failing and requests never answering: a delve won, saved, reloaded and sent once back online | Holds |
+| Free part and "One purchase opens every door" | `FREE_PART` in `sim/content/freepart.ts`: tier 6, Emberwright + Cutwick, five solo places | Holds; still goes up only with the purchase |
+| Music credit | `MUSIC_CREDIT` in `client/settings.ts`, word for word | Holds |
+
+The one new line is open to Steve's veto.
