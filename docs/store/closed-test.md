@@ -43,8 +43,8 @@ marked as a guess when it says nothing.
 | C | App records, agreements, privacy labels, age rating, listing | Steve, with our answers | 1-2 evenings | after B |
 | D | The purchase build (free-part.md) | us | **built**; D5, the sandbox test, is half a day | D5 after C and E |
 | E | Release signing and upload from CI | us, with keys Steve makes | job **built**; allow a day for the first signed run + an evening Steve's | after B |
-| F | Database, publish, Quick Delve check, switches | **Steve** (we have no way into the Horders database) | ~20 min | **now** |
-| F | Seal check, save wipe, the test's own publish | **Steve**, with our text and files | ~1 hour | after C10 and E |
+| F | Database, publish, Quick Delve check, switches | **Steve's yes** (done in his Supabase dashboard) | ~20 min | **now** |
+| F | Seal check, save wipe, the test's own publish | **Steve's yes**, with our text and files | ~1 hour | after C10 and E |
 | G | TestFlight + Play closed test up, testers invited | Steve (consoles), us (build, messages) | TestFlight's first external build goes through Beta App Review; Play closed test needs its opt-in link | after F |
 | H | 14 days of play, reading the numbers | us read, Steve forwards answers | **14 days** (Google's minimum for a new personal account) | after G |
 | I | Google's production access application | Steve | Google: "usually takes seven days or less" | after H |
@@ -163,7 +163,8 @@ need signed release builds. Steve's PC is Windows, so iOS builds and uploads run
 ## Phase F: the server side
 
 Nobody runs any row here without Steve saying so in his own words. The Supabase connector in our threads reaches only his
-other projects, so these are done in his Supabase dashboard or on his PC. We hand him the text and the files.
+other projects, so the dashboard rows are done in his own browser: by him, or by us in his Chrome once he says yes (how the
+early migrations went in). "Steve" below means one or the other.
 
 **The one order.** Now: F5 (publish), F1, F6, F8, and the first half of F9. On the closed test's day: F2, F3, F4, F5 again,
 F6 again, F7. F1 doesn't have to wait for F5: the live build of 20 Dec already works with everything in it.
