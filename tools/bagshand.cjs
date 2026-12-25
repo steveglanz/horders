@@ -66,9 +66,9 @@ let bad = 0;
     const hub = (fn, arg) => page.evaluate(([f, a]) => { window.__ember.hub()[f](a); }, [fn, arg]);
     await hub('openBag');
     await step('bags', '#bag');
-    await page.evaluate(() => { document.querySelector('#bagList .bp')?.scrollIntoView({ block: 'center' }); });
+    await page.evaluate(() => { document.querySelectorAll('#bagList .bfold').forEach((d) => { d.open = true; }); document.querySelector('#bagList .bp')?.scrollIntoView({ block: 'center' }); });
     await step('bags-end', '#bag');
-    const ids = await page.evaluate(() => { const all = [...document.querySelectorAll('#bagList .itile[data-i]')]; return [all.find((e) => e.classList.contains('worn')), all.find((e) => !e.classList.contains('worn'))].map((e) => e?.dataset.i); });
+    const ids = await page.evaluate(() => { return [document.querySelector('#bagList .itile.worn[data-i]'), document.querySelector('#bagList .brow[data-i]')].map((e) => e?.dataset.i); });
     for (const [i, id] of ids.entries()) if (id) { await hub('openItem', id); await step(i ? 'item-spare' : 'item-worn', '#sheet'); await shut(); }
     if (await page.evaluate(() => { const e = document.querySelector('[data-sall]'); e?.click(); return !!e; })) { await step('salvage', '#sheet'); await shut(); }
     for (const p of ['places', 'treasures', 'deeds']) { await hub('openJournal', p); await step(`journal-${p}`, '#sheet'); }

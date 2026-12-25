@@ -32,7 +32,7 @@ const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'te
     await page.waitForTimeout(400);
     const n = await page.evaluate(() => document.querySelectorAll('#bagList .bp-e').length);
     if (n !== 12) errs.push(`expected 12 chips (2 classes with finds), got ${n}`);
-    await page.evaluate(() => document.querySelector('#bagList .bp')?.previousElementSibling?.scrollIntoView({ block: 'start' }));
+    await page.evaluate(() => { const f = document.querySelector('#bagList [data-f="plans"]'); if (f) f.open = true; (f ?? document.querySelector('#bagList .bp')?.previousElementSibling)?.scrollIntoView({ block: 'start' }); });
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(out, `${tag}-forge-blueprints.png`) });
     // A draft with a Blueprint card: Ember Rain is held and never picked, so it carries the mark.

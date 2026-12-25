@@ -64,11 +64,12 @@ const P320 = { width: 320, height: 568 }, P390 = { width: 390, height: 844 }, P4
         const gap = go && cost ? (() => { const rg = document.createRange(); rg.selectNodeContents(go.firstChild); return Math.round(cost.getBoundingClientRect().left - rg.getBoundingClientRect().right); })() : -1;
         // Since batch 17 step 6b the price stands on its own line under the words when they fill the button.
         const under = !!go && !!cost && (() => { const rg = document.createRange(); rg.selectNodeContents(go.firstChild); return cost.getBoundingClientRect().top >= rg.getBoundingClientRect().bottom - 2; })();
-        return { heads, name, cost: cost?.textContent ?? '', coin: !!cost?.querySelector('.coin, .pix'), gap, under };
+        const plate = document.querySelector('#bagList .fg-plate')?.getBoundingClientRect().top ?? 1e9, bagTop = [...document.querySelectorAll('#bagList .sec-h')].find((e) => /^Bag/.test(e.textContent))?.getBoundingClientRect().top ?? -1;
+        return { above: plate < bagTop, heads, name, cost: cost?.textContent ?? '', coin: !!cost?.querySelector('.coin, .pix'), gap, under };
       });
       const tg = `forge ${vp.width}`;
       await page.screenshot({ path: path.join(out, `forge-${vp.width}.png`) });
-      ok(f.heads.indexOf('Forge') >= 0 && f.heads.indexOf('Forge') < f.heads.indexOf('Bag'), `${tg}: Forge line above the bag grid (${f.heads.join(' / ')})`);
+      ok(f.above, `${tg}: Forge line above the bag grid (${f.heads.join(' / ')})`);
       ok(/to iLvl \d+$/.test(f.name) && /^\d+$/.test(f.cost) && f.coin && (f.gap >= 8 || f.under), `${tg}: "${f.name}" then the coin and ${f.cost}, ${f.gap} px apart`);
       await done(tg, ctx, errs);
     }

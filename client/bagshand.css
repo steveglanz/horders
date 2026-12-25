@@ -88,7 +88,6 @@ body :is(#bag, #sheet[data-hand]) .itile .itr { top: 5px; gap: 2px; }
 body :is(#bag, #sheet[data-hand]) .itile .itr i { width: 6px; height: 6px; border: 0; background: var(--ink0); }
 body :is(#bag, #sheet[data-hand]) .itile .itr i.on { background: var(--gold4); box-shadow: inset 0 -2px 0 var(--gold2); }
 body #bag .itile .inew { right: -5px; top: -5px; width: 12px; height: 12px; background: var(--gold4); box-shadow: 0 0 0 3px var(--ink0), inset 0 -3px 0 var(--gold3); }
-body #bag .bag-new { margin: 0 0 9px; color: var(--gold3); }
 
 /* ---- The Forge: its anvil, and the next raise as the one gold button. ---- */
 body #bag .fg-plate, body #bag .craft-next {
@@ -147,8 +146,6 @@ body :is(#bag, #sheet[data-hand], #end) .setb .sb.on { color: var(--cel4); }
 body :is(#bag, #sheet[data-hand], #end) .setb .sb em { width: 18px; height: 18px; border: 0; border-radius: 0; font: 400 calc(17 * var(--z))/1 var(--sans); color: var(--cel3); background: var(--ink0); }
 body :is(#bag, #sheet[data-hand], #end) .setb .sb.on em { color: var(--ink0); background: var(--cel3); }
 body #sheet[data-hand] .sheet-acts { gap: 6px; margin: 14px 0 12px; }
-/* The buttons stay in reach under a long card: they stand at the sheet's foot until you scroll to their place. */
-body #sheet[data-hand="item"] .sheet-acts { position: sticky; bottom: calc(-1 * max(18px, env(safe-area-inset-bottom))); z-index: 2; margin: 12px 0 10px; padding: 9px 0 12px; background: linear-gradient(var(--ink0), var(--ink0)) 0 0 / 100% 3px no-repeat, var(--ink1); }
 body #sheet[data-hand="item"] .sheet-acts:has(.eq) .sbtn:not(.eq) { flex: 1 1 26%; flex-direction: column; gap: 1px; min-height: 48px; padding: 4px 4px 6px; font-size: calc(20 * var(--z)); }
 body #sheet[data-hand] .sheet-acts .sbtn { min-height: 50px; font-size: calc(23 * var(--z)); }
 body #sheet[data-hand] .sheet-acts .sbtn.eq:not(.sa-go) { flex-basis: calc(100% - 6px); min-height: 52px; font-size: calc(30 * var(--z)); }
@@ -259,7 +256,7 @@ body #bag .bag-foot .primary { min-height: 50px; font: 400 calc(28 * var(--z))/1
 
 /* ---- Phones on their side: an item's buttons share one row, so its card has the rest. ---- */
 @media (max-height: 520px) {
-  body #sheet[data-hand="item"] .sheet-acts { flex-wrap: nowrap; padding: 6px 0 9px; }
+  body #sheet[data-hand="item"] .sheet-acts { flex-wrap: nowrap; }
   body #sheet[data-hand="item"] .sheet-acts .sbtn.eq { flex: 1.6 1 0; min-height: 48px; }
   body #sheet[data-hand="item"] .sheet-head { padding: 0 4px; }
 }
@@ -295,3 +292,38 @@ body #sheet[data-hand] .sfold > summary b { font-weight: 400; color: var(--rc); 
 #tip .it-more > summary { min-height: 0; margin-top: 4px; font-size: 12px; cursor: default; }
 #tip .it-more .chev { display: none; }
 body :is(#bag, #sheet[data-hand], #end) .it-more > summary { font-size: calc(18 * var(--z)); line-height: 1; }
+
+/* Batch 16 step 5zzzzzo: shorter Bags & Forge and item card. A spare piece is a row, the parts you seldom use are one line. */
+body #bag .brows { display: flex; flex-direction: column; gap: 9px; margin: 3px; }
+body #bag .brow {
+  display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 0 8px 0 0; border: 0; border-radius: 0; text-align: left; color: var(--ash4);
+  background: #1b1417; box-shadow: var(--pixel); font: 400 calc(18 * var(--z))/1 var(--sans);
+}
+body #bag .brow .itile { flex: none; width: 56px; height: 56px; min-height: 0; box-shadow: 3px 0 0 var(--ink0); }
+body #bag .brow .itile.tr { box-shadow: inset 0 0 0 3px var(--gold3), 3px 0 0 var(--ink0); }
+body #bag .brow .bt { flex: 1; min-width: 0; padding: 5px 0 6px; }
+body #bag .brow .bn { display: block; font-size: calc(21 * var(--z)); line-height: 0.95; color: var(--rc); }
+body #bag .brow .bv { display: block; margin-top: 3px; }
+:is(#bag, #sheet[data-hand]) .wv { font-weight: 400; color: var(--ash4); }
+:is(#bag, #sheet[data-hand]) .wv.better { color: var(--good); }
+:is(#bag, #sheet[data-hand]) .wv.trade { color: var(--gold3); }
+:is(#bag, #sheet[data-hand]) .wv.worse { color: #ff9a7c; }
+body #bag .fg-plate { margin-top: 12px; }
+body #bag .fg-how { margin-top: 6px; }
+body #bag .bfold { margin-top: 12px; background: linear-gradient(var(--ash1), var(--ash1)) 0 0 / 100% 3px no-repeat; }
+body #bag .bfold > summary { min-height: 48px; font-size: calc(21 * var(--z)); line-height: 1; color: var(--ash5); }
+body #bag .bfold > summary .bf-n { margin-left: auto; font-size: calc(17 * var(--z)); color: var(--ash4); }
+body #bag .bfold > summary .bf-n .gold { font-weight: 400; color: var(--gold3); }
+body #bag .bfold[open] { padding-bottom: 8px; }
+body #bag .bfold > .muted.small { margin-bottom: 8px; }
+/* The item's card: its name is the sheet's title, so the card under the buttons doesn't say it again. */
+body #sheet[data-hand="item"] .sheet-head #sheetTitle { font-size: calc(25 * var(--z)); color: var(--tc); text-shadow: 0 2px 0 var(--ink0); }
+body #sheet[data-hand="item"] .sheet-item:not(.cur) .nm { display: none; }
+body #sheet[data-hand="item"] .sheet-item:not(.cur) .tagE { margin-left: 0; }
+body #sheet[data-hand="item"] .swap-stats { margin: 2px 0 0; font-size: calc(20 * var(--z)); }
+body #sheet[data-hand="item"] .sheet-acts { margin: 10px 0 12px; }
+body #bag .wn, body #sheet[data-hand="item"] .wn { white-space: nowrap; }
+body #sheet[data-hand="item"] .sheet-panel { max-height: 92vh; }
+@media (max-width: 374px) {
+  body #bag .sbtn.ebest { flex-direction: column; gap: 3px; padding: 6px 8px 9px; }
+}
