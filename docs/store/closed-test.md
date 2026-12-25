@@ -1,6 +1,6 @@
 # The closed test, step by step (roadmap batch 8 step 8)
 
-*Design + app stores, 16 Dec 2026, on main bb7a996. Docs only: nothing here was bought, opened, uploaded, applied or
+*Design + app stores, 16 Dec 2026, brought up to date 25 Dec 2026 (main e5e7858). Docs only: nothing here was bought, opened, uploaded, applied or
 deployed. This is Checkpoint 7 of the 1.0 plan (roadmap.md, checkpoint table): "Closed test with the real purchase (3
 weeks build + 14 days test)". Its bar: 90%+ finish the tutorial, 40%+ reach the free part's end, 40%+ come back on day 1
 and 15%+ on day 7, 99.5%+ crash-free sessions, purchase and restore pass on both stores, offline solo play ready.*
@@ -10,23 +10,26 @@ meaning a Claude thread), **where** (a command or a console page), and **how lon
 accounts, his money, his card or his yes; nobody else does them. Rows marked **us** need nothing from him except, where
 it says so, a key he has made.
 
-Store rules below were re-read on Apple's and Google's own pages on 16 Dec 2026 (links in "Sources"). Re-read them the
-day each step is done: both stores change these pages without notice.
+Store rules below were first read on Apple's and Google's own pages on 16 Dec 2026 (links in "Sources"); the fees and
+the 12-tester rule were read again on 25 Dec and hadn't changed. Re-read them the day each step is done: both stores
+change these pages without notice. Steve's own steps, on one page: [steves-list.md](steves-list.md).
 
-## Where things stand today (16 Dec 2026)
+## Where things stand today (25 Dec 2026, batch 20 step 7)
 
 | | State | Proof |
 |---|---|---|
-| Live web build | Netlify deploy 6b1dd13c = main **51d16ab, 12 Dec**. Batches 4-8 are not live | Netlify public API, [netlify-live.txt](#dry-runs) |
-| Newest main | bb7a996 (batch 8 step 2a), built by Netlify as a locked production deploy, not published | same |
-| App shell | iOS simulator build, Android debug APK and the emulator delve all green on PR run 49870518593 (16 Dec) | [app-shell-run.txt](#dry-runs) |
-| Store kit | privacy answers, age rating, listing, store shots v6: written, nothing entered anywhere | [privacy-answers.md](privacy-answers.md), [age-rating.md](age-rating.md), [listing.md](listing.md), project files `horders/visuals/store/v6/` |
-| Save wipe | built and **off** (`SAVE_WIPE.epoch = 0`), migration 0012 written, **not applied** | [save-wipe.md](../design/save-wipe.md) |
-| Purchase | **no code**. Spec only: the Court's First Seal on the tier 7 door | [free-part.md](../design/free-part.md) |
+| Live web build | main **1704435, 20 Dec** (Netlify 6b286346, publishing still locked). Main is 251 commits on | Netlify's public API, `git rev-list --count 1704435..origin/main` |
+| Live database | **0001-0014 are applied; 0015, 0017, 0018, 0019 and 0020 are not.** 0016 can't be seen from outside (running it again is safe). Until 25 Dec these docs said 0010; who applied 0011-0014, and when, isn't written down anywhere we looked | read-only probes with the public key, [security.md](../design/security.md) "The live backend today" |
+| Quick Delve check | live, but on the game of **17 Dec** (sim 9b44f33d), while the live site plays 5183224a. It refuses a run from another build, so **every Quick Delve time from the live site is turned away** with "Update the game to post today's time". F6 fixes it | GET on the function; the hash in the live page; `sim/quickcheck.ts` `wrong_build` |
+| Seal check | `seal-verify` not deployed | the function answers NOT_FOUND |
+| Email sign-up | off (security.md M6 done) | `/auth/v1/settings` |
+| App shell | iOS simulator build, Android debug APK, emulator delve and the unsigned release job green in Dec; signed paths never run (no keys) | App shell runs 49870518593, 50118174259 |
+| Store kit | privacy answers, age rating, listing, shots v7 (17 Dec; v8 is batch 20 step 6): written, nothing entered anywhere | [privacy-answers.md](privacy-answers.md), [age-rating.md](age-rating.md), [listing.md](listing.md), [screenshots.md](screenshots.md) |
+| Save wipe | built and **off** (`SAVE_WIPE.epoch = 0`); its function (0012) is in the live database, never called as far as we can see | [save-wipe.md](../design/save-wipe.md) |
+| Purchase | **built** (D1-D4), seen only on the fake store; nothing is locked until the store sells `horders.seal` | [free-part.md](../design/free-part.md) |
 | Checkpoint 7 numbers | query and script ready, run on a fixture only | `tools/cp7numbers.sql`, `tools/cp7numbers.ts` |
-| Store accounts | none exist | |
-
-**Update 17 Dec 2026 (batch 12 step 9, also batch 11 step 8):** live web build = main 0940d57 (17 Dec 15:39Z, publishing still locked); newest main 3ba1ef5. Phase D: D1-D4 built (D3/D4 on the fake store only), D5 needs Steve's store accounts. Phase E: E3 built (unsigned runs green, run 50118174259); E1/E2 are Steve's keys. Phase F: F4 is one small PR on Steve's go for F1-F3; F7's tools exist (soakcheck, offlinecheck, never-lose in CI). Phase G: G1 needs E1/E2; G6 is written on the day. No "us" row in D-G is unbuilt without a Steve step before it.
+| Contact email | missing on both privacy pages (A4) | `CONTACT EMAIL` in client/public |
+| Store accounts | none that we know of | |
 
 ## The whole path at a glance
 
@@ -38,15 +41,16 @@ marked as a guess when it says nothing.
 | A | Steve's calls: price, free part, Family Sharing, contact email, names | Steve | an evening | now |
 | B | Store accounts | Steve | Apple: their processing time (no fixed time on Apple's page); Google: verification time | after A's "go" |
 | C | App records, agreements, privacy labels, age rating, listing | Steve, with our answers | 1-2 evenings | after B |
-| D | The purchase build (free-part.md) | us | **3-5 days** (free-part.md's estimate) | after A (price, split) |
-| E | Release signing and upload from CI | us, with keys Steve makes | **1-2 days** ours + an evening Steve's | after B |
-| F | Server side: Seal check, save wipe, deploy | Steve's go, we run it | ~1 hour | after D and E |
+| D | The purchase build (free-part.md) | us | **built**; D5, the sandbox test, is half a day | D5 after C and E |
+| E | Release signing and upload from CI | us, with keys Steve makes | job **built**; allow a day for the first signed run + an evening Steve's | after B |
+| F | Database, publish, Quick Delve check, switches | **Steve** (we have no way into the Horders database) | ~20 min | **now** |
+| F | Seal check, save wipe, the test's own publish | **Steve**, with our text and files | ~1 hour | after C10 and E |
 | G | TestFlight + Play closed test up, testers invited | Steve (consoles), us (build, messages) | TestFlight's first external build goes through Beta App Review; Play closed test needs its opt-in link | after F |
 | H | 14 days of play, reading the numbers | us read, Steve forwards answers | **14 days** (Google's minimum for a new personal account) | after G |
 | I | Google's production access application | Steve | Google: "usually takes seven days or less" | after H |
 
-Best case from Steve's go to strangers playing: about **2 weeks** (accounts and phase C overlap with our 4-7 days of
-build), then the 14-day test. Phase B is the one we can't estimate: start it first.
+Best case from Steve's go to strangers playing: about **1-2 weeks**, nearly all of it the stores' own checks (our build
+is done but for the first signed run), then the 14-day test. Phase B is the one we can't estimate: start it first.
 
 ## Phase A: Steve's calls (needs Steve, nothing to buy)
 
@@ -129,7 +133,7 @@ registered business: forming one just to skip the tester rule costs more time th
 | | The four secrets `seal-verify` reads (Supabase > Edge Functions > Secrets; names exact): `APPLE_IAP_ISSUER_ID` (the Issuer ID on that Keys page), `APPLE_IAP_KEY_ID` (the key's ID), `APPLE_IAP_PRIVATE_KEY` (the downloaded .p8 file's whole text), `GOOGLE_PLAY_SERVICE_ACCOUNT` (the service account's JSON key file's whole text; in Play Console > Users and permissions, give that account "View financial data, orders, and cancellation survey responses" for the app). Nothing goes in GitHub secrets: only the function uses them. After F2, `GET .../functions/v1/seal-verify` answers `{"apple": true, "google": true}` when all four are set (it never shows a key) | | | |
 | C11 | Add **license testers** on Play (they buy the unlock without being charged: "authorized users can also purchase one-time products ... without charging their accounts"); on Apple, TestFlight purchases use the sandbox | **Steve** | Play Console > Settings > License testing | 10 min |
 
-## Phase D: the purchase build (ours, 3-5 days, after A1-A3)
+## Phase D: the purchase build (ours, built 17 Dec; D5 waits on accounts)
 
 From [free-part.md](../design/free-part.md) "Checkpoint 7 build, in order", one thread and PR each, labelled `automerge`,
 `CHECK=1` gate passing:
@@ -139,7 +143,7 @@ From [free-part.md](../design/free-part.md) "Checkpoint 7 build, in order", one 
 | D1 | **Built 17 Dec 2026** (batch 10 step 2, #1328). `sim/content/freepart.ts` (`FREE_PART`, `sealed()`), `hero.sealBroken`, every tier/place/class check through `sealed()`; tests | us | 1 day |
 | D2 | **Built 17 Dec 2026** (batch 10 step 3 #1335, wired to the shop in #1338; end line a button in #1340). The Seal screens (Wick row, "What's behind the Seal", Settings), keeper line, end-screen line; `tools/firsthour.cjs` marks "reached the Seal" | us | 1 day |
 | D3 | Plugin `@capgo/native-purchases` 8.x, product `horders.seal`, Restore, pending purchases, offline button | us | 1-2 days  **Built 17 Dec 2026** (batch 10 step 4, client/seal.ts). Every path runs on the fake store (`?store=fake`) with no account. **Still needs Steve:** the products (C9) before any phone shows the Seal, license testers (C11) and a signed build (E) for D5. **Order matters:** step 5's `seal-verify` must be live (F) before C9's products are, or a real Google purchase is never acknowledged and Google refunds it after three days (the app breaks the Seal on the phone, but only the server's "stored" acknowledges). |
-| D4 | `seal-verify` Edge Function + migration (written, not applied) | us | 0.5-1 day  **Built 17 Dec 2026** (batch 10 step 5): `server/seal-verify.ts` + `server/sealcheck.ts` (bundle: `npx tsx tools/sealfn.ts`), migration `0013_seal.sql` (tables `seal_purchases`/`seal_holds`, functions `seal_store`/`seal_status` for the secret key only, `load_save` adds `seal`), checked by `tests/seal-verify.test.ts` and `bash tools/sealsqlcheck.sh` (throwaway Postgres). The app already calls it (client/cloud.ts `sealVerify`); until it is live the call 404s and nothing is acknowledged. The event log's `purchase` event (kind broken/restored/pending/refunded) is sent from this build on. **Not applied, not deployed.** |
+| D4 | `seal-verify` Edge Function + migration (written, not applied) | us | 0.5-1 day  **Built 17 Dec 2026** (batch 10 step 5): `server/seal-verify.ts` + `server/sealcheck.ts` (bundle: `npx tsx tools/sealfn.ts`), migration `0013_seal.sql` (tables `seal_purchases`/`seal_holds`, functions `seal_store`/`seal_status` for the secret key only, `load_save` adds `seal`), checked by `tests/seal-verify.test.ts` and `bash tools/sealsqlcheck.sh` (throwaway Postgres). The app already calls it (client/cloud.ts `sealVerify`); until it is live the call 404s and nothing is acknowledged. The event log's `purchase` event (kind broken/restored/pending/refunded) is sent from this build on. **0013 is in the live database (25 Dec); 0019 is not (F1); the function is not deployed (F2).** |
 | D5 | Purchase and restore tested in Apple's sandbox and Play's license-test track (needs C2, C9, C10, C11 and a build from E) | us on the emulator; **Steve** on his iPhone for Apple | 0.5 day |
 
 Already done: `tools/cp7numbers` counts the free end as a won tier 6+ delve in any place (batch 7 fix 7a, #1274).
@@ -156,21 +160,46 @@ need signed release builds. Steve's PC is Windows, so iOS builds and uploads run
 | E3 | A new `release` job in the App shell workflow (manual run only): `./gradlew bundleRelease` signed with E1 (an .aab for Play) and an `xcodebuild archive` + export + upload to TestFlight with E2. Version and build number from the run | us | `.github/workflows/app-shell.yml` | 1-2 days (first macOS signing runs are slow to get right) **Built 17 Dec 2026** (batch 11 step 5): jobs `release-android` and `release-ios` in app-shell.yml, run only by Actions > App shell > Run workflow with **release** ticked (the debug checks skip on that run). Version name = package.json, build number = the run number (versionCode / CFBundleVersion), both checked in the log (bundletool for the .aab, PlistBuddy for the archive). With no secrets: unsigned `app-release.aab` + `Horders.xcarchive.zip` as run artifacts (30 days) and one "unsigned ..., nothing uploaded" notice per job. With E1/E2 secrets: signed .aab, signed archive + .ipa (automatic signing with the API key). Ticking **upload** (G1 only) sends the .aab to Play internal test as a draft and the iOS build to App Store Connect (TestFlight); ticked without the secrets the run fails and uploads nothing. The signed paths have never run (no keys yet): expect the first signed macOS run to need a fix |
 | E4 | First archive: **Xcode's Privacy Report** (Generate Privacy Report) checked against privacy-answers.md | **Steve** if he has a Mac; else us from the CI archive | Xcode Organizer | 10 min |
 
-## Phase F: server side and the build testers get (Steve's go, we run it)
+## Phase F: the server side
 
-All in one release, in this order (save-wipe.md, free-part.md). Nobody runs F2-F5 without Steve saying so in his own
-words.
+Nobody runs any row here without Steve saying so in his own words. The Supabase connector in our threads reaches only his
+other projects, so these are done in his Supabase dashboard or on his PC. We hand him the text and the files.
+
+**The one order.** Now: F5 (publish), F1, F6, F8, and the first half of F9. On the closed test's day: F2, F3, F4, F5 again,
+F6 again, F7. F1 doesn't have to wait for F5: the live build of 20 Dec already works with everything in it.
 
 | # | Step | Who | Where | How long |
 |---|---|---|---|---|
-| F1 | Apply migration **0012** (save wipe; changes no save) and the Seal migration from D4 | **Steve's go**, then us | Supabase SQL editor or the Supabase connector | 5 min |
-| F2 | Deploy the **`seal-verify`** Edge Function with C10's secrets | **Steve's go**, then us | Supabase > Edge Functions | 10 min |
-| | **The Seal's order:** (1) migration 0013 (F1; changes nothing until a purchase exists), then 0019_seal_bound (security batch S step 5: purchases bound to the player), (2) C10's four secrets, (3) `npx tsx tools/sealfn.ts` and deploy `supabase/functions/seal-verify/index.ts` as `seal-verify` (F2), check its GET, (4) only then the products (C9), because the product is what puts the Seal up in the app, and a Google purchase the server can't store is never acknowledged and is refunded after three days. Then D5 | | | |
-| F3 | Run the wipe once: `select public.wipe_saves_for_launch(1, 'the Early Kindler');` (answers `{"wiped": N, "titled": M}`; again answers `wiped: 0`) | **Steve's go**, then us | Supabase SQL editor | 1 min |
-| F4 | Ship `SAVE_WIPE.epoch = 1` (sim/savewipe.ts) in the closed-test build, so saves only on a phone are wiped too | us, one PR | | 10 min |
-| F5 | **Deploy the web build** with the same commit (privacy pages with the contact email, the same Seal, "Get it on the App Store / Google Play" where the buy button is) | **Steve's "deploy"**, then us | Netlify, locked site: Publish in Steve's Chrome (never `netlify deploy --prod`, it unlocks the site) | 15 min |
-| F6 | Optional, Steve's call: turn on the Quick Delve server check (migration 0011 + `quick-delve` function) so the closed test's board is checked | **Steve's go**, then us | quick-delve.md | 15 min |
-| F7 | Before each store build: `node tools/soakcheck.cjs` (30-min 3D session flat), `node tools/offlinecheck.cjs` (offline solo), the CI never-lose and art jobs green, the last Art nightly and Phone checks nightly green (docs/store/README.md "Art checks: where each runs") | us | docs/store/README.md | ~15 min wall |
+| F1 | **The database: 0015 to 0020 in one paste.** `bash tools/dbpaste.sh > paste.sql` prints them in number order inside one transaction, so if any line fails nothing changes. Today's copy: project files `horders/engineering/db-paste/horders-0015-0020.sql`. Don't add 0011-0014: they are live, and 0013 run twice stops the whole paste. Adds: names on boards made by the server (0015), co-op channels for players only (0016), world boss credit only from runs the server saw start, and each player's own Keys only (0017), one Quick Delve claim a minute (0018), purchases tied to the buyer (0019), a world boss sized to real players (0020: 57.75M health to 500,000 or more). No save changes | **Steve** | Supabase > SQL Editor > paste > Run | 5 min |
+| F2 | **The Seal check**: C10's four secrets, then `npx tsx tools/sealfn.ts` and `npx -y supabase@3.6.0 functions deploy seal-verify --remote=gadnkjsxpnchmvsjgnum --use-api --no-verify-jwt --yes`, from main with F1 done. Its GET must answer `{"apple": true, "google": true}`. **Only then the products (C9)**, then D5: the product is what puts the Seal up in the app, and a Google purchase the server can't store is refunded after three days | **Steve** runs it, **us** the files | his PC, with a Supabase access token | 15 min |
+| F3 | **The save wipe. It can't be undone.** Copy the database first: Supabase's Free plan makes no backups by itself (it says to use its command line tool). Then once: `select public.wipe_saves_for_launch(1, 'the Early Kindler');` (answers `{"wiped": N, "titled": M}`; again answers `wiped: 0`) | **Steve** | Supabase > SQL Editor | 10 min |
+| F4 | Ship `SAVE_WIPE.epoch = 1` (sim/savewipe.ts) in the closed-test build, so saves only on a phone are wiped too | us, one PR, merged before F3 and published right after it | | 10 min |
+| F5 | **Publish the web build.** On the closed test's day it is F4's commit (privacy pages with the contact email, the same Seal, "Get it on the App Store / Google Play" where the buy button is) | **Steve's "publish"**, then us | Netlify, locked site: Publish in Steve's Chrome (never `netlify deploy --prod`, it unlocks the site) | 15 min |
+| F6 | **The Quick Delve check, from the commit that was just published.** `git checkout <that commit>`, `npm ci`, `npx tsx tools/quickfn.ts`, then `npx -y supabase@3.6.0 functions deploy quick-delve --remote=gadnkjsxpnchmvsjgnum --use-api --no-verify-jwt --yes`. Check: `curl https://gadnkjsxpnchmvsjgnum.supabase.co/functions/v1/quick-delve` answers the same `sim` as `npx tsx tools/simhash.ts`. **After every publish that changes sim/.** Don't add `SUPABASE_ACCESS_TOKEN` to GitHub while publishing is locked: that job deploys main, not the published game ([quick-delve.md](../design/quick-delve.md)) | **Steve** runs it, **us** the exact commit | his PC, with a Supabase access token | 10 min |
+| F7 | Before each store build: `node tools/soakcheck.cjs` (30-min 3D session flat), `node tools/offlinecheck.cjs` (offline solo), the CI never-lose and art jobs green, the last Art nightly and Phone checks nightly green (docs/store/README.md "Art checks: where each runs") | us | docs/store/README.md | ~20 min wall |
+| F8 | **Realtime: "Allow public access" off**, after F1. The live build already joins co-op privately | **Steve** | Supabase > Realtime > Settings | 1 min |
+| F9 | **Sign-ups.** Now: anonymous sign-ins per address from 30 an hour to 10. Later: a Cloudflare Turnstile key, in security.md's order (site key to us, publish, only then the secret in Supabase); leave CAPTCHA off while a store build is out until one is proven to get a token | **Steve** | Supabase > Authentication > Rate Limits; then Cloudflare | 2 min; 10 min |
+
+**What breaks if one goes too early** (the database rows were run on a scratch Postgres on 25 Dec, or read in the code):
+
+| Done too early | What happens | Today |
+|---|---|---|
+| 0017 before a build from 18 Dec or later is live | world boss hits count nothing (`needs_check`) until it is | safe: the live build is from 20 Dec |
+| 0019 before 0013 | it stops with an error, nothing changes | safe: 0013 is live |
+| 0011-0014 pasted again | 0013 stops it ("already exists") and the whole paste is undone | start at 0015 |
+| 0018 before the new quick-delve | nothing: the old one never calls it. The other way round each server copy keeps its own one-a-minute memory | either way |
+| quick-delve from another game version than the live site | every time posted is refused (`wrong_build`) | **so today**; F6 |
+| `seal-verify` before 0019 | no purchase can be stored: 0019 replaces the function it calls | do F1 first |
+| the product (C9) before `seal-verify` | the Seal goes up, and Google refunds each sale after three days | F2's order |
+| Realtime's switch before 0016, or with a build older than 18 Dec live | co-op stops for everyone | F1, then F8 |
+| CAPTCHA's secret before the build with our site key | new players can't sign in (they play on, saved on the device) | F9's order |
+| the wipe (F3) before F4's build is ready | the server turns away saves from the old build, and saves only on a phone come back unwiped | F4 merged first |
+
+**Tried 25 Dec 2026**: `bash tools/securitysqlcheck.sh`, 212 of 212 checks, on a throwaway Postgres 16 in three orders: all in
+number order, 0014 first, and from the state the live database is in (0001-0014 with a save, board rows and the 57.75M boss
+in it), pasted as one block, twice. The save and the times stand, only a made-up board name goes, the boss is cut to 500,000
+less the player's damage, and the second paste changes nothing. `tools/sealsqlcheck.sh` (0019) and `tools/savewipe-db.sh`
+(F3) pass too. Not tried: Supabase itself. Its Realtime table is a stand-in here.
 
 ## Phase G: put the build in testers' hands
 
@@ -181,7 +210,7 @@ words.
 | G3 | **TestFlight external group** with a **public link**. Apple: "When you add the first build of your app to a group, the build gets sent to App Review ... A review is required only for the first build"; "You can test a build for up to 90 days"; up to 10,000 external testers | **Steve** | App Store Connect > TestFlight | review time not stated on the page (Apple said in 2022 that "90% of submissions are reviewed in less than 24 hours"; a guess for TestFlight review) |
 | G4 | **Play closed test track**: promote the build, add testers by email list (up to 2,000 a list) or a Google Group, copy the **opt-in link** (it "appears only when the app status is Published"; "Each tester needs to opt in using the link"; testers need a Google Account) | **Steve** | Play Console > Testing > Closed testing | 30 min (whether Google reviews the track first is not on its page) |
 | G5 | **Pick 20-50 testers**: strangers, 18+, never seen Horders; at least **12 on Android** for B2's rule (aim 15-16, since one who opts out restarts their 14 days), the rest on iPhone. Steve can't count as a stranger | **Steve** | | days, his network |
-| G6 | **Messages**: Message 1 and 2 from the cold-tester kit (project files `horders/playtesters/cold/cp3/messages.md`) with step 3 swapped for the TestFlight public link or the Play opt-in link. We write the closed-test version on the day, with both links in | **us** write, **Steve** sends | project chat | 30 min us; Steve's sending |
+| G6 | **Messages**: Message 1 and 2 from the cold-tester kit (project files `horders/playtesters/cold/cp3/messages.md`, refreshed 25 Dec) with step 3 swapped for the TestFlight public link or the Play opt-in link. We write the closed-test version on the day, with both links in | **us** write, **Steve** sends | project chat | 30 min us; Steve's sending |
 
 ## Phase H: the 14 days
 
@@ -200,7 +229,7 @@ words.
 | I1 | **Google production access** (personal accounts): "apply for production access from the Dashboard"; three parts (about your closed test, your app, production readiness); "Review usually takes seven days or less" | **Steve**, answers drafted by **us** | Play Console > Dashboard | 30 min + Google's review |
 | I2 | Checkpoint 7 verdict: the numbers against the bar, top issues as fix steps; then Checkpoint 8 (soft launch) | us, Steve decides | roadmap.md | |
 
-## Dry runs (16 Dec 2026, main bb7a996)
+## Dry runs (16 Dec 2026, main bb7a996; the database ones again 25 Dec, phase F)
 
 Every command above that needs none of Steve's accounts was run once here. Outputs in project files
 `horders/design/batch8-step8/`:
@@ -219,8 +248,9 @@ Not run here: `./gradlew assembleDebug` (no Android SDK in this container; CI's 
 `tools/storeshots.cjs` (~25 min; v6 shots from 16 Dec are in project files `horders/visuals/store/v6/`); anything in
 phases B, C, E1-E2, F1-F6 on live systems, G and I (Steve's accounts or go).
 
-## Sources (read 16 Dec 2026 unless noted)
+## Sources (read 16 Dec 2026 unless noted; Apple's fee, Google's registration and testing pages again 25 Dec, unchanged)
 
+- Supabase, [Does Supabase automatically back up my database on the Free plan?](https://supabase.com/kb/faqs/platform/free-plan-backups): "No, but you can perform backups manually through the Supabase CLI" (read 25 Dec 2026).
 - Apple, [What's included (membership fee)](https://developer.apple.com/programs/whats-included/): "99 USD per membership year".
 - Apple, [TestFlight overview](https://developer.apple.com/help/app-store-connect/test-a-beta-version/testflight-overview/): 100 internal, 10,000 external testers, first external build reviewed, 90 days per build, public link.
 - Apple, [Overview for configuring In-App Purchases](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/overview-for-configuring-in-app-purchases/): Paid Apps Agreement, banking and tax; first IAP with a new app version (cached copy of 11 Dec).

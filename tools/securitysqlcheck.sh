@@ -9,14 +9,39 @@
 # by the server, before 0011 in the second order); step 6 adds 0016 (private Realtime channels, policies on a stand-in
 # realtime.messages from tools/realtime-stub.sql; first in the second order); step 7 adds 0017 (world boss credit only
 # from runs the server saw start, a day cap, the Key board own-row-only; after 0014 in the second order); step 8 adds
-# 0018 (quick-delve's one-claim-a-minute gate before the replay; first in the second order). Exits 1 if any check failed.
+# 0018 (quick-delve's one-claim-a-minute gate before the replay; first in the second order). Batch 20 step 7: 0019 is in both orders, and a third order starts from the state the LIVE
+# database was found in on 25 Dec 2026 (0001-0014 applied, with saves, board rows and a world boss in it) and runs the
+# rest as Steve would paste it: tools/dbpaste.sh's one transaction, twice. Exits 1 if any check failed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PGBIN=$(dirname "$(command -v initdb 2>/dev/null || ls /usr/lib/postgresql/*/bin/initdb | tail -1)")
 FAIL=0
 
+# The live database's rows, then everything not live yet in one paste, twice. O is a player from before it.
+paste_on_live() {
+  local O=00000000-0000-0000-0000-0000000000aa before after
+  "${PSQL[@]}" -c "insert into auth.users values ('$O');
+    insert into public.hero_saves (user_id, hero) values ('$O', '{\"version\":1,\"level\":12}');
+    insert into public.key_bests (user_id, dungeon, cls, level, seconds, name) values ('$O', 'zzlive', 'bulwark', 9, 90, 'Bulwark 12'), ('$O', 'zzfree', 'bulwark', 9, 90, 'free words');
+    insert into public.bounty_bests (user_id, day, tier, dungeon, cls, name, seconds, checked) values ('$O', 20000, 7, 'kiln', 'lumen', 'Lumen 9', 200, true);
+    update public.world_bosses set max_hp = 57750000, hp = 23124740;
+    insert into public.boss_strikes (boss_id, user_id, damage, runs) select max(id), '$O', 90000, 3 from public.world_bosses" >/dev/null
+  bash tools/dbpaste.sh 0015 > "$TMP/paste.sql"; PASTED=1
+  rows() { "${PSQL[@]}" -c "select (select json_agg(h) from public.hero_saves h), (select json_agg(k order by dungeon) from public.key_bests k), (select json_agg(b) from public.bounty_bests b), (select json_agg(w) from public.world_bosses w), (select json_agg(s) from public.boss_strikes s), (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where nspname = 'public'), (select count(*) from pg_policies)"; }
+  "${PSQL[@]}" -f "$TMP/paste.sql" >/dev/null 2>"$TMP/err" || { echo "FAIL $label: the paste: $(cat "$TMP/err")"; FAIL=1; }
+  before=$(rows)
+  "${PSQL[@]}" -f "$TMP/paste.sql" >/dev/null 2>"$TMP/err" || { echo "FAIL $label: the paste again: $(cat "$TMP/err")"; FAIL=1; }
+  after=$(rows)
+  if [ "$before" = "$after" ]; then echo "ok   $label: pasting it a second time changes nothing"; else echo "FAIL $label: a second paste changed rows"; FAIL=1; fi
+  same() { local got; got=$("${PSQL[@]}" -c "$2"); if [ "$got" = "$3" ]; then echo "ok   $label: $1"; else echo "FAIL $label: $1: got [$got] want [$3]"; FAIL=1; fi; }
+  same "the player's save is untouched" "select hero->>'level' from public.hero_saves where user_id = '$O'" "12"
+  same "the Keys stand, only the free words go" "select string_agg(name || ' +' || level, ', ' order by dungeon) from public.key_bests where user_id = '$O'" "A hero +9, Bulwark 12 +9"
+  same "the checked Quick Delve time stands" "select name || ' ' || seconds || ' ' || checked from public.bounty_bests where user_id = '$O'" "Lumen 9 200 true"
+  same "the 57.75M boss is cut to 500k, the player's damage kept" "select max_hp || ' ' || hp from public.world_bosses" "500000 410000"
+}
+
 run_order() { # label, migration names in order
-  local label=$1; shift
+  local label=$1 PASTED=""; shift
   local TMP; TMP=$(mktemp -d); chmod 777 "$TMP"
   local AS=""; if [ "$(id -u)" = 0 ]; then AS="runuser -u postgres --"; fi
   $AS "$PGBIN/initdb" -D "$TMP/data" -U postgres -A trust >/dev/null
@@ -28,7 +53,11 @@ run_order() { # label, migration names in order
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
     alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
     alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;" >/dev/null
-  for m in "$@"; do "${PSQL[@]}" -f supabase/migrations/$m*.sql >/dev/null 2>"$TMP/err" || { echo "FAIL $label: migration $m: $(cat "$TMP/err")"; FAIL=1; }; done
+  for m in "$@"; do
+    if [ "$m" = PASTE ]; then paste_on_live; continue; fi
+    [ -n "$PASTED" ] && continue # in the paste already; named so the checks below know it is there
+    "${PSQL[@]}" -f supabase/migrations/$m*.sql >/dev/null 2>"$TMP/err" || { echo "FAIL $label: migration $m: $(cat "$TMP/err")"; FAIL=1; }
+  done
 
   local A=00000000-0000-0000-0000-00000000000a
   "${PSQL[@]}" -c "insert into auth.users values ('$A')" >/dev/null
@@ -62,7 +91,9 @@ run_order() { # label, migration names in order
     check "players can't call submit_bounty_checked" "$(as service_role "select has_function_privilege('authenticated', 'public.submit_bounty_checked(uuid,int,int,text,text,int,text)', 'execute')")" "f"
   fi
   if [[ " $* " == *" 0013"* ]]; then
-    check "service_role can call seal_store" "$(as service_role "select has_function_privilege('service_role', 'public.seal_store(uuid,text,text,text,boolean)', 'execute')")" "t"
+    local SEAL='uuid,text,text,text,boolean'; if [[ " $* " == *" 0019"* ]]; then SEAL="$SEAL,text,boolean"; fi
+    check "service_role can call seal_store" "$(as service_role "select has_function_privilege('service_role', 'public.seal_store($SEAL)', 'execute')")" "t"
+    check "players can't call seal_store" "$(as service_role "select has_function_privilege('authenticated', 'public.seal_store($SEAL)', 'execute')")" "f"
     check "players can call load_save" "$(as service_role "select has_function_privilege('authenticated', 'public.load_save()', 'execute')")" "t"
   fi
   if [[ " $* " == *" 0015"* ]]; then # security batch step 4: board names made by the server
@@ -159,6 +190,7 @@ run_order() { # label, migration names in order
   rm -rf -- "${TMP:?}"
 }
 
-run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0020
-run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0018 0016 0014 0017 0015 0011 0020 0012 0013
+run_order "in order" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 0015 0016 0017 0018 0019 0020
+run_order "0014 first" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0018 0016 0014 0017 0015 0011 0020 0012 0013 0019
+run_order "from the live state" 0001 0002 0003 0004 0005 0006 0007 0008 0009 0010 0011 0012 0013 0014 PASTE 0015 0016 0017 0018 0019 0020
 exit $FAIL
