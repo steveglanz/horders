@@ -12,7 +12,7 @@
 #   levelbadgecheck     the run's level badge: words, tap area, tip
 #   wordshots           foe frame, heat bar, first Bags and world boss words fit
 #   endbriefshots       the short end screens: nothing cut, no empty band
-#   soakcheck           30 game-minutes in one page: memory, textures and frame time don't grow (~20 min)
+#   soakcheck           30 game-minutes in one page: memory, textures and frame time don't grow (44 min on a runner)
 #   coldstart           title to play, a number only (runners vary); red only if a run never reaches play
 # WHERE TO READ IT: the last job, `report`, prints one table of every check, in the run's summary and in its own log (the
 # summary can't be read through the API, a job's log can). docs/store/README.md has the two commands. It tells nobody by
@@ -73,8 +73,8 @@ jobs:
     name: check (${{ matrix.name }})
     needs: build
     runs-on: ubuntu-latest
-    # The longest check takes about 20 min; the Chromium install once took 22 on a slow runner (22 Dec).
-    timeout-minutes: 60
+    # The longest check, soakcheck, took 44 min (25 Dec); the Chromium install once took 22 on a slow runner (22 Dec).
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
